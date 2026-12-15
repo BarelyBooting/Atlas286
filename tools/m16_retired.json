@@ -1,0 +1,10 @@
+{
+ "ruling": "D113 (the owner, 2026-10-20): retire each M14_NO_* and NO_F1_* fallback whose feature is already iron-proven and whose switch is not required to isolate a currently open finding; the 84/84 M15-to-M16 equivalence report is the final evidence for the retired variants. Record: docs/M16-D79.md",
+ "evidence": "<private work folder>",
+ "sha256": "ed10d00ee35ef086877f3c7b033273b0adf5f2d9265e536539aa4061ceed54b3",
+ "switches": [
+  "NO_F1_TYPEMATIC",
+  "NO_F1_STORE",
+  "NO_F1_IRQ9"
+ ]
+}

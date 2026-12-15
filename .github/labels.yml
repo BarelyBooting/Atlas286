@@ -1,0 +1,45 @@
+# SPDX-License-Identifier: MIT
+# Label set for the repository. GitHub does not read this file by itself; the owner applies it once
+# (for example with a label-sync tool or `gh label create`). Colours are hex without the leading #.
+- name: bug
+  color: d73a4a
+  description: Something in the firmware does not work as documented
+- name: compatibility report
+  color: 0e8a16
+  description: A report of what works or fails on a given machine or software
+- name: hardware compatibility
+  color: 0e8a16
+  description: Behaviour on a specific board, chipset, disk, card or drive
+- name: OS compatibility
+  color: 1d76db
+  description: Behaviour of an operating system, driver or program under Atlas
+- name: documentation
+  color: 0075ca
+  description: Documentation is missing, wrong or unclear
+- name: enhancement
+  color: a2eeef
+  description: A new feature or request
+- name: needs reproduction
+  color: fbca04
+  description: Not yet reproduced by a second person or by the maintainer
+- name: confirmed
+  color: 5319e7
+  description: Reproduced
+- name: confirmed defect
+  color: b60205
+  description: Reproduced and judged a defect in Atlas
+- name: accepted limitation
+  color: c5def5
+  description: Known and documented; will not change without new evidence
+- name: rc1
+  color: ededed
+  description: Milestone, release candidate 1 (v0.9.0-rc.1)
+- name: "1.0"
+  color: ededed
+  description: Milestone, 1.0
+- name: release blocker
+  color: b60205
+  description: Must be fixed or documented before the next release
+- name: good first issue
+  color: 7057ff
+  description: Small and self-contained, suitable for a first contribution

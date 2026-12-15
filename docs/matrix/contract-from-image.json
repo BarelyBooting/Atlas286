@@ -1,0 +1,1175 @@
+{
+ "tree": "m15/desk-b",
+ "commit": "6e457ce",
+ "command": "python tools\\matrix\\imgmatrix.py --board pb686 --board 86box-neat --switches --json docs/matrix/contract-from-image.json --md docs/M15-MATRIX-A0.md",
+ "boards": {
+  "pb686": {
+   "rom": {
+    "banner": "M14 (2026-10-13 6e457ce)",
+    "version": "M14",
+    "date": "2026-10-13",
+    "commit": "6e457ce",
+    "tokens": [],
+    "banner_len": 46,
+    "bios_date": "10/13/26",
+    "model_byte": "FC",
+    "size": 65536,
+    "sum16": "1E00",
+    "sha256": "9b3c3a13a070ba529cc016d6f12dcdda75fb56024547e976edc6613a97183558"
+   },
+   "entries": {
+    "F000:E6F2": {
+     "kind": "other",
+     "bytes": "5B C3 06 FC"
+    },
+    "F000:E739": {
+     "kind": "other",
+     "bytes": "01 B9 20 00"
+    },
+    "F000:E82E": {
+     "kind": "other",
+     "bytes": "E6 A0 08 E4"
+    },
+    "F000:E987": {
+     "kind": "other",
+     "bytes": "61 73 65 20"
+    },
+    "F000:EC59": {
+     "kind": "jmp",
+     "target": "F000:03D7",
+     "handler": "int13",
+     "handlers": [
+      "int13"
+     ],
+     "bytes": "E9 7B 17 FF"
+    },
+    "F000:EF57": {
+     "kind": "jmp",
+     "target": "F000:1394",
+     "handler": "int0e",
+     "handlers": [
+      "int0e"
+     ],
+     "bytes": "E9 3A 24 FF"
+    },
+    "F000:EFD2": {
+     "kind": "jmp-skew",
+     "target": "F000:4F43",
+     "handler": "int17",
+     "skew": 5,
+     "handlers": [
+      "int17"
+     ],
+     "bytes": "E9 6E 5F FF"
+    },
+    "F000:F065": {
+     "kind": "jmp-skew",
+     "target": "F000:5521",
+     "handler": "int10",
+     "skew": 5,
+     "handlers": [
+      "int10"
+     ],
+     "bytes": "E9 B9 64 FF"
+    },
+    "F000:F841": {
+     "kind": "jmp",
+     "target": "F000:3A8B",
+     "handler": "int12",
+     "handlers": [
+      "int12"
+     ],
+     "bytes": "E9 47 42 FF"
+    },
+    "F000:F84D": {
+     "kind": "jmp",
+     "target": "F000:3A80",
+     "handler": "int11",
+     "handlers": [
+      "int11"
+     ],
+     "bytes": "E9 30 42 FF"
+    },
+    "F000:F859": {
+     "kind": "jmp",
+     "target": "F000:3A96",
+     "handler": "int15",
+     "handlers": [
+      "int15"
+     ],
+     "bytes": "E9 3A 42 FF"
+    },
+    "F000:FE6E": {
+     "kind": "jmp",
+     "target": "F000:3B31",
+     "handler": "int1a",
+     "handlers": [
+      "int1a"
+     ],
+     "bytes": "E9 C0 3C FF"
+    },
+    "F000:FEA5": {
+     "kind": "jmp",
+     "target": "F000:3097",
+     "handler": "int08",
+     "handlers": [
+      "int08"
+     ],
+     "bytes": "E9 EF 31 FF"
+    },
+    "F000:FF53": {
+     "kind": "jmp",
+     "target": "F000:E85C",
+     "handler": "dummy_int",
+     "handlers": [
+      "dummy_int"
+     ],
+     "bytes": "E9 06 E9 FF"
+    },
+    "F000:E05B": {
+     "kind": "code",
+     "handler": "entry",
+     "handlers": [
+      "entry"
+     ],
+     "bytes": "FA FC E4 64"
+    },
+    "F000:FFF0": {
+     "kind": "farjmp",
+     "target": "F000:E05B",
+     "handler": "entry",
+     "handlers": [
+      "entry"
+     ],
+     "bytes": "EA 5B E0 00 F0"
+    },
+    "F000:FFF5": {
+     "kind": "ascii",
+     "text": "10/13/26",
+     "bytes": "31 30 2F 31"
+    },
+    "F000:FFFE": {
+     "kind": "byte",
+     "bytes": "FC"
+    },
+    "F000:FFFF": {
+     "kind": "byte",
+     "bytes": "00"
+    },
+    "F000:F0A4": {
+     "kind": "fill",
+     "bytes": "FF FF FF FF"
+    },
+    "F000:FA6E": {
+     "kind": "fill",
+     "bytes": "FF FF FF FF"
+    },
+    "F000:EFC7": {
+     "kind": "fill",
+     "bytes": "FF FF FF FF"
+    },
+    "F000:E401": {
+     "kind": "other",
+     "bytes": "1F A2 8E 00"
+    },
+    "F000:FEF3": {
+     "kind": "fill",
+     "bytes": "FF FF FF FF"
+    },
+    "F000:E729": {
+     "kind": "other",
+     "bytes": "06 0A 00 01"
+    }
+   },
+   "vec_table": {
+    "offset": "F000:3020",
+    "count": 19,
+    "rows": [
+     {
+      "vec": "08h",
+      "vec_off_ok": true,
+      "handler": "int08",
+      "skew": 0,
+      "handler_addr": "F000:3097"
+     },
+     {
+      "vec": "09h",
+      "vec_off_ok": true,
+      "handler": "int09",
+      "skew": 0,
+      "handler_addr": "F000:30EA"
+     },
+     {
+      "vec": "10h",
+      "vec_off_ok": true,
+      "handler": "int10",
+      "skew": 5,
+      "handler_addr": "F000:5521"
+     },
+     {
+      "vec": "11h",
+      "vec_off_ok": true,
+      "handler": "int11",
+      "skew": 0,
+      "handler_addr": "F000:3A80"
+     },
+     {
+      "vec": "12h",
+      "vec_off_ok": true,
+      "handler": "int12",
+      "skew": 0,
+      "handler_addr": "F000:3A8B"
+     },
+     {
+      "vec": "13h",
+      "vec_off_ok": true,
+      "handler": "int13",
+      "skew": 0,
+      "handler_addr": "F000:03D7"
+     },
+     {
+      "vec": "14h",
+      "vec_off_ok": true,
+      "handler": "int14",
+      "skew": 5,
+      "handler_addr": "F000:7C94"
+     },
+     {
+      "vec": "15h",
+      "vec_off_ok": true,
+      "handler": "int15",
+      "skew": 0,
+      "handler_addr": "F000:3A96"
+     },
+     {
+      "vec": "16h",
+      "vec_off_ok": true,
+      "handler": "int16",
+      "skew": 0,
+      "handler_addr": "F000:3967"
+     },
+     {
+      "vec": "17h",
+      "vec_off_ok": true,
+      "handler": "int17",
+      "skew": 5,
+      "handler_addr": "F000:4F43"
+     },
+     {
+      "vec": "02h",
+      "vec_off_ok": true,
+      "handler": "nmi_int",
+      "skew": 5,
+      "handler_addr": "F000:49B8"
+     },
+     {
+      "vec": "75h",
+      "vec_off_ok": true,
+      "handler": "int75",
+      "skew": 5,
+      "handler_addr": "F000:4EF8"
+     },
+     {
+      "vec": "18h",
+      "vec_off_ok": true,
+      "handler": "int18",
+      "skew": 0,
+      "handler_addr": "F000:3CF5"
+     },
+     {
+      "vec": "19h",
+      "vec_off_ok": true,
+      "handler": "int19",
+      "skew": 0,
+      "handler_addr": "F000:3D03"
+     },
+     {
+      "vec": "1Ah",
+      "vec_off_ok": true,
+      "handler": "int1a",
+      "skew": 0,
+      "handler_addr": "F000:3B31"
+     },
+     {
+      "vec": "70h",
+      "vec_off_ok": true,
+      "handler": "int70",
+      "skew": 0,
+      "handler_addr": "F000:4318"
+     },
+     {
+      "vec": "71h",
+      "vec_off_ok": true,
+      "handler": "int71",
+      "skew": 0,
+      "handler_addr": "F000:3087"
+     },
+     {
+      "vec": "0Ah",
+      "vec_off_ok": true,
+      "handler": "irq_master",
+      "skew": 0,
+      "handler_addr": "F000:3090"
+     },
+     {
+      "vec": "0Eh",
+      "vec_off_ok": true,
+      "handler": "int0e",
+      "skew": 0,
+      "handler_addr": "F000:1394"
+     }
+    ]
+   },
+   "entry_compare": [
+    {
+     "addr": "F000:E6F2",
+     "what": "BOOT_STRAP (INT 19h)",
+     "claimed": "present",
+     "image": "other: 5B C3 06 FC",
+     "verdict": "DISAGREE"
+    },
+    {
+     "addr": "F000:E739",
+     "what": "RS232_IO (INT 14h)",
+     "claimed": "present",
+     "image": "other: 01 B9 20 00",
+     "verdict": "DISAGREE"
+    },
+    {
+     "addr": "F000:E82E",
+     "what": "KEYBOARD_IO (INT 16h)",
+     "claimed": "present",
+     "image": "other: E6 A0 08 E4",
+     "verdict": "DISAGREE"
+    },
+    {
+     "addr": "F000:E987",
+     "what": "KB_INT (INT 09h)",
+     "claimed": "present",
+     "image": "other: 61 73 65 20",
+     "verdict": "DISAGREE"
+    },
+    {
+     "addr": "F000:EC59",
+     "what": "DISKETTE_IO (INT 13h)",
+     "claimed": "present",
+     "image": "E9 JMP -> int13 (F000:03D7)",
+     "verdict": "AGREE"
+    },
+    {
+     "addr": "F000:EF57",
+     "what": "DISK_INT (INT 0Eh), only when the floppy driver is built",
+     "claimed": "present",
+     "image": "E9 JMP -> int0e (F000:1394)",
+     "verdict": "AGREE"
+    },
+    {
+     "addr": "F000:EFD2",
+     "what": "PRINTER_IO (INT 17h)",
+     "claimed": "present",
+     "image": "E9 JMP -> int17 (F000:4F43; the map puts the symbol 5 bytes lower than the bytes do)",
+     "verdict": "AGREE"
+    },
+    {
+     "addr": "F000:F065",
+     "what": "VIDEO_IO (INT 10h): the one a VGA BIOS chains to",
+     "claimed": "present",
+     "image": "E9 JMP -> int10 (F000:5521; the map puts the symbol 5 bytes lower than the bytes do)",
+     "verdict": "AGREE"
+    },
+    {
+     "addr": "F000:F841",
+     "what": "MEMORY_SIZE_DET (INT 12h)",
+     "claimed": "present",
+     "image": "E9 JMP -> int12 (F000:3A8B)",
+     "verdict": "AGREE"
+    },
+    {
+     "addr": "F000:F84D",
+     "what": "EQUIPMENT (INT 11h)",
+     "claimed": "present",
+     "image": "E9 JMP -> int11 (F000:3A80)",
+     "verdict": "AGREE"
+    },
+    {
+     "addr": "F000:F859",
+     "what": "SYSTEM SERVICES (INT 15h)",
+     "claimed": "present",
+     "image": "E9 JMP -> int15 (F000:3A96)",
+     "verdict": "AGREE"
+    },
+    {
+     "addr": "F000:FE6E",
+     "what": "TIME_OF_DAY (INT 1Ah)",
+     "claimed": "present",
+     "image": "E9 JMP -> int1a (F000:3B31)",
+     "verdict": "AGREE"
+    },
+    {
+     "addr": "F000:FEA5",
+     "what": "TIMER_INT (INT 08h)",
+     "claimed": "present",
+     "image": "E9 JMP -> int08 (F000:3097)",
+     "verdict": "AGREE"
+    },
+    {
+     "addr": "F000:FF53",
+     "what": "dummy_int: the IRET unused vectors point to",
+     "claimed": "present",
+     "image": "E9 JMP -> dummy_int (F000:E85C)",
+     "verdict": "AGREE"
+    },
+    {
+     "addr": "F000:E05B",
+     "what": "POST entry (RESET)",
+     "claimed": "present",
+     "image": "symbol entry at the address (FA FC E4 64)",
+     "verdict": "AGREE"
+    },
+    {
+     "addr": "F000:FFF0",
+     "what": "reset vector (far JMP to E05B)",
+     "claimed": "present",
+     "image": "EA FAR JMP -> entry (F000:E05B)",
+     "verdict": "AGREE"
+    },
+    {
+     "addr": "F000:FFF5",
+     "what": "BIOS release date string",
+     "claimed": "present",
+     "image": "ascii: 10/13/26",
+     "verdict": "AGREE"
+    },
+    {
+     "addr": "F000:FFFE",
+     "what": "model byte FCh (AT)",
+     "claimed": "present",
+     "image": "byte: FC",
+     "verdict": "AGREE"
+    },
+    {
+     "addr": "F000:FFFF",
+     "what": "ROM checksum byte",
+     "claimed": "present",
+     "image": "byte: 00",
+     "verdict": "AGREE"
+    },
+    {
+     "addr": "F000:F0A4",
+     "what": "INT 1Dh video parameter table (88 bytes)",
+     "claimed": "absent",
+     "image": "fill: FF FF FF FF",
+     "verdict": "AGREE"
+    },
+    {
+     "addr": "F000:FA6E",
+     "what": "8x8 character generator (1024 bytes, 128 glyphs + 128)",
+     "claimed": "absent",
+     "image": "fill: FF FF FF FF",
+     "verdict": "AGREE"
+    },
+    {
+     "addr": "F000:EFC7",
+     "what": "INT 1Eh diskette parameter table (11 bytes)",
+     "claimed": "absent",
+     "image": "fill: FF FF FF FF",
+     "verdict": "AGREE"
+    },
+    {
+     "addr": "F000:E401",
+     "what": "fixed-disk parameter tables (INT 41h source, 47 x 16 bytes)",
+     "claimed": "absent",
+     "image": "other: 1F A2 8E 00",
+     "verdict": "AGREE"
+    },
+    {
+     "addr": "F000:FEF3",
+     "what": "IVT initialisation table (INT 08h-1Fh)",
+     "claimed": "UNKNOWN",
+     "image": "fill: FF FF FF FF",
+     "verdict": "UNKNOWN-NOW-MEASURED: absent"
+    },
+    {
+     "addr": "F000:E729",
+     "what": "baud-rate divisor table",
+     "claimed": "UNKNOWN",
+     "image": "other: 06 0A 00 01",
+     "verdict": "UNKNOWN-NOW-MEASURED: absent"
+    },
+    {
+     "addr": "F000:(address not verified)",
+     "what": "NMI entry (classic NMI_INT)",
+     "claimed": "UNKNOWN",
+     "image": "(no fixed address in the data row)",
+     "verdict": "NOT-COMPARABLE"
+    },
+    {
+     "addr": "F000:(address not verified)",
+     "what": "configuration table returned by INT 15h C0h",
+     "claimed": "UNKNOWN",
+     "image": "(no fixed address in the data row)",
+     "verdict": "NOT-COMPARABLE"
+    }
+   ],
+   "vec_compare": {
+    "claimed": [
+     "02H",
+     "08H",
+     "09H",
+     "0AH",
+     "0EH",
+     "10H",
+     "11H",
+     "12H",
+     "13H",
+     "14H",
+     "15H",
+     "16H",
+     "17H",
+     "18H",
+     "19H",
+     "1AH",
+     "70H",
+     "71H",
+     "75H"
+    ],
+    "image": [
+     "02H",
+     "08H",
+     "09H",
+     "0AH",
+     "0EH",
+     "10H",
+     "11H",
+     "12H",
+     "13H",
+     "14H",
+     "15H",
+     "16H",
+     "17H",
+     "18H",
+     "19H",
+     "1AH",
+     "70H",
+     "71H",
+     "75H"
+    ],
+    "only_claimed": [],
+    "only_image": [],
+    "agree": true
+   },
+   "switches": {
+    "M15_NO_A1": {
+     "differing_bytes": 33367,
+     "first": "0000",
+     "last": "FFED",
+     "identical": false,
+     "entries_moved": 7,
+     "vec_handlers_moved": 13,
+     "banner_same": true
+    },
+    "M15_NO_B3": {
+     "differing_bytes": 25507,
+     "first": "0000",
+     "last": "FFED",
+     "identical": false,
+     "entries_moved": 2,
+     "vec_handlers_moved": 4,
+     "banner_same": true
+    },
+    "(all defined)": {
+     "differing_bytes": 34066,
+     "first": "0000",
+     "last": "FFED",
+     "identical": false,
+     "entries_moved": 7,
+     "vec_handlers_moved": 13,
+     "banner_same": true
+    }
+   }
+  },
+  "86box-neat": {
+   "rom": {
+    "banner": "M14 (2026-10-13 6e457ce)",
+    "version": "M14",
+    "date": "2026-10-13",
+    "commit": "6e457ce",
+    "tokens": [],
+    "banner_len": 46,
+    "bios_date": "10/13/26",
+    "model_byte": "FC",
+    "size": 65536,
+    "sum16": "7E00",
+    "sha256": "de81b2436ba5d3849f8e0f35a4b8511b29774ef54df76e8f22b9674ca78c2476"
+   },
+   "entries": {
+    "F000:E6F2": {
+     "kind": "other",
+     "bytes": "26 C7 06 02"
+    },
+    "F000:E739": {
+     "kind": "other",
+     "bytes": "03 30 FF E9"
+    },
+    "F000:E82E": {
+     "kind": "other",
+     "bytes": "08 E0 E6 A1"
+    },
+    "F000:E987": {
+     "kind": "other",
+     "bytes": "65 20 62 6C"
+    },
+    "F000:EC59": {
+     "kind": "jmp",
+     "target": "F000:03D5",
+     "handler": "int13",
+     "handlers": [
+      "int13"
+     ],
+     "bytes": "E9 79 17 FF"
+    },
+    "F000:EF57": {
+     "kind": "jmp",
+     "target": "F000:1392",
+     "handler": "int0e",
+     "handlers": [
+      "int0e"
+     ],
+     "bytes": "E9 38 24 FF"
+    },
+    "F000:EFD2": {
+     "kind": "jmp",
+     "target": "F000:4877",
+     "handler": "int17",
+     "handlers": [
+      "int17"
+     ],
+     "bytes": "E9 A2 58 FF"
+    },
+    "F000:F065": {
+     "kind": "jmp",
+     "target": "F000:4E55",
+     "handler": "int10",
+     "handlers": [
+      "int10"
+     ],
+     "bytes": "E9 ED 5D FF"
+    },
+    "F000:F841": {
+     "kind": "jmp",
+     "target": "F000:3A50",
+     "handler": "int12",
+     "handlers": [
+      "int12"
+     ],
+     "bytes": "E9 0C 42 FF"
+    },
+    "F000:F84D": {
+     "kind": "jmp",
+     "target": "F000:3A45",
+     "handler": "int11",
+     "handlers": [
+      "int11"
+     ],
+     "bytes": "E9 F5 41 FF"
+    },
+    "F000:F859": {
+     "kind": "jmp",
+     "target": "F000:3A5B",
+     "handler": "int15",
+     "handlers": [
+      "int15"
+     ],
+     "bytes": "E9 FF 41 FF"
+    },
+    "F000:FE6E": {
+     "kind": "jmp",
+     "target": "F000:3AF6",
+     "handler": "int1a",
+     "handlers": [
+      "int1a"
+     ],
+     "bytes": "E9 85 3C FF"
+    },
+    "F000:FEA5": {
+     "kind": "jmp",
+     "target": "F000:3095",
+     "handler": "int08",
+     "handlers": [
+      "int08"
+     ],
+     "bytes": "E9 ED 31 FF"
+    },
+    "F000:FF53": {
+     "kind": "jmp",
+     "target": "F000:E843",
+     "handler": "dummy_int",
+     "handlers": [
+      "dummy_int"
+     ],
+     "bytes": "E9 ED E8 FF"
+    },
+    "F000:E05B": {
+     "kind": "code",
+     "handler": "entry",
+     "handlers": [
+      "entry"
+     ],
+     "bytes": "FA FC E4 64"
+    },
+    "F000:FFF0": {
+     "kind": "farjmp",
+     "target": "F000:E05B",
+     "handler": "entry",
+     "handlers": [
+      "entry"
+     ],
+     "bytes": "EA 5B E0 00 F0"
+    },
+    "F000:FFF5": {
+     "kind": "ascii",
+     "text": "10/13/26",
+     "bytes": "31 30 2F 31"
+    },
+    "F000:FFFE": {
+     "kind": "byte",
+     "bytes": "FC"
+    },
+    "F000:FFFF": {
+     "kind": "byte",
+     "bytes": "21"
+    },
+    "F000:F0A4": {
+     "kind": "fill",
+     "bytes": "FF FF FF FF"
+    },
+    "F000:FA6E": {
+     "kind": "fill",
+     "bytes": "FF FF FF FF"
+    },
+    "F000:EFC7": {
+     "kind": "fill",
+     "bytes": "FF FF FF FF"
+    },
+    "F000:E401": {
+     "kind": "other",
+     "bytes": "00 89 D8 C1"
+    },
+    "F000:FEF3": {
+     "kind": "fill",
+     "bytes": "FF FF FF FF"
+    },
+    "F000:E729": {
+     "kind": "other",
+     "bytes": "C3 B8 30 00"
+    }
+   },
+   "vec_table": {
+    "offset": "F000:301E",
+    "count": 19,
+    "rows": [
+     {
+      "vec": "08h",
+      "vec_off_ok": true,
+      "handler": "int08",
+      "skew": 0,
+      "handler_addr": "F000:3095"
+     },
+     {
+      "vec": "09h",
+      "vec_off_ok": true,
+      "handler": "int09",
+      "skew": 0,
+      "handler_addr": "F000:30E8"
+     },
+     {
+      "vec": "10h",
+      "vec_off_ok": true,
+      "handler": "int10",
+      "skew": 0,
+      "handler_addr": "F000:4E55"
+     },
+     {
+      "vec": "11h",
+      "vec_off_ok": true,
+      "handler": "int11",
+      "skew": 0,
+      "handler_addr": "F000:3A45"
+     },
+     {
+      "vec": "12h",
+      "vec_off_ok": true,
+      "handler": "int12",
+      "skew": 0,
+      "handler_addr": "F000:3A50"
+     },
+     {
+      "vec": "13h",
+      "vec_off_ok": true,
+      "handler": "int13",
+      "skew": 0,
+      "handler_addr": "F000:03D5"
+     },
+     {
+      "vec": "14h",
+      "vec_off_ok": true,
+      "handler": "int14",
+      "skew": 0,
+      "handler_addr": "F000:7672"
+     },
+     {
+      "vec": "15h",
+      "vec_off_ok": true,
+      "handler": "int15",
+      "skew": 0,
+      "handler_addr": "F000:3A5B"
+     },
+     {
+      "vec": "16h",
+      "vec_off_ok": true,
+      "handler": "int16",
+      "skew": 0,
+      "handler_addr": "F000:392C"
+     },
+     {
+      "vec": "17h",
+      "vec_off_ok": true,
+      "handler": "int17",
+      "skew": 0,
+      "handler_addr": "F000:4877"
+     },
+     {
+      "vec": "02h",
+      "vec_off_ok": true,
+      "handler": "nmi_int",
+      "skew": 0,
+      "handler_addr": "F000:45F2"
+     },
+     {
+      "vec": "75h",
+      "vec_off_ok": true,
+      "handler": "int75",
+      "skew": 0,
+      "handler_addr": "F000:482C"
+     },
+     {
+      "vec": "18h",
+      "vec_off_ok": true,
+      "handler": "int18",
+      "skew": 0,
+      "handler_addr": "F000:3CBA"
+     },
+     {
+      "vec": "19h",
+      "vec_off_ok": true,
+      "handler": "int19",
+      "skew": 0,
+      "handler_addr": "F000:3CC8"
+     },
+     {
+      "vec": "1Ah",
+      "vec_off_ok": true,
+      "handler": "int1a",
+      "skew": 0,
+      "handler_addr": "F000:3AF6"
+     },
+     {
+      "vec": "70h",
+      "vec_off_ok": true,
+      "handler": "int70",
+      "skew": 0,
+      "handler_addr": "F000:42DD"
+     },
+     {
+      "vec": "71h",
+      "vec_off_ok": true,
+      "handler": "int71",
+      "skew": 0,
+      "handler_addr": "F000:3085"
+     },
+     {
+      "vec": "0Ah",
+      "vec_off_ok": true,
+      "handler": "irq_master",
+      "skew": 0,
+      "handler_addr": "F000:308E"
+     },
+     {
+      "vec": "0Eh",
+      "vec_off_ok": true,
+      "handler": "int0e",
+      "skew": 0,
+      "handler_addr": "F000:1392"
+     }
+    ]
+   },
+   "entry_compare": [
+    {
+     "addr": "F000:E6F2",
+     "what": "BOOT_STRAP (INT 19h)",
+     "claimed": "present",
+     "image": "other: 26 C7 06 02",
+     "verdict": "DISAGREE"
+    },
+    {
+     "addr": "F000:E739",
+     "what": "RS232_IO (INT 14h)",
+     "claimed": "present",
+     "image": "other: 03 30 FF E9",
+     "verdict": "DISAGREE"
+    },
+    {
+     "addr": "F000:E82E",
+     "what": "KEYBOARD_IO (INT 16h)",
+     "claimed": "present",
+     "image": "other: 08 E0 E6 A1",
+     "verdict": "DISAGREE"
+    },
+    {
+     "addr": "F000:E987",
+     "what": "KB_INT (INT 09h)",
+     "claimed": "present",
+     "image": "other: 65 20 62 6C",
+     "verdict": "DISAGREE"
+    },
+    {
+     "addr": "F000:EC59",
+     "what": "DISKETTE_IO (INT 13h)",
+     "claimed": "present",
+     "image": "E9 JMP -> int13 (F000:03D5)",
+     "verdict": "AGREE"
+    },
+    {
+     "addr": "F000:EF57",
+     "what": "DISK_INT (INT 0Eh), only when the floppy driver is built",
+     "claimed": "present",
+     "image": "E9 JMP -> int0e (F000:1392)",
+     "verdict": "AGREE"
+    },
+    {
+     "addr": "F000:EFD2",
+     "what": "PRINTER_IO (INT 17h)",
+     "claimed": "present",
+     "image": "E9 JMP -> int17 (F000:4877)",
+     "verdict": "AGREE"
+    },
+    {
+     "addr": "F000:F065",
+     "what": "VIDEO_IO (INT 10h): the one a VGA BIOS chains to",
+     "claimed": "present",
+     "image": "E9 JMP -> int10 (F000:4E55)",
+     "verdict": "AGREE"
+    },
+    {
+     "addr": "F000:F841",
+     "what": "MEMORY_SIZE_DET (INT 12h)",
+     "claimed": "present",
+     "image": "E9 JMP -> int12 (F000:3A50)",
+     "verdict": "AGREE"
+    },
+    {
+     "addr": "F000:F84D",
+     "what": "EQUIPMENT (INT 11h)",
+     "claimed": "present",
+     "image": "E9 JMP -> int11 (F000:3A45)",
+     "verdict": "AGREE"
+    },
+    {
+     "addr": "F000:F859",
+     "what": "SYSTEM SERVICES (INT 15h)",
+     "claimed": "present",
+     "image": "E9 JMP -> int15 (F000:3A5B)",
+     "verdict": "AGREE"
+    },
+    {
+     "addr": "F000:FE6E",
+     "what": "TIME_OF_DAY (INT 1Ah)",
+     "claimed": "present",
+     "image": "E9 JMP -> int1a (F000:3AF6)",
+     "verdict": "AGREE"
+    },
+    {
+     "addr": "F000:FEA5",
+     "what": "TIMER_INT (INT 08h)",
+     "claimed": "present",
+     "image": "E9 JMP -> int08 (F000:3095)",
+     "verdict": "AGREE"
+    },
+    {
+     "addr": "F000:FF53",
+     "what": "dummy_int: the IRET unused vectors point to",
+     "claimed": "present",
+     "image": "E9 JMP -> dummy_int (F000:E843)",
+     "verdict": "AGREE"
+    },
+    {
+     "addr": "F000:E05B",
+     "what": "POST entry (RESET)",
+     "claimed": "present",
+     "image": "symbol entry at the address (FA FC E4 64)",
+     "verdict": "AGREE"
+    },
+    {
+     "addr": "F000:FFF0",
+     "what": "reset vector (far JMP to E05B)",
+     "claimed": "present",
+     "image": "EA FAR JMP -> entry (F000:E05B)",
+     "verdict": "AGREE"
+    },
+    {
+     "addr": "F000:FFF5",
+     "what": "BIOS release date string",
+     "claimed": "present",
+     "image": "ascii: 10/13/26",
+     "verdict": "AGREE"
+    },
+    {
+     "addr": "F000:FFFE",
+     "what": "model byte FCh (AT)",
+     "claimed": "present",
+     "image": "byte: FC",
+     "verdict": "AGREE"
+    },
+    {
+     "addr": "F000:FFFF",
+     "what": "ROM checksum byte",
+     "claimed": "present",
+     "image": "byte: 21",
+     "verdict": "AGREE"
+    },
+    {
+     "addr": "F000:F0A4",
+     "what": "INT 1Dh video parameter table (88 bytes)",
+     "claimed": "absent",
+     "image": "fill: FF FF FF FF",
+     "verdict": "AGREE"
+    },
+    {
+     "addr": "F000:FA6E",
+     "what": "8x8 character generator (1024 bytes, 128 glyphs + 128)",
+     "claimed": "absent",
+     "image": "fill: FF FF FF FF",
+     "verdict": "AGREE"
+    },
+    {
+     "addr": "F000:EFC7",
+     "what": "INT 1Eh diskette parameter table (11 bytes)",
+     "claimed": "absent",
+     "image": "fill: FF FF FF FF",
+     "verdict": "AGREE"
+    },
+    {
+     "addr": "F000:E401",
+     "what": "fixed-disk parameter tables (INT 41h source, 47 x 16 bytes)",
+     "claimed": "absent",
+     "image": "other: 00 89 D8 C1",
+     "verdict": "AGREE"
+    },
+    {
+     "addr": "F000:FEF3",
+     "what": "IVT initialisation table (INT 08h-1Fh)",
+     "claimed": "UNKNOWN",
+     "image": "fill: FF FF FF FF",
+     "verdict": "UNKNOWN-NOW-MEASURED: absent"
+    },
+    {
+     "addr": "F000:E729",
+     "what": "baud-rate divisor table",
+     "claimed": "UNKNOWN",
+     "image": "other: C3 B8 30 00",
+     "verdict": "UNKNOWN-NOW-MEASURED: absent"
+    },
+    {
+     "addr": "F000:(address not verified)",
+     "what": "NMI entry (classic NMI_INT)",
+     "claimed": "UNKNOWN",
+     "image": "(no fixed address in the data row)",
+     "verdict": "NOT-COMPARABLE"
+    },
+    {
+     "addr": "F000:(address not verified)",
+     "what": "configuration table returned by INT 15h C0h",
+     "claimed": "UNKNOWN",
+     "image": "(no fixed address in the data row)",
+     "verdict": "NOT-COMPARABLE"
+    }
+   ],
+   "vec_compare": {
+    "claimed": [
+     "02H",
+     "08H",
+     "09H",
+     "0AH",
+     "0EH",
+     "10H",
+     "11H",
+     "12H",
+     "13H",
+     "14H",
+     "15H",
+     "16H",
+     "17H",
+     "18H",
+     "19H",
+     "1AH",
+     "70H",
+     "71H",
+     "75H"
+    ],
+    "image": [
+     "02H",
+     "08H",
+     "09H",
+     "0AH",
+     "0EH",
+     "10H",
+     "11H",
+     "12H",
+     "13H",
+     "14H",
+     "15H",
+     "16H",
+     "17H",
+     "18H",
+     "19H",
+     "1AH",
+     "70H",
+     "71H",
+     "75H"
+    ],
+    "only_claimed": [],
+    "only_image": [],
+    "agree": true
+   },
+   "switches": {
+    "M15_NO_A1": {
+     "differing_bytes": 0,
+     "first": null,
+     "last": null,
+     "identical": true,
+     "entries_moved": 0,
+     "vec_handlers_moved": 0,
+     "banner_same": true
+    },
+    "M15_NO_B3": {
+     "differing_bytes": 0,
+     "first": null,
+     "last": null,
+     "identical": true,
+     "entries_moved": 0,
+     "vec_handlers_moved": 0,
+     "banner_same": true
+    },
+    "(all defined)": {
+     "differing_bytes": 0,
+     "first": null,
+     "last": null,
+     "identical": true,
+     "entries_moved": 0,
+     "vec_handlers_moved": 0,
+     "banner_same": true
+    }
+   }
+  }
+ }
+}

@@ -1,0 +1,13 @@
+{
+  "name": "pb686",
+  "top": "boards/pb686/board.asm",
+  "image_bytes": 65536,
+  "output": "ATLAS286-PB686-CANDIDATE-NOT-BURNED-COMBINED.BIN",
+  "split_even_odd": true,
+  "even_name": "ATLAS286-PB686-CANDIDATE-NOT-BURNED-U41-LOW-EVEN.BIN",
+  "odd_name": "ATLAS286-PB686-CANDIDATE-NOT-BURNED-U40-HIGH-ODD.BIN",
+  "balance": "lanes",
+  "emulator_machine": "pb286",
+  "emulator_mem_kb": 2048,
+  "note": "CANDIDATE, NOT BURNED. Two-chip byte interleave: U41 LOW = even addresses, U40 HIGH = odd (PB686-HARDWARE 6.5). 86Box's pb286 has no TACT model."
+}

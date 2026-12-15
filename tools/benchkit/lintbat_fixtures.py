@@ -1,0 +1,60 @@
+# SPDX-License-Identifier: MIT
+"""Fixtures for lintbat.py --selftest and tests/test_m12_benchkit.py (own code).  RED: (rule it must raise, file name, bytes).  GOOD: must raise no error."""
+
+def c(*lines):
+    return ('\r\n'.join(lines) + '\r\n').encode('ascii')
+
+RED = [
+    ('B001', 'nonascii.bat', b'@ECHO OFF\r\nECHO caf\xe9\r\n'),
+    ('B002', 'lfonly.bat', b'@ECHO OFF\nECHO hi\n'),
+    ('B003', 'cronly.bat', b'@ECHO OFF\rECHO hi\r'),
+    ('B004', 'nofinalcrlf.bat', b'@ECHO OFF\r\nECHO hi'),
+    ('B005', 'long.bat', c('@ECHO OFF', 'ECHO ' + 'x' * 130)),
+    ('B006', 'empty.bat', b''),
+    ('B010', 'ifi.bat', c('@ECHO OFF', 'IF /I "%1"=="a" ECHO yes')),
+    ('B012', 'pcterr.bat', c('@ECHO OFF', 'IF %ERRORLEVEL%==1 ECHO no')),
+    ('B013', 'elnum.bat', c('@ECHO OFF', 'IF ERRORLEVEL == 1 ECHO no')),
+    ('B014', 'elasc.bat', c('@ECHO OFF', 'IF ERRORLEVEL 1 GOTO A', 'IF ERRORLEVEL 2 GOTO B', ':A', ':B')),
+    ('B020', 'remredir.bat', c('@ECHO OFF', 'REM copy the log > A:')),
+    ('B020', 'rempipe.bat', c('@ECHO OFF', 'REM a | b')),
+    ('B021', 'dblcolon.bat', c('@ECHO OFF', ':: comment', 'ECHO hi')),
+    ('B030', 'longlbl.bat', c('@ECHO OFF', 'GOTO VERYLONGLABEL', ':VERYLONGLABEL')),
+    ('B031', 'duplbl.bat', c('@ECHO OFF', 'GOTO ABCDEFGH1', ':ABCDEFGH1', ':ABCDEFGH2')),
+    ('B031', 'duplbl2.bat', c('@ECHO OFF', 'GOTO A', ':A', ':A')),
+    ('B032', 'nolabel.bat', c('@ECHO OFF', 'GOTO NOWHERE')),
+    ('B033', 'goteof.bat', c('@ECHO OFF', 'GOTO :EOF')),
+    ('B040', 'setlocal.bat', c('@ECHO OFF', 'SETLOCAL')),
+    ('B040', 'andand.bat', c('@ECHO OFF', 'DIR && DIR')),
+    ('B040', 'forf.bat', c('@ECHO OFF', 'FOR /F %%A IN (X) DO ECHO %%A')),
+    ('B040', 'setp.bat', c('@ECHO OFF', 'SET /P X=hi')),
+    ('B040', 'ifdef.bat', c('@ECHO OFF', 'IF DEFINED X ECHO y')),
+    ('B040', 'tilde.bat', c('@ECHO OFF', 'ECHO %~dp0')),
+    ('B041', 'calllabel.bat', c('@ECHO OFF', 'CALL :SUB', ':SUB')),
+    ('B050', 'forsingle.bat', c('@ECHO OFF', 'FOR %F IN (*.*) DO ECHO %F')),
+    ('B051', 'param10.bat', c('@ECHO OFF', 'ECHO %10')),
+    ('B060', 'unquoted.bat', c('@ECHO OFF', 'IF %1==A ECHO a')),
+    ('B060', 'unquoted2.bat', c('@ECHO OFF', 'IF "%1"==%2 ECHO a')),
+    ('B070', 'com1.bat', c('@ECHO OFF', 'ECHO marker > COM1')),
+    ('B070', 'aux.bat', c('@ECHO OFF', 'ECHO marker >>AUX')),
+    ('B080', 'ifredir.bat', c('@ECHO OFF', 'IF EXIST X ECHO.> Y')),
+    ('B081', 'ifappend.bat', c('@ECHO OFF', 'IF EXIST X ECHO hi >> Y')),
+    ('B090', 'iffor.bat', c('@ECHO OFF', r'IF EXIST \D1\NUL FOR %%F IN (\D1\*.CRC) DO TYPE %%F')),
+    ('K001', 'longline.key', c('MODE HW', 'LOG ' + 'x' * 220, 'END')),
+    ('K002', 'badkw.key', c('MODE HW', 'JUMP 5', 'END')),
+    ('K003', 'badarg.key', c('MODE HW', 'WAIT soon', 'END')),
+    ('K004', 'toolong.key', c('MODE HW', *['TEXT ' + 'a' * 150 for _ in range(12)], 'END')),
+    ('K005', 'noend.key', c('MODE HW', 'WAIT 5')),
+    ('K006', 'badkey.key', c('MODE HW', 'KEY Entr', 'END')),
+    ('K006', 'badmod.key', c('MODE HW', 'KEY Meta+F', 'END')),
+    ('S001', 'longcfg.sys', c('DEVICE=' + 'X' * 260)),
+]
+
+GOOD = [
+    ('good1.bat', c('@ECHO OFF', 'REM a comment without redirection', 'SET GO=', 'IF EXIST \\X GOTO END', 'IF "%1"=="A" CALL \\TOOLS\\MK.BAT \\A',
+                    'BK G \\LOG TEXT', 'IF ERRORLEVEL 2 GOTO L', 'IF ERRORLEVEL 1 GOTO R', 'ECHO ok', 'GOTO END', ':L', ':R', ':END')),
+    ('good2.bat', c('@ECHO OFF', 'FOR %%F IN (\\A\\*.*) DO BK C 01 X %%F >> \\B.CRC', 'IF NOT ERRORLEVEL 1 GOTO N', 'ECHO.|TIME >> \\LOG', ':N')),
+    ('good3.bat', c('@ECHO OFF', 'IF "%KFR%"=="TIMEOUT" GOTO T', 'DEBUG < \\TOOLS\\X.SCR > X.LOG', ':T')),
+    ('good4.bat', c('@ECHO OFF', 'IF EXIST X COPY A B > NUL', r'IF EXIST \X CALL \TOOLS\MK.BAT \Y', r'ECHO.> \Z')),
+    ('good.key', c('; comment', 'MODE HW', 'WAIT 18', 'TEXT hello', 'KEY Alt+F', 'WAITSCREEN File', 'LOG x', 'END')),
+    ('good.sys', c('FILES=30', 'DEVICE=\\DOS\\HIMEM.SYS')),
+]

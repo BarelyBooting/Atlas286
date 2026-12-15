@@ -1,0 +1,1143 @@
+{
+ "schema": 1,
+ "frozen": {
+  "date": "2026-10-24",
+  "commit": "aec05e2",
+  "dirty": false,
+  "reason": "M17 deterministic S1 re-freeze (D122 item 11, D124, D131, D133) at aec05e2 on a fresh clone, after finding M17-R1 (the 708cf3e freeze was refused: s1/atltest/*/plain halted at T9 with EXC-06) was fixed by D141 (e1ae1d2, verified on the PB686). Every S1 86Box row runs under clock_guard (time_sync disabled in the generated and saved config and emu-identity.json); new rows s1/rtc/<m>/fixed and /invalid; ATLTEST.COM is the source build of tools/benchkit/atltest.asm (E25788D2; the 708cf3e freeze clone had held a stale 2026-10-08 copy, recorded in M17-R1). Declared changes: the s1/rtc rows, the row counts and new S0 suites since the M14 baseline db6be01 (incl. test_m17_nasmenv, test_m17_postcodes, test_mutscore, test_m17_exc X10).",
+  "by": "python tools/smoke.py --freeze"
+ },
+ "amendments": [
+  {"date": "2026-10-24", "by": "hand edit, D155 item E (lane fix-redbaseline), not a --freeze", "added": ["s0/test_m17_bounded {passed 54, failed 22}", "s0/test_m17_dmamask {passed 86, failed 22}"], "why": "the premerge on 52acb2a scored both FAIL (exit 0, 22 FAIL lines, 0 recorded): the FAIL lines are the deliberate RED builds. Measured by running each suite once: python tests/test_m17_bounded.py | grep -c '^FAIL' (and '^PASS'); same for test_m17_dmamask. The next --freeze regenerates the rows and drops this key; tests/test_m17_redbaseline.py guards the RED lines meanwhile"},
+  {"date": "2026-10-24", "by": "hand edit by the coordinator after wave 3 landed on m17-integ (B2-16), not a --freeze", "added": ["s0/test_m17_beep {passed 174, failed 108}"], "why": "test_m17_beep exits 0 with 108 FAIL lines, all from its deliberate RED builds (REDs missed: none). Measured on d63e4ad: python tests/test_m17_beep.py | grep -c '^FAIL' (and '^PASS'); split by RED tag by counting each FAIL line's M17_NO_ or BUG_ tag. The next --freeze regenerates the rows and drops this key"},
+  {"date": "2026-10-24", "by": "hand edit, lane fix-pm628-g2 (premerge 628fea8 test_m14_g2 FAIL), not a --freeze", "changed": ["s0/test_m14_g2 {passed 195, failed 54} -> {passed 214, failed 57}"], "why": "454569a rewrites A6 for M17 B1-15 (90h returns the caller IF): three cases for A6-90, a GREEN run of -DM17_NO_INT15IF on both boards, the M13 RED of A6 moved to -DM14_NO_G2 -DM17_NO_INT15IF and -DM17_NO_INT15IF added as a RED. Measured on 454569a: python tests/test_m14_g2.py | grep -c '^FAIL' = 57 (all [RED ...]) and grep -c '^PASS' = 214, exit 0. The next --freeze regenerates the rows and drops this key"},
+  {"date": "2026-10-25", "by": "hand edit, lane b218 (B2-18), not a --freeze", "changed": ["s0/test_m15_safehw_static {passed 53, failed 0} -> {passed 54, failed 0}"], "why": "B2-18 adds RED R6f (45h sent through fps_step's AL; 3f62612) and the scan trace that catches it (dc21de8): one more PASS line. Measured on dc21de8: python tests/test_m15_safehw_static.py | grep -c '^PASS' = 54 (53 checks plus the summary line) and grep -c '^FAIL' = 0, exit 0. The next --freeze regenerates the row and drops this key"},
+  {"date": "2026-10-25", "by": "hand edit, M18 SV-19 (D176), not a --freeze", "changed": ["s0/test_m15_stamp {passed 22, failed 0} -> {passed 25, failed 0}"], "why": "test_m15_stamp gains ST7a-c (the BIOS date is never 01/10/84; tests 60d9a52, tools f8f976b). Measured on f8f976b: python tests/test_m15_stamp.py | grep -c '^PASS' prints 25, grep -c '^FAIL' prints 0, exit 0. The next --freeze regenerates the row and drops this key"},
+  {"date": "2026-10-25", "by": "hand edit, M18 (D176, D177, D181), not a --freeze", "changed": ["s0/test_m12_matrix {passed 49, failed 0} -> {passed 50, failed 0}"], "added": ["s0/test_freezeset {passed 10, failed 0}"], "why": "test_m12_matrix gains U7 (08463c7, 3457f23); tests/test_freezeset.py is new (6cfae30). Measured on 6cfae30: grep -c '^PASS' prints 50 and 10, grep -c '^FAIL' 0 and 0, exit 0 both. Rows found stale BEFORE M18 and not edited here (s0/test_m16_matrix records 30, the suite prints 31; s0/test_m17_identity records 33): the M18 qualification needs a --freeze. The next --freeze regenerates the rows and drops this key"},
+  {"date": "2026-10-25", "by": "hand edit, M18 (D176), not a --freeze", "changed": ["s0/test_m14_g4 {passed 27, failed 0} -> {passed 31, failed 0}"], "why": "test_m14_g4 gains B1f and the M18_NO_FL14 REDs (ec7bf68, b80564a). Measured on b80564a: grep -c '^PASS' prints 31, grep -c '^FAIL' 0, exit 0. The next --freeze regenerates the row and drops this key"},
+  {"date": "2026-10-25", "by": "hand edit, M18 (D176), not a --freeze", "changed": ["s0/test_m14_g2 {passed 214, failed 57} -> {passed 224, failed 58}"], "why": "M18 SV-12 (D172): A3's REDs are now -DM14_NO_G2 (drain, 287, late), -DM18_NO_SV12 (R1b, mask, irq0) and the old BUG_REINIT_PIC_ON_05 fixture. Measured with the SV-12 source in a scratch worktree: grep -c '^PASS' prints 224, grep -c '^FAIL' 58 (all RED-build lines), exit 0. The next --freeze regenerates the row and drops this key"},
+  {"date": "2026-10-26", "by": "hand edit, M18, not a --freeze", "changed": ["s0/test_m12_d59 {passed 45, failed 27} -> {passed 49, failed 23}"], "why": "FD-18 (51bd6ff, D176): hd_init adds to 40:75, so in the RED builds BUG_D59_HD_LATE and BUG_D59_ONESCAN (a late hd_init) the disk ROM's count now survives and the four D1 rows of those builds pass; both REDs are still caught by their other rows (REDs missed none). Measured: 27 FAIL / 45 PASS at 51bd6ff^, 23 / 49 after. The next --freeze regenerates the row and drops this key"},
+  {"date": "2026-10-28", "by": "hand edit, M18 D238-D240 (the POST checks), not a --freeze", "changed": ["s0/test_m13_iochk {passed 13, failed 3} -> {passed 16, failed 4}", "s0/test_m17_beep {passed 174, failed 108} -> {passed 170, failed 112}"], "why": "test_m13_iochk gains RED BUG_M18_HWCHK_LATE61 (D240 item 3; b1fd83b): one more RED run whose I3 must FAIL, its I1/I2 PASS lines and the caught line. test_m17_beep is unchanged (D239 item 2: expectations not edited), but tests/harness.py now reads port 61h bits 0-1 back as last written, as on an AT (b1fd83b): its RED build BUG_M17_BEEP_NORESTORE (the speaker left on) now also FAILs BP8 and BP9 on both boards, because the beep window never closes; good builds 0 FAIL, REDs missed none. Measured on f6d3e72 in the fast run 20261028-211541: grep -c '^PASS' / '^FAIL' of each suite's log."}
+ ],
+ "rows": {
+  "s0/test_b1": {
+   "passed": 40,
+   "failed": 0,
+   "rc": 0,
+   "cnr": 0
+  },
+  "s0/test_b2": {
+   "passed": 23,
+   "failed": 0,
+   "rc": 0,
+   "cnr": 0
+  },
+  "s0/test_b3": {
+   "passed": 42,
+   "failed": 0,
+   "rc": 0,
+   "cnr": 0
+  },
+  "s0/test_b4": {
+   "passed": 24,
+   "failed": 0,
+   "rc": 0,
+   "cnr": 0
+  },
+  "s0/test_c1": {
+   "passed": 120,
+   "failed": 0,
+   "rc": 0,
+   "cnr": 0
+  },
+  "s0/test_c1_font": {
+   "passed": 10,
+   "failed": 0,
+   "rc": 0,
+   "cnr": 0
+  },
+  "s0/test_cov": {
+   "passed": 16,
+   "failed": 0,
+   "rc": 0,
+   "cnr": 0
+  },
+  "s0/test_f1": {
+   "passed": 122,
+   "failed": 0,
+   "rc": 0,
+   "cnr": 0
+  },
+  "s0/test_f3": {
+   "passed": 14,
+   "failed": 0,
+   "rc": 0,
+   "cnr": 0
+  },
+  "s0/test_floppy": {
+   "passed": 9,
+   "failed": 0,
+   "rc": 0,
+   "cnr": 0
+  },
+  "s0/test_floppy_m6b": {
+   "passed": 25,
+   "failed": 0,
+   "rc": 0,
+   "cnr": 0
+  },
+  "s0/test_floppy_m9f": {
+   "passed": 37,
+   "failed": 0,
+   "rc": 0,
+   "cnr": 0
+  },
+  "s0/test_floppy_m9g": {
+   "passed": 39,
+   "failed": 0,
+   "rc": 0,
+   "cnr": 0
+  },
+  "s0/test_floppyx": {
+   "passed": 40,
+   "failed": 0,
+   "rc": 0,
+   "cnr": 0
+  },
+  "s0/test_harness_stub": {
+   "passed": 15,
+   "failed": 0,
+   "rc": 0,
+   "cnr": 0
+  },
+  "s0/test_m11": {
+   "passed": 200,
+   "failed": 22,
+   "rc": 0,
+   "cnr": 0
+  },
+  "s0/test_m11_serial": {
+   "passed": 23,
+   "failed": 7,
+   "rc": 0,
+   "cnr": 0
+  },
+  "s0/test_m11b": {
+   "passed": 111,
+   "failed": 33,
+   "rc": 0,
+   "cnr": 0
+  },
+  "s0/test_m11b_nogit": {
+   "passed": 14,
+   "failed": 0,
+   "rc": 0,
+   "cnr": 0
+  },
+  "s0/test_m12_benchkit": {
+   "passed": 67,
+   "failed": 0,
+   "rc": 0,
+   "cnr": 0
+  },
+  "s0/test_m12_crc": {
+   "passed": 28,
+   "failed": 12,
+   "rc": 0,
+   "cnr": 0
+  },
+  "s0/test_m12_d59": {
+   "passed": 49,
+   "failed": 23,
+   "rc": 0,
+   "cnr": 0
+  },
+  "s0/test_m12_fpu": {
+   "passed": 39,
+   "failed": 0,
+   "rc": 0,
+   "cnr": 0
+  },
+  "s0/test_m12_ivt": {
+   "passed": 29,
+   "failed": 13,
+   "rc": 0,
+   "cnr": 0
+  },
+  "s0/test_m12_ivt_timer": {
+   "passed": 9,
+   "failed": 4,
+   "rc": 0,
+   "cnr": 0
+  },
+  "s0/test_freezeset": {
+   "passed": 10,
+   "failed": 0,
+   "rc": 0,
+   "cnr": 0
+  },
+  "s0/test_m12_matrix": {
+   "passed": 50,
+   "failed": 0,
+   "rc": 0,
+   "cnr": 0
+  },
+  "s0/test_m12_pic": {
+   "passed": 152,
+   "failed": 0,
+   "rc": 0,
+   "cnr": 0
+  },
+  "s0/test_m12_release": {
+   "passed": 91,
+   "failed": 0,
+   "rc": 0,
+   "cnr": 0
+  },
+  "s0/test_m12_relfix": {
+   "passed": 60,
+   "failed": 0,
+   "rc": 0,
+   "cnr": 0
+  },
+  "s0/test_m12_selftest": {
+   "passed": 15,
+   "failed": 0,
+   "rc": 0,
+   "cnr": 0
+  },
+  "s0/test_m12_storage": {
+   "passed": 87,
+   "failed": 0,
+   "rc": 0,
+   "cnr": 0
+  },
+  "s0/test_m12_storage2": {
+   "passed": 64,
+   "failed": 0,
+   "rc": 0,
+   "cnr": 0
+  },
+  "s0/test_m13_iochk": {
+   "passed": 16,
+   "failed": 4,
+   "rc": 0,
+   "cnr": 0
+  },
+  "s0/test_m13_kbc": {
+   "passed": 14,
+   "failed": 6,
+   "rc": 0,
+   "cnr": 0
+  },
+  "s0/test_m13_tierb": {
+   "passed": 18,
+   "failed": 5,
+   "rc": 0,
+   "cnr": 0
+  },
+  "s0/test_m14_a15": {
+   "passed": 83,
+   "failed": 0,
+   "rc": 0,
+   "cnr": 0
+  },
+  "s0/test_m14_a16": {
+   "passed": 44,
+   "failed": 0,
+   "rc": 0,
+   "cnr": 0
+  },
+  "s0/test_m14_cpu286": {
+   "passed": 6,
+   "failed": 0,
+   "rc": 0,
+   "cnr": 0
+  },
+  "s0/test_m14_e1": {
+   "passed": 22,
+   "failed": 6,
+   "rc": 0,
+   "cnr": 0
+  },
+  "s0/test_m14_g1": {
+   "passed": 19,
+   "failed": 0,
+   "rc": 0,
+   "cnr": 0
+  },
+  "s0/test_m14_g2": {
+   "passed": 224,
+   "failed": 58,
+   "rc": 0,
+   "cnr": 0
+  },
+  "s0/test_m14_g3": {
+   "passed": 75,
+   "failed": 0,
+   "rc": 0,
+   "cnr": 0
+  },
+  "s0/test_m14_g4": {
+   "passed": 31,
+   "failed": 0,
+   "rc": 0,
+   "cnr": 0
+  },
+  "s0/test_m14_g5": {
+   "passed": 120,
+   "failed": 37,
+   "rc": 0,
+   "cnr": 0
+  },
+  "s0/test_m14_memsoak": {
+   "passed": 7,
+   "failed": 0,
+   "rc": 0,
+   "cnr": 0
+  },
+  "s0/test_m14_monwindow": {
+   "passed": 16,
+   "failed": 0,
+   "rc": 0,
+   "cnr": 0
+  },
+  "s0/test_m14_t6r": {
+   "passed": 25,
+   "failed": 0,
+   "rc": 0,
+   "cnr": 0
+  },
+  "s0/test_m14_t8": {
+   "passed": 9,
+   "failed": 0,
+   "rc": 0,
+   "cnr": 0
+  },
+  "s0/test_m14_verify_noa15": {
+   "passed": 4,
+   "failed": 0,
+   "rc": 0,
+   "cnr": 0
+  },
+  "s0/test_m15_a1": {
+   "passed": 104,
+   "failed": 0,
+   "rc": 0,
+   "cnr": 0
+  },
+  "s0/test_m15_a4w": {
+   "passed": 8,
+   "failed": 0,
+   "rc": 0,
+   "cnr": 0
+  },
+  "s0/test_m15_authpending": {
+   "passed": 12,
+   "failed": 0,
+   "rc": 0,
+   "cnr": 0
+  },
+  "s0/test_m15_b2": {
+   "passed": 16,
+   "failed": 0,
+   "rc": 0,
+   "cnr": 0
+  },
+  "s0/test_m15_b3": {
+   "passed": 36,
+   "failed": 0,
+   "rc": 0,
+   "cnr": 0
+  },
+  "s0/test_m15_b5": {
+   "passed": 17,
+   "failed": 0,
+   "rc": 0,
+   "cnr": 0
+  },
+  "s0/test_m15_c22": {
+   "passed": 23,
+   "failed": 0,
+   "rc": 0,
+   "cnr": 0
+  },
+  "s0/test_m15_entries": {
+   "passed": 43,
+   "failed": 0,
+   "rc": 0,
+   "cnr": 0
+  },
+  "s0/test_m15_fdstate": {
+   "passed": 104,
+   "failed": 0,
+   "rc": 0,
+   "cnr": 0
+  },
+  "s0/test_m15_floorcheck": {
+   "passed": 18,
+   "failed": 0,
+   "rc": 0,
+   "cnr": 0
+  },
+  "s0/test_m15_fmt1": {
+   "passed": 70,
+   "failed": 0,
+   "rc": 0,
+   "cnr": 0
+  },
+  "s0/test_m15_imgmatrix": {
+   "passed": 86,
+   "failed": 0,
+   "rc": 0,
+   "cnr": 0
+  },
+  "s0/test_m15_kbcprobe": {
+   "passed": 49,
+   "failed": 0,
+   "rc": 0,
+   "cnr": 0
+  },
+  "s0/test_m15_kbr": {
+   "passed": 82,
+   "failed": 0,
+   "rc": 0,
+   "cnr": 0
+  },
+  "s0/test_m15_memsoak2": {
+   "passed": 43,
+   "failed": 0,
+   "rc": 0,
+   "cnr": 0
+  },
+  "s0/test_m15_mir": {
+   "passed": 21,
+   "failed": 0,
+   "rc": 0,
+   "cnr": 0
+  },
+  "s0/test_m15_oromcln": {
+   "passed": 24,
+   "failed": 0,
+   "rc": 0,
+   "cnr": 0
+  },
+  "s0/test_m15_osh": {
+   "passed": 28,
+   "failed": 0,
+   "rc": 0,
+   "cnr": 0
+  },
+  "s0/test_m15_parcln": {
+   "passed": 30,
+   "failed": 0,
+   "rc": 0,
+   "cnr": 0
+  },
+  "s0/test_m15_pathlen": {
+   "passed": 12,
+   "failed": 0,
+   "rc": 0,
+   "cnr": 0
+  },
+  "s0/test_m15_plain": {
+   "passed": 38,
+   "failed": 0,
+   "rc": 0,
+   "cnr": 0
+  },
+  "s0/test_m15_pmcln": {
+   "passed": 37,
+   "failed": 0,
+   "rc": 0,
+   "cnr": 0
+  },
+  "s0/test_m15_priv": {
+   "passed": 19,
+   "failed": 0,
+   "rc": 0,
+   "cnr": 0
+  },
+  "s0/test_m15_r03": {
+   "passed": 35,
+   "failed": 0,
+   "rc": 0,
+   "cnr": 0
+  },
+  "s0/test_m15_resetmatrix": {
+   "passed": 106,
+   "failed": 0,
+   "rc": 0,
+   "cnr": 0
+  },
+  "s0/test_m15_rtccln": {
+   "passed": 96,
+   "failed": 0,
+   "rc": 0,
+   "cnr": 0
+  },
+  "s0/test_m15_safehw_dyn": {
+   "passed": 657,
+   "failed": 0,
+   "rc": 0,
+   "cnr": 0
+  },
+  "s0/test_m15_safehw_report": {
+   "passed": 31,
+   "failed": 0,
+   "rc": 0,
+   "cnr": 0
+  },
+  "s0/test_m15_safehw_static": {
+   "passed": 54,
+   "failed": 0,
+   "rc": 0,
+   "cnr": 0
+  },
+  "s0/test_m15_smokeimg": {
+   "passed": 15,
+   "failed": 0,
+   "rc": 0,
+   "cnr": 0
+  },
+  "s0/test_m15_stamp": {
+   "passed": 25,
+   "failed": 0,
+   "rc": 0,
+   "cnr": 0
+  },
+  "s0/test_m15_stor": {
+   "passed": 16,
+   "failed": 0,
+   "rc": 0,
+   "cnr": 0
+  },
+  "s0/test_m15_switchmatrix": {
+   "passed": 33,
+   "failed": 0,
+   "rc": 0,
+   "cnr": 0
+  },
+  "s0/test_m15_symmap": {
+   "passed": 17,
+   "failed": 0,
+   "rc": 0,
+   "cnr": 0
+  },
+  "s0/test_m15_uxp": {
+   "passed": 30,
+   "failed": 0,
+   "rc": 0,
+   "cnr": 0
+  },
+  "s0/test_m15_uxp2": {
+   "passed": 15,
+   "failed": 0,
+   "rc": 0,
+   "cnr": 0
+  },
+  "s0/test_m16_arch": {
+   "passed": 22,
+   "failed": 0,
+   "rc": 0,
+   "cnr": 0
+  },
+  "s0/test_m16_bench": {
+   "passed": 128,
+   "failed": 0,
+   "rc": 0,
+   "cnr": 0
+  },
+  "s0/test_m16_identity": {
+   "passed": 48,
+   "failed": 0,
+   "rc": 0,
+   "cnr": 0
+  },
+  "s0/test_m16_matrix": {
+   "passed": 30,
+   "failed": 0,
+   "rc": 0,
+   "cnr": 0
+  },
+  "s0/test_m17_beep": {
+   "passed": 170,
+   "failed": 112,
+   "rc": 0,
+   "cnr": 0
+  },
+  "s0/test_m17_bounded": {
+   "passed": 54,
+   "failed": 22,
+   "rc": 0,
+   "cnr": 0
+  },
+  "s0/test_m17_century": {
+   "passed": 16,
+   "failed": 0,
+   "rc": 0,
+   "cnr": 0
+  },
+  "s0/test_m17_dmamask": {
+   "passed": 86,
+   "failed": 22,
+   "rc": 0,
+   "cnr": 0
+  },
+  "s0/test_m17_exc": {
+   "passed": 39,
+   "failed": 0,
+   "rc": 0,
+   "cnr": 0
+  },
+  "s0/test_m17_identity": {
+   "passed": 33,
+   "failed": 0,
+   "rc": 0,
+   "cnr": 0
+  },
+  "s0/test_m17_nasmenv": {
+   "passed": 20,
+   "failed": 0,
+   "rc": 0,
+   "cnr": 0
+  },
+  "s0/test_m17_postcodes": {
+   "passed": 15,
+   "failed": 0,
+   "rc": 0,
+   "cnr": 0
+  },
+  "s0/test_m17_ramends": {
+   "passed": 11,
+   "failed": 0,
+   "rc": 0,
+   "cnr": 0
+  },
+  "s0/test_m17_rtc": {
+   "passed": 55,
+   "failed": 0,
+   "rc": 0,
+   "cnr": 0
+  },
+  "s0/test_m17_s1": {
+   "passed": 15,
+   "failed": 0,
+   "rc": 0,
+   "cnr": 0
+  },
+  "s0/test_m17_s2": {
+   "passed": 40,
+   "failed": 0,
+   "rc": 0,
+   "cnr": 0
+  },
+  "s0/test_m17_small": {
+   "passed": 27,
+   "failed": 0,
+   "rc": 0,
+   "cnr": 0
+  },
+  "s0/test_m4": {
+   "passed": 23,
+   "failed": 0,
+   "rc": 0,
+   "cnr": 0
+  },
+  "s0/test_m5": {
+   "passed": 14,
+   "failed": 0,
+   "rc": 0,
+   "cnr": 0
+  },
+  "s0/test_m5b": {
+   "passed": 9,
+   "failed": 0,
+   "rc": 0,
+   "cnr": 0
+  },
+  "s0/test_m6": {
+   "passed": 9,
+   "failed": 0,
+   "rc": 0,
+   "cnr": 0
+  },
+  "s0/test_m7": {
+   "passed": 31,
+   "failed": 0,
+   "rc": 0,
+   "cnr": 0
+  },
+  "s0/test_m8": {
+   "passed": 76,
+   "failed": 0,
+   "rc": 0,
+   "cnr": 0
+  },
+  "s0/test_m9a": {
+   "passed": 64,
+   "failed": 0,
+   "rc": 0,
+   "cnr": 0
+  },
+  "s0/test_m9b": {
+   "passed": 64,
+   "failed": 0,
+   "rc": 0,
+   "cnr": 0
+  },
+  "s0/test_m9c2": {
+   "passed": 20,
+   "failed": 0,
+   "rc": 0,
+   "cnr": 0
+  },
+  "s0/test_m9d": {
+   "passed": 58,
+   "failed": 0,
+   "rc": 0,
+   "cnr": 0
+  },
+  "s0/test_m9d2": {
+   "passed": 20,
+   "failed": 0,
+   "rc": 0,
+   "cnr": 0
+  },
+  "s0/test_m9e": {
+   "passed": 28,
+   "failed": 0,
+   "rc": 0,
+   "cnr": 0
+  },
+  "s0/test_m9e_ati": {
+   "passed": 8,
+   "failed": 0,
+   "rc": 0,
+   "cnr": 0
+  },
+  "s0/test_m9g_fpu": {
+   "passed": 12,
+   "failed": 0,
+   "rc": 0,
+   "cnr": 0
+  },
+  "s0/test_m9g_kbd": {
+   "passed": 16,
+   "failed": 0,
+   "rc": 0,
+   "cnr": 0
+  },
+  "s0/test_mutscore": {
+   "passed": 48,
+   "failed": 0,
+   "rc": 0,
+   "cnr": 0
+  },
+  "s0/test_post": {
+   "passed": 8,
+   "failed": 0,
+   "rc": 0,
+   "cnr": 0
+  },
+  "s0/test_romlint": {
+   "passed": 27,
+   "failed": 0,
+   "rc": 0,
+   "cnr": 0
+  },
+  "s0/test_s1_geometry": {
+   "passed": 13,
+   "failed": 0,
+   "rc": 0,
+   "cnr": 0
+  },
+  "s0/test_screen_asserts": {
+   "passed": 27,
+   "failed": 0,
+   "rc": 0,
+   "cnr": 0
+  },
+  "s0/test_setup": {
+   "passed": 256,
+   "failed": 29,
+   "rc": 0,
+   "cnr": 0
+  },
+  "s0/test_spdx": {
+   "passed": 5,
+   "failed": 0,
+   "rc": 0,
+   "cnr": 0
+  },
+  "s0/test_t16_86box_hygiene": {
+   "passed": 24,
+   "failed": 0,
+   "rc": 0,
+   "cnr": 0
+  },
+  "s0/lint_bda": {
+   "violations": 0,
+   "paths": 2
+  },
+  "s1/rtc/ami286/fixed": {
+   "guest_date": "1990-0101"
+  },
+  "s1/rtc/ami286/invalid": {
+   "guest_date": "1990-0000"
+  },
+  "s1/rtc/pb286/fixed": {
+   "guest_date": "1990-0101"
+  },
+  "s1/rtc/pb286/invalid": {
+   "guest_date": "1990-0000"
+  },
+  "s1/boot/ami-hd": {},
+  "s1/boot/pb-hd": {},
+  "s1/boot/ami-hdcd-def": {},
+  "s1/boot/pb-hdcd-def": {},
+  "s1/boot/ami-hdcd-first": {},
+  "s1/boot/pb-hdcd-first": {},
+  "s1/boot/ami-flop": {},
+  "s1/boot/pb-flop": {},
+  "s1/himem-high-mem/ami286": {
+   "hma": true,
+   "conventional_kb": 639
+  },
+  "s1/edit/ami286": {},
+  "s1/win-s/ami286": {
+   "program_manager": true,
+   "dos_boxes": 3
+  },
+  "s1/atltest/ami286/plain": {
+   "passed": 17,
+   "failed": 0,
+   "skipped": 0
+  },
+  "s1/atltest/ami286/himem": {
+   "passed": 10,
+   "failed": 0,
+   "skipped": 7
+  },
+  "s1/f1test/ami286/plain": {
+   "passed": 40,
+   "failed": 0,
+   "skipped": 0
+  },
+  "s1/f1test/ami286/himem": {
+   "passed": 40,
+   "failed": 0,
+   "skipped": 0
+  },
+  "s1/himem-high-mem/pb286": {
+   "hma": true,
+   "conventional_kb": 639
+  },
+  "s1/edit/pb286": {},
+  "s1/win-s/pb286": {
+   "program_manager": true,
+   "dos_boxes": 3
+  },
+  "s1/atltest/pb286/plain": {
+   "passed": 17,
+   "failed": 0,
+   "skipped": 0
+  },
+  "s1/atltest/pb286/himem": {
+   "passed": 10,
+   "failed": 0,
+   "skipped": 7
+  },
+  "s1/f1test/pb286/plain": {
+   "passed": 40,
+   "failed": 0,
+   "skipped": 0
+  },
+  "s1/f1test/pb286/himem": {
+   "passed": 40,
+   "failed": 0,
+   "skipped": 0
+  },
+  "s1/a4/ami286/hw-words": {
+   "words": 24
+  },
+  "s1/a4/ami286/hw-cad": {
+   "outcome": "RESET-SEEN"
+  },
+  "s1/a4/ami286/buf-words-bypass": {
+   "words": 3
+  },
+  "s1/a4/ami286/buf-cad-bypass": {
+   "outcome": "NORESET"
+  },
+  "s1/cad-f1test/ami286": {
+   "outcome": "RESET-SEEN"
+  },
+  "s1/a4/pb286/hw-words": {
+   "words": 24
+  },
+  "s1/a4/pb286/hw-cad": {
+   "outcome": "RESET-SEEN"
+  },
+  "s1/a4/pb286/buf-words-bypass": {
+   "words": 3
+  },
+  "s1/a4/pb286/buf-cad-bypass": {
+   "outcome": "NORESET"
+  },
+  "s1/cad-f1test/pb286": {
+   "outcome": "RESET-SEEN"
+  },
+  "s1/format/ami286/A144": {
+   "fcmp_ok": 2,
+   "total_bytes": 1457664
+  },
+  "s1/format/ami286/A720": {
+   "fcmp_ok": 2,
+   "total_bytes": 730112
+  },
+  "s1/format/ami286/B120": {
+   "fcmp_ok": 2,
+   "total_bytes": 1213952
+  },
+  "s1/format/ami286/B360": {
+   "fcmp_ok": 2,
+   "total_bytes": 362496
+  },
+  "s1/format/pb286/A144": {
+   "fcmp_ok": 2,
+   "total_bytes": 1457664
+  },
+  "s1/format/pb286/A720": {
+   "fcmp_ok": 2,
+   "total_bytes": 730112
+  },
+  "s1/format/pb286/B120": {
+   "fcmp_ok": 2,
+   "total_bytes": 1213952
+  },
+  "s1/format/pb286/B360": {
+   "fcmp_ok": 2,
+   "total_bytes": 362496
+  }
+ },
+ "history": [
+  {
+   "date": "2026-10-08",
+   "commit": "0ec097d",
+   "reason_of_superseded_freeze": "A3 baseline v1: first freeze, a clean full run on F1b + smoke suite v1 (no earlier baseline exists)",
+   "superseded_by_commit": "89a92aa",
+   "changes": [
+    "+ s0/test_b1 {'passed': 36, 'failed': 0, 'rc': 0}",
+    "+ s0/test_b2 {'passed': 23, 'failed': 0, 'rc': 0}",
+    "+ s0/test_b3 {'passed': 40, 'failed': 0, 'rc': 0}",
+    "+ s0/test_b4 {'passed': 23, 'failed': 0, 'rc': 0}",
+    "+ s0/test_c1 {'passed': 118, 'failed': 0, 'rc': 0}",
+    "+ s0/test_c1_font {'passed': 10, 'failed': 0, 'rc': 0}",
+    "+ s0/test_m11 {'passed': 200, 'failed': 22, 'rc': 0}",
+    "+ s0/test_m11_serial {'passed': 23, 'failed': 7, 'rc': 0}",
+    "+ s0/test_m11b {'passed': 97, 'failed': 31, 'rc': 0}"
+   ]
+  },
+  {
+   "date": "2026-10-09",
+   "commit": "89a92aa",
+   "reason_of_superseded_freeze": "Re-freeze after C1, KEYFEED, B1-B4, M11, M11b and the RS-232 suite were merged: expected NEW-ROW suites are test_c1, test_c1_font, test_b1..test_b4, test_m11, test_m11_serial, test_m11b (new suites); every existing baselined count unchanged per the S0 reports; test_m11 count rose by the M11b RED partner",
+   "superseded_by_commit": "30167b2",
+   "changes": [
+    "+ s0/test_harness_stub {'passed': 15, 'failed': 0, 'rc': 0}",
+    "~ s0/test_m11b {'passed': 97, 'failed': 31, 'rc': 0} -> {'passed': 110, 'failed': 32, 'rc': 0}",
+    "+ s0/test_m12_benchkit {'passed': 38, 'failed': 0, 'rc': 0}",
+    "+ s0/test_m12_crc {'passed': 28, 'failed': 12, 'rc': 0}",
+    "+ s0/test_m12_d59 {'passed': 45, 'failed': 27, 'rc': 0}",
+    "+ s0/test_m12_fpu {'passed': 39, 'failed': 0, 'rc': 0}",
+    "+ s0/test_m12_ivt {'passed': 29, 'failed': 13, 'rc': 0}",
+    "+ s0/test_m12_ivt_timer {'passed': 9, 'failed': 4, 'rc': 0}",
+    "+ s0/test_m12_matrix {'passed': 49, 'failed': 0, 'rc': 0}",
+    "+ s0/test_m12_pic {'passed': 152, 'failed': 0, 'rc': 0}",
+    "+ s0/test_m12_release {'passed': 91, 'failed': 0, 'rc': 0}",
+    "+ s0/test_m12_relfix {'passed': 57, 'failed': 0, 'rc': 0}",
+    "+ s0/test_m12_selftest {'passed': 12, 'failed': 0, 'rc': 0}",
+    "+ s0/test_m12_storage {'passed': 83, 'failed': 0, 'rc': 0}",
+    "+ s0/test_m12_storage2 {'passed': 64, 'failed': 0, 'rc': 0}",
+    "+ s0/test_s1_geometry {'passed': 13, 'failed': 0, 'rc': 0}",
+    "+ s0/test_screen_asserts {'passed': 27, 'failed': 0, 'rc': 0}"
+   ]
+  },
+  {
+   "date": "2026-10-10",
+   "commit": "30167b2",
+   "reason_of_superseded_freeze": "M12 candidate: 16 new expected rows (test_harness_stub, test_m12_benchkit, crc, d59, fpu, ivt, ivt_timer, matrix, pic, release, relfix, selftest, storage, storage2, test_s1_geometry, test_screen_asserts); test_m11b re-counted: O6 golden compare declares change class F13 (stale drive-D CMOS cleared) with controls O6b-e (the owner ruling D66 item 1, 2026-10-10); S1 rigs use tools/hdgeom geometry 63/32 so ATA LBA is reported (D43). Measured on a fresh worktree at the commit named in the baseline.",
+   "superseded_by_commit": "be08633",
+   "changes": [
+    "~ s0/test_floppy_m9f {'passed': 30, 'failed': 0, 'rc': 0} -> {'passed': 31, 'failed': 0, 'rc': 0}",
+    "~ s0/test_floppy_m9g {'passed': 37, 'failed': 0, 'rc': 0} -> {'passed': 39, 'failed': 0, 'rc': 0}",
+    "~ s0/test_floppyx {'passed': 39, 'failed': 0, 'rc': 0} -> {'passed': 40, 'failed': 0, 'rc': 0}",
+    "~ s0/test_m12_benchkit {'passed': 38, 'failed': 0, 'rc': 0} -> {'passed': 49, 'failed': 0, 'rc': 0}",
+    "~ s0/test_m12_storage {'passed': 83, 'failed': 0, 'rc': 0} -> {'passed': 87, 'failed': 0, 'rc': 0}",
+    "+ s0/test_m13_iochk {'passed': 13, 'failed': 3, 'rc': 0}",
+    "+ s0/test_m13_kbc {'passed': 14, 'failed': 6, 'rc': 0}",
+    "+ s0/test_m13_tierb {'passed': 18, 'failed': 5, 'rc': 0}"
+   ]
+  },
+  {
+   "date": "2026-10-11",
+   "commit": "be08633",
+   "reason_of_superseded_freeze": "M13 candidate content at be08633 (fresh detached worktree; rig prerequisites copied from Atlas286-universal-confirm/build and tools/benchkit/*.COM from main; stale FPUID.COM copy deleted, no row uses it). Supersedes the e28a070 freeze (benchkit 46 -> 49: be08633 adds three bench-host checks). Declared changes against the 93-row M12 baseline: 3 new suites test_m13_iochk (RD1), test_m13_kbc (RD3), test_m13_tierb (tier B incl. the 501229b RED); test_floppy_m9g +2 (RD2 G7b and its RED); test_floppy_m9f +1 (E13 FDTEST /V header); test_floppyx +1 (D4 flush failure); test_m12_benchkit 38 -> 49 (G1-G3, K1a-d iron kit changes, K2 FDCVER, three card-rehearsal bench-host checks); test_m12_storage 83 -> 87 (RD4 I6a-c and its RED). Everything else must be unchanged.",
+   "superseded_by_commit": "db6be01",
+   "changes": [
+    "~ s0/test_floppy_m9f {'passed': 31, 'failed': 0, 'rc': 0} -> {'passed': 37, 'failed': 0, 'rc': 0}",
+    "~ s0/test_m11b {'passed': 110, 'failed': 32, 'rc': 0} -> {'passed': 111, 'failed': 33, 'rc': 0}",
+    "~ s0/test_m12_benchkit {'passed': 49, 'failed': 0, 'rc': 0} -> {'passed': 61, 'failed': 0, 'rc': 0}",
+    "+ s0/test_m14_a15 {'passed': 83, 'failed': 0, 'rc': 0}",
+    "+ s0/test_m14_a16 {'passed': 44, 'failed': 0, 'rc': 0}",
+    "+ s0/test_m14_cpu286 {'passed': 6, 'failed': 0, 'rc': 0}",
+    "+ s0/test_m14_e1 {'passed': 22, 'failed': 6, 'rc': 0}",
+    "+ s0/test_m14_g1 {'passed': 19, 'failed': 0, 'rc': 0}",
+    "+ s0/test_m14_g2 {'passed': 182, 'failed': 54, 'rc': 0}",
+    "+ s0/test_m14_g3 {'passed': 75, 'failed': 0, 'rc': 0}",
+    "+ s0/test_m14_g4 {'passed': 27, 'failed': 0, 'rc': 0}",
+    "+ s0/test_m14_g5 {'passed': 120, 'failed': 37, 'rc': 0}",
+    "+ s0/test_m14_monwindow {'passed': 10, 'failed': 0, 'rc': 0}",
+    "+ s0/test_m14_t6r {'passed': 25, 'failed': 0, 'rc': 0}",
+    "+ s0/test_m14_t8 {'passed': 9, 'failed': 0, 'rc': 0}",
+    "+ s0/test_m14_verify_noa15 {'passed': 4, 'failed': 0, 'rc': 0}",
+    "+ s0/test_spdx {'passed': 5, 'failed': 0, 'rc': 0}"
+   ]
+  },
+  {
+   "date": "2026-10-12",
+   "commit": "db6be01",
+   "reason_of_superseded_freeze": "M14 baseline at the re-stamp db6be01: declared changes = the M14 lanes, the gate fix round and the post-smoke test fix",
+   "superseded_by_commit": "aec05e2",
+   "changes": [
+    "~ s0/test_b1 {'passed': 36, 'failed': 0, 'rc': 0} -> {'passed': 40, 'failed': 0, 'rc': 0, 'cnr': 0}",
+    "~ s0/test_b2 {'passed': 23, 'failed': 0, 'rc': 0} -> {'passed': 23, 'failed': 0, 'rc': 0, 'cnr': 0}",
+    "~ s0/test_b3 {'passed': 40, 'failed': 0, 'rc': 0} -> {'passed': 42, 'failed': 0, 'rc': 0, 'cnr': 0}",
+    "~ s0/test_b4 {'passed': 23, 'failed': 0, 'rc': 0} -> {'passed': 24, 'failed': 0, 'rc': 0, 'cnr': 0}",
+    "~ s0/test_c1 {'passed': 118, 'failed': 0, 'rc': 0} -> {'passed': 120, 'failed': 0, 'rc': 0, 'cnr': 0}",
+    "~ s0/test_c1_font {'passed': 10, 'failed': 0, 'rc': 0} -> {'passed': 10, 'failed': 0, 'rc': 0, 'cnr': 0}",
+    "+ s0/test_cov {'passed': 16, 'failed': 0, 'rc': 0, 'cnr': 0}",
+    "~ s0/test_f1 {'passed': 125, 'failed': 0, 'rc': 0} -> {'passed': 122, 'failed': 0, 'rc': 0, 'cnr': 0}",
+    "~ s0/test_f3 {'passed': 14, 'failed': 0, 'rc': 0} -> {'passed': 14, 'failed': 0, 'rc': 0, 'cnr': 0}",
+    "~ s0/test_floppy {'passed': 9, 'failed': 0, 'rc': 0} -> {'passed': 9, 'failed': 0, 'rc': 0, 'cnr': 0}",
+    "~ s0/test_floppy_m6b {'passed': 25, 'failed': 0, 'rc': 0} -> {'passed': 25, 'failed': 0, 'rc': 0, 'cnr': 0}",
+    "~ s0/test_floppy_m9f {'passed': 37, 'failed': 0, 'rc': 0} -> {'passed': 37, 'failed': 0, 'rc': 0, 'cnr': 0}",
+    "~ s0/test_floppy_m9g {'passed': 39, 'failed': 0, 'rc': 0} -> {'passed': 39, 'failed': 0, 'rc': 0, 'cnr': 0}",
+    "~ s0/test_floppyx {'passed': 40, 'failed': 0, 'rc': 0} -> {'passed': 40, 'failed': 0, 'rc': 0, 'cnr': 0}",
+    "~ s0/test_harness_stub {'passed': 15, 'failed': 0, 'rc': 0} -> {'passed': 15, 'failed': 0, 'rc': 0, 'cnr': 0}",
+    "~ s0/test_m11 {'passed': 200, 'failed': 22, 'rc': 0} -> {'passed': 200, 'failed': 22, 'rc': 0, 'cnr': 0}",
+    "~ s0/test_m11_serial {'passed': 23, 'failed': 7, 'rc': 0} -> {'passed': 23, 'failed': 7, 'rc': 0, 'cnr': 0}",
+    "~ s0/test_m11b {'passed': 111, 'failed': 33, 'rc': 0} -> {'passed': 111, 'failed': 33, 'rc': 0, 'cnr': 0}",
+    "+ s0/test_m11b_nogit {'passed': 14, 'failed': 0, 'rc': 0, 'cnr': 0}",
+    "~ s0/test_m12_benchkit {'passed': 61, 'failed': 0, 'rc': 0} -> {'passed': 67, 'failed': 0, 'rc': 0, 'cnr': 0}",
+    "~ s0/test_m12_crc {'passed': 28, 'failed': 12, 'rc': 0} -> {'passed': 28, 'failed': 12, 'rc': 0, 'cnr': 0}",
+    "~ s0/test_m12_d59 {'passed': 45, 'failed': 27, 'rc': 0} -> {'passed': 45, 'failed': 27, 'rc': 0, 'cnr': 0}",
+    "~ s0/test_m12_fpu {'passed': 39, 'failed': 0, 'rc': 0} -> {'passed': 39, 'failed': 0, 'rc': 0, 'cnr': 0}",
+    "~ s0/test_m12_ivt {'passed': 29, 'failed': 13, 'rc': 0} -> {'passed': 29, 'failed': 13, 'rc': 0, 'cnr': 0}",
+    "~ s0/test_m12_ivt_timer {'passed': 9, 'failed': 4, 'rc': 0} -> {'passed': 9, 'failed': 4, 'rc': 0, 'cnr': 0}",
+    "~ s0/test_m12_matrix {'passed': 49, 'failed': 0, 'rc': 0} -> {'passed': 49, 'failed': 0, 'rc': 0, 'cnr': 0}",
+    "~ s0/test_m12_pic {'passed': 152, 'failed': 0, 'rc': 0} -> {'passed': 152, 'failed': 0, 'rc': 0, 'cnr': 0}",
+    "~ s0/test_m12_release {'passed': 91, 'failed': 0, 'rc': 0} -> {'passed': 91, 'failed': 0, 'rc': 0, 'cnr': 0}",
+    "~ s0/test_m12_relfix {'passed': 57, 'failed': 0, 'rc': 0} -> {'passed': 60, 'failed': 0, 'rc': 0, 'cnr': 0}",
+    "~ s0/test_m12_selftest {'passed': 12, 'failed': 0, 'rc': 0} -> {'passed': 15, 'failed': 0, 'rc': 0, 'cnr': 0}",
+    "~ s0/test_m12_storage {'passed': 87, 'failed': 0, 'rc': 0} -> {'passed': 87, 'failed': 0, 'rc': 0, 'cnr': 0}",
+    "~ s0/test_m12_storage2 {'passed': 64, 'failed': 0, 'rc': 0} -> {'passed': 64, 'failed': 0, 'rc': 0, 'cnr': 0}",
+    "~ s0/test_m13_iochk {'passed': 13, 'failed': 3, 'rc': 0} -> {'passed': 13, 'failed': 3, 'rc': 0, 'cnr': 0}",
+    "~ s0/test_m13_kbc {'passed': 14, 'failed': 6, 'rc': 0} -> {'passed': 14, 'failed': 6, 'rc': 0, 'cnr': 0}",
+    "~ s0/test_m13_tierb {'passed': 18, 'failed': 5, 'rc': 0} -> {'passed': 18, 'failed': 5, 'rc': 0, 'cnr': 0}",
+    "~ s0/test_m14_a15 {'passed': 83, 'failed': 0, 'rc': 0} -> {'passed': 83, 'failed': 0, 'rc': 0, 'cnr': 0}",
+    "~ s0/test_m14_a16 {'passed': 44, 'failed': 0, 'rc': 0} -> {'passed': 44, 'failed': 0, 'rc': 0, 'cnr': 0}",
+    "~ s0/test_m14_cpu286 {'passed': 6, 'failed': 0, 'rc': 0} -> {'passed': 6, 'failed': 0, 'rc': 0, 'cnr': 0}",
+    "~ s0/test_m14_e1 {'passed': 22, 'failed': 6, 'rc': 0} -> {'passed': 22, 'failed': 6, 'rc': 0, 'cnr': 0}",
+    "~ s0/test_m14_g1 {'passed': 19, 'failed': 0, 'rc': 0} -> {'passed': 19, 'failed': 0, 'rc': 0, 'cnr': 0}",
+    "~ s0/test_m14_g2 {'passed': 182, 'failed': 54, 'rc': 0} -> {'passed': 195, 'failed': 54, 'rc': 0, 'cnr': 0}",
+    "~ s0/test_m14_g3 {'passed': 75, 'failed': 0, 'rc': 0} -> {'passed': 75, 'failed': 0, 'rc': 0, 'cnr': 0}",
+    "~ s0/test_m14_g4 {'passed': 27, 'failed': 0, 'rc': 0} -> {'passed': 27, 'failed': 0, 'rc': 0, 'cnr': 0}",
+    "~ s0/test_m14_g5 {'passed': 120, 'failed': 37, 'rc': 0} -> {'passed': 120, 'failed': 37, 'rc': 0, 'cnr': 0}",
+    "+ s0/test_m14_memsoak {'passed': 7, 'failed': 0, 'rc': 0, 'cnr': 0}",
+    "~ s0/test_m14_monwindow {'passed': 10, 'failed': 0, 'rc': 0} -> {'passed': 16, 'failed': 0, 'rc': 0, 'cnr': 0}",
+    "~ s0/test_m14_t6r {'passed': 25, 'failed': 0, 'rc': 0} -> {'passed': 25, 'failed': 0, 'rc': 0, 'cnr': 0}",
+    "~ s0/test_m14_t8 {'passed': 9, 'failed': 0, 'rc': 0} -> {'passed': 9, 'failed': 0, 'rc': 0, 'cnr': 0}",
+    "~ s0/test_m14_verify_noa15 {'passed': 4, 'failed': 0, 'rc': 0} -> {'passed': 4, 'failed': 0, 'rc': 0, 'cnr': 0}",
+    "+ s0/test_m15_a1 {'passed': 104, 'failed': 0, 'rc': 0, 'cnr': 0}",
+    "+ s0/test_m15_a4w {'passed': 8, 'failed': 0, 'rc': 0, 'cnr': 0}",
+    "+ s0/test_m15_authpending {'passed': 12, 'failed': 0, 'rc': 0, 'cnr': 0}",
+    "+ s0/test_m15_b2 {'passed': 16, 'failed': 0, 'rc': 0, 'cnr': 0}",
+    "+ s0/test_m15_b3 {'passed': 36, 'failed': 0, 'rc': 0, 'cnr': 0}",
+    "+ s0/test_m15_b5 {'passed': 17, 'failed': 0, 'rc': 0, 'cnr': 0}",
+    "+ s0/test_m15_c22 {'passed': 23, 'failed': 0, 'rc': 0, 'cnr': 0}",
+    "+ s0/test_m15_entries {'passed': 43, 'failed': 0, 'rc': 0, 'cnr': 0}",
+    "+ s0/test_m15_fdstate {'passed': 104, 'failed': 0, 'rc': 0, 'cnr': 0}",
+    "+ s0/test_m15_floorcheck {'passed': 18, 'failed': 0, 'rc': 0, 'cnr': 0}",
+    "+ s0/test_m15_fmt1 {'passed': 70, 'failed': 0, 'rc': 0, 'cnr': 0}",
+    "+ s0/test_m15_imgmatrix {'passed': 86, 'failed': 0, 'rc': 0, 'cnr': 0}",
+    "+ s0/test_m15_kbcprobe {'passed': 49, 'failed': 0, 'rc': 0, 'cnr': 0}",
+    "+ s0/test_m15_kbr {'passed': 82, 'failed': 0, 'rc': 0, 'cnr': 0}",
+    "+ s0/test_m15_memsoak2 {'passed': 43, 'failed': 0, 'rc': 0, 'cnr': 0}",
+    "+ s0/test_m15_mir {'passed': 21, 'failed': 0, 'rc': 0, 'cnr': 0}",
+    "+ s0/test_m15_oromcln {'passed': 24, 'failed': 0, 'rc': 0, 'cnr': 0}",
+    "+ s0/test_m15_osh {'passed': 28, 'failed': 0, 'rc': 0, 'cnr': 0}",
+    "+ s0/test_m15_parcln {'passed': 30, 'failed': 0, 'rc': 0, 'cnr': 0}",
+    "+ s0/test_m15_pathlen {'passed': 12, 'failed': 0, 'rc': 0, 'cnr': 0}",
+    "+ s0/test_m15_plain {'passed': 38, 'failed': 0, 'rc': 0, 'cnr': 0}",
+    "+ s0/test_m15_pmcln {'passed': 37, 'failed': 0, 'rc': 0, 'cnr': 0}",
+    "+ s0/test_m15_priv {'passed': 19, 'failed': 0, 'rc': 0, 'cnr': 0}",
+    "+ s0/test_m15_r03 {'passed': 35, 'failed': 0, 'rc': 0, 'cnr': 0}",
+    "+ s0/test_m15_resetmatrix {'passed': 106, 'failed': 0, 'rc': 0, 'cnr': 0}",
+    "+ s0/test_m15_rtccln {'passed': 96, 'failed': 0, 'rc': 0, 'cnr': 0}",
+    "+ s0/test_m15_safehw_dyn {'passed': 657, 'failed': 0, 'rc': 0, 'cnr': 0}",
+    "+ s0/test_m15_safehw_report {'passed': 31, 'failed': 0, 'rc': 0, 'cnr': 0}",
+    "+ s0/test_m15_safehw_static {'passed': 53, 'failed': 0, 'rc': 0, 'cnr': 0}",
+    "+ s0/test_m15_smokeimg {'passed': 15, 'failed': 0, 'rc': 0, 'cnr': 0}",
+    "+ s0/test_m15_stamp {'passed': 22, 'failed': 0, 'rc': 0, 'cnr': 0}",
+    "+ s0/test_m15_stor {'passed': 16, 'failed': 0, 'rc': 0, 'cnr': 0}",
+    "+ s0/test_m15_switchmatrix {'passed': 33, 'failed': 0, 'rc': 0, 'cnr': 0}",
+    "+ s0/test_m15_symmap {'passed': 17, 'failed': 0, 'rc': 0, 'cnr': 0}",
+    "+ s0/test_m15_uxp {'passed': 30, 'failed': 0, 'rc': 0, 'cnr': 0}",
+    "+ s0/test_m15_uxp2 {'passed': 15, 'failed': 0, 'rc': 0, 'cnr': 0}",
+    "+ s0/test_m16_arch {'passed': 22, 'failed': 0, 'rc': 0, 'cnr': 0}",
+    "+ s0/test_m16_bench {'passed': 128, 'failed': 0, 'rc': 0, 'cnr': 0}",
+    "+ s0/test_m16_identity {'passed': 48, 'failed': 0, 'rc': 0, 'cnr': 0}",
+    "+ s0/test_m16_matrix {'passed': 30, 'failed': 0, 'rc': 0, 'cnr': 0}",
+    "+ s0/test_m17_century {'passed': 16, 'failed': 0, 'rc': 0, 'cnr': 0}",
+    "+ s0/test_m17_exc {'passed': 39, 'failed': 0, 'rc': 0, 'cnr': 0}",
+    "+ s0/test_m17_identity {'passed': 33, 'failed': 0, 'rc': 0, 'cnr': 0}",
+    "+ s0/test_m17_nasmenv {'passed': 20, 'failed': 0, 'rc': 0, 'cnr': 0}",
+    "+ s0/test_m17_postcodes {'passed': 15, 'failed': 0, 'rc': 0, 'cnr': 0}",
+    "+ s0/test_m17_ramends {'passed': 11, 'failed': 0, 'rc': 0, 'cnr': 0}",
+    "+ s0/test_m17_rtc {'passed': 55, 'failed': 0, 'rc': 0, 'cnr': 0}",
+    "+ s0/test_m17_s1 {'passed': 15, 'failed': 0, 'rc': 0, 'cnr': 0}",
+    "+ s0/test_m17_s2 {'passed': 40, 'failed': 0, 'rc': 0, 'cnr': 0}",
+    "+ s0/test_m17_small {'passed': 27, 'failed': 0, 'rc': 0, 'cnr': 0}",
+    "~ s0/test_m4 {'passed': 23, 'failed': 0, 'rc': 0} -> {'passed': 23, 'failed': 0, 'rc': 0, 'cnr': 0}",
+    "~ s0/test_m5 {'passed': 14, 'failed': 0, 'rc': 0} -> {'passed': 14, 'failed': 0, 'rc': 0, 'cnr': 0}",
+    "~ s0/test_m5b {'passed': 9, 'failed': 0, 'rc': 0} -> {'passed': 9, 'failed': 0, 'rc': 0, 'cnr': 0}",
+    "~ s0/test_m6 {'passed': 9, 'failed': 0, 'rc': 0} -> {'passed': 9, 'failed': 0, 'rc': 0, 'cnr': 0}",
+    "~ s0/test_m7 {'passed': 29, 'failed': 0, 'rc': 0} -> {'passed': 31, 'failed': 0, 'rc': 0, 'cnr': 0}",
+    "~ s0/test_m8 {'passed': 76, 'failed': 0, 'rc': 0} -> {'passed': 76, 'failed': 0, 'rc': 0, 'cnr': 0}",
+    "~ s0/test_m9a {'passed': 62, 'failed': 0, 'rc': 0} -> {'passed': 64, 'failed': 0, 'rc': 0, 'cnr': 0}",
+    "~ s0/test_m9b {'passed': 64, 'failed': 0, 'rc': 0} -> {'passed': 64, 'failed': 0, 'rc': 0, 'cnr': 0}",
+    "~ s0/test_m9c2 {'passed': 20, 'failed': 0, 'rc': 0} -> {'passed': 20, 'failed': 0, 'rc': 0, 'cnr': 0}",
+    "~ s0/test_m9d {'passed': 53, 'failed': 0, 'rc': 0} -> {'passed': 58, 'failed': 0, 'rc': 0, 'cnr': 0}",
+    "~ s0/test_m9d2 {'passed': 20, 'failed': 0, 'rc': 0} -> {'passed': 20, 'failed': 0, 'rc': 0, 'cnr': 0}",
+    "~ s0/test_m9e {'passed': 28, 'failed': 0, 'rc': 0} -> {'passed': 28, 'failed': 0, 'rc': 0, 'cnr': 0}",
+    "~ s0/test_m9e_ati {'passed': 8, 'failed': 0, 'rc': 0} -> {'passed': 8, 'failed': 0, 'rc': 0, 'cnr': 0}",
+    "~ s0/test_m9g_fpu {'passed': 10, 'failed': 0, 'rc': 0} -> {'passed': 12, 'failed': 0, 'rc': 0, 'cnr': 0}",
+    "~ s0/test_m9g_kbd {'passed': 16, 'failed': 0, 'rc': 0} -> {'passed': 16, 'failed': 0, 'rc': 0, 'cnr': 0}",
+    "+ s0/test_mutscore {'passed': 48, 'failed': 0, 'rc': 0, 'cnr': 0}",
+    "~ s0/test_post {'passed': 6, 'failed': 0, 'rc': 0} -> {'passed': 8, 'failed': 0, 'rc': 0, 'cnr': 0}",
+    "+ s0/test_romlint {'passed': 27, 'failed': 0, 'rc': 0, 'cnr': 0}",
+    "~ s0/test_s1_geometry {'passed': 13, 'failed': 0, 'rc': 0} -> {'passed': 13, 'failed': 0, 'rc': 0, 'cnr': 0}",
+    "~ s0/test_screen_asserts {'passed': 27, 'failed': 0, 'rc': 0} -> {'passed': 27, 'failed': 0, 'rc': 0, 'cnr': 0}",
+    "~ s0/test_setup {'passed': 256, 'failed': 29, 'rc': 0} -> {'passed': 256, 'failed': 29, 'rc': 0, 'cnr': 0}",
+    "~ s0/test_spdx {'passed': 5, 'failed': 0, 'rc': 0} -> {'passed': 5, 'failed': 0, 'rc': 0, 'cnr': 0}",
+    "+ s0/test_t16_86box_hygiene {'passed': 24, 'failed': 0, 'rc': 0, 'cnr': 0}",
+    "+ s1/rtc/ami286/fixed {'guest_date': '1990-0101'}",
+    "+ s1/rtc/ami286/invalid {'guest_date': '1990-0000'}",
+    "+ s1/rtc/pb286/fixed {'guest_date': '1990-0101'}",
+    "+ s1/rtc/pb286/invalid {'guest_date': '1990-0000'}"
+   ]
+  }
+ ]
+}

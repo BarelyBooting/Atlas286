@@ -1,0 +1,213 @@
+{
+ "date": "1990-01-01 12:00:00 Monday BCD, century 19h",
+ "script": "tools/nvrdate.py record",
+ "fixtures": {
+  "b/def-nofd.nvr": {
+   "size": 128,
+   "source_sha256": "6fead0e5d122c4439fcd4f15eb0b21f4f65cf3a877973bab798078ee3cda6f3f",
+   "stamped_sha256": "5f34693495a5d0affaf8ad8e2948aa7d4be9aef3b7f3486688de7a9f3ea9d8b5",
+   "checksums_valid": [
+    true,
+    true
+   ]
+  },
+  "b/thorough.nvr": {
+   "size": 128,
+   "source_sha256": "a80061cfecfa16ea5f00549dc8790319959e1a1b7bce3d71ebbafdda7269b1b0",
+   "stamped_sha256": "e39433ff3fa7153a167c04e58ba485b6f4f9f5ac2a5c80573ee4acbf60db1edc",
+   "checksums_valid": [
+    true,
+    true
+   ]
+  },
+  "m6/a144.nvr": {
+   "size": 128,
+   "source_sha256": "118be4bae0d12449345caf973e5499ecff92df60efdb5cfdc5cf90075786387d",
+   "stamped_sha256": "853c26df4cd67aafc3ae949a6bea0468510cebbe67aa451d8a4bbf263cbfc025",
+   "checksums_valid": [
+    true,
+    true
+   ]
+  },
+  "m6/a144b12.nvr": {
+   "size": 128,
+   "source_sha256": "af78f8a14ae0cb73b36dfa5e5aae95234d06acc80df6c07157f49365fc02b5b4",
+   "stamped_sha256": "8dd12112e1a126fb1dff2af637512577e603f57df8ad525858b0820ef9c115a2",
+   "checksums_valid": [
+    true,
+    true
+   ]
+  },
+  "m6/afirst.nvr": {
+   "size": 128,
+   "source_sha256": "7a496f7a562f23a88721fc346286961a1366b840802b6a1f3a9c0765a6f62c9a",
+   "stamped_sha256": "9a5229f4dae9143bcc5eaf4caaffd8a60e14afb32ca6d16fe1e6fabea692b90c",
+   "checksums_valid": [
+    true,
+    true
+   ]
+  },
+  "m6/cfirst.nvr": {
+   "size": 128,
+   "source_sha256": "af78f8a14ae0cb73b36dfa5e5aae95234d06acc80df6c07157f49365fc02b5b4",
+   "stamped_sha256": "8dd12112e1a126fb1dff2af637512577e603f57df8ad525858b0820ef9c115a2",
+   "checksums_valid": [
+    true,
+    true
+   ]
+  },
+  "m6b/cmos-10.nvr": {
+   "size": 128,
+   "source_sha256": "fc7327cc3a66522816a4203730e123c1bcb8f1e24c9d1d86374fce9e3ab54528",
+   "stamped_sha256": "56ae98a36ef1b73db2922c4832e219373c83b6eab752a12971695f452d69b3ad",
+   "checksums_valid": [
+    true,
+    true
+   ]
+  },
+  "m6b/cmos-20.nvr": {
+   "size": 128,
+   "source_sha256": "6f827801257bfbff47ed7f2077e18a66537e69e4c34a9f98d29d78b945f7d332",
+   "stamped_sha256": "bbc9e242e2d99c9289255b56c0a8c2880cb0af44d99c5d1bbe729dd139c07913",
+   "checksums_valid": [
+    true,
+    true
+   ]
+  },
+  "m6b/cmos-30.nvr": {
+   "size": 128,
+   "source_sha256": "7f78f3ebb991c0cd716ad7250b97ff737f1f2ff06c6a50fe555683a4ff59a399",
+   "stamped_sha256": "f64cf3e448599cf9f582d8709949efc4878d98591e438eeb148004f575c0f2e7",
+   "checksums_valid": [
+    true,
+    true
+   ]
+  },
+  "m6b/cmos-40.nvr": {
+   "size": 128,
+   "source_sha256": "a082d96a2d7cba2fbe37ab3ccda6a9ef0d78fec2c8ec1fbf9a970c80cd23d41a",
+   "stamped_sha256": "00e39a59ad64e7b906383662ff421567f312fb05a386cd10bdabde3d114bae11",
+   "checksums_valid": [
+    true,
+    true
+   ]
+  },
+  "m6b/cmos-50.nvr": {
+   "size": 128,
+   "source_sha256": "839d52929e1a4e7bb568a8e300a36ef023ddc1b5380759494dc8a75e8b07bbd6",
+   "stamped_sha256": "6c4f675ceffbda00c1bec009543d88d9d4d23a800170968df288726870c80734",
+   "checksums_valid": [
+    true,
+    true
+   ]
+  },
+  "m8/cd1-fd144.nvr": {
+   "size": 128,
+   "source_sha256": "a339f1039c888b21f457737a4cb6f4a29b93128a6e84b6257b714dce928f5876",
+   "stamped_sha256": "fa635268c33ed806c6813c2887b8fadafedb6d45632f764b26af2cf1ac4c6ed3",
+   "checksums_valid": [
+    true,
+    true
+   ]
+  },
+  "m8/cd1-nofd.nvr": {
+   "size": 128,
+   "source_sha256": "c0c622dd2104cf3a0669b20a4a4e08b3fcb2088d569b76aeff14483a145978b7",
+   "stamped_sha256": "f2222e895441ed9732f785ee5ab9af7cf9139a758501384a8af6bba9b845894d",
+   "checksums_valid": [
+    true,
+    true
+   ]
+  },
+  "m8/cd1zip1-nofd.nvr": {
+   "size": 128,
+   "source_sha256": "6bfcd40bdfee9e4d0083d4c83df58bde1732cd3f0c755aeb7eb5a5ecf79ace95",
+   "stamped_sha256": "a5aaa8bda1bf525b0e1d5ca3efcf89f45e391aeadc536f2b76a204f260eb909b",
+   "checksums_valid": [
+    true,
+    true
+   ]
+  },
+  "m8/cdlast-nofd.nvr": {
+   "size": 128,
+   "source_sha256": "d3ef35e77d94b9967ab9a21a4a8251aaf00c914237f4b6687e719b6ec6dbc666",
+   "stamped_sha256": "c2c6c4140e28cc3a71847e0d2fa2bbc40b6dc53f0cee6df7fe79bfb3448bca02",
+   "checksums_valid": [
+    true,
+    true
+   ]
+  },
+  "m8/def-fd144.nvr": {
+   "size": 128,
+   "source_sha256": "118be4bae0d12449345caf973e5499ecff92df60efdb5cfdc5cf90075786387d",
+   "stamped_sha256": "853c26df4cd67aafc3ae949a6bea0468510cebbe67aa451d8a4bbf263cbfc025",
+   "checksums_valid": [
+    true,
+    true
+   ]
+  },
+  "m8/def-nofd.nvr": {
+   "size": 128,
+   "source_sha256": "6fead0e5d122c4439fcd4f15eb0b21f4f65cf3a877973bab798078ee3cda6f3f",
+   "stamped_sha256": "5f34693495a5d0affaf8ad8e2948aa7d4be9aef3b7f3486688de7a9f3ea9d8b5",
+   "checksums_valid": [
+    true,
+    true
+   ]
+  },
+  "m8/zip1-nofd.nvr": {
+   "size": 128,
+   "source_sha256": "849b2c1e6fc5ed8e918697ce0629cc94fde478d5e4a11ef4f513f43951c9a16f",
+   "stamped_sha256": "72c669b015a12397ecad3adb5e6376f61836db32c17d03529fa9b7ba3b58fabc",
+   "checksums_valid": [
+    true,
+    true
+   ]
+  },
+  "m9b/stale05.nvr": {
+   "size": 128,
+   "source_sha256": "18403cfef1855b42f121bf972cfc60e01de2ca4faef24372cc2c42bb4c813867",
+   "stamped_sha256": "3d4ac1e6e8b9f291405c480e7032681352366444bc6382ae402a9d4a7de88d2b",
+   "checksums_valid": [
+    true,
+    true
+   ]
+  },
+  "m9b/stale0A.nvr": {
+   "size": 128,
+   "source_sha256": "4bafaae3b64ea61979dd044ab57bf32cac4b3cf9fd16d13cd1e8088ebf6af725",
+   "stamped_sha256": "f96d2b7c5ac43ed4f40376dbc36918cb7cec5eae85b0872425a845142b59068a",
+   "checksums_valid": [
+    true,
+    true
+   ]
+  },
+  "m9d/fseek-fd144-b.nvr": {
+   "size": 128,
+   "source_sha256": "d1f207e2e3865b6895962782962ae00fe090e1676dca4681544b026488e4d497",
+   "stamped_sha256": "b5a2c8114410dfa60f043a963ff7d0080ee9c74729492c8b65ba7dd398c59216",
+   "checksums_valid": [
+    true,
+    true
+   ]
+  },
+  "m9d/fseek-fd144.nvr": {
+   "size": 128,
+   "source_sha256": "f5ffa8c9793b68c8227a1c96de31c9a37410fd77bc57df30dfa7f49fdf3dc8d8",
+   "stamped_sha256": "2c809f43a1035e0daed4fe124ae4ab52dd03ace6bca1970835d762d873a5300f",
+   "checksums_valid": [
+    true,
+    true
+   ]
+  },
+  "m9d/our-ami.nvr": {
+   "size": 128,
+   "source_sha256": "707d34e036bcb54f1aa53722bb04b3543d80fd194a891ef02b223c36004bf4fd",
+   "stamped_sha256": "030abb92af0d3dbc4921c809389a2223e1e2433ff208e4ad0f8427175c1ac68a",
+   "checksums_valid": [
+    true,
+    true
+   ]
+  }
+ }
+}

@@ -1,0 +1,23 @@
+# SPDX-License-Identifier: MIT
+name: Feature request
+description: Suggest something Atlas should do. Support for a new board counts as a feature request.
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: Atlas is a hobby project with a small scope. A request is not a promise. Check docs/KNOWN-LIMITATIONS.md first, since some gaps are already listed.
+  - type: textarea
+    id: want
+    attributes:
+      label: What you would like
+    validations:
+      required: true
+  - type: textarea
+    id: why
+    attributes:
+      label: Why you need it, and what you use today
+  - type: textarea
+    id: machine
+    attributes:
+      label: Machine, if it is about specific hardware
+      description: Motherboard make and model, chipset, CPU. For a new board, say whether you can test on real hardware and can capture serial output.

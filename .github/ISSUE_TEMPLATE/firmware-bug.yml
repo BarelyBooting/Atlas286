@@ -1,0 +1,64 @@
+# SPDX-License-Identifier: MIT
+name: Firmware bug report
+description: Atlas misbehaves on a machine or in an emulator (boot, POST, Setup, disk, floppy, keyboard, clock, video).
+labels: ["bug", "needs reproduction"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting. A short report is fine; fill what you know and skip the rest.
+        **If the fault damaged hardware or corrupted data on a disk, do not post it here.** Follow SECURITY.md and report it privately.
+  - type: input
+    id: version
+    attributes:
+      label: Atlas version and ROM identity
+      description: The banner text at power-on (version and commit), and the SHA-256 of the ROM file you used.
+      placeholder: "Atlas 286 ... commit ...; SHA-256 ..."
+    validations:
+      required: true
+  - type: dropdown
+    id: where
+    attributes:
+      label: Where it happened
+      options:
+        - Packard Bell PB686 (real hardware)
+        - Another real 286 board (not supported, say which below)
+        - 86Box
+        - Another emulator
+    validations:
+      required: true
+  - type: textarea
+    id: machine
+    attributes:
+      label: Machine
+      description: Motherboard make and model, chipset, CPU and speed, memory, storage (disk or CompactFlash and the IDE adapter), video, other cards. For an emulator, its version and machine type.
+    validations:
+      required: true
+  - type: input
+    id: os
+    attributes:
+      label: Operating system or program, if relevant
+      placeholder: "MS-DOS 6.22, Windows 3.0, ..."
+  - type: textarea
+    id: expected
+    attributes:
+      label: What you expected
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: What happened
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: How often it happens, and whether it also happens with your original BIOS.
+  - type: textarea
+    id: post
+    attributes:
+      label: POST observations and serial log
+      description: Beeps, on-screen messages, port 80h codes if you have a POST card, and the serial POST mirror output if you captured it (COM1, 8N1). Paste text inside a code block.
+      render: text

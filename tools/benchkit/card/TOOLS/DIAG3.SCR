@@ -1,0 +1,36 @@
+a 100
+mov ax,1a00
+int 10
+int 3
+
+g =100
+a 100
+mov ah,12
+mov bl,10
+int 10
+int 3
+
+g =100
+a 100
+int 11
+int 3
+
+g =100
+d 40:84 l6
+a 100
+mov ah,0
+int 1a
+int 3
+
+g =100
+a 100
+mov ah,1
+mov cx,10
+mov dx,0
+int 1a
+mov ah,0
+int 1a
+int 3
+
+g =100
+q

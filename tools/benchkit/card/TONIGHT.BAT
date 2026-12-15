@@ -1,0 +1,3 @@
+@ECHO OFF
+REM SPDX-License-Identifier: MIT
+MORE < \TONIGHT.TXT

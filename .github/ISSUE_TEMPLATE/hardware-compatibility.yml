@@ -1,0 +1,104 @@
+# SPDX-License-Identifier: MIT
+name: Hardware compatibility report
+description: Tell us how Atlas behaves on a board, disk, card or drive. Working reports are as useful as failures.
+labels: ["hardware compatibility"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Only the Packard Bell PB686 is supported in this release. Reports from other 286 boards are welcome as information and are not a promise of support.
+        **If the fault damaged hardware or corrupted data on a disk, do not post it here.** Follow SECURITY.md and report it privately.
+
+        **Do not post passwords, credentials, private data, ROM dumps of other vendors' BIOS, or any other proprietary ROM contents.** Post what you saw, not copies of someone else's firmware. Redact serial numbers, hostnames and paths that identify you.
+  - type: input
+    id: version
+    attributes:
+      label: Atlas version and ROM identity
+      description: The banner text at power-on, and the SHA-256 of the ROM file you used.
+    validations:
+      required: true
+  - type: dropdown
+    id: result
+    attributes:
+      label: Result
+      options:
+        - Works as expected
+        - Works with problems
+        - Does not start
+        - Starts, then fails later
+    validations:
+      required: true
+  - type: input
+    id: board
+    attributes:
+      label: Motherboard make and model
+    validations:
+      required: true
+  - type: input
+    id: board_revision
+    attributes:
+      label: Board revision
+      description: The revision or version printed on the board, if any.
+  - type: input
+    id: chipset
+    attributes:
+      label: Chipset
+      placeholder: "TI TACT82xxx, NEAT, Chips ..., unknown"
+  - type: input
+    id: cpu
+    attributes:
+      label: CPU and speed
+  - type: input
+    id: memory
+    attributes:
+      label: Memory (amount, type, where fitted)
+  - type: textarea
+    id: storage
+    attributes:
+      label: Storage and other peripherals
+      description: Disk or CompactFlash card, IDE or multi-I/O card, floppy drive types, video card, other cards.
+  - type: input
+    id: roms
+    attributes:
+      label: ROM format and how it was fitted
+      placeholder: "two 27C256, W27E257, One ROM, other"
+  - type: input
+    id: programmer
+    attributes:
+      label: Programmer or tool used to write the ROM
+      placeholder: "TL866, XGecu, One ROM USB, other"
+  - type: textarea
+    id: details
+    attributes:
+      label: Symptoms and what you saw
+      description: What worked, what did not, and anything odd. Add POST observations and serial output if you have them.
+    validations:
+      required: true
+  - type: textarea
+    id: reproduction
+    attributes:
+      label: Steps to reproduce
+      description: What you did, in order, and how often it happens (every time, sometimes, once).
+  - type: textarea
+    id: evidence
+    attributes:
+      label: Sanitized evidence
+      description: Short serial or POST output, photos or logs. Remove anything private first. Paste text; do not attach other vendors' ROM images.
+  - type: dropdown
+    id: reproduced
+    attributes:
+      label: Self-reported or independently reproduced
+      description: A second person, or the maintainer, can mark a report as reproduced later.
+      options:
+        - Self-reported (one person, one machine)
+        - Reproduced by me on a second machine or a second attempt
+        - Reproduced by someone else
+    validations:
+      required: true
+  - type: checkboxes
+    id: sanitized
+    attributes:
+      label: Confirmation
+      options:
+        - label: I have removed credentials, private data and any proprietary ROM contents from this report.
+          required: true

@@ -1,0 +1,23 @@
+[sysinfo]
+showsysinfo=no
+[configuration]
+machine = ibm_compatible
+display = vga
+mouse = nomouse
+network = nonet
+keyboard = t4s0enha
+language = enu
+kblayout = nodll
+[windir]
+c:\windows
+[userinfo]
+"Atlas Test"
+"Atlas"
+[dontinstall]
+readmes
+games
+screensavers
+bitmaps
+[endinstall]
+configfiles = save
+endopt = exit

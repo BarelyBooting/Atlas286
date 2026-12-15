@@ -1,0 +1,237 @@
+# SPDX-License-Identifier: MIT
+# Atlas 286 Setup: help text and Setup strings (D31). THE SOURCE OF TRUTH for every word Setup shows below the item list.
+# docs/SETUP-HELP-DRAFT.md is the history; the wording here follows docs/SETUP-HELP-REVIEW.md (12 wrong + 15 misleading findings applied) and D32/D33.
+# Edit this file, then rebuild: tools/build.py runs tools/mkhelp.py, which turns it into build/<board>/help.inc and REFUSES the build when
+#   - a Setup item has no record, a record names an item that does not exist, a record or string id is duplicated, a label differs from setup.asm,
+#   - a line is longer than HELP_LINE_MAX (75, set in tools/mkhelp.py; it applies after {TOKENS} are replaced), is not ASCII 32-126, or has trailing spaces,
+#   - an item does not have exactly two text lines, or a string exactly one.
+# Format:  "@ <page>.<row> | <label>" then two text lines (line 1 on screen row 20, line 2 on row 21).  Pages: 0 Standard, 1 Advanced, 2 Exit.
+#          "$ <id>" then one text line = the Setup string hs_<id>.   "| board=pb686" or "board=86box-neat" after the header = that board only.
+#          "| uxp=on" / "| uxp=off" after the header = only the build with / without the M15 UXP group (-DM15_NO_UXP); combines with board=.
+#          "| beep=on" / "| beep=off" = only the build with / without the M17 B2-16 "Beep after POST" row (-DM17_NO_POSTBEEP); the beep=on text is approved (D154, FABLE-REVIEW-2 section 6).
+#          "| uxp2=on" / "| uxp2=off" = the same for the M15 UXP2 group (-DM15_NO_UXP2, D98); combines with uxp= and board=. The uxp2=on texts are DRAFT FOR THE OWNER (D31).
+#          "| fd06=on" / "| fd06=off" = only the build with / without the M18 FD-06 "Primary IDE channel" row (-DM18_NO_FD06).
+#          "| relabel=on" / "| relabel=off" = only the build with the M18.1 labels / with the M18 labels (-DM18_NO_RELABEL; AR-79 D262, AR-85 D266). The text lines are the same.
+#          {SPD_H1} {SPD_H2} {SPD_LD3} (the PB686 CPU speed row: M15 A1 text, or the M14 read-only text in a -DM15_NO_A1 image)
+#          {PRIV_KB} {DEF_FLOPPY_A} {DEF_FLOPPY_B} {DEF_BOOT} {DEF_SERIAL} {DEF_MON} {RTC_RESET} are filled in from the source (cmos.asm def_tab, priv.inc), never typed.
+# A line that starts with '#' is a comment.  Voice: editable items say "Choose ...", read-only items say "Shows ..." and end "Read-only."
+# Terms: "start-up" = any POST; "reboot" = what F10 does.  Wording that depends on a decision of the owner's is listed in docs/M11.md.
+
+# ---- Standard page ----
+@ 0.0 | Date - month
+Choose the month, 01 to 12. A day past the month's end is pulled back.
+If you change the date or time, F10 sets the clock to what is shown.
+@ 0.1 | Date - day
+Choose the day. The last day follows the month and leap years.
+If you change the date or time, F10 sets the clock to what is shown.
+@ 0.2 | Date - year | uxp2=off
+Choose the year, 00 to 99. The century never changes, even at 99 to 00.
+If you change the date or time, F10 sets the clock to what is shown.
+@ 0.2 | Date - year | uxp2=on
+Choose the year. Only the last two digits change; the century stays.
+If you change the date or time, F10 sets the clock to what is shown.
+@ 0.3 | Time - hour
+Choose the hour, 00 to 23 (24-hour clock). The time shown does not tick.
+If you change the date or time, F10 sets the clock to what is shown.
+@ 0.4 | Time - minute
+Choose the minute, 00 to 59. The time shown does not tick.
+If you change the date or time, F10 sets the clock to what is shown.
+@ 0.5 | Time - second
+Choose the second, 00 to 59. The time shown does not tick.
+If you change the date or time, F10 sets the clock to what is shown.
+@ 0.6 | Floppy A: drive type | relabel=on
+Choose the type of drive A:. None hides it from DOS and from booting.
+Default: {DEF_FLOPPY_A}. A wrong type makes disks fail. Used after the reboot.
+@ 0.6 | Floppy drive A: | relabel=off
+Choose the type of drive A:. None hides it from DOS and from booting.
+Default: {DEF_FLOPPY_A}. A wrong type makes disks fail. Used after the reboot.
+@ 0.7 | Floppy B: drive type | relabel=on
+Choose the type of drive B:. None hides it from DOS.
+Default: {DEF_FLOPPY_B}. A wrong type makes disks fail. Used after the reboot.
+@ 0.7 | Floppy drive B: | relabel=off
+Choose the type of drive B:. None hides it from DOS.
+Default: {DEF_FLOPPY_B}. A wrong type makes disks fail. Used after the reboot.
+@ 0.8 | Hard disk 0 (auto-detected) | uxp=off
+Shows the model of the master disk on the primary IDE channel.
+Read-only. {HD0_RULE}
+@ 0.8 | Fixed disk 0 (auto-detected) | uxp=on
+Shows the model of the master disk on the primary IDE channel.
+Read-only. {HD0_RULE}
+@ 0.9 | C/H/S, capacity
+Shows the master's C/H/S given to DOS and the size of the whole disk in MB.
+Read-only. DOS can reach only C x H x S sectors. A dash: no disk used.
+@ 0.10 | Translation | relabel=on
+{HD_MODE1}
+{HD_MODE2}
+@ 0.10 | Access mode | relabel=off
+{HD_MODE1}
+{HD_MODE2}
+@ 0.11 | Hard disk 1 (auto-detected) | uxp=off
+Shows the slave disk on the primary IDE channel: model, MB, drive number.
+Read-only. 80h if the master is unused, else 81h. {HD1_RULE}
+@ 0.11 | Fixed disk 1 (auto-detected) | uxp=on
+Shows the slave disk on the primary IDE channel: model, MB, drive number.
+Read-only. 80h if the master is unused, else 81h. {HD1_RULE}
+@ 0.12 | Base memory (measured)
+Shows the base memory DOS gets: {PRIV_KB} KB is right on a 640 KB machine.
+Read-only. The BIOS keeps the top 1 KB for itself. Sized at each start.
+@ 0.13 | Extended memory (measured) | uxp2=off
+Shows the memory found above 1 MB at the last power-on or cold restart.
+Read-only. F10 measures it again; Ctrl+Alt+Del does not.
+@ 0.13 | Extended memory (measured) | uxp2=on
+Shows the memory found above 1 MB at the last power-on or cold restart.
+Read-only. F10 measures it again; Ctrl-Alt-Del does not.
+
+# ---- Advanced page ----
+@ 1.0 | Boot order | uxp2=off
+Choose the disks to boot from, in order: C: then A:, A: then C:, C: only.
+Each is tried in turn; one that will not boot passes on. C: only: no A:.
+@ 1.0 | Boot order | uxp2=on
+Choose the disks to boot from, in order: C: then A:, A: then C:, C: only.
+Each is tried in turn until one boots. C: only never tries A:.
+@ 1.1 | POST | uxp2=off
+Quick tests a sample of memory at a cold start; Thorough tests every cell.
+Warm restarts skip the test. Thorough also waits longer for the monitor.
+@ 1.1 | Memory test | uxp2=on
+Quick tests a sample of memory at a cold start; Thorough tests every cell.
+Warm starts skip the test. Thorough also waits longer for the ROM monitor.
+@ 1.2 | NUM LOCK at boot
+On turns NUM LOCK on at start-up. Off leaves it off.
+DOS or a keyboard driver may change it later. Used after the reboot.
+@ 1.3 | CPU speed | board=pb686
+{SPD_H1}
+{SPD_H2}
+@ 1.3 | CPU speed | board=86box-neat
+This board build has no CPU speed control.
+Read-only. There is nothing to change here.
+@ 1.4 | Serial POST mirror (COM1 8N1)
+Copy start-up text to COM1 at this speed (8N1). Off copies nothing.
+COM1 also runs the monitor and redirection at this speed (Off: 9600).
+@ 1.5 | ROM monitor on COM1 (handshake)
+On: before booting, listen briefly on COM1 for ATLAS! (the monitor).
+The monitor can change memory and CMOS. Needs COM1. Default: {DEF_MON}.
+@ 1.6 | Console redirection to COM1 | uxp2=off
+On: keys from COM1 reach DOS, and BIOS text output is copied to COM1.
+No output with an EGA/VGA card ROM. Setup cannot be used over COM1.
+@ 1.6 | Console redirection to COM1 | uxp2=on
+On: keys from COM1 reach DOS, and BIOS text output is copied to COM1.
+With an EGA/VGA card no text is copied. Setup cannot be used over COM1.
+@ 1.7 | Boot from CD-ROM (ATAPI)
+Boot from an ATAPI CD-ROM: First = before A:/C:, Last = after them.
+A floppy-image CD becomes A: and the real A: becomes B:. Off: never.
+@ 1.8 | Boot from Zip (ATAPI)
+Extra Zip boot try: First = before A:/C:, Last = after them, Off = none.
+Off stops only that try. With no hard disk the Zip is C: and still boots.
+@ 1.9 | Floppy step test at cold boot | fps1=on
+On: at a cold start, step each drive out and back to track 0, checking
+track 0 at each step; show the result. Alignment not checked. Off: no test.
+@ 1.9 | Floppy seek at boot | fps1=off
+On: move the heads of each drive at start-up, print seek OK or FAILED.
+No disk is needed. Drives set to None are skipped. Off: no test.
+@ 1.10 | RAM parity check (NMI) | uxp2=off
+On: a RAM parity error halts the machine and says so. Default: Off.
+Armed only after a clean memory test at a cold start. Used after reboot.
+@ 1.10 | RAM parity check (NMI) | uxp2=on
+On: a RAM parity error halts the machine and says so. Default: Off.
+Armed only after a clean cold-start memory test. Used after the reboot.
+
+@ 1.11 | Video
+Shows the text mode Setup runs in: Colour 80x25 or Monochrome 80x25.
+Read-only. It does not tell CGA, EGA and VGA apart.
+@ 1.12 | Beep after POST | beep=on
+On: one short beep when POST finishes and the boot starts, cold and warm.
+Off: silent. Error beeps are not affected. Used after the reboot.
+@ 1.13 | Primary IDE channel | beep=on | fd06=on
+Auto: the BIOS uses the disks, CD-ROM and Zip on this channel.
+None: leave this channel to a card's own ROM (XT-IDE, SCSI).
+@ 1.12 | Primary IDE channel | beep=off | fd06=on
+Auto: the BIOS uses the disks, CD-ROM and Zip on this channel.
+None: leave this channel to a card's own ROM (XT-IDE, SCSI).
+
+# ---- Exit page ----
+@ 2.0 | Save changes and reboot (F10)
+Asks first. Writes the settings to CMOS, sets the clock if edited, reboots.
+If settings are lost at the next start, the CMOS battery may be flat.
+@ 2.1 | Exit discarding changes (Esc) | uxp2=off
+Leave Setup and forget every change made since Setup opened.
+Asks first if anything was changed. Start-up uses the saved settings.
+@ 2.1 | Exit discarding changes (Esc) | uxp2=on
+Leave Setup and forget every change made since Setup opened.
+Asks first if anything was changed. The boot goes on with saved settings.
+@ 2.2 | Restore all defaults | relabel=on
+Put the defaults on screen (asks Y first). Nothing is saved until F10.
+A: {DEF_FLOPPY_A}, B: {DEF_FLOPPY_B}; boot {DEF_BOOT}; COM1 mirror {DEF_SERIAL}. Clock kept.
+@ 2.2 | Load defaults | relabel=off
+Put the defaults on screen (asks Y first). Nothing is saved until F10.
+A: {DEF_FLOPPY_A}, B: {DEF_FLOPPY_B}; boot {DEF_BOOT}; COM1 mirror {DEF_SERIAL}. Clock kept.
+
+# ---- Setup strings ----
+# Status line (row 18) and the key legend (rows 22-23)
+$ ask | relabel=on
+Restore all defaults? Date and time are kept. Y = yes, other key = no
+$ ask | relabel=off
+Load defaults? Date and time are kept. Y = yes, other key = no
+$ ld1 | uxp2=off
+Nothing is saved until F10. Esc asks before anything is thrown away.
+$ ld1 | uxp2=on
+Nothing is saved until F10. Any key but Y keeps the settings as they are.
+$ ld2
+Floppy A: {DEF_FLOPPY_A}, B: {DEF_FLOPPY_B}. Check the drives and the boot order.
+$ ld3 | board=pb686
+{SPD_LD3}
+$ ld3 | board=86box-neat
+The read-only rows show this start-up's readings again.
+$ loaded
+Defaults loaded, not saved yet. F10 or Esc asks whether to save them.
+$ dirty
+* Changes not saved yet. F10 or Esc asks whether to save them.
+$ bar
+Left/Right select a page. Enter or Down moves into the page.
+$ k1b
+Up/Down select   Left/Right or Enter change   Up from the top row: tab bar
+$ k1x | uxp=on
+Up/Down select   Enter run   Up from the top row: tab bar
+$ k2b
+Tab next page   F10 save changes and reboot   Esc leave Setup
+$ k1t
+Left/Right choose page   Down or Enter go into the page   Tab next page
+$ k2t
+F10 save changes and reboot   Esc leave Setup
+# Leave dialog (Esc after an edit, or F10): rows 18, 20-22, 23.  The two leading spaces of an option are replaced by "> " on the chosen one.
+$ dq_dirty
+Leave Setup? Your changes are not saved yet.
+$ dq_clean
+Save and reboot? Nothing was changed.
+$ do_save
+  Save changes and reboot      Write the settings to CMOS, then reboot.
+$ do_disc | uxp=off
+  Exit discarding changes      Forget the changes and continue booting.
+$ do_disc | uxp=on
+  Exit discarding changes      Leave without saving; continue booting.
+$ do_ret
+  Return to Setup              Go back and keep editing.
+$ dkeys
+Up/Down choose   Enter select   Esc return to Setup
+# Notices for a start-up that had to reset the CMOS (POST left a flag): row 18 stays until the first edit, rows 20-21 show for the first key.
+$ cb1
+CMOS checksum bad: defaults were loaded and saved at start-up.
+$ cb2
+The old settings are lost; leaving Setup keeps the defaults. Clock kept.
+$ cb3 | uxp2=off
+Set the floppy drives and boot order, then F10. Every start? Check battery.
+$ cb3 | uxp2=on
+Set the drives and boot order, then F10. If this recurs, check the battery.
+$ cr1 | uxp=off
+Clock lost power: defaults loaded, clock set to {RTC_RESET}.
+$ cr1 | uxp=on
+Clock (RTC) lost power: defaults loaded, clock set to {RTC_RESET}.
+$ cr2
+The CMOS battery may be flat. Set date, time, drives and boot order.
+$ cr3
+Leaving Setup keeps these defaults: they are already saved.
+$ ca1
+The Atlas options were invalid: reset to defaults and saved at start-up.
+$ ca2
+Check the Advanced page, then F10 if you changed anything.
+$ ca3
+Date, floppy and disk settings of the standard CMOS were not touched.

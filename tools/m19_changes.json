@@ -1,0 +1,172 @@
+{
+ "schema": 1,
+ "what": "the approved byte-changing M19 changes, one M19_NO_* fallback switch each (AR-112 item 2, D305). With every M19_NO_* defined a board builds the M18.1 bytes (b6093b21; tests/test_m19_identity.py); every switch of every family defined is still the M16 configuration. Read by tools/m17cfg.py. Each switch is also its item's RED: the item's test must fail with the switch defined. [release/0.9-prep keeps the 13 board-independent switches of the 0.9 baseline (2026-12-12, D379); the 5170 and FD55AA entries stay on m19/cand-1127.]",
+ "base": "b6093b21 (M18.1, smoke baseline 7a61b24c)",
+ "switches": [
+  {
+   "switch": "M19_NO_CENTURY",
+   "commits": [
+    "9acc711"
+   ],
+   "review": "bug-hunt row B-c9, M18 iron 2026-11-03: INT 1Ah AH=04h handed back the century byte 2Ah unchanged",
+   "decision": "D301 (AR-110 item 2), D305 (AR-112 item 2), D306 (AR-113 item 10)",
+   "reason": "INT 1Ah AH=04h hands back any CMOS 32h century byte that is not packed BCD as 20h, as it already did for 00h and FFh; the M18.1 code passed such a byte through. RED: tests/test_m9d.py -DM19_NO_CENTURY fails F3r"
+  },
+  {
+   "switch": "M19_NO_RTC1",
+   "inside": "M18_NO_FD06",
+   "commits": [
+    "4046962f"
+   ],
+   "review": "F-RTC-1 (review rtc-cmos RTC-1, 2026-11-05; BUGHUNT-2026-11 'Findings carried into this document'): hd_init's FD-06 cmos_load read CMOS 0Dh before cmos_post, so an MC146818 power loss was missed",
+   "decision": "AR-116 item 10 (the confirmed review findings are fixed in M19, with tests/test_m19_review.py as their tests); no D number on record for it yet",
+   "reason": "hd_init's FD-06 block reads only CMOS 10h-3Fh (the checksum ranges, 38h, 3Bh), so cmos_post's read of 0Dh is the first in POST and sees VRT as the power loss left it. RED: tests/test_m19_review.py -DM19_NO_RTC1 fails RV-FRTC1 (python tests/test_m19_review.py --red M19_NO_RTC1)"
+  },
+  {
+   "switch": "M19_NO_DISK1",
+   "commits": [
+    "8eaf4add"
+   ],
+   "review": "F-DISK-1 (review disk DISK-1, 2026-11-05; BUGHUNT-2026-11): El Torito floppy emulation INT 13h AH=02h returned the caller's BX and ES advanced past the data",
+   "decision": "AR-116 item 10 (the confirmed review findings are fixed in M19, with tests/test_m19_review.py as their tests); no D number on record for it yet",
+   "reason": "emu13's read loop advances a local copy of ES:BX, so the caller's saved BX and ES come back as passed; the M18.1 code advanced the frame. A4 table C.24 re-enters eltorito.inc#emu13.l. RED: tests/test_m19_review.py -DM19_NO_DISK1 fails RV-DISK1a and RV-DISK1b (--red M19_NO_DISK1)"
+  },
+  {
+   "switch": "M19_NO_FLOP1",
+   "commits": [
+    "d4adf32d"
+   ],
+   "review": "F-FLOP-1 (review floppy FLOP-1, 2026-11-05; BUGHUNT-2026-11): AH=05h's disk-change report (06h) erased the media type AH=17h/18h set, so the retry formatted at the drive type's first density",
+   "decision": "AR-116 item 10 (the confirmed review findings are fixed in M19, with tests/test_m19_review.py as their tests); no D number on record for it yet. The kept byte is whatever 40:90 held (Claude, for the owner, provisional)",
+   "reason": "fd_fmt calls fd_chgfmt, which runs fd_chgchk and, on a change, puts the drive's 40:90 byte back; the change is still reported and the line cleared. RED: tests/test_m19_review.py -DM19_NO_FLOP1 fails RV-FLOP1 (--red M19_NO_FLOP1)"
+  },
+  {
+   "switch": "M19_NO_FLOP2",
+   "commits": [
+    "6b1e4010"
+   ],
+   "review": "F-FLOP-2 (review floppy FLOP-2, 2026-11-05; BUGHUNT-2026-11): the end-of-call reload of the motor-off count 40:40 was skipped once INT 08h had decremented it from FFh, so the motor ran about 14 s",
+   "decision": "AR-116 item 10 (the confirmed review findings are fixed in M19, with tests/test_m19_review.py as their tests); no D number on record for it yet. POST's two sites leave a count of 0 alone (Claude, for the owner, provisional)",
+   "reason": "flop13.out writes 40:40 = 25h at the end of every call; fd_boot_seek (the FPS-1 step test and the -DM17_NO_FPS1 seek test) writes it whenever the count is not 0. RED: tests/test_m19_review.py -DM19_NO_FLOP2 fails RV-FLOP2, RV-FLOP2b and RV-FLOP2c (--red M19_NO_FLOP2)"
+  },
+  {
+   "switch": "M19_NO_KBD1",
+   "commits": [
+    "a8a6b7cc"
+   ],
+   "review": "F-KBD-1 (review keyboard KBD-1, 2026-11-05; BUGHUNT-2026-11): INT 16h AH=00h/01h turned the Alt+keypad 224 word 00E0h into 0000h, the Ctrl-Break word",
+   "decision": "AR-116 item 10 (the confirmed review findings are fixed in M19, with tests/test_m19_review.py as their tests); no D number on record for it yet",
+   "reason": "kb_std turns AL = E0h into 00h only when AH is not 0 (a gray key); AH = 0 with AL = E0h is a character and passes, as F0h does under SV-02. RED: tests/test_m19_review.py -DM19_NO_KBD1 fails RV-KBD1a and RV-KBD1b (--red M19_NO_KBD1)"
+  },
+  {
+   "switch": "M19_NO_KBD8",
+   "commits": [
+    "0fbc6547"
+   ],
+   "review": "F-KBD-8 (review keyboard KBD-8, 2026-11-05; BUGHUNT-2026-11): kbc_a20 gave up after D1h without the data byte, so the next byte written to port 60h became the 8042 output port",
+   "decision": "AR-116 item 10 (the confirmed review findings are fixed in M19, with tests/test_m19_review.py as their tests); no D number on record for it yet. The handling is kbc_speed's (review A-S1)",
+   "reason": "after D1h kbc_a20 sends the data byte whatever the wait said, completes the null pulse, and returns CF set if the wait after D1h had stalled. RED: tests/test_m19_review.py -DM19_NO_KBD8 fails RV-KBD8 and RV-KBD8b (--red M19_NO_KBD8)"
+  },
+  {
+   "switch": "M19_NO_FLOP3",
+   "inside": "M17_NO_FPS1",
+   "commits": [
+    "fbda4d88"
+   ],
+   "review": "F-FLOP-3 (review floppy FLOP-3, model only, 2026-11-05; BUGHUNT-2026-11): INT 13h's controller reset required four reset statuses where POST's (FPS-1, D153 A4) stops at the first 80h",
+   "decision": "AR-116 item 10 (the confirmed review findings are fixed in M19, with tests/test_m19_review.py as their tests); no D number on record for it yet",
+   "reason": "the post-reset drain ends at the first 80h as a success for every caller of fd_reset, not only POST's step test; a status not read in full still fails. A4 table C.24 re-enters floppy.inc#fd_reset_di.s; tests/test_m15_fdstate.py R11 holds the new rule. RED: tests/test_m19_review.py -DM19_NO_FLOP3 fails RV-FLOP3 (--red M19_NO_FLOP3), and test_m15_fdstate R11 on -DM19_NO_FLOP3"
+  },
+  {
+   "switch": "M19_NO_RTC2",
+   "commits": [
+    "8942cc08"
+   ],
+   "review": "F-RTC-2 (review rtc-cmos RTC-2, 2026-11-05; BUGHUNT-2026-11): a stopped RTC divider (status A bits 6-4 not 010b) with VRT = 1 was started only by INT 1Ah AH=03h; POST, Setup's save and AH=05h left it stopped",
+   "decision": "AR-116 item 10 (the confirmed review findings are fixed in M19, with tests/test_m19_review.py as their tests); no D number on record for it yet",
+   "reason": "rtc_runa (rtc_settime's check: bits 6-4 not 010b, write 26h) runs in cmos_post's valid-RTC path, in rtc_write and in rtc_setdate; tests/safehw-ledger.json lists it as a writer of 0Ah. RED: tests/test_m19_review.py -DM19_NO_RTC2 fails RV-RTC2a, b, c and d (--red M19_NO_RTC2)"
+  },
+  {
+   "switch": "M19_NO_DISK2",
+   "commits": [
+    "7cdf302c"
+   ],
+   "review": "F-DISK-2 (review disk DISK-2, 2026-11-05; BUGHUNT-2026-11): INT 13h AH=03h on the CD-ROM returned 01h, and AH=43h sent WRITE(10) and returned 20h, where the matrix claims write protected (03h)",
+   "decision": "AR-116 item 10 (the confirmed review findings are fixed in M19, with tests/test_m19_review.py as their tests); no D number on record for it yet",
+   "reason": "atp13 answers AH=03h and AH=43h on the CD-ROM (AT_SHIFT not 0) with 03h, CF set, before any command: AH=03h with AL = 0, AH=43h after the packet check with its count set to 0. The Zip is unchanged. RED: tests/test_m19_review.py -DM19_NO_DISK2 fails RV-DISK2a and RV-DISK2b (--red M19_NO_DISK2)"
+  },
+  {
+   "switch": "M19_NO_DISK4",
+   "commits": [
+    "c45b7028"
+   ],
+   "review": "F-DISK-4 (review disk DISK-4, 2026-11-05; BUGHUNT-2026-11): INT 13h AH=15h on a fixed-disk number with no disk returned CF=1 AH=01h instead of CF clear AH=00h (no such drive)",
+   "decision": "AR-116 item 10 (the confirmed review findings are fixed in M19, with tests/test_m19_review.py as their tests); no D number on record for it yet",
+   "reason": "a fixed-disk number at or above HD_PRES answers AH=15h with AH=00h, CF clear, 40:74 left alone, as the diskette path does; every other function still fails 01h. RED: tests/test_m19_review.py -DM19_NO_DISK4 fails RV-DISK4 (--red M19_NO_DISK4)"
+  },
+  {
+   "switch": "M19_NO_RF1",
+   "commits": [
+    "75a8b0c9"
+   ],
+   "review": "F-RF1 (tools/regfuzz.py, the D310 item 8 register fuzzer, 2026-11-18): INT 10h AH=09h and AH=0Ah in a C1 text mode wrote CX cells with no bound; from mode 3 page 0 at 0,0 with CX=4001h the write left video memory at C0000h",
+   "decision": "AR-134 item 1 (the owner, 2026-11-18, relayed by the coordinating session): F-RF1 is a defect, fixed in M19 by clamping the count at the end of the text buffer for the current mode and page; the published interface sets no limit on CX and the clamp is Atlas's choice; no D number on record for it yet",
+   "reason": "c1_clamp cuts CX to the cells left between the cursor's cell and the end of page BH ((BH and 7) * [40:4C], length [40:4C]); a cell outside the page writes nothing; the graphics path already stops at the last column. RED: tests/test_regfuzz.py RED-RF1 (-DM19_NO_RF1 fails RF1-A to RF1-D, controls pass, every board in boards/)"
+  },
+  {
+   "switch": "M19_NO_RF2",
+   "commits": [
+    "00552322"
+   ],
+   "review": "F-RF2 and F-RF3 (tools/regfuzz2.py, the register fuzzer on the other BIOS interrupts, 2026-11-18): INT 10h AH=13h with a row or column past the screen (F-RF2), and AH=0Eh after AH=02h stored such a cursor (F-RF3), wrote through c1_wrchar at C515Eh, outside video memory, on every board",
+   "decision": "D329 item 6 (the owner, 2026-11-18, labelled by him AR-136): any new finding is replayed by Claude first, then fixed on its own branch with a switch and a RED; the fix (skip a cell outside the page, as F-RF1 does for 09h/0Ah) is Claude, for the owner, provisional (D306); merges into the trial stay on his word",
+   "reason": "c1_inpage checks the cell c1_cell gives against page BH ((BH and 7) * [40:4C], length [40:4C]); c1_wrchar writes nothing for a cell outside it. ONE SWITCH FOR TWO FINDINGS (D331 item 5): F-RF2 and F-RF3 are one change to one code path. Both wrote through the same path: AH=0Eh (int10c1.asm line 860) and AH=13h, once per character (line 891), call c1_tty, whose only cell write is call c1_wrchar (line 920); 09h/0Ah have their own loops, clamped by F-RF1 (F-RF2 from AH=13h at c1_wrchar.t+26, F-RF3 from AH=0Eh at c1_wrchar.co; regfuzz2 replay 2026-11-18, all three boards), and the one check in c1_wrchar (c1_inpage, commit 00552322) fixes both; no other code changed. RED: tests/test_regfuzz2.py RED-RF2 (-DM19_NO_RF2 fails F-RF2 and F-RF3, controls pass, every board in boards/)"
+  },
+  {
+   "switch": "M19_NO_HMA",
+   "commits": [
+    "f7b2eaf0",
+    "77ea3888"
+   ],
+   "review": "independent review of e6d124ba (review.md R-1, 2026-12-13): an INT 13h transfer into a buffer in the HMA (ES=FFFFh, A20 open) advanced ES with a 16-bit add that wrapped to 0000h, wrote the sector into the vector table and returned AH=00",
+   "decision": "rc1 dispatch 2026-12-13 (owner: R-1 is release-blocking)",
+   "reason": "bufchk refuses, before any command, a buffer that passes FFFF:FFFF or reaches 100000h with address bit 20 shut: AH=09h, CF, AL=0, nothing written; the INT 13h fixed disk, ATAPI/CD/Zip, El Torito emulated floppy and diskette DMA paths use it, and xfer/blk_xfer address a sector at or above 100000h as FFFF:(linear-FFFF0h). RED: tests/test_rc1_fix.py -DM19_NO_HMA RC1-R1 (main rows FAIL, the low-buffer controls PASS)"
+  },
+  {
+   "switch": "M19_NO_CMOS88",
+   "commits": [
+    "925d1e2c"
+   ],
+   "review": "review.md R-2 (2026-12-13): INT 15h AH=88h read CMOS 30h/31h with interrupts on; an IRQ 8 between the index write and the read made it report 0 KB",
+   "decision": "rc1 dispatch 2026-12-13",
+   "reason": "INT 15h AH=88h reads the two CMOS bytes under CLI (as INT 1Ah does), STI after nmi_rest. RED: tests/test_rc1_fix.py -DM19_NO_CMOS88 RC1-R2"
+  },
+  {
+   "switch": "M19_NO_ISR86",
+   "commits": [
+    "0c5214a8"
+   ],
+   "review": "review-m18.1 I15-1 (2026-11-05), replayed 2026-12-13: INT 15h AH=86h HLTs with IRQ 0 in service, which blocks the tick and IRQ 8 on the 8259: a hang",
+   "decision": "rc1 dispatch 2026-12-13",
+   "reason": "wt86 reads the master 8259's in-service register (OCW3 0Bh, 0Ah back) and spins, not HLTs, when IRQ 0 is in service. RED: tests/test_rc1_fix.py -DM19_NO_ISR86 RC1-I15"
+  },
+  {
+   "switch": "M19_NO_DISK7",
+   "commits": [
+    "647c3b38"
+   ],
+   "review": "review-m18.1 DISK-7 (2026-11-05), replayed 2026-12-13: INT 13h AH=02h/03h refused with 09h left AL at the request",
+   "decision": "rc1 dispatch 2026-12-13",
+   "reason": "the 09h refusal before any command returns AL = 0 sectors, as the geometry refusal does. RED: tests/test_rc1_fix.py -DM19_NO_DISK7 RC1-D7"
+  },
+  {
+   "switch": "M19_NO_FLOP4",
+   "commits": [
+    "1c59778e"
+   ],
+   "review": "review-m18.1 FLOP-4 (2026-11-05), replayed 2026-12-13: fd_dma programmed 8237 channel 2 with interrupts on; an ISR clearing the byte flip-flop between the two address bytes sent the sector to the wrong address with AH=00h",
+   "decision": "rc1 dispatch 2026-12-13",
+   "reason": "fd_dma programs the 8237 under pushf/cli, popf after. RED: tests/test_rc1_fix.py -DM19_NO_FLOP4 RC1-F4"
+  }
+ ]
+}

@@ -1,0 +1,9 @@
+# SPDX-License-Identifier: MIT
+# Python packages the tools and tests import that are not in the standard library.
+# Derived from the imports in the tree (tests/test_m14_t8.py re-derives them and fails if one is missing here), versions as measured with `pip list --format=freeze` on 2026-10-11 under Python 3.14.7.
+# Not pip packages, so not listed: NASM 3.02 (ATLAS_NASM) and 86Box (ATLAS_86BOX), see tools/toolpaths.py; git on the PATH (the build stamp, the release identity and the dirty-tree check need it).
+unicorn==2.1.4        # tests/harness.py and most tests: the CPU model
+pyserial==3.5         # tools/monitor.py, tools/serial/rs232-suite.py, tools/benchkit/serialcap.py (the COM-port bench tools)
+capstone==5.0.9       # tests/test_b1.py, tests/test_b3.py (disassembly checks)
+numpy==2.5.2          # tools/smoke_screen.py (screen assertions)
+pillow==12.3.0        # tools/smoke_screen.py, tools/c1, tools/e1 (screenshots)

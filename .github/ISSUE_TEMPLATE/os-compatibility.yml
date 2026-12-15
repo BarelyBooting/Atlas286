@@ -1,0 +1,60 @@
+# SPDX-License-Identifier: MIT
+name: OS or software compatibility report
+description: An operating system, driver, game or utility behaves differently under Atlas than under another BIOS.
+labels: ["OS compatibility", "needs reproduction"]
+body:
+  - type: markdown
+    attributes:
+      value: Say whether the same software behaves differently on your original BIOS. That comparison is the most useful single fact.
+  - type: input
+    id: version
+    attributes:
+      label: Atlas version and ROM identity
+      description: The banner text at power-on, and the SHA-256 of the ROM file you used.
+    validations:
+      required: true
+  - type: input
+    id: os
+    attributes:
+      label: Operating system or program and its version
+      placeholder: "MS-DOS 6.22, PC DOS 7, Windows 3.1 standard mode, ..."
+    validations:
+      required: true
+  - type: textarea
+    id: machine
+    attributes:
+      label: Machine
+      description: Motherboard make and model, chipset, CPU, memory, storage, video. For an emulator, its version and machine type.
+    validations:
+      required: true
+  - type: dropdown
+    id: compare
+    attributes:
+      label: Same software on another BIOS
+      options:
+        - Works on another BIOS
+        - Fails the same way on another BIOS
+        - Not tried
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What you expected
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: What happened
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+  - type: textarea
+    id: post
+    attributes:
+      label: POST observations and serial log
+      render: text

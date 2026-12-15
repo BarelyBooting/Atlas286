@@ -1,0 +1,9 @@
+{
+ "note": "D120 (6), 2026-10-21: the cap on UNCHECKED rows of tools/matrix/check_matrix_drift.py.  Each function the drift check cannot classify must be listed here with a reason; an UNCHECKED row not listed is UNCHECKED-NEW (drift), a listed row that is no longer unchecked is UNCHECKED-STALE (drift), a row without a reason is refused.  The ids are the text before the first ':' of an UNCHECKED line.  Measured at 219b0d5: 5 rows (python tools/matrix/check_matrix_drift.py | grep -c ^UNCHECKED).  Current (2026-11-06, M19 F-DISK-2, branch m19/review-fixes): 4 rows, same command.  INT13-ATAPI/03h is no longer listed: atp13 now tests cmp al, 3 for the CD-ROM write-protect answer (M19_NO_DISK2), so the drift check classifies 03h itself and reported the row UNCHECKED-STALE.  The row was: id INT13-ATAPI/03h, reason declared by hand in contract.json (dispatch INT13-ATAPI, add): atp13 has no cmp/je pair for it.",
+ "rows": [
+  {"id": "INT10-C1", "reason": "INT 10h (src/core/int10c1.asm) dispatches through a jump table (contract.json kind=table); check A parses cmp/je runs only.  The rows' evidence is checked by B (tests/test_c1.py)."},
+  {"id": "INT13-ATAPI/02h", "reason": "reached by a range test in atp13 (src/storage/atapi.inc), not by a cmp/je pair: no answer is derived."},
+  {"id": "INT13-ATAPI/04h", "reason": "reached by a range test in atp13 (src/storage/atapi.inc), not by a cmp/je pair: no answer is derived."},
+  {"id": "INT14/00h", "reason": "declared by hand in contract.json (dispatch INT14, add): int14 (src/core/serial.asm) has no cmp/je pair for it."}
+ ]
+}

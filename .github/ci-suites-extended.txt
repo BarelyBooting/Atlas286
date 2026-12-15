@@ -1,0 +1,37 @@
+# Longer suites for .github/workflows/extended.yml (manual):  python tools/ci_suites.py .github/ci-suites-extended.txt --shard N --timeout 3600
+# Same selection rule as ci-suites.txt, but over about 2.5 minutes on the reference machine. NOT YET RUN in CI-like conditions (the machine was busy); the first manual run is the test.
+
+[shard 1]
+test_b4
+test_m12_storage2
+test_m15_kbcprobe
+
+[shard 2]
+test_f1
+test_f3
+test_m12_storage
+test_m14_g1
+test_m14_g2
+test_m15_b5
+test_m15_c22
+test_m15_uxp
+
+[shard 3]
+test_b1
+test_b2
+test_b3
+test_c1
+test_m12_ivt_timer
+test_m12_relfix
+test_m14_g5
+test_m15_fmt1
+
+[shard 4]
+test_m12_d59
+test_m12_ivt
+test_m12_pic
+test_m14_a15
+test_m15_b2
+test_m15_imgmatrix
+test_m15_kbr
+test_m15_osh

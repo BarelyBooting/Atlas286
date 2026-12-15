@@ -1,0 +1,151 @@
+     1                                  ; XMSINIT.COM - write every byte of extended memory once, through INT 15h 87h (own code).
+     2                                  ; Purpose (PB686 bench 2026-10-06): HIMEM halts with "I/O channel check". Hypothesis: the
+     3                                  ; RAMBANK's parity bits are random until written, so the first read of an unwritten location
+     4                                  ; raises IOCHK. Run this under plain DOS (no HIMEM), then Ctrl-Alt-Del (the warm path keeps
+     5                                  ; memory), then load HIMEM. HIMEM loading = hypothesis confirmed. Data written is whatever is
+     6                                  ; in conventional memory at 1000:0000; only the act of writing matters (parity is set on write).
+     7                                  ; Build: nasm -f bin -o XMSINIT.COM xmsinit.asm
+     8                                          org 0x100
+     9 00000000 BA[0401]                        mov dx, s_hello
+    10 00000003 E89000                          call puts
+    11 00000006 B488                            mov ah, 0x88                    ; extended memory size in KB
+    12 00000008 CD15                            int 0x15
+    13 0000000A 725B                            jc fail88
+    14 0000000C A3[CF00]                        mov [kb], ax
+    15 0000000F E8A300                          call pdec
+    16 00000012 BA[4E01]                        mov dx, s_kb
+    17 00000015 E87E00                          call puts
+    18 00000018 A1[CF00]                        mov ax, [kb]
+    19 0000001B B106                            mov cl, 6
+    20 0000001D D3E8                            shr ax, cl                      ; number of 64 KB chunks
+    21 0000001F A3[D100]                        mov [left], ax
+    22 00000022 09C0                            or ax, ax
+    23 00000024 7436                            jz none
+    24 00000026 C606[F000]00            .next:  mov byte [dst_hi], 0            ; dst base bits 16-23 = 10h + chunk index (set below)
+    25 0000002B A0[D300]                        mov al, [chunk]
+    26 0000002E 0410                            add al, 0x10
+    27 00000030 A2[F000]                        mov [dst_hi], al
+    28 00000033 0E                              push cs
+    29 00000034 07                              pop es
+    30 00000035 BE[D400]                        mov si, gdt
+    31 00000038 B90080                          mov cx, 0x8000                  ; 32768 words = 64 KB
+    32 0000003B B487                            mov ah, 0x87
+    33 0000003D CD15                            int 0x15
+    34 0000003F 7231                            jc fail87
+    35 00000041 B22E                            mov dl, '.'
+    36 00000043 B402                            mov ah, 2
+    37 00000045 CD21                            int 0x21
+    38 00000047 FE06[D300]                      inc byte [chunk]
+    39 0000004B FF0E[D100]                      dec word [left]
+    40 0000004F 75D5                            jnz .next
+    41 00000051 BA[6A01]                        mov dx, s_done
+    42 00000054 E83F00                          call puts
+    43 00000057 B8004C                          mov ax, 0x4C00
+    44 0000005A CD21                            int 0x21
+    45 0000005C BA[B601]                none:   mov dx, s_none
+    46 0000005F E83400                          call puts
+    47 00000062 B8014C                          mov ax, 0x4C01
+    48 00000065 CD21                            int 0x21
+    49 00000067 BA[E401]                fail88: mov dx, s_f88
+    50 0000006A E82900                          call puts
+    51 0000006D B8024C                          mov ax, 0x4C02
+    52 00000070 CD21                            int 0x21
+    53 00000072 50                      fail87: push ax
+    54 00000073 BA[0802]                        mov dx, s_f87
+    55 00000076 E81D00                          call puts
+    56 00000079 58                              pop ax
+    57 0000007A 88E0                            mov al, ah
+    58 0000007C E81C00                          call phex
+    59 0000007F BA[2002]                        mov dx, s_at
+    60 00000082 E81100                          call puts
+    61 00000085 A0[D300]                        mov al, [chunk]
+    62 00000088 E81000                          call phex
+    63 0000008B BA[2B02]                        mov dx, s_crlf
+    64 0000008E E80500                          call puts
+    65 00000091 B8034C                          mov ax, 0x4C03
+    66 00000094 CD21                            int 0x21
+    67                                  
+    68 00000096 B409                    puts:   mov ah, 9
+    69 00000098 CD21                            int 0x21
+    70 0000009A C3                              ret
+    71 0000009B 50                      phex:   push ax                         ; AL as two hex digits
+    72 0000009C B104                            mov cl, 4
+    73 0000009E D2E8                            shr al, cl
+    74 000000A0 E80300                          call .n
+    75 000000A3 58                              pop ax
+    76 000000A4 240F                            and al, 15
+    77 000000A6 0430                    .n:     add al, '0'
+    78 000000A8 3C39                            cmp al, '9'
+    79 000000AA 7602                            jbe .o
+    80 000000AC 0407                            add al, 7
+    81 000000AE 88C2                    .o:     mov dl, al
+    82 000000B0 B402                            mov ah, 2
+    83 000000B2 CD21                            int 0x21
+    84 000000B4 C3                              ret
+    85 000000B5 31C9                    pdec:   xor cx, cx                      ; AX in decimal
+    86 000000B7 BB0A00                          mov bx, 10
+    87 000000BA 31D2                    .d:     xor dx, dx
+    88 000000BC F7F3                            div bx
+    89 000000BE 52                              push dx
+    90 000000BF 41                              inc cx
+    91 000000C0 09C0                            or ax, ax
+    92 000000C2 75F6                            jnz .d
+    93 000000C4 5A                      .p:     pop dx
+    94 000000C5 80C230                          add dl, '0'
+    95 000000C8 B402                            mov ah, 2
+    96 000000CA CD21                            int 0x21
+    97 000000CC E2F6                            loop .p
+    98 000000CE C3                              ret
+    99                                  
+   100 000000CF 0000                    kb      dw 0
+   101 000000D1 0000                    left    dw 0
+   102 000000D3 00                      chunk   db 0
+   103                                  ; INT 15h 87h GDT: null, GDT (BIOS fills), source, destination, BIOS CS, BIOS SS
+   104 000000D4 00<rep 10h>             gdt:    times 16 db 0
+   105 000000E4 FFFF0000                        dw 0xFFFF, 0x0000               ; source: limit 64 KB, base 010000h (conventional 1000:0000)
+   106 000000E8 0193                            db 0x01, 0x93
+   107 000000EA 0000                            dw 0
+   108 000000EC FFFF0000                        dw 0xFFFF, 0x0000               ; destination: limit 64 KB, base (dst_hi):0000
+   109 000000F0 10                      dst_hi  db 0x10
+   110 000000F1 93                              db 0x93
+   111 000000F2 0000                            dw 0
+   112 000000F4 00<rep 10h>                     times 16 db 0
+   113                                  
+   114 00000104 584D53494E4954202D-     s_hello db 'XMSINIT - write all extended memory once (INT 15h 87h)', 13, 10, 'Extended memory: $'
+   114 0000010D 20777269746520616C-
+   114 00000116 6C20657874656E6465-
+   114 0000011F 64206D656D6F727920-
+   114 00000128 6F6E63652028494E54-
+   114 00000131 203135682038376829-
+   114 0000013A 0D0A457874656E6465-
+   114 00000143 64206D656D6F72793A-
+   114 0000014C 2024               
+   115 0000014E 204B420D0A57726974-     s_kb    db ' KB', 13, 10, 'Writing 64 KB chunks: $'
+   115 00000157 696E67203634204B42-
+   115 00000160 206368756E6B733A20-
+   115 00000169 24                 
+   116 0000016A 0D0A446F6E652E204E-     s_done  db 13, 10, 'Done. Now Ctrl-Alt-Del (warm boot keeps memory) and pick choice 2 or 3.', 13, 10, '$'
+   116 00000173 6F77204374726C2D41-
+   116 0000017C 6C742D44656C202877-
+   116 00000185 61726D20626F6F7420-
+   116 0000018E 6B65657073206D656D-
+   116 00000197 6F72792920616E6420-
+   116 000001A0 7069636B2063686F69-
+   116 000001A9 63652032206F722033-
+   116 000001B2 2E0D0A24           
+   117 000001B6 4E6F20657874656E64-     s_none  db 'No extended memory reported; nothing to do.', 13, 10, '$'
+   117 000001BF 6564206D656D6F7279-
+   117 000001C8 207265706F72746564-
+   117 000001D1 3B206E6F7468696E67-
+   117 000001DA 20746F20646F2E0D0A-
+   117 000001E3 24                 
+   118 000001E4 4641494C3A20494E54-     s_f88   db 'FAIL: INT 15h 88h returned carry.', 13, 10, '$'
+   118 000001ED 203135682038386820-
+   118 000001F6 72657475726E656420-
+   118 000001FF 63617272792E0D0A24 
+   119 00000208 0D0A4641494C3A2049-     s_f87   db 13, 10, 'FAIL: INT 15h 87h AH=$'
+   119 00000211 4E5420313568203837-
+   119 0000021A 682041483D24       
+   120 00000220 206174206368756E6B-     s_at    db ' at chunk $'
+   120 00000229 2024               
+   121 0000022B 0D0A24                  s_crlf  db 13, 10, '$'

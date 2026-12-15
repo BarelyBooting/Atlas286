@@ -1,0 +1,65 @@
+#!/usr/bin/env python
+# SPDX-License-Identifier: MIT
+"""CI suite runner: runs the suites named in a list file and classifies each one with tools/m16_test.py's own rules (PASS lines, FAIL lines,
+COULD-NOT-RUN lines, exit code, the deliberate-RED counts in tools/smoke-baseline.json).  It adds no rule of its own.
+
+    python tools/ci_suites.py .github/ci-suites.txt --shard 2 [--log-dir DIR] [--timeout SECONDS]
+
+The list file has one suite name per line (tests/<name>.py), '#' comments, and `[shard N]` headings; a line before any heading belongs to every shard.
+Exit codes: 0 every suite PASS | 1 some FAIL | 2 no FAIL but some COULD-NOT-RUN (a suite that could not run, or a name that is not in tests/, or an empty
+population, is never a pass) | 3 usage.  Prints one line per suite and a summary table; writes each suite's full output to DIR/<name>.log."""
+import argparse, pathlib, re, sys
+
+ROOT = pathlib.Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT / 'tools'))
+import m16_test as m  # noqa: E402
+
+
+def read_list(path, shard):
+    names, cur = [], None
+    for raw in pathlib.Path(path).read_text(encoding='utf-8').splitlines():
+        line = raw.split('#', 1)[0].strip()
+        if not line:
+            continue
+        h = re.fullmatch(r'\[shard (\d+)\]', line)
+        if h:
+            cur = int(h.group(1))
+        elif cur is None or shard is None or cur == shard:
+            names.append(line)
+    return names
+
+
+def main(argv=None):
+    ap = argparse.ArgumentParser()
+    ap.add_argument('list')
+    ap.add_argument('--shard', type=int)
+    ap.add_argument('--log-dir', default='ci-logs')
+    ap.add_argument('--timeout', type=int, default=900)
+    a = ap.parse_args(argv)
+    names = read_list(a.list, a.shard)
+    if not names:
+        print('COULD-NOT-RUN empty suite list (an empty population is not a pass)')
+        return 2
+    logs = pathlib.Path(a.log_dir)
+    logs.mkdir(parents=True, exist_ok=True)
+    expect = m.load_expected_fail()
+    rows = []
+    for n in names:
+        p = ROOT / 'tests' / (n + '.py')
+        if not p.exists():
+            rows.append((n, m.CNR, 0.0, 'no such suite: tests/%s.py' % n))
+            print('%-13s %s  %s' % (m.CNR, n, rows[-1][3]), flush=True)
+            continue
+        r = m.run_one(ROOT, p, a.timeout, expect_fail=expect.get(n, 0))
+        (logs / (n + '.log')).write_text(r['log'], encoding='utf-8', errors='replace')
+        rows.append((n, r['status'], r['seconds'], r['detail']))
+        print('%-13s %-24s %7.1f s  %s' % (r['status'], n, r['seconds'], r['detail']), flush=True)
+    npass = sum(1 for r in rows if r[1] == m.PASS)
+    print('\nSUMMARY %d suites: %d PASS, %d FAIL, %d COULD-NOT-RUN, %.0f s' % (
+        len(rows), npass, sum(1 for r in rows if r[1] == m.FAIL), sum(1 for r in rows if r[1] == m.CNR), sum(r[2] for r in rows)))
+    # a FAIL outranks a COULD-NOT-RUN
+    return 1 if any(r[1] == m.FAIL for r in rows) else (2 if any(r[1] == m.CNR for r in rows) else 0)
+
+
+if __name__ == '__main__':
+    sys.exit(main())

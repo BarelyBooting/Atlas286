@@ -1,0 +1,77 @@
+{
+ "date": "2026-10-21",
+ "note": "Rows that were not PASS before M16 started (premerge par3/par4, 2026-10-19/20, unmodified tree).  D120 (4), 2026-10-21: `m16_test.py fast` AND `premerge` report a row as INHERITED only when its status equals the one recorded here AND every FAIL / COULD-NOT-RUN line it prints is in `lines` (whitespace collapsed; the worker's tree path reads <tree>); a new line, or another status, is a real result.  INHERITED rows give exit 2, never 0; the closure condition holds on exit 2 only when every COULD-NOT-RUN is inherited.  `lines` were measured 2026-10-21 at 219b0d5 in a fresh clone with an empty build/ (python tests/<suite>.py).  Remove a row when its cause is fixed; the runner prints STALE-INHERITED for a row whose suite now PASSes.",
+ "suites": [],
+ "removed_note": "Rows taken out of suites because their cause was fixed. Kept as history; the runner does not read this list.",
+ "removed": [
+  {
+   "suite": "test_m15_authpending",
+   "removed": "2026-10-20",
+   "why": "M17 (D115 b): redefined. A page whose CURRENT heading says NO ... AUTHORIZATION IS PENDING is closed, and newer Datum rows no longer fail it; an open waiting list must still be stamped at the newest Datum row (D82). docs/M15-AUTHORIZATIONS-PENDING.md is closed (D108). PASS 3 FAIL 0 RED-CAUGHT 8 on branch m17.",
+   "superseded_row": {
+    "suite": "test_m15_authpending",
+    "status": "FAIL",
+    "reason": "the page is stamped at D111, Datum has D112",
+    "date": "2026-10-20"
+   }
+  },
+  {
+   "suite": "test_spdx",
+   "removed": "2026-10-20",
+   "why": "M17 (D115 a): S2 had 24 files, not three: 22 had no line and 2 .md files said MIT where D73 gives docs CC-BY-4.0. 21 of the 24 were added while the row was inherited, so nobody saw them. All 24 now carry the line, and the 4 unclassified files (two .gitattributes, bench/AUTHORIZED.example, bench/card/README) got a rule. test_spdx: 5 PASS 0 FAIL on branch m17.",
+   "superseded_row": {
+    "suite": "test_spdx",
+    "status": "FAIL",
+    "reason": "three M15 docs lack the SPDX line (M15-FREEZE-FINAL, M15-IRON, M15-RELEASE-NOTE); masks a new missing-SPDX file until fixed",
+    "date": "2026-10-20"
+   }
+  },
+  {
+   "suite": "test_m12_selftest",
+   "removed": "2026-10-21",
+   "why": "D120 (suites lane, 5ea1ef7): the suite now finds the iron bins in <private work folder> and checks them against its SHA256SUMS; 15 PASS rc 0 there. With no source it is COULD-NOT-RUN naming the path (rc 2). To be re-measured in the quiet-window premerge.",
+   "superseded_row": {
+    "suite": "test_m12_selftest",
+    "status": "COULD-NOT-RUN",
+    "reason": "the three real iron .bin files (pb686-iron-2026-10-06, -07, -07-s3) are not in git; R2a/R2b and the real-tree row print COULD-NOT-RUN (2026-10-21 test review B: the bins are in <private work folder>, and with M12_BIN_SOURCE set the checks pass, but the suite still exits 2 while this tree lacks them)",
+    "date": "2026-10-21",
+    "lines": [
+     "COULD-NOT-RUN R2a/R2b all-artefacts twin: real .bin files absent (pb686-iron-2026-10-06, pb686-iron-2026-10-07, pb686-iron-2026-10-07-s3); set M12_BIN_SOURCE to a tree that has them",
+     "COULD-NOT-RUN real-tree-with-bins: the 3 .bin file(s) are absent in this tree, so R2e checked the COULD-NOT-RUN state of this tree"
+    ]
+   }
+  },
+  {
+   "suite": "test_m14_memsoak",
+   "removed": "2026-10-21",
+   "why": "D120 (suites lane, 5ea1ef7): the suite copies its two inputs from the main tree and logs their sha256; E1-E4 PASS including the E2 bug-build RED, 7 PASS in 509 s. To be re-measured in the quiet-window premerge.",
+   "superseded_row": {
+    "suite": "test_m14_memsoak",
+    "status": "COULD-NOT-RUN",
+    "reason": "E1-E4 and T need build/m8/def-nofd.nvr and build/m9b/him/rig-himem.img, which are not in git; the loop empties build/ before every suite, so the five 86Box rows can never run under it (2026-10-21 test review A #14); both files exist in <repo>/build",
+    "date": "2026-10-21",
+    "lines": [
+     "COULD-NOT-RUN E1 86Box row -- missing: <tree>\\build\\m8\\def-nofd.nvr, <tree>\\build\\m9b\\him\\rig-himem.img",
+     "COULD-NOT-RUN E2 86Box row -- missing: <tree>\\build\\m8\\def-nofd.nvr, <tree>\\build\\m9b\\him\\rig-himem.img",
+     "COULD-NOT-RUN E3 86Box row -- missing: <tree>\\build\\m8\\def-nofd.nvr, <tree>\\build\\m9b\\him\\rig-himem.img",
+     "COULD-NOT-RUN E4 86Box row -- missing: <tree>\\build\\m8\\def-nofd.nvr, <tree>\\build\\m9b\\him\\rig-himem.img",
+     "COULD-NOT-RUN T 86Box row -- missing: <tree>\\build\\m8\\def-nofd.nvr, <tree>\\build\\m9b\\him\\rig-himem.img"
+    ]
+   }
+  },
+  {
+   "suite": "test_s1_geometry",
+   "removed": "2026-10-21",
+   "why": "D120 (suites lane, 5ea1ef7): G2b reads rig-c.img from the main tree; 13 PASS rc 0. To be re-measured in the quiet-window premerge.",
+   "superseded_row": {
+    "suite": "test_s1_geometry",
+    "status": "COULD-NOT-RUN",
+    "reason": "G2b needs the untracked build/m6/rig-c.img; the other 12 checks pass (2026-10-21 test review B)",
+    "date": "2026-10-21",
+    "lines": [
+     "COULD-NOT-RUN G2b rig disk image capacity | build/m6/rig-c.img not present in this tree (untracked): not counted"
+    ]
+   }
+  }
+ ]
+}

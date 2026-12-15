@@ -1,0 +1,27 @@
+ATLAS 286 BENCH SESSION: new ROM (M9g/M10/F1 and later) - keyboard, Setup, floppy, cross-check
+ROM: whichever candidate you burned; the POST banner shows its stamp (write it down). Photo each result.
+Everything also goes to \RESULTS and the *.LOG files. After any failed floppy test press Ctrl-Alt-Del.
+Disks: a KNOWN-GOOD 1.44 MB HD floppy (cylinder 79 may be overwritten) and a blank 1.44 MB HD floppy.
+Usage: FDTEST A [/N] [/M] [/I] [/V] [/W]
+
+0. Power on. Press Del for Setup: try Up from the top row (tab highlight), Left/Right, Down; Esc to leave.
+1. Cold boot, choice 1. Type at the prompt (keys echo right?).
+2. AUTO              unattended: DEBUG, MEM, ATLTEST, F1TEST (all rows PASS; count: smoke-baseline.json), Fractint
+3. F1TEST /K         type keypad (Num Lock on/off), F11/F12, Ctrl-Break, Print Screen, Pause, Alt+6 5. Esc leaves.
+4. EDIT, then Alt+F  File menu should open (leave with Esc)
+5. FPUID             287XL identity, speed, IRQ13 (photo)
+5a. DEMO4D         4D Hopf demo (287XL does the maths). Needs VGA. Photo it, count roughly frames/second,
+                     check lines look smooth and linked, SPACE pauses, ESC must return to DOS text mode.
+6. FDTEST A /N /I    EXPERIMENT 1, known-good disk: writes/reads cylinder 79 only, no format.
+7. FDTEST A /V       CROSS-CHECK A, disk the PC wrote with the pattern (docs\BENCH-FLOPPY-CROSSCHECK.md):
+                     "160 of 160 tracks identical" = our READ path is right.
+8. FDTEST A /W       CROSS-CHECK B, blank disk: format + write 160 tracks + verify. Answer Y. Then on the PC:
+                     floppyx.py check A: (and dump A:).
+9. FDTEST A /I       EXPERIMENT 2, scratch disk: READ ID after each format.
+10. FDTEST A /M      EXPERIMENT 3: waits a second before each format.
+11. Choice 2 (HIMEM):
+   a. WINS, then the MS-DOS Prompt icon, EXIT, three times (tell me if it worked)
+   b. BENCH CHKCPU last (probes the coprocessor); then BENCH LM60, BENCH SI8, BENCH TOPBENCH
+   c. SHOWCASE Q (800x600 Fractint images, unattended; many minutes)
+
+Bring the card back: everything is in \RESULTS plus FDTEST.LOG, FPUID.LOG and F1TEST.LOG.

@@ -1,0 +1,21 @@
+a 100
+mov ah,2
+int 1a
+int 3
+
+g =100
+a 100
+mov ah,4
+int 1a
+int 3
+
+g =100
+d 0:cc l4
+d 0:40 l4
+d 0:58 l4
+d 0:68 l4
+d 40:10 l2
+d 40:49 l1
+d 40:96 l2
+d f000:fff5 lb
+q

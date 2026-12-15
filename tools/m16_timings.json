@@ -1,0 +1,422 @@
+{
+ "lint_bda": {
+  "seconds": 0.1,
+  "status": "PASS"
+ },
+ "test_b1": {
+  "seconds": 147.7,
+  "status": "PASS"
+ },
+ "test_b2": {
+  "seconds": 84.0,
+  "status": "PASS"
+ },
+ "test_b3": {
+  "seconds": 135.5,
+  "status": "PASS"
+ },
+ "test_b4": {
+  "seconds": 55.5,
+  "status": "PASS"
+ },
+ "test_c1": {
+  "seconds": 13.2,
+  "status": "PASS"
+ },
+ "test_c1_font": {
+  "seconds": 62.7,
+  "status": "PASS"
+ },
+ "test_f1": {
+  "seconds": 210.2,
+  "status": "PASS"
+ },
+ "test_f3": {
+  "seconds": 80.4,
+  "status": "PASS"
+ },
+ "test_floppy": {
+  "seconds": 2.6,
+  "status": "PASS"
+ },
+ "test_floppy_m6b": {
+  "seconds": 4.1,
+  "status": "PASS"
+ },
+ "test_floppy_m9f": {
+  "seconds": 30.5,
+  "status": "PASS"
+ },
+ "test_floppy_m9g": {
+  "seconds": 31.9,
+  "status": "PASS"
+ },
+ "test_floppyx": {
+  "seconds": 3.5,
+  "status": "PASS"
+ },
+ "test_harness_stub": {
+  "seconds": 5.4,
+  "status": "PASS"
+ },
+ "test_m11": {
+  "seconds": 41.9,
+  "status": "PASS"
+ },
+ "test_m11_serial": {
+  "seconds": 25.7,
+  "status": "PASS"
+ },
+ "test_m11b": {
+  "seconds": 332.9,
+  "status": "PASS"
+ },
+ "test_m11b_nogit": {
+  "seconds": 0.9,
+  "status": "PASS"
+ },
+ "test_m12_benchkit": {
+  "seconds": 12.2,
+  "status": "PASS"
+ },
+ "test_m12_crc": {
+  "seconds": 46.8,
+  "status": "PASS"
+ },
+ "test_m12_d59": {
+  "seconds": 172.2,
+  "status": "PASS"
+ },
+ "test_m12_fpu": {
+  "seconds": 29.9,
+  "status": "PASS"
+ },
+ "test_m12_ivt": {
+  "seconds": 143.3,
+  "status": "PASS"
+ },
+ "test_m12_ivt_timer": {
+  "seconds": 257.4,
+  "status": "PASS"
+ },
+ "test_m12_matrix": {
+  "seconds": 11.0,
+  "status": "PASS"
+ },
+ "test_m12_pic": {
+  "seconds": 107.6,
+  "status": "PASS"
+ },
+ "test_m12_release": {
+  "seconds": 111.4,
+  "status": "PASS"
+ },
+ "test_m12_relfix": {
+  "seconds": 316.5,
+  "status": "PASS"
+ },
+ "test_m12_selftest": {
+  "seconds": 9.1,
+  "status": "COULD-NOT-RUN"
+ },
+ "test_m12_storage": {
+  "seconds": 828.5,
+  "status": "PASS"
+ },
+ "test_m12_storage2": {
+  "seconds": 1647.0,
+  "status": "PASS"
+ },
+ "test_m13_iochk": {
+  "seconds": 15.5,
+  "status": "PASS"
+ },
+ "test_m13_kbc": {
+  "seconds": 39.9,
+  "status": "PASS"
+ },
+ "test_m13_tierb": {
+  "seconds": 31.2,
+  "status": "PASS"
+ },
+ "test_m14_a15": {
+  "seconds": 225.5,
+  "status": "PASS"
+ },
+ "test_m14_a16": {
+  "seconds": 17.1,
+  "status": "PASS"
+ },
+ "test_m14_cpu286": {
+  "seconds": 1.2,
+  "status": "PASS"
+ },
+ "test_m14_e1": {
+  "seconds": 22.9,
+  "status": "PASS"
+ },
+ "test_m14_g1": {
+  "seconds": 280.9,
+  "status": "PASS"
+ },
+ "test_m14_g2": {
+  "seconds": 156.9,
+  "status": "PASS"
+ },
+ "test_m14_g3": {
+  "seconds": 21.2,
+  "status": "PASS"
+ },
+ "test_m14_g4": {
+  "seconds": 16.6,
+  "status": "PASS"
+ },
+ "test_m14_g5": {
+  "seconds": 188.7,
+  "status": "PASS"
+ },
+ "test_m14_memsoak": {
+  "seconds": 0.1,
+  "status": "COULD-NOT-RUN"
+ },
+ "test_m14_monwindow": {
+  "seconds": 5.3,
+  "status": "PASS"
+ },
+ "test_m14_t6r": {
+  "seconds": 53.6,
+  "status": "PASS"
+ },
+ "test_m14_t8": {
+  "seconds": 16.8,
+  "status": "PASS"
+ },
+ "test_m14_verify_noa15": {
+  "seconds": 6.8,
+  "status": "PASS"
+ },
+ "test_m15_a1": {
+  "seconds": 1419.7,
+  "status": "PASS"
+ },
+ "test_m15_a4w": {
+  "seconds": 43.1,
+  "status": "PASS"
+ },
+ "test_m15_authpending": {
+  "seconds": 0.1,
+  "status": "FAIL"
+ },
+ "test_m15_b2": {
+  "seconds": 45.6,
+  "status": "PASS"
+ },
+ "test_m15_b3": {
+  "seconds": 1291.9,
+  "status": "PASS"
+ },
+ "test_m15_b5": {
+  "seconds": 47.4,
+  "status": "PASS"
+ },
+ "test_m15_c22": {
+  "seconds": 136.8,
+  "status": "PASS"
+ },
+ "test_m15_entries": {
+  "seconds": 39.0,
+  "status": "PASS"
+ },
+ "test_m15_fdstate": {
+  "seconds": 73.5,
+  "status": "PASS"
+ },
+ "test_m15_floorcheck": {
+  "seconds": 3.2,
+  "status": "PASS"
+ },
+ "test_m15_fmt1": {
+  "seconds": 48.5,
+  "status": "PASS"
+ },
+ "test_m15_imgmatrix": {
+  "seconds": 283.4,
+  "status": "PASS"
+ },
+ "test_m15_kbcprobe": {
+  "seconds": 97.0,
+  "status": "PASS"
+ },
+ "test_m15_kbr": {
+  "seconds": 383.0,
+  "status": "PASS"
+ },
+ "test_m15_memsoak2": {
+  "seconds": 7.1,
+  "status": "PASS"
+ },
+ "test_m15_mir": {
+  "seconds": 36.5,
+  "status": "PASS"
+ },
+ "test_m15_oromcln": {
+  "seconds": 137.6,
+  "status": "PASS"
+ },
+ "test_m15_osh": {
+  "seconds": 96.6,
+  "status": "PASS"
+ },
+ "test_m15_parcln": {
+  "seconds": 36.1,
+  "status": "PASS"
+ },
+ "test_m15_pathlen": {
+  "seconds": 151.0,
+  "status": "PASS"
+ },
+ "test_m15_plain": {
+  "seconds": 12.0,
+  "status": "PASS"
+ },
+ "test_m15_pmcln": {
+  "seconds": 87.6,
+  "status": "PASS"
+ },
+ "test_m15_priv": {
+  "seconds": 0.1,
+  "status": "PASS"
+ },
+ "test_m15_r03": {
+  "seconds": 0.1,
+  "status": "PASS"
+ },
+ "test_m15_resetmatrix": {
+  "seconds": 138.4,
+  "status": "PASS"
+ },
+ "test_m15_rtccln": {
+  "seconds": 46.9,
+  "status": "PASS"
+ },
+ "test_m15_safehw_dyn": {
+  "seconds": 125.8,
+  "status": "PASS"
+ },
+ "test_m15_safehw_report": {
+  "seconds": 1.8,
+  "status": "PASS"
+ },
+ "test_m15_safehw_static": {
+  "seconds": 79.1,
+  "status": "PASS"
+ },
+ "test_m15_smokeimg": {
+  "seconds": 0.5,
+  "status": "PASS"
+ },
+ "test_m15_stamp": {
+  "seconds": 36.9,
+  "status": "PASS"
+ },
+ "test_m15_stor": {
+  "seconds": 92.8,
+  "status": "PASS"
+ },
+ "test_m15_switchmatrix": {
+  "seconds": 623.1,
+  "status": "PASS"
+ },
+ "test_m15_symmap": {
+  "seconds": 26.6,
+  "status": "PASS"
+ },
+ "test_m15_uxp": {
+  "seconds": 98.9,
+  "status": "PASS"
+ },
+ "test_m15_uxp2": {
+  "seconds": 23.0,
+  "status": "PASS"
+ },
+ "test_m4": {
+  "seconds": 3.0,
+  "status": "PASS"
+ },
+ "test_m5": {
+  "seconds": 12.9,
+  "status": "PASS"
+ },
+ "test_m5b": {
+  "seconds": 2.2,
+  "status": "PASS"
+ },
+ "test_m6": {
+  "seconds": 2.7,
+  "status": "PASS"
+ },
+ "test_m7": {
+  "seconds": 5.5,
+  "status": "PASS"
+ },
+ "test_m8": {
+  "seconds": 35.9,
+  "status": "PASS"
+ },
+ "test_m9a": {
+  "seconds": 5.5,
+  "status": "PASS"
+ },
+ "test_m9b": {
+  "seconds": 17.9,
+  "status": "PASS"
+ },
+ "test_m9c2": {
+  "seconds": 14.5,
+  "status": "PASS"
+ },
+ "test_m9d": {
+  "seconds": 43.1,
+  "status": "PASS"
+ },
+ "test_m9d2": {
+  "seconds": 7.9,
+  "status": "PASS"
+ },
+ "test_m9e": {
+  "seconds": 34.7,
+  "status": "PASS"
+ },
+ "test_m9e_ati": {
+  "seconds": 33.5,
+  "status": "PASS"
+ },
+ "test_m9g_fpu": {
+  "seconds": 7.3,
+  "status": "PASS"
+ },
+ "test_m9g_kbd": {
+  "seconds": 15.7,
+  "status": "PASS"
+ },
+ "test_post": {
+  "seconds": 4.3,
+  "status": "PASS"
+ },
+ "test_s1_geometry": {
+  "seconds": 5.7,
+  "status": "COULD-NOT-RUN"
+ },
+ "test_screen_asserts": {
+  "seconds": 0.3,
+  "status": "PASS"
+ },
+ "test_setup": {
+  "seconds": 37.1,
+  "status": "PASS"
+ },
+ "test_spdx": {
+  "seconds": 0.1,
+  "status": "FAIL"
+ }
+}

@@ -1,0 +1,26 @@
+{
+ "st3250a": {
+  "blanked_words": "10-19",
+  "fixture": "st3250a.ident",
+  "fixture_sha256": "4283809977241f3df794ffff8d79950b61d45a6e57434305361eac39017f803e",
+  "source": "<private drive records>/ST3250A\\rig-2026-09-25\\identify.bin",
+  "source_sha256": "aa6fda572b26811298a6c5a65151da087c77dfa523a759185b876d06b404958e",
+  "word255_resummed": false
+ },
+ "wdac2120": {
+  "blanked_words": "10-19",
+  "fixture": "wdac2120.ident",
+  "fixture_sha256": "ce0984710ce1d94fdfacb30d1287c9fb3a9458d0cb5a89b4fb17c4cd34d1b1ef",
+  "source": "<private drive records>/WDAC2120\\rig-2026-09-25\\identify.bin",
+  "source_sha256": "a83ffab137a53797f41f8ddc1ea4285ee9c71da71b9ae7c6c150179225195238",
+  "word255_resummed": false
+ },
+ "wdac280": {
+  "blanked_words": "10-19",
+  "fixture": "wdac280.ident",
+  "fixture_sha256": "95e3ad05baf61840da22d5c5a74cd7bac81339d5c0c041a89e61a265efedef9e",
+  "source": "<private drive records>/WDAC280\\identify-2026-09-24.bin",
+  "source_sha256": "f068048aff131ccc3484f34e6e82831184b030ebaf3a0b9528ad66b3586d96ad",
+  "word255_resummed": false
+ }
+}

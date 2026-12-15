@@ -1,0 +1,5 @@
+{
+  "spt": 63,
+  "heads": 32,
+  "note": "THE one place the 86Box IDE hard-disk geometry of every test rig comes from (tools/hdgeom.py, run-86box.ps1, c1/run-86box-c1.ps1, e1/e1lib.py, serial/vm86.py). 86Box 6.0 reports ATA LBA (IDENTIFY word 49 bit 9) only when heads > 16 or cylinders >= 1024 (measured, docs/M12-s1geom.md); the M12 ROM (D43) refuses a disk without LBA. 63 x 32 x cylinders keeps the capacity of the 63/16/64 rig image exactly (33,030,144 bytes = 63 x 32 x 32)."
+}

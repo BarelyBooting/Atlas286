@@ -1,0 +1,10 @@
+{
+  "name": "86box-neat",
+  "top": "boards/86box-neat/board.asm",
+  "image_bytes": 65536,
+  "output": "AMIC206.BIN",
+  "split_even_odd": false,
+  "emulator_machine": "ami286",
+  "emulator_mem_kb": 640,
+  "note": "86Box ami286 loads one 64 KB file at F0000h (no interleave, no checksum gate). 86Box-only venue."
+}

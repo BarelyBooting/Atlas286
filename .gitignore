@@ -1,0 +1,19 @@
+# D2 / R12b: never commit vendor BIOS bytes or decompiler output
+*.bin
+*.BIN
+*.rom
+*.ROM
+corpus/
+decomp/
+*.gzf
+*.gpr
+*.rep/
+build/
+__pycache__/
+results/m9c/work/
+tools/benchkit/ATLTEST.COM
+results/keyfeed/work/
+bench/runs/
+bench/AUTHORIZED
+# D250 item 8: the bench key CRC (bench/targets/<board>.local.sh) stays out of the tree
+bench/targets/*.local.sh

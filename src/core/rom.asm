@@ -1,0 +1,47 @@
+; SPDX-License-Identifier: MIT
+; Atlas 286 (universal) - the ROM image, one ordered list for every board (M16 K0a; was repeated in each boards/<b>/board.asm).
+; The board file includes its boards/<b>/profile.inc (capability flags, ATLAS_HELP_INC, ATLAS_CHIPSET_BODY, the chipset ops) and then this file.
+; %fatal, not %error: NASM prints %error only on its last pass, and the missing body or ops stop it earlier with a less clear error.
+; Order is layout: services fill from offset 0, POST is padded up to the reset entry at E05B. The chipset body sits at the slot the board files used.
+%ifndef ATLAS_CHIPSET_BODY
+%fatal "M16 K0a: the board profile names no chipset body (ATLAS_CHIPSET_BODY in boards/<b>/profile.inc)"
+%endif
+%ifndef ATLAS_CHIPSET_OPS
+%fatal "M16 K0a: no chipset ops loaded (the board profile must include src/chipset/<chipset>/ops.inc)"
+%endif
+%ifdef E1DIAG
+%ifndef NO_C1_GFX
+%define NO_C1_GFX                  ; D235 (AR-54): the E1 diagnostic draws no graphics characters; leaving them out makes room below E05B for its TT and TC2 code
+%endif
+%ifndef NO_C1_VIDEO
+%define NO_C1_VIDEO                ; D235: the built-in MDA/CGA video is left out too (the pre-C1 INT 10h stays; the PB686's VGA ROM owns the display anyway). Every E1DIAG
+%endif                             ; build since D238 (the POST checks took the room); the E1D_BANKS build since D235
+%endif
+%include "src/core/priv.inc"        ; M9d: every private BDA byte, one table
+%include "src/storage/geometry.inc"
+%include "src/storage/ata.inc"
+%include "src/core/int13.asm"
+%include "src/storage/floppy.inc"
+%include "src/storage/atapi.inc"
+%include "src/storage/eltorito.inc"
+%include "src/core/svc.asm"
+%include "src/core/at.asm"        ; M9a: shutdown dispatch, INT 15h 87h/89h/83h/86h, IRQ8
+%include "src/core/m9b.asm"       ; M9b: A20 handshake + INT 15h 24xx, 80287, NMI, INT 17h, equipment word
+%include "src/core/video.asm"
+%include "src/core/int10.asm"
+%include "src/core/int10c1.asm"   ; C1 (D18 V1+V2): built-in MDA/CGA INT 10h + original font; inert while a video ROM owns the display (VID_BI)
+%include "src/core/cmos.asm"
+%include "src/core/postcodes.asm"   ; B3: the POST error table, post_say, the beeper
+%include "src/core/exc.asm"         ; M17 T1-1 (D121): INT 00h / INT 06h report-and-halt handlers
+%include "src/core/memtest.asm"   ; B1: RAM test engine (Quick / Thorough, base + extended memory)
+%include "src/core/hwchk.asm"     ; M18 (D238, AR-56 item 3): the warn-and-continue POST checks: refresh, IRQ 0, counters 0 and 2, ROM checksum, RTC, CMOS size
+%include "src/core/serial.asm"
+%include "src/setup/setup.asm"
+%include "src/core/ivt.asm"         ; M12 (D42): POST stack out of the IVT, IVT settled before the option-ROM scan (lands in the free space after setup, not in post.asm's E05B region)
+%include "src/core/post.asm"
+%ifdef E1DIAG
+%include "src/core/e1diag.asm"     ; D232 (AR-52): the E1 diagnostic, test build only
+%endif
+%include ATLAS_CHIPSET_BODY      ; M16 K0a: the board's chipset_init (boards/<b>/profile.inc names it)
+%include "src/core/entries.asm"      ; M9d: IBM-address entry points (F065 VIDEO_IO etc.)
+%include "src/core/reset.asm"

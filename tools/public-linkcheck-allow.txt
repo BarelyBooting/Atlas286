@@ -1,0 +1,1 @@
+docs/FONT-PROVENANCE.md	tools/c1/fontcheck.py	KEPT as written: tests/test_c1_font.py (row F10) pins the text "fontcheck.py" in this document. It names the private-side tool that reads the vendor corpus (it is not exported, as the sentence itself says: the comparison runs where the corpus is); a provenance disclosure, not a link

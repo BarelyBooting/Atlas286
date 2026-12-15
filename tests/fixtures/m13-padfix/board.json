@@ -1,0 +1,8 @@
+{
+  "name": "pb686",
+  "top": "tests/fixtures/m13-padfix/top.asm",
+  "image_bytes": 65536,
+  "output": "PADFIX.BIN",
+  "balance": "lanes",
+  "note": "M13 test fixture (tests/test_m13_tierb.py T7b), not a board (named pb686 only so tools/mkhelp.py accepts it; built in a throw-away copy of the tree, never in build/): code bytes FFh at the usual lane pads 7FFCh/7FFDh"
+}
