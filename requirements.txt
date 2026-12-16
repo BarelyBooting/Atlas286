@@ -6,4 +6,4 @@ unicorn==2.1.4        # tests/harness.py and most tests: the CPU model
 pyserial==3.5         # tools/monitor.py, tools/serial/rs232-suite.py, tools/benchkit/serialcap.py (the COM-port bench tools)
 capstone==5.0.9       # tests/test_b1.py, tests/test_b3.py (disassembly checks)
 numpy==2.5.2          # tools/smoke_screen.py (screen assertions)
-pillow==12.3.0        # tools/smoke_screen.py, tools/c1, tools/e1 (screenshots)
+pillow==13.0.0        # tools/smoke_screen.py, tools/c1, tools/e1 (screenshots)
