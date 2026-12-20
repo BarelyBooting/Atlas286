@@ -94,3 +94,99 @@ def cmos_problems(ledger=None, rng=CMOS_RANGE):
             if used & mask: out.append('CMOS %02Xh: %s claims bits %02Xh already taken (%02Xh)' % (b, owner, mask, used & mask))
             used |= mask
     return out
+
+# ---------------------------------------------------------------------------------------------------------------------------------------------------------
+# M19, added 2026-11-06.  A board whose profile defines the capability that
+# priv.inc turns into M19_BASEMEM (ATLAS_BASE_LOCATE, unless -DM19_NO_5170MEM) does not keep its block at the constant PRIV_SEG: priv_loc (src/core/basemem.asm)
+# finds it from a code in CMOS 3Bh bits 6-4, which POST writes on every boot (top_put), and from the header priv_create writes, else it returns the zero block.
+# A fixture that skips POST (a shutdown resume, a direct INT call) must therefore seed what POST leaves on such a build, and only there.  Everything below is
+# read from src/core/priv.inc, src/core/basemem.asm and src/core/post.asm, never typed.
+_root = pathlib.Path(__file__).resolve().parent.parent
+_m19 = re.search(r'^%ifdef\s+(\w+)\s*\r?\n%ifndef\s+(\w+)\s*\r?\n%define\s+M19_BASEMEM\b', _src, re.M)
+M19_CAP, M19_OFF = _m19.groups() if _m19 else (None, None)      # ('ATLAS_BASE_LOCATE', 'M19_NO_5170MEM') at the time of writing
+
+def _defnames(defs):
+    return {d[2:].split('=')[0] for d in defs if d.startswith('-D')}
+
+def m19_basemem(board, defs=()):
+    """True when the build of `board` with `defs` has M19_BASEMEM: the board's profile.inc defines M19_CAP (a %define line that is not a comment) or defs
+    give it, and defs do not give M19_OFF.  Read from the profile and priv.inc, not from the image, so a suite can check the image against it."""
+    if not M19_CAP:
+        return False
+    prof = _root / 'boards' / board / 'profile.inc'
+    t = prof.read_text(errors='replace') if prof.is_file() else ''
+    on = bool(re.search(r'^\s*%%define\s+%s\b' % M19_CAP, t, re.M)) or M19_CAP in _defnames(defs)
+    return on and M19_OFF not in _defnames(defs)
+
+def m19_labels():
+    """the top-level labels of src/core/basemem.asm (priv_loc, priv_ds, top_put, priv_null at the time of writing): an image built with M19_BASEMEM has all
+    of them, any other image none"""
+    return re.findall(r'^([A-Za-z_]\w*):', (_root / 'src/core/basemem.asm').read_text(errors='replace'), re.M)
+
+def m19_lookup():
+    """priv_loc's lookup, read from its source: -> dict(index = the CMOS index it reads (its `mov al, 0xNN` less the NMI bit 80h), mask = its `and al, 0xNN`
+    (the code bits), base = its `add ax, 0xNNNN` (the segment of code 0), shift = the lowest bit of the mask).  The segment of code c is
+    base + ((c << shift) << 8): priv_loc moves the masked byte into AH and clears AL."""
+    t = (_root / 'src/core/basemem.asm').read_text(errors='replace')
+    body = t[t.index('\npriv_loc:'):t.index('\npriv_ds:')]
+    mask = int(re.search(r'^\s+and\s+al,\s*0x([0-9A-Fa-f]{2})\b', body, re.M).group(1), 16)
+    # F-5170-PRIVLOC (2026-11-07): once the run-time locator reads the RAM home, the CMOS read is POST's priv_home (read once); the index is read there
+    src = body if re.search(r'^\s+out\s+0x70\b', body, re.M) or '\npriv_home:' not in t else t[t.index('\npriv_home:'):]
+    return dict(index=int(re.search(r'^\s+mov\s+al,\s*0x([0-9A-Fa-f]{2})\b', src, re.M).group(1), 16) & 0x7F, mask=mask,
+                base=int(re.search(r'^\s+add\s+ax,\s*0x([0-9A-Fa-f]{4})\b', body, re.M).group(1), 16), shift=(mask & -mask).bit_length() - 1)
+
+def m19_home():
+    """F-5170-PRIVLOC (2026-11-07): the linear address of the RAM home, the byte in which POST keeps the code priv_loc reads at run time
+    (`PRIV_HOME equ 0xNN` in src/core/priv.inc, an offset in segment 40h), or None when the source has none (the locator then reads CMOS at run time)"""
+    mm = re.search(r'^PRIV_HOME\s+equ\s+0x([0-9A-Fa-f]+)', _src, re.M)
+    return 0x400 + int(mm.group(1), 16) if mm else None
+
+def m19_put_code(m, code, lk=None):
+    """put `code` where the locator of this source reads it: CMOS bits `mask` of `index` (the other bits kept, the Atlas range checksum recomputed only if it
+    was right before, as top_put does) and, when the source has a RAM home, the home byte (the code at the same bit position).  Valid for both designs."""
+    lk = lk or m19_lookup()
+    c = m.cmos
+    was_ok = (c[0x3E] << 8 | c[0x3F]) == sum(c[0x38:0x3E]) & 0xFFFF
+    c[lk['index']] = (c[lk['index']] & ~lk['mask'] & 0xFF) | ((code << lk['shift']) & lk['mask'])
+    if was_ok:
+        s = sum(c[0x38:0x3E]); c[0x3E], c[0x3F] = s >> 8 & 255, s & 255
+    h = m19_home()
+    if h is not None:
+        m.uc.mem_write(h, bytes([(code << lk['shift']) & lk['mask']]))
+
+def m19_seg(code, lk=None):
+    """the block segment priv_loc derives from `code`"""
+    lk = lk or m19_lookup()
+    return (lk['base'] + ((code << lk['shift']) << 8)) & 0xFFFF
+
+def m19_code(seg, lk=None):
+    """the code priv_loc turns into block segment `seg`; ValueError when no legal code does (code 0 means not written)"""
+    lk = lk or m19_lookup()
+    for c in range(1, (lk['mask'] >> lk['shift']) + 1):
+        if m19_seg(c, lk) == seg:
+            return c
+    raise ValueError('no code of priv_loc gives segment %04X' % seg)
+
+def m19_header():
+    """the bytes priv_create (src/core/post.asm) writes at the start of the block, from its `mov word [es:N], value` lines, PRIV_SIG_* from priv.inc"""
+    t = (_root / 'src/core/post.asm').read_text(errors='replace')
+    body = t[t.index('\npriv_create:'):]
+    body = body[:body.index('\n        ret')]
+    out = {}
+    for mm in re.finditer(r'^\s+mov\s+word\s+\[es:(\w+)\],\s*([^;\r\n]+)', body, re.M):
+        expr = re.sub(r'\b(PRIV_SIG_LO|PRIV_SIG_HI)\b', lambda x: str(P[x.group(1)]), mm.group(2).strip())
+        if not re.fullmatch(r'[0-9A-Fa-fx~&|()+\- ]+', expr):
+            raise ValueError('priv_create: cannot read %r' % mm.group(2))
+        out[int(mm.group(1), 0)] = eval(expr) & 0xFFFF
+    if not out or sorted(out) != list(range(0, 2 * len(out), 2)):
+        raise ValueError('priv_create: the header words are not contiguous from offset 0: %r' % out)
+    return b''.join(out[k].to_bytes(2, 'little') for k in sorted(out))
+
+def m19_seed(m, seg=PRIV_SEG):
+    """Seed into machine m what a full POST leaves for priv_loc on a build with M19_BASEMEM, for the block at `seg` (default PRIV_SEG: a 640 KB machine):
+    the code in CMOS bits `mask` of `index` (the other bits kept), the Atlas range checksum 3Eh/3Fh over 38h-3Dh recomputed only if it was right before
+    (top_put's rule), and priv_create's header at the block.  -> (code, header).  The caller decides that the build has M19_BASEMEM (m19_basemem)."""
+    lk = m19_lookup(); code = m19_code(seg, lk); hdr = m19_header()
+    m19_put_code(m, code, lk)            # 2026-11-07 (F-5170-PRIVLOC): CMOS, and the RAM home when the source has one
+    m.uc.mem_write(seg * 16, hdr)
+    return code, hdr

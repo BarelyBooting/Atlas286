@@ -387,7 +387,7 @@ def verify_reference(ref, man):
 def compare_variant(row, cur, ref_dir):
     """-> (verdict, detail) for one reference row against one fresh build result"""
     if row is None:
-        return "DIFFERENT", "variant is not in the reference set"
+        return "DIFFERENT", NOT_IN_REF
     if row["status"] != "built":
         return "COULD-NOT-BUILD", "reference could not build it: " + row.get("why", "")
     if cur["status"] != "built":
@@ -491,6 +491,44 @@ def tag_pin(man, repo, tag=M17_TAG):
     return None
 
 
+NEW_BOARDS = "tools/new_boards.json"
+NOT_IN_REF = "variant is not in the reference set"
+
+
+def new_boards(root):
+    """{board: entry} from tools/new_boards.json of the tree at root; {} when the file is absent. A new board has no M15/M17 reference
+    (it did not exist then): its variants are judged against the board's OWN pin by tests/test_newboard_identity.py, not here."""
+    p = pathlib.Path(root) / NEW_BOARDS
+    if not p.is_file():
+        return {}
+    try:
+        d = json.loads(p.read_text(encoding="utf-8"))
+    except ValueError as e:
+        raise Refused("%s is not JSON: %s" % (NEW_BOARDS, e))
+    ents = d.get("boards") if isinstance(d, dict) else None
+    if not isinstance(ents, list) or not ents:
+        raise Refused("%s: 'boards' must be a non-empty list (an empty population is a refusal)" % NEW_BOARDS)
+    out = {}
+    for e in ents:
+        if not isinstance(e, dict) or not e.get("board") or not e.get("pin") or not e.get("decision"):
+            raise Refused("%s: every entry needs board, pin and decision: %r" % (NEW_BOARDS, e))
+        out[e["board"]] = e
+    return out
+
+
+def new_board_rows(out, nb, board_of):
+    """A variant of a board listed in tools/new_boards.json that is DIFFERENT only because the reference set has no such variant becomes
+    NEW-BOARD (judged against its own pin by tests/test_newboard_identity.py): neither identical nor different here. Every other row is unchanged: a listed
+    board that IS in the reference and differs stays DIFFERENT, and an unlisted board missing from the reference stays DIFFERENT."""
+    res = []
+    for vid, verdict, detail in out:
+        if verdict == "DIFFERENT" and detail == NOT_IN_REF and board_of(vid) in nb:
+            res.append((vid, "NEW-BOARD", "not in this reference set; judged against its own pin %s by tests/test_newboard_identity.py (%s)" % (nb[board_of(vid)]["pin"], nb[board_of(vid)]["decision"])))
+        else:
+            res.append((vid, verdict, detail))
+    return res
+
+
 def check(ref, base, work, fast, jobs, boards=None, log=print, config="auto"):
     """-> (exit code, [(id, verdict, detail)]); RETIRED rows are listed but are neither identical nor different"""
     man = load_reference(ref)
@@ -518,11 +556,13 @@ def check(ref, base, work, fast, jobs, boards=None, log=print, config="auto"):
         verdict, detail = compare_variant(rows.get(v["id"]), res[v["id"]], ref)
         out.append((v["id"], verdict, detail))
     out += missing_rows(rows, sel, set(ret["switches"]), fast, boards)   # a reference variant the tree no longer produces is a difference unless retired
+    out = new_board_rows(out, new_boards(base), lambda vid: vid.split(":")[0])      # a new board is judged against its own pin, not here
     for vid, verdict, detail in out:
         log("%-16s %-22s %s" % (verdict, vid, detail))
     n = sum(1 for _, v, _ in out if v == "IDENTICAL")
     nr = sum(1 for _, v, _ in out if v == "RETIRED")
-    log("%d of %d identical; %d reference variant(s) RETIRED in this selection" % (n, len(out) - nr, nr))
+    nn = sum(1 for _, v, _ in out if v == "NEW-BOARD")
+    log("%d of %d identical; %d reference variant(s) RETIRED in this selection%s" % (n, len(out) - nr - nn, nr, "; %d NEW-BOARD variant(s), judged by tests/test_newboard_identity.py" % nn if nn else ""))
     if any(v == "DIFFERENT" for _, v, _ in out):
         return 1, out
     if any(v == "COULD-NOT-BUILD" for _, v, _ in out) or not out:

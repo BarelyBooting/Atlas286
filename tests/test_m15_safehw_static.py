@@ -311,7 +311,7 @@ def rules(scan, board, L):
             tag = 'var' if lit is None else '0x%02X' % lit
             allowed_idx = cm['helper_callers'].get(hname, {}).get(c['routine'])
             bo_ = [q for q in cm.get('helper_callers_board_only', []) if q['helper'] == hname and q['routine'] == c['routine'] and q['index'] == tag]
-            if bo_ and bo_[0]['board'] != board: F.append(('BOARD-LEAK', '%s calls %s with index %s: ledgered for the %s build only' % (c['routine'], hname, tag, bo_[0]['board'])))
+            if bo_ and board not in {q['board'] for q in bo_}: F.append(('BOARD-LEAK', '%s calls %s with index %s: ledgered for the %s build(s) only' % (c['routine'], hname, tag, ', '.join(sorted(q['board'] for q in bo_)))))      # M19 (2026-11-04): any matching entry for this board (was bo_[0] only: two own-CMOS boards)
             if allowed_idx is None or tag not in allowed_idx:
                 F.append(('CMOS-UNLEDGERED', '%s called from %s (%s:%d) with index %s; ledger allows %s' % (hname, c['routine'], c['file'], c['line'], tag, allowed_idx)))
             if lit is not None and lit > H(cm['max_literal_index']):
@@ -462,6 +462,7 @@ def full_run(tree, with_build=True, boards=BOARDS, ledger=None, scan_defs=None):
             if not ok:
                 out['findings'].append(('BUILD', '[%s] build failed: %s' % (b, txt[-200:]))); continue
             lst = S.Listing(tree / 'build' / b / 'listing.txt', tree / 'build' / b / 'symbols.map')
+            lst.dx_safe_call = sc.dx_safe    # M19 (2026-11-06): a channel tail may call a routine the source view proves DX-safe (ibm5170's PV is `call priv_ds`)
             out['lst'][b] = lst
             F2, i2 = listing_check(sc, lst, L, b)
             out['findings'] += [(c, '[%s] %s' % (b, m)) for c, m in F2]
@@ -664,7 +665,7 @@ def listing_chan_rows():
 
 def main():
     print('SAFEHW static: boards %s; ledger %s; NASM %s' % (BOARDS, LEDGER_PATH.name, 'present' if nasm_ok() else 'ABSENT'))
-    check('SH-2', 'S0 boards derived from the tree are exactly the two this ledger covers', BOARDS == sorted(k for k in LEDGER['board_profiles'] if k != 'note'), BOARDS)      # M16 K0a: the ledger's board_profiles keys, not two typed names (same answer today)
+    check('SH-2', 'S0 boards derived from the tree are exactly the %d this ledger covers (board_profiles)' % len([k for k in LEDGER['board_profiles'] if k != 'note']), BOARDS == sorted(k for k in LEDGER['board_profiles'] if k != 'note'), BOARDS)      # M16 K0a: the ledger's board_profiles keys, not two typed names (same answer today)
     base_tree = scratch_copy()
     base = full_run(base_tree, with_build=True)
     nb = len(base['built'])
@@ -768,6 +769,10 @@ def main():
         [('src/core/int13.asm', '.read:  xor dl, dl\n        jmp .chs', '.read:  mov dl, 1\n        jmp .chs')], ['DISPATCH'], with_build=False)
     red('SH-2', 'R4 a second ATA WRITE caller: the ATA AH=05h refusal is completed with a write call',
         [('src/core/int13.asm', '.unsup: mov ah, 0x0C\n', '.unsup: call m3a_ata_write\n        mov ah, 0x0C\n')], ['FORMAT-REFUSAL', 'CALLER-UNLEDGERED'], with_build=False)
+    # 2026-11-06: the early AH=05h-07h refusal under M19_BASEMEM has its own switch. With it off, hd_sel runs first and the
+    # refusal's exit must reset HD_CUR through the locator (call priv_ds, a port 70h write): S4's bare refusal is lost, so the switch is load-bearing.
+    red('SH-2', 'R4b ibm5170 built with M19_NO_EARLYUNSUP: the AH=05h-07h refusal decided after hd_sel, its exit now calls the locator',
+        [('boards/ibm5170/profile.inc', None, '\n%define M19_NO_EARLYUNSUP\n')], ['FORMAT-REFUSAL'], with_build=False, must=('ibm5170', 'priv_ds'))
     red('SH-2', 'R5 FDC WRITE DATA (45h) becomes reachable from INT 13h AH=04h (verify)',
         [('src/storage/floppy.inc', '.verify: mov byte [bp - 1], 0x46', '.verify: mov byte [bp - 1], 0x45')], ['FDC-DISPATCH', 'FDC-UNLEDGERED'], with_build=False)
     red('SH-2', 'R6 a new routine sends FDC WRITE DATA 45h through fd_out',
@@ -787,6 +792,16 @@ def main():
         [('src/storage/ata.inc', 'ata_pSTATUS:\n        mov dx, M3A_ATA_STATUS\n', 'ata_pSTATUS:\n        mov dx, M3A_ATA_STATUS\n        inc dx\n'),
          ('src/storage/ata.inc', None, '\nred_fall:\n        mov dx, 0x3F6\n        call ata_pCMD\n        mov al, 0x20\n        out dx, al\n        ret\n')],
         ['PORT-UNRESOLVED'], with_build=False, must=('red_fall',))
+    # M19 (2026-11-06): a channel tail may now call a routine that provably leaves DX alone (both views). R19a: such a routine cannot hide an ATA OUT;
+    # R19b: a call to one that changes DX still leaves the helpers unresolved
+    red('SH-2', 'R19a M19: the channel tail calls a DX-preserving routine that hides an ATA WRITE (30h) to the command register',
+        [('src/storage/ata.inc', 'ata_pch:\n        pushf\n', 'ata_pch:\n        pushf\n        call red_hide\n'),
+         ('src/storage/ata.inc', None, '\nred_hide:\n        push dx\n' + CMDOUT % '0x30' + '        pop dx\n        ret\n')],
+        ['ATA-UNLEDGERED', 'LST-ATA-UNLEDGERED'], must=('red_hide',))
+    red('SH-2', 'R19b M19: the channel tail calls a routine that changes DX (inc dx): its helpers no longer resolve, the ATA OUTs are unresolved',
+        [('src/storage/ata.inc', 'ata_pch:\n        pushf\n', 'ata_pch:\n        pushf\n        call red_dxw\n'),
+         ('src/storage/ata.inc', None, '\nred_dxw:\n        inc dx\n        ret\n')],
+        ['PORT-UNRESOLVED', 'LST-MISMATCH', 'LST-OUTCOUNT'])
     # M18 FD-13 (2026-10-27): the bytes view of the channel port helpers, on synthetic listing records (listing_chan_rows)
     for nm, ok, msg in listing_chan_rows():
         check('SH-2', nm, ok, msg)

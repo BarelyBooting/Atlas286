@@ -1,0 +1,13 @@
+{
+ "schema": 1,
+ "what": "boards added after the M15/M17 reference sets: each is judged against its OWN pin, the commit of its first VERIFIED build, by tests/test_newboard_identity.py; tools/m16_identity.py reports their variants NEW-BOARD instead of DIFFERENT. A later change to a pinned board's bytes is declared: add an entry to 'declared' naming the commit that has the new bytes, its reason and its ruling; the newest declared commit is then the pin the test compares with.",
+ "boards": [
+  {
+   "board": "ibm5170",
+   "pin": "e3e4ff2",
+   "verified": "2026-12-19: tools/verify-build.py VERIFIED on the release build of boards/ibm5170 at e3e4ff2, the commit that added the board to this tree",
+   "decision": "existing boards stay byte-identical; ibm5170 has its own baseline from its first VERIFIED build in this tree",
+   "declared": []
+  }
+ ]
+}

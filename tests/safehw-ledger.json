@@ -96,13 +96,16 @@
     "helper_callers": {
       "cmos_wr": {
         "cmos_commit": ["0x0E", "var"], "rtc_write": ["0x0B", "var"], "cmos_post": ["0x0A", "0x0B"], "ext_probe": ["0x0F", "0x30", "0x31"],
-        "dow_fix": ["0x06", "0x0B"], "mt_pm": ["0x0F"], "mt_report": ["0x30", "0x31"], "c_cmos": ["var"], "rtc_runa": ["0x0A"]
+        "dow_fix": ["0x06", "0x0B"], "mt_pm": ["0x0F"], "mt_report": ["0x30", "0x31"], "c_cmos": ["var"], "rtc_runa": ["0x0A"],
+        "top_put": ["0x3B", "0x3E", "0x3F"]
       },
       "cmos_wr_rt": {
         "rtc_settime": ["0x00", "0x02", "0x04", "0x0A", "0x0B"], "rtc_setdate": ["0x06", "0x07", "0x08", "0x09", "0x0B", "0x32"]
       }
     },
-    "helper_callers_board_only": [{"helper": "cmos_wr", "routine": "cmos_commit", "index": "0x0E", "board": "86box-neat"}],
+    "helper_callers_board_only": [{"helper": "cmos_wr", "routine": "cmos_commit", "index": "0x0E", "board": "86box-neat"}, {"helper": "cmos_wr", "routine": "cmos_commit", "index": "0x0E", "board": "ibm5170"}, {"helper": "cmos_wr", "routine": "top_put", "index": "0x3B", "board": "ibm5170"}, {"helper": "cmos_wr", "routine": "top_put", "index": "0x3E", "board": "ibm5170"}, {"helper": "cmos_wr", "routine": "top_put", "index": "0x3F", "board": "ibm5170"}],
+    "helper_callers_board_only_m19_5170mem_note": "M19: top_put (src/core/basemem.asm), ibm5170 only, writes CMOS 3Bh (bits 6-4 = the top of base memory, the other bits kept) and, only when the Atlas range was valid before, the range checksum 3Eh/3Fh, all through cmos_wr with NMI masked, once per boot. Added 2026-11-05 for the M19 5170 change; the owner's review is pending.",
+    "helper_callers_board_only_m19_note": "M19 (2026-11-04): ibm5170 is an own-CMOS board (ATLAS_OWN_CMOS) like 86box-neat, so its cmos_commit keeps the literal 0Eh too. The test now accepts a call when ANY matching entry names the board being scanned (it read only the first match). Superseded value: the 86box-neat entry alone.",
     "helper_callers_board_only_note": "CURRENT (2026-10-14, after M15 C22 joined the chain): on the pb686 (ATLAS_FOREIGN_CMOS, so M15_C22) cmos_commit writes every owned register, 0Eh and 34h included, through `.one: mov al, bl / jmp cmos_wr` (index variable, driven by the c22_own mask); on 86box-neat (ATLAS_OWN_CMOS) the pre-C22 path keeps its literal 0Eh. The scan counts the tail jump as a call site. Superseded (a152740, before C22): [{helper cmos_wr, routine cmos_commit, index 0x34, board pb686}] and cmos_commit [0x0E, 0x34, var] on both boards.",
     "helper_callers_note": "Writers beyond cmos_commit and the RTC routines, as built today: cmos_post (POST: RTC regs A/B), ext_probe and mt_report (extended memory size 30h/31h, shutdown 0Fh), mt_pm (0Fh), dow_fix (RTC day-of-week), c_cmos (ROM-monitor CMOS write command, index from the host, masked with 7Fh not 3Fh: variable). cmos_commit stores the Setup shadow and 34h bit 0. FINDING F-2: the owner to confirm these are within the D88 exception ('required by the BIOS service ... validated first') or order them gated.",
     "variable_index_note": "'var' = the index is not a literal at the call site (a loop over the Setup shadow, the RTC register being set, or the monitor command). The existing guard that no index above 3Fh is written is tests/test_m13_tierb.py T8."
@@ -135,12 +138,19 @@
       "routine_ports": {"b3_arm": ["0x61"], "kbc_rdout": ["0x64"], "kbc_speed": ["0x60", "0x64"], "nmi_scan": ["0x61", "0x70"]},
       "switches": ["ATLAS_SPEED_CTL", "ATLAS_KBC_RMW", "ATLAS_FOREIGN_CMOS", "ATLAS_NMI_LOCALISE"],
       "switches_note": "2026-10-19 M16 K0a step 7: ATLAS_PB686 removed (no board-name define is left; core tests capabilities only). Superseded value (step 4b): [\"ATLAS_PB686\", \"ATLAS_SPEED_CTL\", \"ATLAS_KBC_RMW\", \"ATLAS_FOREIGN_CMOS\", \"ATLAS_NMI_LOCALISE\"]. Earlier, 2026-10-19 M16 K0a step 4b: ATLAS_NMI_LOCALISE added (the B3 test in m9b.asm moved off the board name). Superseded value: [\"ATLAS_PB686\", \"ATLAS_SPEED_CTL\", \"ATLAS_KBC_RMW\", \"ATLAS_FOREIGN_CMOS\"]",
-      "other_pb686_only_defines": [],
+      "other_pb686_only_defines": ["ATLAS_ATAPI"],
+      "other_pb686_only_defines_note": "M19 (2026-11-04): ATLAS_ATAPI is NOT pb686-only: 86box-neat defines it too and ibm5170 leaves it off. It is listed because the derivation is b minus the intersection of every other board. Superseded value (before ibm5170): [].",
       "speed_control_core": "kbc_speed",
       "extra_speed_symbol_hints": ["spd_", "speed", "SPD_"]
     },
     "86box-neat": {
       "routine_ports": {"chipset_init": ["0x22", "0x23"], "ext_probe": ["0x22", "0x23"], "kbc_a20": ["0x22", "0x23"]}
+    },
+    "ibm5170": {
+      "routine_ports": {"priv_home": ["0x70"], "top_put": ["0x70"]},
+      "routine_ports_privloc_note": "2026-11-07, F-5170-PRIVLOC: priv_loc no longer touches any port; it reads the RAM home 40:12. The CMOS read moved to priv_home, which runs once in POST right after top_put: OUT 70h = BBh (index 3Bh, NMI masked), IN 71h, no 71h write, no other port. With -DM19_NO_PRIVLOC the old priv_loc entry applies again. Provisional; the owner's review is pending. Superseded value (2026-11-05 to 2026-11-07): routine_ports {\"priv_loc\": [\"0x70\"], \"top_put\": [\"0x70\"]}, explained by the note below.",
+      "routine_ports_m19_note": "M19, ibm5170 only. priv_loc: on every private-block access, OUT 70h = BBh (index 3Bh, NMI masked), IN 71h (a read only: no 71h write), then OUT 70h = 0Dh (NMI unmasked, RTC index at rest, as nmi_rest) only when the block it found has NMI_FLG = 1. top_put: OUT 70h = B8h-BDh, BEh, BFh (indices 38h-3Fh, NMI masked) to read the Atlas range before it writes 3Bh/3Eh/3Fh through cmos_wr. Neither writes any other port. Added 2026-11-05 for the M19 5170 change; the owner's review is pending. Superseded value: routine_ports {}.",
+      "note": "M19 (2026-11-04): third board, boards/ibm5170 (discrete AT logic, src/chipset/discrete/ has no port I/O). With three boards a profile is a board's emitters minus those EVERY board has."
     }
   },
 
