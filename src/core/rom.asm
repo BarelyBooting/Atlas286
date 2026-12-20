@@ -38,6 +38,7 @@
 %include "src/core/serial.asm"
 %include "src/setup/setup.asm"
 %include "src/core/ivt.asm"         ; M12 (D42): POST stack out of the IVT, IVT settled before the option-ROM scan (lands in the free space after setup, not in post.asm's E05B region)
+%include "src/core/basemem.asm"     ; M19: the block's locator and its ROM fallback (ibm5170 only; no byte on any other board), in the same free space
 %include "src/core/post.asm"
 %ifdef E1DIAG
 %include "src/core/e1diag.asm"     ; D232 (AR-52): the E1 diagnostic, test build only

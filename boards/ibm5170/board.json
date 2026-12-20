@@ -1,0 +1,11 @@
+{
+  "name": "ibm5170",
+  "top": "boards/ibm5170/board.asm",
+  "image_bytes": 65536,
+  "output": "ATLAS286-IBM5170-CANDIDATE-NOT-BURNED-COMBINED.BIN",
+  "split_even_odd": true,
+  "even_name": "ATLAS286-IBM5170-CANDIDATE-NOT-BURNED-U27-LOW-EVEN.BIN",
+  "odd_name": "ATLAS286-IBM5170-CANDIDATE-NOT-BURNED-U47-HIGH-ODD.BIN",
+  "balance": "lanes",
+  "note": "CANDIDATE, NOT BURNED, never run on a physical 5170 (M19). IBM 5170 Type 1 (INFERRED). Two 27256-pinout chips in U27 = even/low bytes and U47 = odd/high bytes, U131 in the two-27256 position (INFERRED, not measured). Lane-balanced so each chip and each half sums to 0, as the pb686. No emulator_machine yet: the 86Box harness machine is a separate step."
+}

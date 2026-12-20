@@ -45,7 +45,7 @@ ivt_settle:
         xor ax, ax
         mov es, ax
         mov word [es:0x41 * 4], T41     ; data pointers, installed before the scan (an option ROM may replace them; Atlas never writes these vectors again):
-        mov word [es:0x41 * 4 + 2], PRIV_SEG   ;   INT 41h -> the fixed-disk table in the private block (hd_tables fills its contents after the scan)
+        PSEGM [es:0x41 * 4 + 2]   ;   INT 41h -> the fixed-disk table in the private block (hd_tables fills its contents after the scan)
         mov word [es:0x46 * 4], t46_rom        ;   INT 46h -> a ROM table of zeros (no drive 1)
         mov word [es:0x46 * 4 + 2], 0xF000
 %ifdef ATLAS_FLOPPY

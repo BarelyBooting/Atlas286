@@ -61,6 +61,11 @@ NUM_M   equ 0xFF
 NUM_M   equ 0x01
 %endif
 %endif
+%ifdef M19_BASEMEM
+%if NUM_M & 0x70
+%error "M19_BASEMEM: the NUM LOCK row would write CMOS 3Bh bits 6-4, the top of base memory (build without -DM17_NO_POSTBEEP, or with -DM19_NO_5170MEM)"
+%endif
+%endif
 
 post_setup_hook:
 %ifdef AUTO_SETUP
@@ -136,8 +141,7 @@ u_del:  db 'Press DEL to enter Setup, F10 for the boot menu', 13, 10, 0
 ; typed on COM1 counts too (ser_pump). DS = 40h on entry; returns to POST.
 boot_menu:
         push ds
-        push word PRIV_SEG
-        pop ds
+        PDS
         mov dx, [FD_TYPEA]      ; DL, DH = the types of A:, B: (0 = none)
 %ifdef ATLAS_ATAPI
         mov ax, [AT_T0]         ; AL, AH = ATAPI devices 0, 1 (1 = CD-ROM, 2 = Zip)
@@ -1197,7 +1201,7 @@ ro_hdu: PV mov al, [bx + HD_ST]
         mov si, HD_MOD1
 %ifdef BUG_SETUP_ATTR
 .mm:    push ds                 ; RED (D60 F1): DS stays PRIV_SEG while vch runs, so vch reads V_ATTR (0905h) from PRIV_SEG:0905h (= A0505h), not segment 0
-        mov ax, PRIV_SEG
+        PSEGA
         mov ds, ax
 .l:     lodsw                   ; IDENTIFY words 27-46: model, byte-swapped pairs
 %else
@@ -1232,7 +1236,7 @@ ro_hdu: PV mov al, [bx + HD_ST]
         jz .gs
         mov si, G1_TOTLO
 .gs:    push ds
-        mov ax, PRIV_SEG
+        PSEGA
         mov ds, ax
         mov ax, [si]
         mov dx, [si + 2]

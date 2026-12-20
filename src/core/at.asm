@@ -108,7 +108,7 @@ SHUT_QUIET   equ 10000          ; A3: status polls that count as a quiet window,
 shut_dispatch:
         mov ah, al
 %ifdef COUNT_SHUT                      ; M9c diagnostic build only (not in any candidate): M9d2: private block bytes PRIV_SEG:0200 = count of 09h, 0201 = 0Ah, 0202 = 05h, 0203 = any other code (read by SHUTCNT.COM from 9FC0:0200; DIAGNOSTIC ONLY, never the BDA)
-        mov bx, PRIV_SEG
+        PSEG bx
         mov ds, bx
         mov bx, 0x203
         cmp ah, 9
@@ -147,8 +147,8 @@ shut_dispatch:
         PV cmp byte [NMI_FLG], 1      ; M9b: POST was over: NMI back on (DS = 0). RED fixture: PV pushes, and SS:SP is still 0000:0000 after the CPU reset
         jne .j1
 %else
-        mov ax, PRIV_SEG              ; B4: the same test WITHOUT the stack. PV pushes two words with SS:SP = 0000:0000 (the state after an 8042 / triple-fault reset), which leaves
-        mov ds, ax                    ; 9FC0h and 0 in 0000:FFFC-FFFF, i.e. in a running program's memory: a resume from protected mode (05h, 0Ah) must not write RAM it does not own.
+        PSEG_DS_NS                    ; B4: the same test WITHOUT the stack. PV pushes two words with SS:SP = 0000:0000 (the state after an 8042 / triple-fault reset), which leaves
+                                      ; 9FC0h and 0 in 0000:FFFC-FFFF, i.e. in a running program's memory: a resume from protected mode (05h, 0Ah) must not write RAM it does not own.
         cmp byte [NMI_FLG], 1         ; M9b: POST was over: NMI back on
         jne .j1
 %endif
@@ -876,8 +876,7 @@ rtc_arm:
         mov byte [RTC_FLG], 1
 %ifndef M15_NO_RTCCLN
         push ds
-        push word PRIV_SEG
-        pop ds
+        PDS
 %ifndef BUG_M15_RTCCLN_RESAVE   ; RED fixture (M15 RTCCLN, RT-R11): a live record is written over
         test byte [RTC_SVA], 0x80
         jnz .kept
@@ -938,8 +937,7 @@ rtc_off:
         jmp nmi_rest
 %else
         push ds
-        push word PRIV_SEG
-        pop ds
+        PDS
         mov ah, 0
         xchg ah, [RTC_SVA]      ; take the record and clear it in one step
         test ah, ah

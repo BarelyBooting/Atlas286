@@ -489,10 +489,21 @@ entry:                          ; the POST body, reached from F000:E05B (reset_e
         xor ax, ax
         rep stosw               ; zero 0040:0000-00FF
         mov ax, bp              ; M9d2 (D18): the top 1 KB of 640 KB is the Atlas private block: 40:13 (= INT 12h, the "Base memory" line, CMOS 15h/16h) is one KB lower.
+%ifdef M19_BASEMEM
+        cmp ax, 256             ; M19: any 64 KB step from 256 to 640 KB. Below 256 KB: the measured size, and POST halts after the
+        jb .keepsz              ; banner (the .privok check finds no block at 40:13 * 64)
+        and ax, 0xFFC0          ; a size between two steps rounds down to the step below
+        call top_put            ; CMOS 3Bh bits 6-4 = the top, on every boot (cold and warm)
+%ifndef M19_NO_PRIVLOC
+        call priv_home          ; F-5170-PRIVLOC: the code read back ONCE into the RAM home 40:PRIV_HOME; below 256 KB the home stays 0 (BDA clear above)
+%endif
+        dec ax                  ; 40:13 = the top - 1: the block is the last KB
+%else
         cmp ax, PRIV_KB + 1     ; 40:0E (EBDA segment = LPT4 on an AT) is NOT written. A board with less than 640 KB gets its measured size and POST halts after the banner.
         jb .keepsz
 %ifndef BUG_NO_PRIV_LOWER
         mov ax, PRIV_KB
+%endif
 %endif
 .keepsz: mov [0x13], ax
 %ifdef BUG_WRITE_0E
@@ -549,7 +560,7 @@ entry:                          ; the POST body, reached from F000:E05B (reset_e
         test bh, bh
         jz .nocarry
         push ds
-        mov ax, PRIV_SEG
+        PSEG_POST                       ; AX = the block POST just sized (PRIV_SEG on a fixed board)
         mov ds, ax
         cmp word [0], PRIV_SIG_LO       ; only from a block that is still intact (signature and complement)
         jne .nc
@@ -891,8 +902,17 @@ entry:                          ; the POST body, reached from F000:E05B (reset_e
         mov si, s_kb
         call puts
         pop ax
+%ifdef M19_BASEMEM
+        mov dx, ax              ; M19: the block must be where 40:13 says (40:13 * 64), found by the locator (code AND header): a measured size below 256 KB,
+        mov cl, 6               ; or one with no RAM under the block, finds the zero block instead, so no private block, no boot
+        shl dx, cl
+        PSEGA
+        cmp ax, dx
+        je .privok
+%else
         cmp ax, PRIV_KB         ; M9d2: not the board's 640 KB (minus the private block): no private block, no boot
         je .privok
+%endif
         mov si, s_small         ; B3: RAM-SM, fatal (post_say: checkpoint F7h, serial line, text, beeps)
         call post_say
         POST 0xF7
@@ -1147,7 +1167,21 @@ base_init:
 priv_create:
         push es
         cld
-        mov ax, PRIV_SEG
+        PSEG_POST               ; M19: the block POST sized (40:13 * 64); PRIV_SEG on a fixed board
+%ifdef M19_BASEMEM
+%ifndef M19_NO_ALIAS128FIX      ; F-5170-ALIAS128 (provisional name, 2026-11-06): below 256 KB, 40:13 is the measured size and POST halts at .privok. No block then:
+        cmp ax, (256 - 1) * 64  ; 40:13 * 64 is the KB just above the RAM, which on a board decoded modulo that size is physical 0 (the IVT and POST's stack).
+        jb .none                ; Without the block every access finds the zero block in ROM, as it already did, and .privok halts (RAM-SM, F7h) as on pb686.
+%ifndef M19_NO_PRIVLOC
+        push ds                 ; a measured 255 KB leaves 40:13 = 255, the same as a legal 256 KB top, so the compare above lets it through and the
+        push word 0x40          ; block would go into the KB the probe just failed (or open bus). Only a top that went through top_put and priv_home has a code in
+        pop ds                  ; the RAM home: home 0 means no legal top this boot, so no block. Shares M19_NO_ALIAS128FIX (provisional, review pending)
+        cmp byte [PRIV_HOME], 0
+        pop ds
+        je .none
+%endif
+%endif
+%endif
         mov es, ax
         xor di, di
         mov cx, 0x200
@@ -1161,12 +1195,15 @@ priv_create:
         mov word [es:8], 0x400
         mov word [es:10], 1
 %endif
+%ifdef M19_BASEMEM
+.none:
+%endif
         pop es
         ret
 post_scratch_clear:
         push es
         cld
-        mov ax, PRIV_SEG
+        PSEGA
         mov es, ax
         mov di, PS_LO
         mov cx, (PS_HI - PS_LO + 1) / 2

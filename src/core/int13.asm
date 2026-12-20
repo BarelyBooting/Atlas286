@@ -107,6 +107,23 @@ int13:
 %else
         jae .hdnone
 %endif
+%ifdef M19_BASEMEM
+%ifndef M19_NO_EARLYUNSUP      ; its own switch: it exists only because the base-memory locator makes every private-field access
+                               ; a priv_ds call and a port 70h write. Without it the generic refusal's exit writes HD_CUR, so refusing a format call
+                               ; would write port 70h, against SAFEHW S4 (tests/test_m15_safehw_static.py S1/S4 fail with -DM19_NO_EARLYUNSUP)
+%ifndef NO_F1_13H09
+        cmp byte [bp+15], 0x05  ; M19 (SAFEHW S4): format track / bad track / drive (05h-07h) are refused here, before hd_sel moves HD_CUR, so the
+        je .unsup               ; refusal needs no block access on its way out (each one is a locator call and a port 70h write on this board).
+        cmp byte [bp+15], 0x06  ; The caller's AH is compared on the stack: AL must still hold the drive index for hd_sel. F-5170-HDSEL (2026-11-06): the
+        je .unsup               ; first version loaded AH into AL here, so every fixed-disk call loaded the wrong disk's geometry
+        cmp byte [bp+15], 0x07  ; (tests/test_f1.py H1, H4, H5)
+        je .unsup
+%endif
+%endif                          ; M19_NO_EARLYUNSUP
+%endif
+%ifdef BUG_M19_HDSEL_AL         ; RED fixture (F-5170-HDSEL): AL = the caller's AH on entry to hd_sel, as the first version left it on ibm5170 (here on every board)
+        mov al, [bp+15]
+%endif
         call hd_sel
         mov al, [bp+15]
 %ifdef BUG_NOOPSUCCESS         ; RED (M12 G12): the pre-M12 behaviour, success without any device action
@@ -275,7 +292,15 @@ int13:
 %endif
         jmp .fail
 .unsup: mov ah, 0x0C
+%ifdef M19_BASEMEM
+%ifndef M19_NO_EARLYUNSUP
+        jmp .fail0              ; M19 (SAFEHW S4): the refusal's own exit, with no block access
+%else
+        jmp .fail               ; M19_NO_EARLYUNSUP: hd_sel ran before this refusal and moved HD_CUR, so the exit must reset it (.fail0 would not)
+%endif
+%else
         jmp .fail
+%endif
 .getst: mov al, [0x74]
         mov [bp+15], al
         mov byte [bp+6], 0
@@ -485,6 +510,18 @@ int13:
         pop es
         pop ds
         retf 2
+%ifdef M19_BASEMEM
+.fail0: mov bx, 0x40            ; M19 (SAFEHW S4): .fail and .out for the 05h-07h refusal, without HD_CUR := 0: hd_sel never ran, so HD_CUR is as at rest
+        mov ds, bx
+        mov [bp+15], ah
+        mov [0x74], ah
+        mov byte [bp+6], 1
+        shr byte [bp+6], 1
+        popa
+        pop es
+        pop ds
+        retf 2
+%endif
 
 ; CH/CL/DH from the frame -> SI:DI = LBA, CF set if outside the translated geometry.
 chs2lba:
@@ -1306,7 +1343,7 @@ hd_sel:
         push di
         push ds
         push es
-        mov bx, PRIV_SEG
+        PSEG bx
         mov ds, bx
         mov es, bx
         xor ah, ah
@@ -1483,8 +1520,7 @@ hd_init:
 %endif
         call .chan              ; M18 FD-13 (D177, D222, D223; tools/m18_changes.json): the primary channel as before, then the secondary with the same code
 .f6b:   push ds                 ; The secondary (170h-177h, 376h; polled, IRQ 15 stays masked): auto-detect only, no Setup row, its own budget (10 s),
-        push word PRIV_SEG      ; its disks numbered after the primary's. HD_FLT is the primary's for atapi_init: kept aside, 0 for this channel's own check
-        pop ds
+        PDS      ; its disks numbered after the primary's. HD_FLT is the primary's for atapi_init: kept aside, 0 for this channel's own check
         xor al, al
         xchg al, [HD_FLT]
         mov byte [HD_CUR], 2
@@ -1709,7 +1745,7 @@ hd_unit:
         PV test byte [HD_CUR], 2        ; M18 FD-13: Setup shows the primary's units only; no copy for the secondary's
         jnz .nomod
 %endif
-        mov ax, PRIV_SEG        ; keep the model (words 27-46) for Setup, whether or not the disk is exposed
+        PSEGA        ; keep the model (words 27-46) for Setup, whether or not the disk is exposed
         mov es, ax
         mov di, HD_MOD0
         PV cmp byte [HD_CUR], 1
@@ -1783,7 +1819,7 @@ hd_unit:
         mov di, HD_MOD1
 .p2:    mov cx, 12
         push ds
-        mov ax, PRIV_SEG
+        PSEGA
         mov ds, ax
         mov si, di
 %else
@@ -1941,7 +1977,7 @@ hd_unit:
 %endif
         call m3a_translate      ; BX = C, CL = H, CH = S
 .geo:   push ds
-        mov ax, PRIV_SEG
+        PSEGA
         mov ds, ax
         mov dl, [HD_PRES]       ; DL = the INT 13h index of this disk (0 = 80h)
         mov bp, G_CYL
@@ -2005,7 +2041,7 @@ hd_tables:
         push di
         push es
         push ds
-        mov ax, PRIV_SEG        ; M9d2: the INT 41h table lives in the private block (PRIV_SEG:T41), not in the BDA
+        PSEGA        ; M9d2: the INT 41h table lives in the private block (PRIV_SEG:T41), not in the BDA
         mov es, ax
         mov ds, ax
         cld
@@ -2029,7 +2065,7 @@ hd_tables:
         mov es, ax
 %ifdef BUG_HD41_LATE                    ; RED fixture (M12): the pre-M12 vector writes after the option-ROM scan (they overwrite a disk ROM's INT 41h / 46h)
         mov word [es:0x41 * 4], T41
-        mov word [es:0x41 * 4 + 2], PRIV_SEG
+        PSEGM [es:0x41 * 4 + 2]
         mov word [es:0x46 * 4], t46_rom
         mov word [es:0x46 * 4 + 2], 0xF000
 %endif                                  ; M12 (D42): INT 41h / 46h are installed before the scan (ivt.asm ivt_settle); this routine fills the tables
@@ -2041,7 +2077,7 @@ hd_tables:
         cmp word [es:0x46 * 4], t46_rom
         jne .done
         mov word [es:0x46 * 4], T46
-        mov word [es:0x46 * 4 + 2], PRIV_SEG
+        PSEGM [es:0x46 * 4 + 2]
 %endif
 %endif
 .done:  pop ds

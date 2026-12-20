@@ -289,6 +289,10 @@ cmos_defaults:                  ; shadow 0Eh,10h-3Fh to defaults; keeps the meas
         mov al, [es:SHB + 0x3B]         ; RED fixture (M18 FD-06): 3Bh bit 2 (Primary IDE channel None) kept through the defaults
         push ax
 %endif
+%ifdef M19_BASEMEM
+        mov al, [es:SHB + 0x3B]         ; M19: 3Bh bits 6-4 are the top of base memory, POST's, kept through the defaults
+        push ax
+%endif
 %ifdef DRV_OURS
 %ifdef AR9_ON
         and byte [es:SHB + 0x0E], 0xC0  ; M18 AR-9: bits 7-6 are POST's status of this boot, kept by Load defaults; bits 5-0 cleared as before
@@ -345,6 +349,13 @@ cmos_defaults:                  ; shadow 0Eh,10h-3Fh to defaults; keeps the meas
 %ifdef RELEASE_BUILD
         mov si, def_rel
         call def_apply
+%endif
+%ifdef M19_BASEMEM
+        pop ax
+%ifndef BUG_M19_DEFAULTS_DROP           ; RED fixture: Load defaults clears the top of base memory (3Bh bits 6-4)
+        and al, 0x70
+        or [es:SHB + 0x3B], al
+%endif
 %endif
 %ifdef BUG_FD06_KEEPDEF
         pop ax
@@ -711,6 +722,11 @@ cmos_post:                      ; RTC init + validity + checksum check at POST; 
 .bad:   or bp, 1
 .sumok: test bp, 4
         jz .nofa
+%ifdef M19_BASEMEM
+        mov al, [es:SHB + 0x3B]         ; M19: the range reset keeps 3Bh bits 6-4 (the top of base memory, written by POST this boot)
+        and al, 0x70
+        push ax
+%endif
         mov di, SHB + 0x38
         mov cx, 6
         xor al, al
@@ -718,6 +734,10 @@ cmos_post:                      ; RTC init + validity + checksum check at POST; 
         inc di
         loop .fa
         mov byte [es:SHB + 0x38], 0xA2
+%ifdef M19_BASEMEM
+        pop ax
+        or [es:SHB + 0x3B], al
+%endif
 %ifndef M17_NO_FPS1
         or byte [es:SHB + 0x3D], 0x40   ; M17 FPS-1 (D154 I2, D154-5): the Atlas range initialised alone gets the step test default On too (def_tab is not applied on this path)
 %endif

@@ -25,8 +25,7 @@ c1_tab: dw c1_f00, c1_f01, c1_f02, c1_f03, c1_f04, c1_f05, c1_f06, c1_f06, c1_f0
 ; ---------------------------------------------------------------------------------------------------------------------------------------------------------------
 int10:
         push ds                 ; VID_BI = 0: a video option ROM owns the display and this is only a chained call: the pre-C1 handler, untouched
-        push word PRIV_SEG
-        pop ds
+        PDS
         cmp byte [VID_BI], 0
         pop ds
         je int10_old

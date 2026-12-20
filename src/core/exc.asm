@@ -51,6 +51,9 @@ exc_go: cli
         mov bp, sp              ; SS:BP -> IP, CS, FLAGS of the faulting instruction
         call ser_init
 %ifndef BUG_M17_EXC_NONMI      ; RED fixture: no NMI masking (ser_init's CMOS reads end in nmi_rest, which unmasks NMI after POST)
+%ifdef M19_BASEMEM
+        PV mov byte [NMI_FLG], 0        ; M19: every block access reads CMOS and unmasks NMI when NMI_FLG = 1; this handler never returns, so the flag says masked
+%endif
         mov al, 0x8D            ; NMI masked (index bit 7), RTC index back at 0Dh: nothing interrupts the halt
         out 0x70, al
 %endif

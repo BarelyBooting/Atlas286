@@ -514,7 +514,7 @@ memtest_post:
         push ds
         push es
         cld
-        mov ax, PRIV_SEG
+        PSEGA
         mov ds, ax
         mov byte [MT_STAT], 3                   ; skipped, until proved otherwise (a warm boot stays here)
 %ifndef BUG_B1_WARM_TEST
@@ -556,7 +556,19 @@ memtest_post:
         call mt_prog
         ; ---- base memory, window by window
         mov word [MT_CUR], MT_BASE0
+%ifdef M19_BASEMEM
+%ifndef BUG_B1_TOP
+        push ax                                 ; M19: the base windows end at the block POST found (its segment), not at a constant 9FC0h
+        PSEGA
+        sub ax, MT_BASE0
+        mov [MT_LEFT], ax
+        pop ax
+%else
         mov word [MT_LEFT], MT_BASETOP - MT_BASE0
+%endif
+%else
+        mov word [MT_LEFT], MT_BASETOP - MT_BASE0
+%endif
 .bw:
 %ifdef UX08_ON
         call mt_esc                             ; M18 UX-08: Esc: no more base windows (those done keep their tag check)
@@ -576,7 +588,7 @@ memtest_post:
         mov es, [MT_CUR]
         mov bl, [MT_MODE]
         call mt_win
-        mov bx, PRIV_SEG
+        PSEG bx
         mov ds, bx
         jnc .bok
         mov si, [MT_CUR]                        ; physical = segment * 16 + offset (24 bits)
@@ -692,7 +704,7 @@ memtest_post:
         call kb_on45
         sti
 %endif
-        mov ax, PRIV_SEG                        ; mt_pm restored DS/ES to ours; reload anyway
+        PSEGA                        ; mt_pm restored DS/ES to ours; reload anyway
         mov ds, ax
         xor cx, cx
         mov es, cx
