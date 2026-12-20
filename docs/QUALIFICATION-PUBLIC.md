@@ -7,13 +7,15 @@ Status: final for v0.9.0-rc.1 (2026-12-15). Each result carries its evidence cla
 
 - Command: `python tools/build.py boards/pb686 --release` then `python tools/verify-build.py build/pb686`. A release build refuses a dirty tree and names its commit.
 - A second checkout of the same commit built the same SHA-256 (recorded in `docs/QUALIFICATION-0.9.md`, 2026-12-13). CI repeats this on every push (`.github/workflows/ci.yml`, step "Same commit builds the same image").
-- Release image identity: version `0.9r1`. The images attached to the `v0.9.0-rc.1` release are built from the tagged commit and carry its short hash and date in the banner, for example `Atlas 286 (universal) 0.9r1 (2026-12-14 6350fda RELEASE)`. Their SHA-256 sums are in the release's `SHA256SUMS`.
+- Release image identity: version `0.9r1`. The images attached to the `v0.9.0-rc.1` release are built from the tagged commit and carry its short hash and date in the banner: `Atlas 286 (universal) 0.9r1 (2026-12-15 42ad5d5 RELEASE)`. Their SHA-256 sums are in the release's `SHA256SUMS`.
+- Corrected 2026-12-19: until then the line above gave `Atlas 286 (universal) 0.9r1 (2026-12-14 6350fda RELEASE)` as its example. That is the banner of the images the emulator ran, listed next. The published banner was read from the published `COMBINED` file.
+- Three builds are named in this report and are kept apart: `af60eb3` ran on the PB686 with One ROMs (section 8), `6350fda` ran in the emulator (section 6), and `42ad5d5` is the published set, built and checked by CI, with no recorded PB686 or emulator run of its own. Neither test result belongs to the published files.
 - The emulator and test runs in this report used the images of the public export `6350fda` (SHA-256):
   - `RELEASE-0.9r1-6350fda-ATLAS286-PB686-COMBINED.BIN` `280d96e7f30ca87ec20b5e10beeee502906be7c9a13c301b34450620ae558c23`
   - `RELEASE-0.9r1-6350fda-ATLAS286-PB686-U41-LOW-EVEN.BIN` `64e2b4bb96a7c0e6d4d1da29c6948e123cbafe15cb25e0f135d33d4acad1b80b`
   - `RELEASE-0.9r1-6350fda-ATLAS286-PB686-U40-HIGH-ODD.BIN` `9ce64de4ef39ca577ec1f983d5c7c95e61e22f56b4b313d53e5b568b278273db`
   - `RELEASE-0.9r1-6350fda-AMIC206.BIN` `d4257c59718f81f9ebf0fcba4e9fa207ea3029daaa5ad3b96120f38e21e6fdc4`
-- Later commits changed only documents, tests and test tools, not `src/` or `boards/`. The released images differ from these only in the identity fields (commit hash, date, and the balance bytes that keep the ROM checksum right). This was checked before release by building both trees and comparing the images byte for byte: only the commit stamp and its date, the balance bytes and the last byte differ, and builds without a commit stamp are identical.
+- Later commits changed only documents, tests and test tools, not `src/` or `boards/`. The released images differ from these only in the identity fields (commit stamp, date, and the balance bytes that keep the ROM checksum right). This was checked before release by building both trees and comparing the images byte for byte: only the commit stamp and its date, the balance bytes and the last byte differ, and builds without a commit stamp are identical.
 
 ## 2. Automated tests [U]
 
@@ -88,9 +90,11 @@ The open faults on the one test machine are E1 (IOCHK halts) and P1 (RAM parity 
 
 Deferred on purpose: FD55AA (POST boot-sector rule), the IBM 5170 work and all other M19 changes (`docs/RELEASE-NOTES-0.9.md`).
 
+Note added 2026-12-19, outside this qualification: the IBM 5170 work is a private development build that is not published. It has since been tested in an emulator only, and no physical 5170 has run it. Those tests are not part of the v0.9.0-rc.1 qualification and nothing in this report rests on them. They are described in [Compatibility](COMPATIBILITY.md#tier-3-development-tier).
+
 ## 6. Emulator [E]
 
-86Box 6.0 (build 9001), run on 2026-12-14 and 15 with the release images of the public export (`6350fda`; the ROM source has not changed since). Two machines: `ami286` with the 86box-neat image, and `pb286` with the PB686 image pair. MS-DOS 6.22 throughout.
+86Box 6.0 (build 9001), run on 2026-12-14 and 15 with the release images of the public export (`6350fda`; the ROM source has not changed since). Two machines: `ami286` with the 86box-neat image, and `pb286` with the PB686 image pair. MS-DOS 6.22 throughout. A row counts for both machines only where it says so. The reset sequence and the cold-boot run were made on `pb286`; there is no such log for `ami286`.
 
 | Scenario | Result |
 |---|---|
@@ -98,9 +102,11 @@ Deferred on purpose: FD55AA (POST boot-sector rule), the IBM 5170 work and all o
 | Smoke group B (identity rows, A4 buffer and Ctrl+Alt+Del rows) | 13 PASS, 0 FAIL, 0 could-not-run |
 | Floppy FORMAT, 1.44M, 720K, 1.2M and 360K on both machines: format, CHKDSK, an 18 KB and a 264 KB file written to the new disk, read back and compared in the guest and on the host | 8 of 8 PASS (rerun on 2026-12-15 after the test-file fix in section 5; the first run failed 8 of 8 for that reason) |
 | Storage on both machines, plain and with HIMEM: copy, compare, subdirectory, rename, delete, CHKDSK, then a warm reboot that must keep the BIOS private data, then the files compared again in the guest and by SHA-256 on the host | 4 of 4 PASS by the corrected judge (the first judge expected 7 compares where the test makes 5; both verdicts are kept in the record) |
-| 100 warm reboots in a row, then a file compare | PASS: 100 resets, 99 warm and 1 cold as planned, compare OK, 639 KB conventional every time |
-| 50 cold boots (25 per set) | 50 of 50 PASS on the runner's checks. The full logs were kept for 4 of them, and a stricter line-by-line check passes on those 4. |
+| Reset sequence on `pb286`: 100 resets in a row (99 warm and 1 cold), then a file compare | PASS: 100 resets, 99 warm and 1 cold as planned, compare OK, 639 KB conventional every time |
+| Cold boots on `pb286`, a separate run: 50 cold boots (25 per set) | 50 of 50 PASS on the runner's checks. The full logs were kept for 4 of them, and a stricter line-by-line check passes on those 4. |
 | `tests/test_m18_86box.py` | 7 PASS and 5 deliberate faults caught, exit 0 |
+
+Corrected 2026-12-19: the reset row was headed "100 warm reboots in a row, then a file compare", which did not match its own result (99 warm and 1 cold), and neither that row nor the cold-boot row named its machine. The run records name `pb286` for both. The results are unchanged.
 
 All of this is emulator evidence [E]. 86Box models these machines; it is not the hardware.
 

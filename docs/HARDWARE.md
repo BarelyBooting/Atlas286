@@ -5,21 +5,28 @@ Every claim says where it was proven: **[I]** on real hardware, **[E]** in the 8
 
 | Machine | Tier | Evidence |
 |---|---|---|
-| **Packard Bell PB686** (TI TACT82xxx chipset, 80286 at 8 or 12 MHz) | **Qualified for the preview**, one unit | Earlier Atlas builds have run on it [I]. Qualification of the 0.9 image itself has not been run yet (`docs/QUALIFICATION-0.9.md`). |
-| 86Box `ami286` (a NEAT board) | Emulated | Image builds and boots in 86Box [E]. Name the machine whenever you cite this. |
+| **Packard Bell PB686** (TI TACT82xxx chipset, 80286 at 8 or 12 MHz) | **Qualified for the preview**, one unit | The final tested image `af60eb3` ran on it on 2026-12-13 with a pair of One ROMs [I]: programmed and read back exactly, identity, ROM CRC, ATLTEST and FPUID passed, 2 clean cold boots and 5 clean warm resets, and 2 more resets that ended in IOCHK. The endurance gate of 20 cold and 20 warm boots was waived, not passed. The published `42ad5d5` files have no recorded run on this board. Details: [qualification report](QUALIFICATION-PUBLIC.md), section 8. |
+| 86Box 6.0 `ami286` (a NEAT board) and `pb286` | Emulated | The `6350fda` images boot and pass the emulator runs in the [qualification report](QUALIFICATION-PUBLIC.md), section 6 [E]. Those images differ from the published `42ad5d5` files only in the identity fields (commit stamp, date and the checksum-balancing bytes). The reset sequence (100 resets: 99 warm, 1 cold) and the separate 50 cold boots ran on `pb286`. Name the machine whenever you cite this. |
 | Any other 286 board | Unsupported | Not tried. "Same chipset" does not make a board supported. |
 
-The IBM 5170, Hyundai SUPER-286C and other boards are planned for 1.x and are not part of this preview. One PB686 does not show that Atlas works on other chipsets.
+Superseded text, kept for the record (2026-12-12, before the qualification runs): the PB686 row said "Earlier Atlas builds have run on it [I]. Qualification of the 0.9 image itself has not been run yet (`docs/QUALIFICATION-0.9.md`)." and the emulator row said "Image builds and boots in 86Box [E]."
+
+The IBM 5170 is in development and is not part of this preview: there is no 5170 download ([Compatibility](COMPATIBILITY.md#tier-3-development-tier)). No other board has a build. One PB686 does not show that Atlas works on other chipsets. If you have another 286, the [Identify my 286](https://github.com/BarelyBooting/Atlas286/issues/new?template=identify-my-286.yml) form is the place to tell me about it.
+
+Superseded text (2026-12-12): "The IBM 5170, Hyundai SUPER-286C and other boards are planned for 1.x and are not part of this preview." No board or date is promised.
 
 ## What the PB686 needs
 
-- Two 32 KB ROMs of the 27256 type in 28-pin sockets: **U41 holds the low (even) bytes, U40 the high (odd) bytes**. 27C256 EPROMs or W27E257-class EEPROMs work; so do two One ROM units.
-- An ATA/IDE or CompactFlash disk on a multi-I/O card. LBA is required. CHS-only disks are refused on purpose.
+- 640 KiB of conventional memory. The memory check in this release stops a 256 or 512 KiB configuration at POST code F7h, before Setup. Extended memory does not make up for it. See [Known limitations](KNOWN-LIMITATIONS.md#memory-640-kib-of-conventional-memory-is-required).
+- Two 32 KB ROMs of the 27256 type in 28-pin sockets: **U41 holds the low (even) bytes, U40 the high (odd) bytes**. 27C256 EPROMs and W27E257-class EEPROMs are the matching chip types, and so are two One ROM units. Only the One ROM pair has been used in the 0.9 tests; burned chips are not qualified yet ([issue #4](https://github.com/BarelyBooting/Atlas286/issues/4)).
+- For a fixed disk, an ATA/IDE or CompactFlash disk on a multi-I/O card. LBA is required. CHS-only disks are refused on purpose, and ST-506/MFM drives are not supported. Setup works without any hard disk.
 - Floppy drive types 360 KB, 1.2 MB, 720 KB, 1.44 MB and 2.88 MB are supported; the 2.88 MB type has only been modelled in software.
 - Keep your original BIOS chips. They are how you go back.
 
 ## What has been proven where
 
-This page does not list individual bench results. The evidence for each claim is in the test records and `docs/QUALIFICATION-0.9.md`, which is filled in as the qualification session runs. Until it is filled in, treat anything not marked [I] there as emulator or CPU-model evidence only.
+This page does not list individual bench results. The evidence for each claim is in the [qualification report](QUALIFICATION-PUBLIC.md), which is final for v0.9.0-rc.1 (2026-12-15). Three builds appear in it and they are kept apart: `af60eb3` ran on the PB686, `6350fda` ran in 86Box, and `42ad5d5` is the published set, which was built and verified by CI and has no recorded PB686 run. Treat anything not marked [I] there as emulator or CPU-model evidence only.
+
+Superseded text (2026-12-12): "The evidence for each claim is in the test records and `docs/QUALIFICATION-0.9.md`, which is filled in as the qualification session runs. Until it is filled in, treat anything not marked [I] there as emulator or CPU-model evidence only." `docs/QUALIFICATION-0.9.md` is still in the tree as the desk record of 2026-12-13.
 
 Known gaps for the preview: no real CD-ROM drive has been tried, ATAPI and El Torito boot are emulator-only, and no second 286 board has been tried. The test PB686 has an unresolved first-boot fault (see `docs/KNOWN-LIMITATIONS.md`).

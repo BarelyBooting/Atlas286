@@ -1,0 +1,75 @@
+# SPDX-License-Identifier: MIT
+name: Identify my 286
+description: You have a 286 and have not tried Atlas on it. Send the board markings or a photo to find out where it stands.
+title: "Identify my 286: "
+labels: ["hardware compatibility", "question"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Use this form if you have **not** tried Atlas on the machine. You don't need to program a chip, and please don't flash a file made for another board to find out. If you have already tried Atlas, use the [hardware compatibility form](https://github.com/BarelyBooting/Atlas286/issues/new?template=hardware-compatibility.yml) instead.
+
+        Add the board markings or a photo and confirm you've removed private details. The other hardware questions are optional.
+
+        **This issue is public.** Before you post a photo, cover or crop serial numbers, asset tags, names, addresses and anything else that identifies you. **Do not post ROM dumps of the original BIOS or any other proprietary ROM contents.** The name the BIOS shows at power-on is enough.
+
+        Atlas is a hobby project. I can't promise a reply, or a build for any particular board. Sending this form doesn't make a board supported.
+  - type: textarea
+    id: markings
+    attributes:
+      label: Board markings, or a photo
+      description: Type what is printed on the motherboard (maker, model, any part numbers), or drag a photo of the board into this box. A photo that shows the ROM sockets and the large chips helps most.
+    validations:
+      required: true
+  - type: input
+    id: board_revision
+    attributes:
+      label: Board revision
+      description: The revision or version printed on the board, if any.
+  - type: input
+    id: chipset
+    attributes:
+      label: Chipset
+      description: The markings on the largest chips, if you can read them.
+      placeholder: "for example Headland HT12, C&T SCAT 82C235, C&T NEAT, discrete logic, unknown"
+  - type: input
+    id: memory
+    attributes:
+      label: Memory
+      description: How much base (conventional) memory the machine counts at power-on, and any extended memory. Atlas v0.9.0-rc.1 needs 640 KiB of base memory.
+      placeholder: "for example 512 KB base, 640 KB base plus 384 KB extended"
+  - type: input
+    id: rom_count
+    attributes:
+      label: Number of BIOS ROM chips
+      placeholder: "1, 2, 4, unknown"
+  - type: input
+    id: socket_labels
+    attributes:
+      label: ROM socket labels and chip types
+      description: The socket names printed on the board and the part numbers on the ROM chips.
+      placeholder: "for example U27 and U47, both 27256"
+  - type: input
+    id: original_bios
+    attributes:
+      label: Original BIOS name and version
+      description: What the machine shows at power-on. The name and version only, not a copy of the ROM.
+      placeholder: "for example Phoenix, AMI, Award or IBM, with the version and date shown"
+  - type: input
+    id: controller
+    attributes:
+      label: Disk controller
+      description: What the hard disk and floppy drives plug into.
+      placeholder: "for example 16-bit IDE multi-I/O card, onboard IDE, WD1003 MFM controller, floppy only"
+  - type: textarea
+    id: notes
+    attributes:
+      label: Anything else
+      description: CPU and speed, jumpers you have noticed, what the machine is used for, or more photos.
+  - type: checkboxes
+    id: sanitized
+    attributes:
+      label: Confirmation
+      options:
+        - label: I have removed private details from this report and it contains no ROM dumps or other proprietary ROM contents.
+          required: true

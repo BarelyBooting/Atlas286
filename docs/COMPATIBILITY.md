@@ -3,6 +3,18 @@
 
 Every line says where it was proven. [I] real hardware, [E] the 86Box emulator, [U] the CPU model the tests run on (Unicorn, a 286 configuration), [S] reading the source. An emulator or a model is not evidence about a real board.
 
+## Which build ran where
+
+Three builds appear on this page. They are not the same bytes, so the results are not interchangeable.
+
+| Build | Where it ran | What that is evidence of |
+|---|---|---|
+| `af60eb3` | The one test PB686, 2026-12-13, with a pair of One ROMs [I] | The physical results listed under Tier 1 |
+| `6350fda` | 86Box 6.0, machines `ami286` and `pb286`, 2026-12-14 and 15 [E] | The emulator results under Tier 2 |
+| `42ad5d5` | Built and verified by CI. This is the published v0.9.0-rc.1 set. | No recorded PB686 run and no emulator run of these exact files |
+
+`42ad5d5` differs from `af60eb3` in the reworded CMOS checksum warning and the identity fields (commit stamp, date and the checksum-balancing bytes), and from `6350fda` in the identity fields only. Neither test result belongs to the published files. The byte comparison is in the [qualification report](QUALIFICATION-PUBLIC.md), sections 1 and 8.
+
 ## Tier 1: tested on real hardware
 
 | Machine | What is known |
@@ -18,18 +30,23 @@ Physical tests on this board, 2026-12-13 [I], one unit. Counts come from the mai
 
 Two caveats are open and stated here so you can weigh them (details in `docs/KNOWN-LIMITATIONS.md`):
 
-- E1: the test PB686 has halted at power-on with `I/O channel check (IOCHK) - system halted`, 14 times on record to 2026-11-27. It also happened once under the original Phoenix BIOS on 2026-09-07 (a parity event). The cause is not found. The leading suspicion is the board or its power supply, which has never been recapped, but that is a hypothesis.
-- P1: a RAM parity fault repeats at the same offset in each 512-byte block of one 256 KB bank, though the data reads back correct.
+- E1 ([issue #6](https://github.com/BarelyBooting/Atlas286/issues/6)): the test PB686 has halted at power-on with `I/O channel check (IOCHK) - system halted`, 14 times on record to 2026-11-27. The cause is not found.
+- P1 ([issue #7](https://github.com/BarelyBooting/Atlas286/issues/7)): a RAM parity fault repeats at the same offset in each 512-byte block of one 256 KB bank, though the data reads back correct. A parity event also happened under the original BIOS on 2026-09-07. The cause is not found.
+
+Corrected 2026-12-19: the E1 line used to say "It also happened once under the original Phoenix BIOS on 2026-09-07 (a parity event)" and "The leading suspicion is the board or its power supply, which has never been recapped, but that is a hypothesis." The 2026-09-07 event was recorded as a memory parity interrupt, so it is listed under P1. No record shows an IOCHK halt under the original BIOS. The two faults are separate, both are open, and nothing on record shows that Atlas, the board or its power supply caused either.
 
 Status (2026-12-13, owner ruling): E1 is a known issue, owner-accepted, suspected hardware, not proven. It is reopened as a blocker if evidence implicates Atlas or shows corruption or hardware-damage risk. Neither fault is closed. On 2026-12-13 E1 showed up 3 times on this one board (1 on `e6d124b`, 2 on `af60eb3`), cause unattributed. The offline reading of our source found no Atlas defect, which is a limited result: it is reading, not measurement. F000:896E, the address in the final-image reports, is the return of the serial-console poll in the "Press DEL" wait loop and shows where the CPU was waiting. Port 61h bit 6 is the ISA I/O channel check, not parity. A timing interaction is not ruled out and the two images were not compared from the same cold start. If your PB686 shows the same, please report it.
 
-Also needed on the PB686: an ATA or CompactFlash disk that supports LBA (CHS-only disks are refused on purpose) on a plain IDE or multi-I/O card. Floppy types 360 KB, 1.2 MB, 720 KB and 1.44 MB are in the tests; 2.88 MB is modelled in software only [U].
+Also needed on the PB686: 640 KiB of conventional memory. The memory check in this release stops a 256 or 512 KiB configuration at POST code F7h, before Setup, and extended memory does not make up for it ([Known limitations](KNOWN-LIMITATIONS.md#memory-640-kib-of-conventional-memory-is-required)). For a fixed disk: an ATA or CompactFlash disk that supports LBA (CHS-only disks are refused on purpose) on a plain IDE or multi-I/O card. Setup works without any hard disk. Floppy types 360 KB, 1.2 MB, 720 KB and 1.44 MB are in the tests; 2.88 MB is modelled in software only [U].
 
 ## Tier 2: tested in an emulator
 
 | Configuration | What is known |
 |---|---|
-| 86Box `ami286` (NEAT chipset), image `...-AMIC206.BIN` | Builds and boots [E]. ATAPI CD-ROM, El Torito boot and the second IDE channel have only been exercised here. 86Box 6.0 with the rc.1 images, 2026-12-14 and 15: boot from hard disk, CD-ROM and floppy; HIMEM with DOS=HIGH; floppy FORMAT of all four sizes; storage with a warm reboot; 100 warm reboots and 50 cold boots; MS-DOS 6.22 and Windows 3.1 in standard mode (installed, three DOS boxes, Notepad save, File Manager, exit). All passed; details and the two test faults found on the way are in `docs/QUALIFICATION-PUBLIC.md` sections 5 to 7. |
+| 86Box `ami286` (NEAT chipset), image `...-AMIC206.BIN` | Builds and boots [E]. ATAPI CD-ROM, El Torito boot and the second IDE channel have only been exercised here. 86Box 6.0 with the `6350fda` images, 2026-12-14 and 15: boot from hard disk, CD-ROM and floppy; HIMEM with DOS=HIGH; floppy FORMAT of all four sizes; storage with a warm reboot; MS-DOS 6.22 and Windows 3.1 in standard mode (installed, three DOS boxes, Notepad save, File Manager, exit). All passed; details and the two test faults found on the way are in `docs/QUALIFICATION-PUBLIC.md` sections 5 to 7. The `AMIC206.BIN` image is an 86Box test image only and is not for a physical AMI or NEAT board. |
+| 86Box `pb286`, the PB686 pair staged as `LB_V332P.BIN` (the U41 LOW / EVEN file) and `HB_V332P.BIN` (the U40 HIGH / ODD file) | The second machine in the same runs [E]: the floppy FORMAT, storage and Windows 3.1 standard-mode rows ran on both machines (`docs/QUALIFICATION-PUBLIC.md` sections 6 and 7). The reset sequence ran on this machine: 100 resets in a row, 99 warm and 1 cold, then a file compare. A separate run made 50 cold boots, in two sets of 25. This is 86Box's model of a Packard Bell 286 and says nothing more about a real PB686 than Tier 1 does. |
+
+Corrected 2026-12-19, two points. The first row used to say "86Box 6.0 with the rc.1 images". The emulator ran the `6350fda` images, which differ from the published `42ad5d5` files only in the identity fields (commit stamp, date and the checksum-balancing bytes). The published files themselves were not run in the emulator. The first row also listed "100 warm reboots and 50 cold boots" under `ami286`. The run records name `pb286` for both, the 100 resets were 99 warm and 1 cold, and the 50 cold boots were a separate run. There is no such log for `ami286`.
 
 Say which emulator version and machine you used when you quote this.
 
@@ -37,7 +54,24 @@ Say which emulator version and machine you used when you quote this.
 
 | Machine | State |
 |---|---|
-| IBM 5170 | Development work exists outside this release. It has never been powered on with Atlas and is not part of 0.9. No claim of support. |
+| IBM 5170 | Development work exists outside this release. It has never been powered on with Atlas and is not part of 0.9. No claim of support. A private development build has been tested in an emulator only (below). |
+
+Notes on the 5170 work (added 2026-12-19). [Issue #15](https://github.com/BarelyBooting/Atlas286/issues/15) tracks it.
+
+- The aim is a 5170 that still has its original IBM BIOS, which needs IBM's setup disk to change a setting. With Atlas the settings would be made in ROM Setup after pressing Del.
+- There is no 5170 image in this preview. Four things are kept apart here:
+  - Public release: v0.9.0-rc.1 has files for the PB686 and for 86Box. It has nothing for a 5170, and none of what follows is part of its qualification.
+  - Private development build: the 5170 work is a separate build that is not published.
+  - Emulator validation [E], 2026-12-19: in 86Box 6.0's IBM AT model, at 256, 512 and 640 KiB of base memory, that build started with its settings lost and no disk in either drive. Del opened Setup. The clock, floppy types and boot order were set from the keyboard and saved, and they were still there after the emulator was closed and started again. An earlier build had booted DOS in 86Box with settings already in place.
+  - Physical validation [I]: none. No real 5170 has run Atlas.
+- What the emulator cannot show: it always reports a good battery, so a real loss of battery power is untested. So are a real keyboard and keyboard controller, any fixed disk, real memory boards and the ROM layouts of real AT boards. No operating system was booted in that test; every drive was empty.
+- The PB686 pair is not for a 5170. It does not fit what an IBM AT needs from its firmware: it carries the PB686's own keyboard-controller and CMOS handling, and its memory check requires 640 KiB. AT boards also differ in the ROM chips they take, so a pair that fits the sockets is not a reason to try it.
+- The 640 KiB requirement belongs to the published images. The 5170 development build has its own memory handling and is not published.
+- The development profile for the 5170 writes CMOS. It keeps its own settings there, and that can replace the fixed-disk configuration the original BIOS stored. After going back to the IBM ROMs, a machine may need to be set up again with IBM's own disk.
+- Atlas does not drive ST-506/MFM disks. The 5170 work is for machines with an IDE drive or CompactFlash card that supports LBA. Fitting Atlas for a while to configure a machine that will go back to the IBM BIOS and an MFM disk is not a use I recommend: Atlas Setup has no IBM fixed-disk type to choose, and the profile can overwrite the one that was there.
+- Nothing here promises a date, a particular board revision, or a replacement for IBM's diagnostics and adapter utilities.
+
+If you have a 5170, the useful details are which board, how much base memory and which disk controller.
 
 ## Tier 4: untested
 
@@ -49,4 +83,6 @@ Other 286 boards, other chipsets, other IDE adapters and drives. They may work. 
 - Chipset tuning pages, a password, a logo screen, low-level format tools, BIOS Boot Specification entries.
 - 386 and later CPUs. The image must contain only 286 instructions, and a test checks that.
 
-Reports of hardware or software that works or fails are welcome. Use the [hardware compatibility form](https://github.com/BarelyBooting/Atlas286/issues/new?template=hardware-compatibility.yml) or the OS compatibility form on GitHub Issues. A working report on an untested board moves it forward only when it comes with the banner text, the ROM hash and the board details.
+Reports of hardware or software that works or fails are welcome. Use the [hardware compatibility form](https://github.com/BarelyBooting/Atlas286/issues/new?template=hardware-compatibility.yml) or the OS compatibility form on GitHub Issues. If nothing appeared on the screen, "no banner" is a valid report. A working report on an untested board moves it forward only when it comes with the banner text, the ROM hash and the board details.
+
+If you have not tried Atlas and want to know where your board stands, use the [Identify my 286](https://github.com/BarelyBooting/Atlas286/issues/new?template=identify-my-286.yml) form. Board markings or a photo is enough to start. Do not program a file for another board to find out. GitHub needs a free account for either form.
