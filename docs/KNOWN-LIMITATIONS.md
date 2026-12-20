@@ -1,7 +1,33 @@
 <!-- SPDX-License-Identifier: CC-BY-4.0 -->
 # Atlas 286 0.9: known limitations (2026-12-12)
 
+Updated 2026-12-19: the memory requirement, the fixed-disk scope and the line about the published files were added. They describe v0.9.0-rc.1 as released; nothing in the ROM changed.
+
+## Memory: 640 KiB of conventional memory is required
+
+v0.9.0-rc.1 starts only on a machine with a full 640 KiB of conventional (base) memory.
+
+- What the source specifies for a 256 or 512 KiB configuration: POST shows the banner and the memory count, then stops with `Base memory is not 640 KB: system halted. Check the RAM.`, POST code F7h, one long and four short beeps. That halt comes before the Setup prompt, so Setup is not reached. See [POST codes](POST-CODES.md). This describes the memory check, not every board: a machine nobody has tried can stop earlier for reasons of its own.
+- Extended memory does not fill the gap. Memory above 1 MB is counted separately, and only RAM that brings the base up to 640 KiB helps.
+- Why: Atlas keeps its own working data in the top 1 KiB of conventional memory, at a fixed place just under 640 KiB. If that kilobyte is not there, Atlas has nowhere to put it.
+- This is also why a full machine reports 639 KB, on the POST memory line and in Setup. 640 KiB is fitted, Atlas holds 1 KiB, and 639 KiB is what DOS and programs get. That reading is correct.
+
+Both published images carry this check, the PB686 pair and the 86Box test image. In 86Box, give the machine at least 640 KiB. The IBM 5170 development build is separate work with its own memory handling. It is not published, and nothing above describes it.
+
+## Fixed disks
+
+A fixed disk has to be an IDE drive or a CompactFlash card that supports LBA, on a plain IDE or multi-I/O card. CHS-only disks are refused on purpose. Original ST-506/MFM drives and their controllers are not supported. None of this is needed for Setup: the clock, floppy types and boot order can be set with no hard disk fitted.
+
 ## Open fault on the test machine (E1, P1): not closed
+
+Current summary (2026-12-19). These are two separate faults on the one test PB686, and both are open.
+
+- E1, IOCHK ([issue #6](https://github.com/BarelyBooting/Atlas286/issues/6)): the board has halted with `I/O channel check (IOCHK) - system halted`. No record shows an IOCHK halt under the original BIOS.
+- P1, RAM parity ([issue #7](https://github.com/BarelyBooting/Atlas286/issues/7)): a parity fault repeats at the same offset in each 512-byte block of one 256 KB bank, though the data reads back correct. The event of 2026-09-07 under the original BIOS was recorded as a memory parity interrupt, so it belongs here and not under E1.
+
+Neither cause is known. Nothing on record shows that Atlas, the board or its power supply caused either one.
+
+The dated text below is kept as written.
 
 Status (2026-12-13, owner ruling): E1 is a known issue, owner-accepted, suspected hardware, not proven. It is reopened as a blocker if evidence implicates Atlas or shows a corruption or hardware-damage risk. P1 is open on the same footing.
 
@@ -12,6 +38,7 @@ The bench PB686 has stopped at power-on with `I/O channel check (IOCHK) - system
 ## Scope
 
 - One qualified board, the PB686. One PB686 does not show that Atlas works on other chipsets.
+- The published `42ad5d5` files have no recorded run on the PB686. The board ran `af60eb3`, the emulator ran `6350fda`, and the published set differs from the first in a reworded CMOS checksum warning and the identity fields (commit stamp, date and the checksum-balancing bytes), and from the second in the identity fields only ([Compatibility](COMPATIBILITY.md#which-build-ran-where)). Burned EPROMs are not qualified; the board ran on One ROMs.
 - The final image ran on the board: 2 clean cold boots and 5 clean warm resets, plus 2 IOCHK halts (E1). The planned endurance gate of 20 cold and 20 warm boots (`docs/QUALIFICATION-0.9.md`) was not completed on the final image. The owner waived it for this release candidate. Results from the earlier build e6d124b are history and do not count for the final image.
 - ATAPI CD-ROM, El Torito boot and the second IDE channel are tested in the emulator only.
 - The 2.88 MB floppy type is modelled in software only.

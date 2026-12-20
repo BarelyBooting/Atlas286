@@ -1,22 +1,62 @@
 # SPDX-License-Identifier: MIT
 name: Hardware compatibility report
-description: Tell us how Atlas behaves on a board, disk, card or drive. Working reports are as useful as failures.
+description: You tried Atlas on a board, disk, card or drive. Tell me how far it got. Working reports are as useful as failures, and so is a blank screen.
 labels: ["hardware compatibility"]
 body:
   - type: markdown
     attributes:
       value: |
+        Use this form when you have actually run Atlas, on real hardware or in an emulator. If you have not tried it and want to know where your board stands, use the [Identify my 286](https://github.com/BarelyBooting/Atlas286/issues/new?template=identify-my-286.yml) form instead.
+
         Only the Packard Bell PB686 is supported in this release. Reports from other 286 boards are welcome as information and are not a promise of support.
-        **If the fault damaged hardware or corrupted data on a disk, do not post it here.** Follow SECURITY.md and report it privately.
+        **If the fault damaged hardware or corrupted data on a disk, do not post it here.** Report it privately as [SECURITY.md](https://github.com/BarelyBooting/Atlas286/blob/main/SECURITY.md) describes.
 
         **Do not post passwords, credentials, private data, ROM dumps of other vendors' BIOS, or any other proprietary ROM contents.** Post what you saw, not copies of someone else's firmware. Redact serial numbers, hostnames and paths that identify you.
+
+        A report moves an untested board forward only when it carries the banner text, the SHA-256 of each file you used and the board details. One report does not prove a board compatible, and I can't promise to read or answer every one. For a failure, "no banner" is a fine answer in the first box. I still need the hash of the file you used, so I know which bytes were in the socket.
   - type: input
-    id: version
+    id: banner
     attributes:
-      label: Atlas version and ROM identity
-      description: The banner text at power-on, and the SHA-256 of the ROM file you used.
+      label: Banner text at power-on, or "no banner"
+      description: The first Atlas line on the screen, which names the version and commit. If nothing appeared, write "no banner".
+      placeholder: "Atlas 286 (universal) 0.9r1 (2026-12-15 42ad5d5 RELEASE), or: no banner"
     validations:
       required: true
+  - type: dropdown
+    id: files
+    attributes:
+      label: Which files you used
+      options:
+        - PB686 pair (U41 LOW / EVEN and U40 HIGH / ODD) in a real board
+        - PB686 pair in 86Box (pb286)
+        - AMIC206.BIN in 86Box (ami286)
+        - Built from source
+        - Something else (say what under Symptoms)
+    validations:
+      required: true
+  - type: input
+    id: release
+    attributes:
+      label: Release or commit the files came from
+      placeholder: "v0.9.0-rc.1, or a commit hash"
+  - type: input
+    id: sha256_first
+    attributes:
+      label: SHA-256 of the file you used (the LOW / EVEN half, for a pair)
+      description: The hash of the file as you programmed or loaded it. For a single image such as AMIC206.BIN, put its hash here.
+    validations:
+      required: true
+  - type: input
+    id: sha256_second
+    attributes:
+      label: SHA-256 of the HIGH / ODD half, when you used a pair
+      description: Leave empty for a single image.
+  - type: input
+    id: post_code
+    attributes:
+      label: Last POST code
+      description: Optional. The last code on a port 80h POST card, or the last POSTERR line on the serial mirror, if you have either.
+      placeholder: "for example F7"
   - type: dropdown
     id: result
     attributes:
@@ -71,7 +111,7 @@ body:
     id: details
     attributes:
       label: Symptoms and what you saw
-      description: What worked, what did not, and anything odd. Add POST observations and serial output if you have them.
+      description: What worked, what did not, and anything odd. A blank screen is worth reporting, so say whether there were beeps and how many. Add POST observations and serial output if you have them.
     validations:
       required: true
   - type: textarea

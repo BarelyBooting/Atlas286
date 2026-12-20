@@ -5,7 +5,7 @@ Atlas 286 is a hobby project. Small, plain contributions are welcome and there i
 
 ## Report something
 
-Open an issue and choose a form: firmware bug, hardware compatibility, OS compatibility or feature request. Give the banner text and the SHA-256 of the ROM you ran, the machine, and what you expected against what happened. A POST card code or the serial POST mirror output (COM1, 8N1) helps. A report that something works is useful too.
+Open an issue and choose a form: firmware bug, hardware compatibility, OS compatibility or feature request. Give the banner text and the SHA-256 of the ROM you ran, the machine, and what you expected against what happened. A POST card code or the serial POST mirror output (COM1, 8N1) helps. A report that something works is useful too. If you have a 286 and have not tried Atlas on it, the [Identify my 286](https://github.com/BarelyBooting/Atlas286/issues/new?template=identify-my-286.yml) form needs only the board markings or a photo.
 
 If a fault damaged hardware or corrupted data on a disk, report it privately: see `SECURITY.md`.
 

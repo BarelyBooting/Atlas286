@@ -1,6 +1,8 @@
 <!-- SPDX-License-Identifier: CC-BY-4.0 -->
 # Atlas 286 0.9 release notes (release candidate, prepared 2026-12-12)
 
+Published as the [v0.9.0-rc.1 prerelease](https://github.com/BarelyBooting/Atlas286/releases/tag/v0.9.0-rc.1) on 2026-12-15 (added here 2026-12-19; the notes below are the text prepared on 2026-12-12). To pick files, use [Choose your ROMs](../README.md#choose-your-roms) in the README. Three things to know first: this release needs 640 KiB of conventional memory (its memory check stops a 256 or 512 KiB configuration at POST code F7h, before Setup), a fixed disk must be IDE or CompactFlash with LBA, and the published files have no recorded PB686 run ([Known limitations](KNOWN-LIMITATIONS.md), [qualification report](QUALIFICATION-PUBLIC.md)).
+
 Release candidate, not a final release. Baseline: M18.1 (`b6093b21`, tag `m18.1-release`) plus 13 fixes, each one commit in one source file.
 
 | Fix | Area |
