@@ -108,12 +108,15 @@ int13:
         jae .hdnone
 %endif
 %ifdef M19_BASEMEM
-%ifndef M19_NO_EARLYUNSUP      ; its own switch: it exists only because the base-memory locator makes every private-field access
-                               ; a priv_ds call and a port 70h write. Without it the generic refusal's exit writes HD_CUR, so refusing a format call
-                               ; would write port 70h, against SAFEHW S4 (tests/test_m15_safehw_static.py S1/S4 fail with -DM19_NO_EARLYUNSUP)
+%ifndef M19_NO_EARLYUNSUP      ; its own switch. WHAT IT DOES: on a base-locate board INT 13h AH=05h-07h is refused before hd_sel, and leaves through .fail0.
+                               ; WHY (as the code stands on 2026-12-21): on this board every private-field access is a call (priv_ds), and SAFEHW S4 requires that a
+                               ; refused format call makes NO call and no OUT on its way out. The generic exit (.fail) resets HD_CUR, a block access, so refused after
+                               ; hd_sel the refusal would make that call (tests/test_m15_safehw_static.py R4b shows S4 catching it with -DM19_NO_EARLYUNSUP).
+                               ; NOT the reason any more: a port 70h write. Since F-5170-PRIVLOC (2026-11-07) no block access touches port 70h; the earlier
+                               ; wording here said it did (superseded 2026-12-21).
 %ifndef NO_F1_13H09
         cmp byte [bp+15], 0x05  ; M19 (SAFEHW S4): format track / bad track / drive (05h-07h) are refused here, before hd_sel moves HD_CUR, so the
-        je .unsup               ; refusal needs no block access on its way out (each one is a locator call and a port 70h write on this board).
+        je .unsup               ; refusal needs no block access (a priv_ds call on this board) on its way out.
         cmp byte [bp+15], 0x06  ; The caller's AH is compared on the stack: AL must still hold the drive index for hd_sel. F-5170-HDSEL (2026-11-06): the
         je .unsup               ; first version loaded AH into AL here, so every fixed-disk call loaded the wrong disk's geometry
         cmp byte [bp+15], 0x07  ; (tests/test_f1.py H1, H4, H5)

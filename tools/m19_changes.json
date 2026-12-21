@@ -32,8 +32,8 @@
     "22458043"
    ],
    "review": "why a format-call refusal sits under M19_BASEMEM; SAFEHW S4 (a refusal makes no call and no OUT); F-5170-HDSEL for the compare on the caller's AH",
-   "decision": "PROVISIONAL: its own switch by owner ruling; the change itself is under independent review (2026-12-19) and its place in shared code is not decided",
-   "reason": "M19_BASEMEM boards only (ibm5170): INT 13h AH=05h-07h is refused before hd_sel moves HD_CUR and leaves through .fail0, so the refusal makes no priv_ds call and no port 70h write. RED: tests/test_m15_safehw_static.py -DM19_NO_EARLYUNSUP fails S1 and S4"
+   "decision": "KEPT for SAFEHW S4, reason rewritten from the code as it stands (2026-12-21, follow-up to the 2026-12-19 review); its place in shared code is still the owner's to decide. Superseded wording (2026-11-06 to 2026-12-19): the refusal avoided 'a port 70h write'; false since F-5170-PRIVLOC (2026-11-07), after which no block access touches port 70h",
+   "reason": "M19_BASEMEM boards only (ibm5170): INT 13h AH=05h-07h is refused before hd_sel moves HD_CUR and leaves through .fail0, so the refusal makes no call at all on its way out (SAFEHW S4: a refused format call makes no call and no OUT). Without it the refusal is decided after hd_sel and its exit resets HD_CUR, which on this board is a priv_ds call (a RAM read of 40:12 and a header check; no port). RED: tests/test_m15_safehw_static.py R4b (the profile built with M19_NO_EARLYUNSUP is caught by S4, finding FORMAT-REFUSAL)"
   },
   {
    "switch": "M19_NO_ALIAS128FIX",
@@ -43,7 +43,7 @@
     "82746a35"
    ],
    "review": "F-5170-ALIAS128 (provisional name, 2026-11-06): on ibm5170 with a 128 KB board decoded modulo 128 KB, priv_create zeroed 1 KB at 20000h, physical 0000h, wiping the IVT and POST's stack before the size check halted",
-   "decision": "PROVISIONAL: under independent review (2026-12-19); not exercised by any emulator run (no emulator models the aliasing board)",
+   "decision": "PROVISIONAL, DEFENSIVE HARDENING ONLY (2026-12-21): since F-5170-FLOOR POST halts below 256 KB before priv_create, so the default build and the M19_NO_ALIAS128FIX build cannot be told apart by any injected-fault run (tests/test_m20_floor.py P1); the guard decides only when the floor is compiled out (-DBUG_M20_NO_FLOOR, tests/test_m19_alias128.py). No board that decodes base RAM modulo 128 KB is on record and no emulator models one: the fault it guards is modelled, never observed",
    "reason": "M19_BASEMEM boards only (ibm5170): priv_create makes no private block when 40:13 * 64 is below (256 - 1) * 64, so every access finds the zero block in ROM and POST halts at .privok (RAM-SM, F7h) as on pb686. A measured 255 KB gives 40:13 = 255, as a legal 256 KB top does, so priv_create also needs a code in the RAM home (40:12, M19_NO_PRIVLOC's; that part of the code sits under both switches). RED: tests/test_m19_alias128.py -DM19_NO_ALIAS128FIX"
   },
   {
