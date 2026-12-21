@@ -843,8 +843,14 @@ cmos_post:                      ; RTC init + validity + checksum check at POST; 
 %endif
 %endif
         jmp short .held
-.nheld: mov si, s_cmos_nv
-        call post_say
+.nheld: push bx
+        mov bx, pc_cmosw        ; the CMOS-W row (src/core/postcodes.asm): its checkpoint and serial line, as post_say does for a row that has a text
+        mov al, [cs:bx]
+        out 0x80, al
+        call post_ser
+        pop bx
+        mov si, s_cmos_nv
+        call puts
 .held:
 %endif
 %ifdef BUG_M17_S2_NOSUM        ; RED fixture: the bit set in CMOS after the save, the sums not repaired

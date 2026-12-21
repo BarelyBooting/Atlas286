@@ -87,7 +87,9 @@ postcond_tab:
         COND 0xDE, 'N', 0x00, 0, s_rtcst,  'RTC-ST'    ; when: cold POST: the RTC's update-in-progress flag was not seen in over a second (clock stopped) (M18, D238)
 %endif
 %ifdef ATLAS_CMOS_VERIFY
-        COND 0xDF, 'N', 0x00, 0, s_cmos_nv, 'CMOS-W'   ; when: boards that read CMOS writes back (ibm5170): after POST wrote its settings, a register in 10h-3Fh (or the top-of-memory code in 3Bh) did not read back as written: the clock chip is failing and a setting may not be kept
+pc_cmosw:                       ; cmos_post reports this row itself (checkpoint, serial line, then its own text): the text is not in the table because
+                                ; docs/POST-CODES.md is one table for every board and each text in it must be in every board's image (tests/test_m15_uxp2.py X4b)
+        COND 0xDF, 'N', 0x00, 0, 0, 'CMOS-W'   ; when: boards that read CMOS writes back (ibm5170) only, and there WITH a screen line, "CMOS fault: a value just written did not read back. Check the clock chip." (this table's text column cannot carry a text only one board has): after POST wrote its settings, a register in 10h-3Fh (or the top-of-memory code in 3Bh) did not read back as written: the clock chip is failing and a setting may not be kept
 %endif
 postcond_end:
 POSTCOND_N equ (postcond_end - postcond_tab) / POSTCOND_LEN

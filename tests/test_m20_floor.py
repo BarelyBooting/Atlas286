@@ -24,6 +24,10 @@ ROWS
       POST stops in post_fatal with the RAM-LO beep code, INT 19h is not reached
   F2  the same runs: not one CMOS write; no write to the ROM; every memory write before the halt is a probe word at a KB start, POST's stack, or the two
       words POST parks at 0:058A/058C; and every probed word holds again what it held (a warm start loses nothing)
+  F4  STATED EXCEPTION to "no CMOS write": with 0Fh non-zero at reset (a chip with no battery reads FFh) the reset code writes 0Fh = 00h before the floor
+      check. That is the shutdown-byte dispatch every board shares: it runs first on every CPU reset, before any RAM is touched, because a reset can be a
+      return from protected mode with live memory, which must be recognised before POST probes anything; it consumes the code so that a later reset is not
+      read as this one. The row shows it is the only CMOS write and that no setting register is touched
   F3  controls: 256, 512 and 640 KB open, and 256 / 512 KB decoded modulo their own size: INT 19h reached, reported top - 1, block in the last KB, no F6/F7
   H1  bus hold above the top (kind 'hold'), 256 and 512 KB: sized as 256 / 512 KB, boots, block in the last KB of real RAM
   P1  ALIAS128FIX cannot be told apart in the default build: at 64 / 128 / 192 KB aliased, the default image and the -DM19_NO_ALIAS128FIX image give the
@@ -168,6 +172,15 @@ def main():
         okb, btxt = block_ok(m, r, kb)
         check('F3 control %d KB %s: INT 19h reached, reported %d KB, block in the last KB, no F6/F7' % (kb, kind, kb - 1),
               r['booted'] and okb and 'F6' not in r['p80'] and 'F7' not in r['p80'], 'end %s err %s %s' % (r['end'], r['err'], btxt))
+
+    # the one CMOS write that comes before the floor: the reset code consumes a non-zero shutdown byte (shared code, src/core/at.asm shut_dispatch)
+    for kb in (64, 128):
+        c = cmos_blank(0xFF)
+        m, r, _ = wrun(img, syms, kb, 'open', cmos=c)
+        cw = [(rg, v) for k_, rg, v in m.cmos_io if k_ == 'w']
+        check('F4 %d KB open, CMOS all FFh at power-on (no battery; 0Fh = FFh reads as a shutdown code): the halt is still 01 02 03 F6, and the ONLY CMOS write is 0Fh = 00h '
+              '(the reset code consuming the shutdown byte, before any RAM is used); nothing in 10h-3Fh is written' % kb,
+              r['fatal'] and r['p80'][-1:] == ['F6'] and cw == [(0x0F, 0x00)], 'checkpoints %s | CMOS writes %s' % (' '.join(r['p80']), ['%02X=%02X' % x for x in cw]))
 
     # ---------------------------------------------------------------- H: bus hold above the top
     for kb in (256, 512):
