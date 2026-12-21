@@ -25,7 +25,7 @@ Both pictures are generated from `src/core/font/font8x8.txt` by `python tools/c1
 
 ## The non-copying check (the evidence)
 
-The comparison recorded below was run outside this public tree. The comparison tool and vendor BIOS corpus are not included here; the public test file `tests/test_c1_font.py` records the comparison checks in rows F7-F9. The recorded run compared the font with every 128 x 8 character table found in the private corpus. **It printed counts and glyph codes only; no corpus byte was stored, printed or kept, and no 8-byte search key from any vendor font was embedded** (tables are found by structure: blank glyphs 00h and 20h, every capital and digit non-blank with an empty bottom row). It is a *negative* check ("is not identical"), never a source.
+The comparison recorded below was run outside this public tree. The comparison tool (`fontcheck.py`) and vendor BIOS corpus are not included here; the public test file `tests/test_c1_font.py` records the comparison checks in rows F7-F9. The recorded run compared the font with every 128 x 8 character table found in the private corpus. **It printed counts and glyph codes only; no corpus byte was stored, printed or kept, and no 8-byte search key from any vendor font was embedded** (tables are found by structure: blank glyphs 00h and 20h, every capital and digit non-blank with an empty bottom row). It is a *negative* check ("is not identical"), never a source.
 
 | run | reference tables | result |
 |---|---|---|
