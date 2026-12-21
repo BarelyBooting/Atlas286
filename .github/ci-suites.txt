@@ -25,6 +25,10 @@ test_m9g_kbd
 test_post
 test_regfuzz2
 test_romlint
+# development board ibm5170 (not released): its own suites, and the rc1 fix rows on a board without an ATAPI driver
+test_m19_5170mem
+test_rc1_fix_noatapi
+test_release_assets
 
 [shard 2]
 test_floppy
@@ -52,6 +56,9 @@ test_m7
 test_m8
 test_m9c2
 test_regfuzz
+test_m19_alias128
+test_rc1_fix_noatapi_512
+test_newboard_identity
 
 [shard 3]
 test_floppy_m9g
@@ -79,3 +86,7 @@ test_m9d
 test_m9g_fpu
 test_setup
 test_spdx
+test_m19_privloc
+test_identity_nobaseline
+# the rc1 fix rows on pb686 (the board the suite was written for): in no list until now
+test_rc1_fix

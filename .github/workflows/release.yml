@@ -81,6 +81,11 @@ jobs:
           ( cd dist && sha256sum * > SHA256SUMS && cat SHA256SUMS )
           echo "Tag requested: ${TAG_NAME}. Commit: $(git rev-parse HEAD)"
 
+      # The draft may hold the files of the boards in .github/release-boards.txt and nothing else: a development board that is in the tree
+      # (CI builds it) must not reach a release because someone added one more line above.
+      - name: The file set is exactly the released boards
+        run: python tools/release_assets.py --dist dist
+
       - name: Create the draft prerelease
         env:
           GH_TOKEN: ${{ github.token }}

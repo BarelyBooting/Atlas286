@@ -1,0 +1,6 @@
+# The boards whose images a release publishes. One board directory name per line (boards/<name>), '#' comments.
+# tools/release_assets.py holds a release's file set to exactly these boards, and tests/test_release_assets.py holds .github/workflows/release.yml to
+# them. A board that is in the tree but not in this list is a development board: CI builds and verifies it, and nothing of it may be in a release.
+# Adding a board here is the act of releasing it: it needs the owner's word, like the release itself.
+pb686
+86box-neat

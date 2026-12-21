@@ -70,6 +70,19 @@ jobs:
           python tools/verify-build.py build/pb686 2>&1 | tee ci-logs/verify-pb686.log
           python tools/verify-build.py build/86box-neat 2>&1 | tee ci-logs/verify-86box-neat.log
 
+      # A board that is in the tree but not in .github/release-boards.txt is a development board. It is built, verified and scanned here so that it
+      # cannot rot, and nothing of it is uploaded or released: release.yml checks its file set against the same list (tools/release_assets.py).
+      - name: Build, verify and floor-check the development boards (not released, nothing uploaded)
+        run: |
+          set -euo pipefail
+          boards="$(python tools/release_assets.py --unreleased | tr -d '\r')"
+          echo "development boards: ${boards:-none}"
+          for b in $boards; do
+            python tools/build.py "boards/$b" --release 2>&1 | tee "ci-logs/build-$b.log"
+            python tools/verify-build.py "build/$b" 2>&1 | tee "ci-logs/verify-$b.log"
+            python tools/floorcheck.py build/"$b"/RELEASE-*-COMBINED.BIN 2>&1 | tee "ci-logs/floorcheck-$b.log"
+          done
+
       - name: Same commit builds the same image (second checkout)
         run: |
           set -euo pipefail
