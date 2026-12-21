@@ -562,7 +562,28 @@ def new_boards(root):
             raise Refused("%s: every entry needs board, pin and decision: %r" % (NEW_BOARDS, e))
         if e["board"] in out:
             raise Refused("%s: board %s is listed twice" % (NEW_BOARDS, e["board"]))
+        for d in e.get("declared") or []:      # a declared change says which commit, when and why, or it is not a declaration
+            if not isinstance(d, dict) or not all(isinstance(d.get(k), str) and d[k].strip() for k in ("commit", "date", "reason")):
+                raise Refused("%s: board %s: every 'declared' entry needs commit, date and reason: %r" % (NEW_BOARDS, e["board"], d))
         out[e["board"]] = e
+    return out
+
+
+def pin_of(e):
+    """the commit a listed board is compared with today: its newest declared commit, or its first pin when nothing was declared since"""
+    return ([d["commit"] for d in e.get("declared") or []] or [e["pin"]])[-1]
+
+
+def declared_lines(nb, boards=None):
+    """one line per declared change of the listed boards (all of them, or those in `boards`), for a tool's output: a declared change is never silent"""
+    out = []
+    for b, e in sorted(nb.items()):
+        ds = e.get("declared") or []
+        if boards is not None and b not in boards:
+            continue
+        for i, d in enumerate(ds):
+            out.append("DECLARED CHANGE %s %d of %d: its bytes changed at commit %s (%s), compared since then with %s, before that with %s: %s" % (
+                b, i + 1, len(ds), d["commit"], d["date"], d["commit"], ds[i - 1]["commit"] if i else e["pin"], d["reason"]))
     return out
 
 
@@ -579,8 +600,8 @@ def judge_variant(v, row, cur, ref_dir, nobase, nb):
         if cur["status"] != "built":
             return "COULD-NOT-BUILD", "%s (a board with no baseline must still build)" % cur["why"]
         e = nb[v["board"]]
-        return NO_BASELINE, "board %s has no row in this reference set and is listed in %s: built, %d bytes, sha256 %s; not compared here, not counted as identical (its pin %s: tests/test_newboard_identity.py)" % (
-            v["board"], NEW_BOARDS, len(cur["img"]), hashlib.sha256(cur["img"]).hexdigest(), e["pin"])
+        return NO_BASELINE, "board %s has no row in this reference set and is listed in %s: built, %d bytes, sha256 %s; not compared here, not counted as identical (its pin %s, %d declared change(s) since its first pin %s: tests/test_newboard_identity.py)" % (
+            v["board"], NEW_BOARDS, len(cur["img"]), hashlib.sha256(cur["img"]).hexdigest(), pin_of(e), len(e.get("declared") or []), e["pin"])
     return compare_variant(row, cur, ref_dir)
 
 
@@ -635,6 +656,8 @@ def check(ref, base, work, fast, jobs, boards=None, log=print, config="auto"):
     log("%d of %d identical; %d reference variant(s) RETIRED in this selection" % (n, compared, nr))
     if nn:
         log("%d variant(s) NO BASELINE (%s): built, not compared, not counted in the line above" % (nn, ", ".join("%s %d" % kv for kv in sorted(nbt.items()))))
+        for line in declared_lines(nb, set(nbt)):
+            log(line)
     if any(v == "DIFFERENT" for _, v, _ in out):
         return 1, out
     if any(v == "COULD-NOT-BUILD" for _, v, _ in out) or not out:

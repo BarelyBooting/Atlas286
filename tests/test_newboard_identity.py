@@ -90,7 +90,21 @@ try:
         return m.build_variant(tree, dict(id='%s:%s' % (board, mode), board=board, label=mode, mode=mode, defs=[], cfg=[], refver=None), work, idx[0])
 
     for board, e in sorted(nb.items()):
-        pin = ([d['commit'] for d in e.get('declared') or [] if d.get('commit')] or [e['pin']])[-1]
+        pin = m.pin_of(e)
+        decl = e.get('declared') or []
+        for line in m.declared_lines(nb, {board}):          # a declared change is printed by every run, never silent
+            print(line)
+        # (i-d) each declaration: a commit of this repository, after the pin it replaces, an ancestor of HEAD, and one that changes the board's source
+        prev = e['pin']
+        for d in decl:
+            def anc(a, b):
+                return subprocess.run(['git', 'merge-base', '--is-ancestor', a, b], cwd=ROOT, capture_output=True).returncode == 0
+            touched = m._git(ROOT, 'diff', '--name-only', prev, d['commit'], '--', 'src', 'boards/' + board).split() if anc(prev, d['commit']) else []
+            last = m._git(ROOT, 'log', '-1', '--format=%h', '--abbrev=7', d['commit'], '--', 'src', 'boards/' + board).strip() if anc(prev, d['commit']) else '?'
+            good('(i-d) %s: declared commit %s comes after %s, is in HEAD, changes src/ or boards/%s since then, and is itself the last commit up to there that does' % (board, d['commit'], prev, board),
+                 anc(prev, d['commit']) and anc(d['commit'], 'HEAD') and bool(touched) and d['commit'].startswith(last),
+                 '%d file(s) under src/ and boards/%s differ between %s and %s; last such commit %s' % (len(touched), board, prev, d['commit'], last))
+            prev = d['commit']
         try:
             base, psha = m.make_base(ROOT, pin, work, 'pin-' + board)
         except m.Refused as x:
@@ -104,7 +118,20 @@ try:
             if r['status'] != 'built' or c['status'] != 'built':
                 print('COULD-NOT-RUN (ii) %s %s: pin %s / HEAD %s' % (board, md, r.get('why', 'built'), c.get('why', 'built'))); tally['COULD-NOT-RUN'] += 1; continue
             d = m.diff_offsets(r['img'], r['mask'], c['img'], c['mask'])
-            good('(ii) %s %s of HEAD is IDENTICAL to its pin %s' % (board, md, pin), not d, '%d bytes differ, first at %s' % (len(d), ['%05X' % x for x in d[:6]]) if d else 'identical outside the stamp mask')
+            good('(ii) %s %s of HEAD is IDENTICAL to its pin %s%s' % (board, md, pin, ' (DECLARED CHANGE %d of %d; first pin %s)' % (len(decl), len(decl), e['pin']) if decl else ''),
+                 not d, '%d bytes differ, first at %s' % (len(d), ['%05X' % x for x in d[:6]]) if d else 'identical outside the stamp mask')
+        # (ii-u) RED, fixture "declaration-removed": the same compare with the newest declaration taken away, which is what an UNDECLARED change of
+        # these bytes looks like.  It must be DIFFERENT; a declaration that changes nothing is refused here.
+        if decl:
+            before = decl[-2]['commit'] if len(decl) > 1 else e['pin']
+            try:
+                ob, _ = m.make_base(ROOT, before, work, 'undecl-' + board)
+                r = bv(ob, board, 'development'); c = bv(head, board, 'development')
+                d = m.diff_offsets(r['img'], r['mask'], c['img'], c['mask']) if r['status'] == 'built' and c['status'] == 'built' else None
+            except m.Refused as x:
+                d = None
+            red('(ii-u) %s fixture declaration-removed: without its newest declaration (%s) HEAD is compared with %s and is DIFFERENT' % (board, decl[-1]['commit'], before),
+                bool(d), '%s bytes differ' % (len(d) if d is not None else 'could not build'))
         # (iii) RED: one byte of ROM code changed in a copy of HEAD
         mut = work / ('mut-' + board)
         shutil.copytree(head, mut, ignore=m.COPY_IGNORE)
@@ -125,7 +152,7 @@ try:
         m._git(mut, '-c', 'user.name=red', '-c', 'user.email=red@example.invalid', '-c', 'gc.auto=0', 'commit', '-q', '-am', 'RED: one byte of post.asm')
         r = bv(base, board, 'development'); c = bv(mut, board, 'development')
         d = m.diff_offsets(r['img'], r['mask'], c['img'], c['mask']) if r['status'] == 'built' and c['status'] == 'built' else None
-        red('(iii) %s: one byte of ROM code changed (%s -> %s) makes the development build DIFFERENT from the pin' % (board, line.strip()[:40], nv), bool(d), '%s bytes differ' % (len(d) if d is not None else 'could not build'))
+        red('(iii) %s: one byte of ROM code changed (%s -> %s) makes the development build DIFFERENT from the pin %s (fixture one-byte: an undeclared change)' % (board, line.strip()[:40], nv, pin), bool(d), '%s bytes differ' % (len(d) if d is not None else 'could not build'))
 
         # (v) two independent clean builds, (vi) the ROM pair
         def clean_build(tag):
