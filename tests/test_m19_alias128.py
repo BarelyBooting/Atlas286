@@ -40,6 +40,14 @@ ROWS (boards from tools/m16_test.py boards(), the live boards/ list; derived, no
   R1  RED, only when no -D is given and the board has M19_BASEMEM: the build with -DM19_NO_ALIAS128FIX (the fix compiled out) FAILS A1 or A2 on the 128 KB alias board
   R2  RED, the same condition: -DM19_NO_ALIAS128FIX FAILS E1 or E2 (the 255 KB edge shares the ALIAS128 switch: provisional, review pending)
 This suite runs every board in boards/ (R-DER: the list comes from boards()); it skips none.
+
+2026-12-21, F-5170-FLOOR.  A board with M19_BASEMEM now halts below 256 KB right after the first stack exists (checkpoint F6h, RAM-LO), long before priv_create,
+so in its default build the guard under M19_NO_ALIAS128FIX is never reached and cannot be told apart from its absence (tests/test_m20_floor.py P1 shows that).
+On such a board the rows A, B, E, R1 and R2 above are therefore run on the build WITH THE FLOOR COMPILED OUT (-DBUG_M20_NO_FLOOR added to the defs given): that
+is the only build in which the guard decides anything, and what the rows say about it is unchanged.  The C controls run on that build too.  One row is new:
+  D1  boards with M19_BASEMEM, the build as given (floor in): 128 KB aliased, 128 KB open and both 255 KB edges halt with F6h as the last checkpoint,
+      INT 19h not reached, and never reach checkpoint 08h (nothing after sizing ran at all)
+The guard is DEFENSIVE HARDENING: no board that decodes its base RAM modulo 128 KB is on record; the fault is modelled here, never observed.
 """
 import sys, os, ctypes, collections, pathlib
 ROOT = pathlib.Path(__file__).resolve().parent.parent
@@ -55,6 +63,7 @@ defs = tuple(a for a in sys.argv[1:] if a.startswith('-D'))
 LOW = 0xA0000
 ALIAS_KB = 128
 FIX_OFF = '-DM19_NO_ALIAS128FIX'
+NO_FLOOR = '-DBUG_M20_NO_FLOOR'
 tally = collections.Counter()
 NA = []
 
@@ -238,6 +247,22 @@ def main():
     print('INFO boards (tools/m16_test.py boards()): %s; defs %s' % (', '.join(boards), defs or 'none'))
     for board in boards:
         img, syms = build(defs, board=board)
+        gd = defs
+        if m19_basemem(board, defs):
+            d1 = []
+            for kind, what in (('alias', '128 KB aliased'), ('open', '128 KB open')):
+                m, r = post(img, syms, kind, ALIAS_KB)
+                d1.append((what, r))
+            for tag, fl, what in (('a', (openkb,), '255 KB (last KB open bus)'), ('b', (lambda m: m.stuck(EDGE_KB * 1024, set=1),), '255 KB (last KB fails the probe)')):
+                m, r = post(img, syms, 'open', 256, cmos=stale_cmos(), faults=fl)
+                d1.append((what, r))
+            check('D1 %s, the build as given (the 256 KB floor in): 128 KB aliased, 128 KB open and both 255 KB edges halt with F6h (RAM-LO) as the last checkpoint, '
+                  'INT 19h not reached, checkpoint 08h never reached' % board,
+                  all('post_fatal' in r['hit'] and 'int19' not in r['hit'] and r['p80'].split()[-1:] == ['F6'] and '08' not in r['p80'].split() and r['err'] is None for w, r in d1),
+                  '; '.join('%s: end %s err %s checkpoints %s' % (w, r['end'], r['err'], r['p80']) for w, r in d1))
+            gd = defs + (NO_FLOOR,)
+            img, syms = build(gd, board=board)
+            print('INFO %s has M19_BASEMEM: rows A, B, C, E below run on the build with the floor compiled out (%s)' % (board, ' '.join(gd)))
         allowed, rr = reference(img, syms)
         if allowed is None:
             check('A0 %s 256 KB open control reaches checkpoint 08h (the reference for W and S)' % board, False, rr); continue
@@ -255,9 +280,9 @@ def main():
                   '%s; %d stray: %s' % (r, len(bad), txt))
             edge(board, img, syms)
             if not defs:
-                i3, s3 = build((FIX_OFF,), board=board)
+                i3, s3 = build((FIX_OFF, NO_FLOOR), board=board)
                 check('R2 RED %s %s (the fix compiled out): E1 or E2 FAILS at %d KB on this board' % (board, FIX_OFF, EDGE_KB), not edge(board, i3, s3, quiet=True), '')
-                img2, syms2 = build((FIX_OFF,), board=board)
+                img2, syms2 = build((FIX_OFF, NO_FLOOR), board=board)
                 al2, rr2 = reference(img2, syms2)
                 if al2 is None:
                     check('R1 %s %s: 256 KB control reaches checkpoint 08h' % (board, FIX_OFF), False, rr2)
