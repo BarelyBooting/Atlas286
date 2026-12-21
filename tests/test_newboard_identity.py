@@ -8,10 +8,19 @@ commit listed under 'declared' (a later change to its bytes, declared with its r
         (tools/m16_identity.diff_offsets); uncommitted src/boards/tools changes are COULD-NOT-RUN (a dirty stamp is one byte wider and shifts later strings)
   (iii) RED: the same compare on a copy of HEAD with one byte of the board's ROM code changed (the first `mov al, 0xNN` at %if depth 0 of src/core/post.asm,
         found, never typed) is DIFFERENT
-  (iv)  m16_identity.new_board_rows: a listed board's "not in the reference set" row becomes NEW-BOARD; RED: an unlisted board's row and a listed board's
-        real difference both stay DIFFERENT
+  (iv)  m16_identity.judge_variant / no_baseline_boards: a listed board with NO row in the reference set, that built, is NO BASELINE; RED: the same board
+        when its build failed is COULD-NOT-BUILD; an unlisted board missing from the set, a listed board the set DOES contain with one variant missing,
+        and a listed board with a real difference all stay DIFFERENT; a listed board that is not in the tree is DIFFERENT
+  (v)   two INDEPENDENT clean builds: two separate fresh clones of HEAD (git clone --no-hardlinks, nothing shared), `tools/build.py boards/<b> --release`
+        and `tools/verify-build.py` in each: every file of the two manifests (combined, even, odd) has the same name, size and sha256.
+        RED: the same compare with one byte changed in a COPY of the second clone's files reports a difference
+  (vi)  the ROM pair: the even and odd files of each clean build, interleaved, are the combined image, byte for byte, and each is half its size; the
+        combined image split again gives the two files.  RED: the pair swapped, and one byte changed in a copy of the odd file, do not re-form it;
+        m16_identity.artifact_problems names a missing odd file
+The end-to-end verdicts and exit codes of tools/m16_identity.py (NO BASELINE, missing board, missing variant, build error, one byte) are driven by
+tests/test_identity_nobaseline.py.
 Evidence: NASM builds only. Exit 1 on a FAIL or RED-MISSED; exit 2 if it could not run."""
-import sys, os, re, pathlib, tempfile, collections, shutil
+import sys, os, re, json, hashlib, pathlib, subprocess, tempfile, collections, shutil
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 # This gate judges the boards listed in tools/new_boards.json (ibm5170) against
 # their own pins; the boards of the reference sets are judged by tools/m16_identity.py through test_m16_identity / test_m17_identity.
@@ -42,11 +51,24 @@ def cnr(why):
 
 # (iv) first: no build needed
 nbt = {'ibm5170': {'pin': '0000000', 'decision': 'own baseline'}}
-rows = [('ibm5170:development', 'DIFFERENT', m.NOT_IN_REF), ('pb686:development', 'DIFFERENT', m.NOT_IN_REF), ('ibm5170:release', 'DIFFERENT', '12 byte(s) differ')]
-got = m.new_board_rows(rows, nbt, lambda vid: vid.split(':')[0])
-good('(iv) a listed board missing from the reference set is NEW-BOARD, not DIFFERENT', got[0][1] == 'NEW-BOARD', got[0])
-red('(iv) an unlisted board missing from the reference set stays DIFFERENT', got[1][1] == 'DIFFERENT', got[1])
-red('(iv) a listed board with a real difference stays DIFFERENT', got[2][1] == 'DIFFERENT', got[2])
+BUILT = dict(status='built', img=b'\x00' * 16, mask=dict(ranges=[], balance=[], version=[], version_value=None))
+FAILED = dict(status='could-not-build', why='build.py exit 1: fixture')
+V = lambda b, l='development': dict(id='%s:%s' % (b, l), board=b, label=l, mode=l, defs=[])
+none = m.no_baseline_boards(nbt, {'pb686', '86box-neat'})
+both = m.no_baseline_boards(nbt, {'pb686', '86box-neat', 'ibm5170'})
+good('(iv) a listed board with no row in the reference set has no baseline; one the set contains has', none == {'ibm5170'} and both == set(), (none, both))
+got = m.judge_variant(V('ibm5170'), None, BUILT, '.', none, nbt)
+good('(iv) a listed board absent from the reference set, built: NO BASELINE (not IDENTICAL, not DIFFERENT)', got[0] == m.NO_BASELINE == 'NO BASELINE', got)
+got = m.judge_variant(V('ibm5170'), None, FAILED, '.', none, nbt)
+red('(iv) the same board when its build failed is COULD-NOT-BUILD, never NO BASELINE', got[0] == 'COULD-NOT-BUILD', got)
+got = m.judge_variant(V('pb686'), None, BUILT, '.', none, nbt)
+red('(iv) an unlisted board missing from the reference set stays DIFFERENT', got[0] == 'DIFFERENT', got)
+got = m.judge_variant(V('ibm5170', 'release'), None, BUILT, '.', both, nbt)
+red('(iv) a listed board the reference set DOES contain, one variant missing from it: DIFFERENT (a missing variant is not a new board)', got[0] == 'DIFFERENT', got)
+got = m.listed_but_absent(nbt, {'pb686', '86box-neat'}, None)
+red('(iv) a listed board that is not in the tree is DIFFERENT', [g[1] for g in got] == ['DIFFERENT'], got)
+got = m.listed_but_absent(nbt, {'pb686', '86box-neat', 'ibm5170'}, None) + m.listed_but_absent(nbt, {'pb686'}, ['pb686'])
+good('(iv) control: a listed board that is in the tree, or that --board left out, adds no row', got == [], got)
 
 # (i)
 try:
@@ -104,6 +126,72 @@ try:
         r = bv(base, board, 'development'); c = bv(mut, board, 'development')
         d = m.diff_offsets(r['img'], r['mask'], c['img'], c['mask']) if r['status'] == 'built' and c['status'] == 'built' else None
         red('(iii) %s: one byte of ROM code changed (%s -> %s) makes the development build DIFFERENT from the pin' % (board, line.strip()[:40], nv), bool(d), '%s bytes differ' % (len(d) if d is not None else 'could not build'))
+
+        # (v) two independent clean builds, (vi) the ROM pair
+        def clean_build(tag):
+            """a fresh clone of HEAD sharing nothing with this tree or the other clone -> (build dir, release manifest, {role: bytes}) or a reason string"""
+            c = work / ('clean%s-%s' % (tag, board))
+            m._git(work, 'clone', '-q', '--no-hardlinks', '-n', str(ROOT), str(c))
+            m._git(c, 'checkout', '-q', '--detach', hsha)
+            if m._git(c, 'status', '--porcelain'):
+                return 'the fresh clone is not clean'
+            r = subprocess.run([sys.executable, str(c / 'tools' / 'build.py'), 'boards/' + board, '--release'], cwd=str(c), capture_output=True, text=True, env=m._env([]), timeout=m.BUILD_TIMEOUT)
+            if r.returncode:
+                return 'build.py exit %d: %s' % (r.returncode, (r.stdout + r.stderr).strip()[-200:])
+            cfgb = json.loads((c / 'boards' / board / 'board.json').read_text())
+            bdir = c / 'build' / cfgb['name']
+            r = subprocess.run([sys.executable, str(c / 'tools' / 'verify-build.py'), str(bdir)], cwd=str(c), capture_output=True, text=True, env=m._env([]), timeout=m.BUILD_TIMEOUT)
+            if r.returncode or 'RESULT: VERIFIED' not in r.stdout:
+                return 'verify-build.py exit %d: %s' % (r.returncode, (r.stdout + r.stderr).strip()[-200:])
+            mans = sorted(bdir.glob('RELEASE-*.manifest.json'))
+            if len(mans) != 1:
+                return '%d release manifests' % len(mans)
+            man = json.loads(mans[0].read_text())
+            bad = m.artifact_problems(bdir, man, cfgb)
+            if bad:
+                return 'artifact: ' + '; '.join(bad)
+            return bdir, man, cfgb
+
+        def rows_of(bdir, man):
+            return [(f['role'], f['name'], f['size'], hashlib.sha256((bdir / f['name']).read_bytes()).hexdigest()) for f in man['files']]
+
+        A, B = clean_build('A'), clean_build('B')
+        if isinstance(A, str) or isinstance(B, str):
+            print('COULD-NOT-RUN (v)(vi) %s: clean build A: %s / B: %s' % (board, A if isinstance(A, str) else 'built', B if isinstance(B, str) else 'built')); tally['COULD-NOT-RUN'] += 1
+            continue
+        ra, rb = rows_of(A[0], A[1]), rows_of(B[0], B[1])
+        roles = sorted(r[0] for r in ra)
+        want_roles = ['combined', 'even', 'odd'] if A[2].get('split_even_odd') else ['combined']
+        good('(v) %s: two independent clean release builds of %s (separate fresh clones, each VERIFIED) give the same files: %s' % (board, hsha[:7], ' '.join(want_roles)),
+             roles == want_roles and ra == rb, ' / '.join('%s %s sha256 %s' % (r[0], r[1], r[3]) for r in ra) if ra == rb else (ra, rb))
+        cp = work / ('copyB-' + board)
+        shutil.copytree(B[0], cp)
+        victim = cp / [f['name'] for f in B[1]['files'] if f['role'] == want_roles[-1]][0]
+        vb = bytearray(victim.read_bytes()); vb[len(vb) // 2] ^= 0x01; victim.write_bytes(bytes(vb))
+        red('(v) %s: the same compare with one byte changed in a copy of build B (%s) reports a difference' % (board, victim.name), ra != rows_of(cp, B[1]), '')
+        if not A[2].get('split_even_odd'):
+            print('NOT-APPLICABLE (vi) %s: board.json has no split_even_odd, so there is no ROM pair. Not run, not counted as a PASS.' % board)
+            continue
+        for tag, (bdir, man, cfgb) in (('A', A), ('B', B)):
+            f = {x['role']: (bdir / x['name']).read_bytes() for x in man['files']}
+            comb, ev, od = f['combined'], f['even'], f['odd']
+            good('(vi) %s clean build %s: even + odd interleaved are the combined image exactly (%d + %d -> %d bytes, image_bytes %d); the combined image split again gives both files'
+                 % (board, tag, len(ev), len(od), len(comb), cfgb['image_bytes']),
+                 len(comb) == cfgb['image_bytes'] and len(ev) == len(od) == len(comb) // 2 and m.interleave(ev, od) == comb and comb[0::2] == ev and comb[1::2] == od,
+                 'combined sha256 %s' % hashlib.sha256(comb).hexdigest())
+        red('(vi) %s: the pair swapped (odd first) does not re-form the image' % board, m.interleave(od, ev) != comb, '')
+        ob = bytearray(od); ob[0x1234 % len(ob)] ^= 0x01
+        red('(vi) %s: one byte changed in a copy of the odd file does not re-form the image' % board, m.interleave(ev, bytes(ob)) != comb, '')
+        red('(vi) %s: files of different lengths do not interleave at all' % board, m.interleave(ev, od[:-1]) is None, '')
+        cp2 = work / ('copyA-' + board)
+        shutil.copytree(A[0], cp2)
+        oddn = [x['name'] for x in A[1]['files'] if x['role'] == 'odd'][0]
+        (cp2 / oddn).unlink()
+        bad = m.artifact_problems(cp2, A[1], A[2])
+        red('(vi) %s: a build directory with the odd file missing is refused by artifact_problems' % board, any('missing' in b for b in bad), bad[:2])
+        (cp2 / oddn).write_bytes(bytes(ob))
+        bad = m.artifact_problems(cp2, A[1], A[2])
+        red('(vi) %s: a build directory whose odd file has one byte changed is refused by artifact_problems' % board, bool(bad), bad[:2])
 finally:
     if not os.environ.get('M16_KEEP'):
         m._rmtree(work)
