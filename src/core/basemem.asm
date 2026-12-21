@@ -7,13 +7,14 @@
 ; Readers (priv_loc) check the code AND the block's own header ('ATLP' and its complement, written by priv_create): with 3 bits, 7 of the 8 values are legal,
 ; so a corrupted value can still be legal. A bad code or header gives the zero block in ROM below: writes to it vanish, reads give 0 (idle, off, empty), so
 ; a corrupt CMOS can never make the BIOS write into memory DOS owns.
-; F-5170-PRIVLOC: after top_put, POST reads the code back from CMOS once (priv_home) and keeps it in the RAM home 40:PRIV_HOME; from then on
-; priv_loc reads the home, not CMOS, with the same checks, so no block access touches port 70h/71h at run time.
+; F-5170-PRIVLOC: POST keeps the code in the RAM home 40:PRIV_HOME (priv_home); from then on priv_loc reads the home, not CMOS, with the same checks, so no
+; block access touches port 70h/71h at run time. F-5170-HOMEDIRECT (2026-12-21): priv_home takes the code from the top POST sized, not from a CMOS read-back,
+; so finding the block no longer depends on CMOS holding a value (superseded: "POST reads the code back from CMOS once").
 %ifdef M19_BASEMEM
 
 ; priv_loc: AX = the private block's segment (or the zero block's); every other register and the flags preserved.
 ; F-5170-PRIVLOC (provisional name, 2026-11-07): the code comes from the RAM home 40:PRIV_HOME (priv.inc), where POST's priv_home put the
-; CMOS bits it read once. No port is touched, so an interrupt that reaches the block leaves a program's CMOS index and NMI mask as they were (port 70h cannot
+; code of the top it sized. No port is touched, so an interrupt that reaches the block leaves a program's CMOS index and NMI mask as they were (port 70h cannot
 ; be read back on an AT). The validation stays: a byte with a bit outside 6-4, code 0, or no header at the segment gives the zero block.
 ; -DM19_NO_PRIVLOC builds the locator of before: CMOS 3Bh on every access, with the NMI convention of cmos_rd + nmi_rest (the read masks NMI; NMI is unmasked
 ; again only if POST is over, the block's NMI_FLG = 1; on the zero block NMI stays masked until the next CMOS read that finds the real block).
@@ -103,6 +104,7 @@ priv_ds:                        ; DS = the private block (priv_loc); flags and e
         ret
 
 ; top_put (POST, NMI masked): AX = the top of base memory in KB (256 to 640, a 64 KB step). CMOS 3Bh bits 6-4 = the code; the other bits of 3Bh kept.
+; In this build nothing reads those bits back to find the block (priv_home); only the -DM19_NO_PRIVLOC locator does.
 ; The Atlas range checksum (3Eh/3Fh over 38h-3Dh) is recomputed only if the range was valid before (signature A2h/A3h and the stored sum right): an invalid
 ; range stays invalid, so cmos_post still resets it (and the reset keeps bits 6-4: cmos.asm). Every register and the flags preserved.
 top_put:
@@ -150,6 +152,13 @@ top_put:
         mov al, 0x3B
         mov ah, bh
         call cmos_wr
+%ifndef BUG_M20_TOPPUT_BLIND    ; RED fixture: the sum is made for the value sent, as before 2026-12-21
+        mov al, 0xBB            ; F-5170-HOMEDIRECT (2026-12-21): 3Bh as the chip gives it back now. The sum below is made for what CMOS really holds:
+        out 0x70, al            ; until then a cell that did not take the code left the Atlas range with a sum for a value that was not there, POST
+        jmp short $+2           ; found the range invalid and loaded the defaults, on every boot, whatever Setup had saved
+        in al, 0x71
+        mov bh, al
+%endif
         cmp dh, 0xA2
         je .v
         cmp dh, 0xA3
@@ -173,18 +182,26 @@ top_put:
         ret
 
 %ifndef M19_NO_PRIVLOC
-; priv_home (POST only, right after top_put; F-5170-PRIVLOC): CMOS 3Bh bits 6-4 read ONCE and kept in the RAM home 40:PRIV_HOME, where priv_loc and PSEG_DS_NS
-; read them for the rest of the boot. The read masks NMI (index bit 7), as priv_loc's did; POST runs with NMI masked. A base below 256 KB never calls it, so the
-; home stays 0 from the BDA clear and every access finds the zero block. Every register and the flags preserved.
+; priv_home (POST only, right after top_put; F-5170-PRIVLOC): AX = the top POST just sized (256 to 640 KB, a 64 KB step). Its code, at bits 6-4, goes into
+; the RAM home 40:PRIV_HOME, where priv_loc and PSEG_DS_NS read it for the rest of the boot. F-5170-HOMEDIRECT (2026-12-21): the code is computed from
+; the sized top, not read back from CMOS. Until then it was CMOS 3Bh bits 6-4 as read back after top_put, so a CMOS cell that did not return what POST had
+; just written (a stuck bit, a chip that takes no writes) gave a wrong or zero code and a board with good RAM halted at the RAM-SM check. Nothing in this
+; build reads CMOS 3Bh bits 6-4 any more; top_put still writes them (the -DM19_NO_PRIVLOC locator reads them). No port is touched here. A base below
+; 256 KB never calls it, so the home stays 0 from the BDA clear and every access finds the zero block. Every register and the flags preserved.
 priv_home:
         pushf
         push ax
         push ds
+%ifdef BUG_M20_HOME_CMOS        ; RED fixture: the code read back from CMOS, as before F-5170-HOMEDIRECT (tests/test_m20_cmosfault.py)
         mov al, 0xBB            ; CMOS 3Bh, NMI masked
         out 0x70, al
         jmp short $+2
         in al, 0x71
         and al, 0x70            ; the code, at bits 6-4
+%else
+        sub ax, 192
+        shr ax, 2               ; (top - 192) / 64 is the code; * 16 puts it at bits 6-4: 10h (256 KB) to 70h (640 KB)
+%endif
         push word 0x40
         pop ds
         mov [PRIV_HOME], al
@@ -193,6 +210,55 @@ priv_home:
         popf
         ret
 %endif
+
+; base_floor (POST, as soon as the stack exists; F-5170-FLOOR, 2026-12-21): are the first 256 KB RAM? 256 KB is the least this board runs on. The probe is
+; the one POST's sizing loop uses (two patterns at the first word of each KB, another word driven on the bus before each read-back, and from KB 1 up KB 0
+; compared after a write of its complement, so a KB that is KB 0 seen again is not counted), stopped at 256 KB. Every probed word is put back, so a warm
+; start keeps its memory. Fewer than 256 KB: checkpoint F6h (RAM-LO) and its beeps through post_fatal_early, and nothing else has happened yet: no CMOS
+; write, no protected mode, no IVT or BDA build, no memory fill, no private block (which, that small, would sit on open bus or on the IVT). There is no
+; video yet and there will be none: the display and the serial mirror both need the private block. Every register preserved when it returns.
+base_floor:
+        pusha
+        push ds
+        push es
+        xor bp, bp
+        xor dx, dx
+        mov es, dx
+.k:     mov ds, dx
+        mov si, [0]
+        mov word [0], 0xA55A
+        push bp
+        pop bp
+        cmp word [0], 0xA55A
+        jne .end
+        mov word [0], 0x5AA5
+        push bp
+        pop bp
+        cmp word [0], 0x5AA5
+        jne .end
+        test dx, dx
+        jnz .a
+        mov di, si              ; KB 0: remember what it held
+        jmp short .n
+.a:     mov ax, di
+        not ax
+        mov [0], ax
+        cmp [es:0], di          ; KB 0 moved: this KB is KB 0 again (a decoder that ignores the upper address lines)
+        jne .end
+.n:     mov [0], si
+        inc bp
+        add dx, 0x40
+        cmp bp, 256
+        jb .k
+.end:   mov [0], si
+        cmp bp, 256             ; the pops below leave the flags alone
+        pop es
+        pop ds
+        popa
+        jb .lo
+        ret
+.lo:    mov al, 0xF6
+        jmp post_fatal_early
 
         align 16, db 0
 priv_null:                      ; the fallback block: 1 KB of zeros in ROM (no 'ATLP' header, so nothing takes it for a live block)

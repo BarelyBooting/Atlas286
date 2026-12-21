@@ -33,14 +33,15 @@ PRIV_SEG equ PRIV_KB * 64
 PRIV_PHYS equ PRIV_SEG * 16
 PRIV_SIG_LO equ 0x5441          ; bytes 'A' 'T' (offset 0)
 PRIV_SIG_HI equ 0x504C          ; bytes 'L' 'P' (offset 2): the header reads 'ATLP'
-PRIV_HOME equ 0x12              ; F-5170-PRIVLOC: M19_BASEMEM boards keep the block's code (CMOS 3Bh bits 6-4 as POST read them once) at 40:12, the BDA byte the
+PRIV_HOME equ 0x12              ; F-5170-PRIVLOC: M19_BASEMEM boards keep the block's code ((top - 192) / 64, in bits 6-4, from the top POST sized) at 40:12, the BDA byte the
                                 ; IBM map calls reserved (manufacturing test), outside the 40:A1-40:FF range named above. The choice of this byte is provisional (review pending). No byte elsewhere
 
 ; M19: ATLAS_BASE_LOCATE (set by a board file: the ibm5170 only) says base memory may be any 64 KB step from
-; 256 to 640 KB, so the block's segment is not a constant: POST writes the top into CMOS 3Bh bits 6-4 on every boot, and every access finds the block through
-; priv_loc (src/core/basemem.asm), which checks that value and the block's header and falls back to a 1 KB zero block in ROM. M19_NO_5170MEM folds it back.
-; F-5170-PRIVLOC: POST reads the code from CMOS once (priv_home) and keeps it at 40:PRIV_HOME; priv_loc reads that byte, so no block
-; access after POST touches port 70h/71h. M19_NO_PRIVLOC folds it back (priv_loc reads CMOS on every access, as before).
+; 256 to 640 KB, so the block's segment is not a constant: every access finds the block through priv_loc (src/core/basemem.asm), which checks the code of the
+; top and the block's header and falls back to a 1 KB zero block in ROM. M19_NO_5170MEM folds it back.
+; F-5170-PRIVLOC: POST keeps the code of the top it sized at 40:PRIV_HOME (priv_home); priv_loc reads that byte, so no block access touches port 70h/71h.
+; F-5170-HOMEDIRECT (2026-12-21): the code comes from the sized top itself; POST still writes it into CMOS 3Bh bits 6-4 (top_put), which this build never reads
+; back to find the block. M19_NO_PRIVLOC folds PRIVLOC back (priv_loc reads CMOS 3Bh on every access, as before).
 ; Every macro below emits exactly the bytes it always did when the capability is off, so the other boards stay byte-identical.
 %ifdef ATLAS_BASE_LOCATE
 %ifndef M19_NO_5170MEM
@@ -49,7 +50,7 @@ PRIV_HOME equ 0x12              ; F-5170-PRIVLOC: M19_BASEMEM boards keep the bl
 %endif
 %ifdef M19_BASEMEM
 %ifdef ATLAS_NMI_LOCALISE
-%error "M19_BASEMEM: M15 B3 (ATLAS_NMI_LOCALISE) tracks what port 70h holds across block accesses (B3_M70); priv_loc writes 70h on every access"
+%error "M19_BASEMEM: M15 B3 (ATLAS_NMI_LOCALISE) is not built with the base-memory locator: it tracks what port 70h holds across block accesses (B3_M70), and the M19_NO_PRIVLOC locator writes 70h on every access. The combination has never been built or tested"
 %endif
 %ifdef COUNT_SHUT
 %error "M19_BASEMEM: COUNT_SHUT counts in the block from the stackless shutdown path; not built with the locator"

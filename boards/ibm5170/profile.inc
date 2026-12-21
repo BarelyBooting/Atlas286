@@ -9,6 +9,9 @@
 %define ATLAS_BASE_LOCATE       ; M19: base memory may be any 64 KB step from 256 to 640 KB (many 5170s
                                 ; shipped with 512 KB on the board, some with 256 KB, and memory cards make odd sizes common), so the private block is found at run time
 %define ATLAS_OWN_CMOS         ; "standard CMOS profile": every byte 0Eh, 10h-3Fh is Atlas's, as the 86box-neat (Atlas replaces the whole BIOS; no other BIOS's bytes kept)
+%define ATLAS_CMOS_VERIFY       ; F-5170-CMOSVFY (2026-12-21): CMOS writes are read back. POST says so when the chip does not return what it was given (CMOS-W, DFh),
+                                ; Setup does not restart after a save that did not hold without saying so, and the extended-memory probe is skipped when the
+                                ; shutdown byte 0Fh does not hold. The 5170's MC146818 and its battery are forty years old; no fault of it is MEASURED here
 ; ATLAS_FOREIGN_CMOS            ; NOT defined: that is the pb686's profile (cmos.asm C22: exactly one of the two)
 ; ATLAS_SPEED_CTL               ; NOT defined: "no speed control" (priv.inc M15 A1: a CPU speed line on the 8042 output port; the 5170 has none on record)
 ; ATLAS_KBC_RMW                 ; NOT defined: A20 writes the constant DDh/DFh (m9b.asm kbc_a20, the default path, as the 86box-neat). The read-modify-write exists to keep the

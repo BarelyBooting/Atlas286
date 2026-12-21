@@ -604,6 +604,20 @@ do_save:
         call rtc_merge          ; M11b (D40): re-read the clock now; only the fields the user edited keep their shadow value
         call rtc_write
 .nr:
+%ifdef ATLAS_CMOS_VERIFY
+%ifndef BUG_M20_SAVE_BLIND      ; RED fixture: the save restarts without looking, as before F-5170-CMOSVFY
+        call cmos_vfy           ; F-5170-CMOSVFY (2026-12-21): the save is read back before the restart. When CMOS does not hold what was written,
+        je .held                ; say so on a clear screen and wait for a key: the restart alone would look like a save that worked
+        mov al, [V_OMODE]
+        xor ah, ah
+        int 0x10
+        mov si, s_cmos_ns
+        call puts
+        xor ah, ah
+        int 0x16
+.held:
+%endif
+%endif
 %ifdef BUG_SAVE_HLT
         xor cx, cx              ; RED fixture (M13 tier B): the M12 save, FEh then HLT for ever when the 8042 does not pulse
 .i:     in al, 0x64

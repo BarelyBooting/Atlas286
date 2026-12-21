@@ -661,6 +661,25 @@ rtc_get:                        ; AL = RTC register (0,2,4,7,8,9) -> AL packed B
         ret
 rtc_regs: db 0, 2, 4, 7, 8, 9, 6, 0xFF
 
+%ifdef ATLAS_CMOS_VERIFY
+; cmos_vfy (ES = 0; F-5170-CMOSVFY, 2026-12-21): does CMOS 10h-3Fh hold what the shadow holds? Right after cmos_commit it must: the commit wrote every
+; owned register from the shadow and took every other bit from CMOS into it. ZF set = every register read back equal; ZF clear = one did not (a cell
+; that does not take or keep a write). Reads only. Clobbers AX, BX.
+cmos_vfy:
+        mov bx, 0x10
+.l:     mov al, bl
+        call cmos_rd
+%ifdef BUG_M20_VFY_BLIND        ; RED fixture: the read-back is compared with itself (never differs)
+        mov [es:bx + SHB], al
+%endif
+        cmp al, [es:bx + SHB]
+        jne .x
+        inc bx
+        cmp bl, 0x40
+        jb .l
+.x:     ret
+%endif
+
 cmos_post:                      ; RTC init + validity + checksum check at POST; prints status
         pusha
         push es
@@ -812,6 +831,22 @@ cmos_post:                      ; RTC init + validity + checksum check at POST; 
 %endif
         call cmos_measured
         call cmos_commit
+%ifdef ATLAS_CMOS_VERIFY
+        call cmos_vfy           ; F-5170-CMOSVFY: POST has just written its settings; a chip that does not give them back gets a line of its own
+        jne .nheld              ; (CMOS-W, checkpoint DFh), after whatever the checksum line said above
+%ifdef M19_BASEMEM
+%ifndef M19_NO_PRIVLOC
+        mov al, [es:SHB + 0x3B] ; ... and so does a 3Bh that does not hold the code top_put wrote this boot (the one POST keeps in the RAM home). This
+        and al, 0x70            ; build does not use those bits, so nothing is lost: the line is there because the chip is failing
+        cmp al, [es:0x400 + PRIV_HOME]
+        jne .nheld
+%endif
+%endif
+        jmp short .held
+.nheld: mov si, s_cmos_nv
+        call post_say
+.held:
+%endif
 %ifdef BUG_M17_S2_NOSUM        ; RED fixture: the bit set in CMOS after the save, the sums not repaired
 %ifdef RELEASE_BUILD
         PV test byte [CMOS_ST], 8
@@ -876,6 +911,10 @@ s_cmos_at:  db 'CMOS settings valid; Atlas options invalid, defaults loaded. Che
 %endif
 %endif
 %endif
+%ifdef ATLAS_CMOS_VERIFY
+s_cmos_nv:  db 'CMOS fault: a value just written did not read back. Check the clock chip.', 13, 10, 0
+s_cmos_ns:  db 'CMOS fault: the settings did NOT read back as saved. Check the clock chip.', 13, 10, 'Press a key to restart.', 0
+%endif
 s_ext:      db 'Extended memory (sized): ', 0
 s_extinit:  db 'Extended memory initialised: ', 0
 
@@ -939,6 +978,24 @@ ext_probe:
 %endif
         jmp probe_resume        ; on into POST the way the reset's resume goes (POST stack, gate closed, chipset_init), without the 8042 pulse
 .go:
+%endif
+%endif
+%ifdef ATLAS_CMOS_VERIFY
+%ifndef BUG_M20_PROBE_NOCHK     ; RED fixture: the probe trusts the shutdown byte unseen
+        mov ax, 0x0A0F          ; F-5170-CMOSVFY (2026-12-21): the probe returns from protected mode through a CPU reset, and the reset entry knows it
+        call cmos_wr            ; only by CMOS 0Fh = 0Ah. A cell that does not give 0Ah back would turn that reset into a cold POST and the probe
+        mov al, 0x0F            ; again, for ever (checkpoint 04h, a dark screen). So 0Fh is written and read here, before protected mode: when it
+        call cmos_rd            ; does not hold, no protected mode this boot, extended memory 0 KB, and POST goes on in real mode
+        cmp al, 0x0A
+        je .cvok
+        mov ax, 0x000F
+        call cmos_wr
+        mov ax, 0x0030
+        call cmos_wr
+        mov al, 0x31
+        call cmos_wr
+        jmp probe_resume
+.cvok:
 %endif
 %endif
         xor ax, ax
