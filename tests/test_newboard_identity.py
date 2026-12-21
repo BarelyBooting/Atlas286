@@ -37,12 +37,12 @@ tally = collections.Counter()
 
 def good(name, ok, msg=''):
     tally['PASS' if ok else 'FAIL'] += 1
-    print('PASS' if ok else 'FAIL', name, '|', str(msg)[:400])
+    print('PASS' if ok else 'FAIL', name, '|', str(msg)[:900])
 
 
 def red(name, ok, msg=''):
     tally['RED-CAUGHT' if ok else 'RED-MISSED'] += 1
-    print('PASS RED' if ok else 'FAIL RED', name, '|', str(msg)[:400])
+    print('PASS RED' if ok else 'FAIL RED', name, '|', str(msg)[:900])
 
 
 def cnr(why):
