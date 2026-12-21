@@ -556,6 +556,28 @@ def old_help():
     return r.stdout.decode('utf-8') if r.returncode == 0 else None
 
 
+def help_without(label='Fixed disk 1'):
+    """2026-12-21: the RED help fixture for a clone whose history does not have BASE_REV (every public clone: that commit was never published).
+    -> (today's src/setup/help.txt with every record of the item whose label is `label` removed, the item id), or (None, None) when no record has that
+    label.  What the pre-M12 file is used for is exactly this property (no record for the item M12 added), so tools/mkhelp.py must refuse this file
+    for the same reason.  Derived from the live file; a clone that does have BASE_REV still uses the old file itself."""
+    lines = (ROOT / 'src' / 'setup' / 'help.txt').read_text(encoding='utf-8').split(chr(10))
+    ids = {l.split('|')[0].strip() for l in lines if l.startswith('@ ') and len(l.split('|')) >= 2 and l.split('|')[1].strip().startswith(label)}
+    if len(ids) != 1:
+        return None, None
+    out, skip = [], 0
+    for l in lines:
+        if l.startswith('@ ') and l.split('|')[0].strip() in ids:
+            skip = 2            # the header and its two text lines (the format, src/setup/help.txt)
+            continue
+        if skip and not l.startswith('@ ') and not l.startswith('$ '):
+            skip -= 1
+            continue
+        skip = 0
+        out.append(l)
+    return chr(10).join(out), ids.pop()
+
+
 def main():
     fails = 0
     good = run_all(())
@@ -602,19 +624,25 @@ def main():
     # RED help: the pre-M12 help.txt (no record for the new item, still says a slave disk is not detected) must be refused by the build
     oh = old_help()
     cnr = 0
+    what = 'old help.txt (no record for item "Fixed disk 1")'
+    derived = oh is None
+    if derived:         # 2026-12-21: BASE_REV is not in this clone's history: the same property from the live file (help_without)
+        oh, hid = help_without()
+        what = 'today\'s help.txt with the record of item %s ("Fixed disk 1") removed (git show %s:src/setup/help.txt is not in this clone)' % (hid, BASE_REV)
     if oh is None:      # 2026-10-21 (D120): was a lowercase "could-not-run" line with exit 0, which the loop scored PASS; now the loop's COULD-NOT-RUN and exit 2
-        print('COULD-NOT-RUN RED old help.txt | git show %s:src/setup/help.txt failed (no history in this clone)' % BASE_REV)
+        print('COULD-NOT-RUN RED old help.txt | git show %s:src/setup/help.txt failed (no history in this clone) and the live help.txt has no single item labelled "Fixed disk 1" to remove' % BASE_REV)
         cnr += 1
     else:
-        oh = oh.replace('@ 0.8 | Hard disk 0 (auto-detected)', '@ 0.8 | Fixed disk 0 (auto-detected)')   # M15 UXP (UX-17, CC-T): item 0.8 carries the FULL label, so the refusal is still the one at item 0.11 (its label, now `Fixed disk 1`; MEASURED with tools/mkhelp.py on the 89a92aa file)
-        # M18.1 relabel (AR-79 D262, AR-85 D266): every item label that differs between `relabel=off` and `relabel=on` in today's help.txt takes its
-        # default-build (on) text in the old file too, so mkhelp's refusal stays the one at item 0.11.  Derived from the live help.txt, not typed.
-        _lab = {}
-        for _l in (ROOT / 'src' / 'setup' / 'help.txt').read_text(encoding='utf-8').split(chr(10)):
-            _c = [x.strip() for x in _l.split('|')]
-            if _l.startswith('@ ') and len(_c) == 3 and _c[2] in ('relabel=on', 'relabel=off'): _lab.setdefault(_c[0], {})[_c[2]] = _c[1]
-        for _id, _v in _lab.items():
-            if len(_v) == 2: oh = oh.replace('%s | %s' % (_id, _v['relabel=off']), '%s | %s' % (_id, _v['relabel=on']))
+        if not derived:     # the label changes below bring the OLD file up to today's labels; the derived file has today's already
+            oh = oh.replace('@ 0.8 | Hard disk 0 (auto-detected)', '@ 0.8 | Fixed disk 0 (auto-detected)')   # M15 UXP (UX-17, CC-T): item 0.8 carries the FULL label, so the refusal is still the one at item 0.11 (its label, now `Fixed disk 1`; MEASURED with tools/mkhelp.py on the 89a92aa file)
+            # M18.1 relabel (AR-79 D262, AR-85 D266): every item label that differs between `relabel=off` and `relabel=on` in today's help.txt takes its
+            # default-build (on) text in the old file too, so mkhelp's refusal stays the one at item 0.11.  Derived from the live help.txt, not typed.
+            _lab = {}
+            for _l in (ROOT / 'src' / 'setup' / 'help.txt').read_text(encoding='utf-8').split(chr(10)):
+                _c = [x.strip() for x in _l.split('|')]
+                if _l.startswith('@ ') and len(_c) == 3 and _c[2] in ('relabel=on', 'relabel=off'): _lab.setdefault(_c[0], {})[_c[2]] = _c[1]
+            for _id, _v in _lab.items():
+                if len(_v) == 2: oh = oh.replace('%s | %s' % (_id, _v['relabel=off']), '%s | %s' % (_id, _v['relabel=on']))
         p = ROOT / 'build' / 'm12-old-help.txt'
         p.parent.mkdir(exist_ok=True)
         p.write_text(oh, encoding='utf-8')
@@ -623,7 +651,7 @@ def main():
         r = subprocess.run([sys.executable, str(ROOT / 'tools/build.py'), 'boards/pb686'], env=env, capture_output=True, text=True, cwd=ROOT)
         out = r.stdout + r.stderr
         ok = r.returncode != 0 and 'REFUSED' in out and 'Fixed disk 1' in out
-        print('PASS RED' if ok else 'FAIL RED', 'old help.txt (no record for item "Fixed disk 1") is refused by tools/mkhelp.py', '|', out.strip().splitlines()[-1][:150] if out.strip() else '')
+        print('PASS RED' if ok else 'FAIL RED', what + ' is refused by tools/mkhelp.py', '|', out.strip().splitlines()[-1][:150] if out.strip() else '')
         allred = allred and ok
     word = 'FAILED' if fails or not allred else ('COULD-NOT-RUN' if cnr else 'ok')
     print('SUMMARY', word, 'failing=%d all_red_caught=%s could_not_run=%d' % (fails, allred, cnr))
