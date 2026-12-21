@@ -84,7 +84,11 @@ def render_conditions(rows, labs, exc=None):
     if exc is None: exc = exc_terminal()
     out = ['| Code | Id | Class | Beeps | Screen text | Serial line | When |', '|---|---|---|---|---|---|---|']
     for r in sorted(rows, key=lambda r: -r['code']):
-        txt = '(none: no stack, RAM or video yet)' if r['label'] == '0' else '`' + labs[r['label']] + '`'
+        # a row with no table text: an EARLY row has none because nothing can print yet; any other such row is reported by its own code, which prints
+        # its own text (2026-12-21: DFh CMOS-W on ibm5170 was given the early wording, which is false for it: it has a screen line, quoted under When)
+        if r['label'] != '0': txt = '`' + labs[r['label']] + '`'
+        elif r['early']: txt = '(none: no stack, RAM or video yet)'
+        else: txt = '(not in this table: printed by the code that reports it; see When)'
         ser = 'none (before the serial port is set up)' if r['early'] else '`POSTERR %02X %s %s`' % (r['code'], r['cls'], r['id'])
         out.append('| %02Xh | %s | %s | %s | %s | %s | %s |' % (r['code'], r['id'], fatal_cell(r, exc), beeps(r['beeps']), txt, ser, r['when']))
     return '\n'.join(out)
