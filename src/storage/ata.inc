@@ -113,12 +113,18 @@ M3A_RSN_MISMATCH    equ 0x08           ; 2026-09-29 (P5-04): a sector read back
 %macro ATP 1
 %ifdef M18_NO_FD13
         mov dx, M3A_ATA_%1
+%elifdef M19_BASEMEM            ; base-locate boards (ibm5170): the channel tail below reads HD_CUR through DS, and DS is pointed at the private block HERE,
+        push ds                 ; at the call site. On this board the block is found by a call (priv_ds), and a call inside the channel tail is what the
+        call priv_ds            ; SAFEHW channel-tail rule (tools/safehw_scan.py chan_tail) does not allow: with the call out here the tail is the same
+        call ata_p%1            ; bare test as on every other board and the scanner resolves every task-file port (2026-12-21; until then the tail
+        pop ds                  ; called priv_ds itself and the scanner rule had been relaxed to let it)
 %else
         call ata_p%1
 %endif
 %endmacro
 %ifndef M18_NO_FD13
 ; ata_pX: DX := port X of the channel of HD_CUR. Each loads the primary port, then ata_pch moves it to the secondary for units 2-3. Flags and all else kept.
+; Reached only through ATP (on a base-locate board they need DS = the private block, which ATP sets).
 ata_pDATA:
         mov dx, M3A_ATA_DATA
         jmp short ata_pch
@@ -148,7 +154,11 @@ ata_pSTATUS:
         mov dx, M3A_ATA_STATUS
 ata_pch:
         pushf
+%ifdef M19_BASEMEM
+        test byte [HD_CUR], 2   ; DS = the private block: ATP set it (above)
+%else
         PV test byte [HD_CUR], 2
+%endif
         jz .p
         xor dl, 0x80            ; 1F0h-1F7h -> 170h-177h, 3F6h -> 376h
 .p:     popf

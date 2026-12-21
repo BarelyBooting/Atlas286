@@ -388,8 +388,6 @@ class Scan:
             mn, ops = x.mn, [o.lower() for o in x.ops]
             if mn == 'xor' and ops[:1] == ['dl'] and len(ops) == 2 and self.imm(ops[1]) == 0x80:
                 xors += 1
-            elif mn == 'call' and ops and self.dx_safe(x.ops[0]):      # M19 (2026-11-06): a call that provably leaves DX alone (the ibm5170's PV is `call priv_ds`)
-                continue
             elif mn in ('pushf', 'popf', 'push', 'test', 'cmp') or (mn == 'pop' and ops == ['ds']) or (mn in ('jz', 'jnz', 'je', 'jne') and ops and ops[0].split()[-1].startswith('.')):
                 continue
             else:
@@ -652,7 +650,6 @@ class Listing:
     constants are the assembler's, not ours.  Routine attribution comes from the symbols.map address ranges, with the listing's own label lines as a second opinion."""
     def __init__(self, listing_path, map_path):
         self.recs = []          # (addr or None, bytes, text, lineno); label-only lines have bytes b''
-        self.dx_safe_call = None    # M19 (2026-11-06): name -> True when that routine provably leaves DX alone (the caller passes Scan.dx_safe); None: no call allowed
         self.routine_by_label = []
         for ln in pathlib.Path(listing_path).read_text(errors='replace').splitlines():
             m = LST_RE.match(ln)
@@ -771,14 +768,6 @@ class Listing:
             return None
         return (b[1] | b[2] << 8) if self._chan_tail(tail) else None
 
-    def _call_dx_safe(self, a, b):
-        # M19 (2026-11-06): the target of the rel16 CALL at `a` is the START of exactly one global symbol (symbols.map) that dx_safe_call says leaves DX alone
-        if self.dx_safe_call is None:
-            return False
-        t = (a + 3 + int.from_bytes(b[1:3], 'little', signed=True)) & 0xFFFF
-        names = [n for s, n in self.syms if s == t]
-        return len(names) == 1 and bool(self.dx_safe_call(names[0]))
-
     def _chan_tail(self, tail):
         # M18 FD-13: the records at `tail` are a channel tail (see chan_port): up to the first ret, only the listed opcodes and exactly one xor dl, 80h
         kt = self._by_addr.get(tail)
@@ -792,8 +781,6 @@ class Listing:
                 xors += 1
             elif b3 == b'\xC3':
                 return xors == 1
-            elif b3[0] == 0xE8 and len(b3) == 3 and self._call_dx_safe(a3, b3):      # M19: a rel16 call to a routine the source view proves DX-safe (ibm5170's PV)
-                continue
             elif (len(b3) == 1 and b3[0] in (0x9C, 0x9D, 0x1E, 0x1F)) or (b3[0] == 0x68 and len(b3) == 3) or (b3[0] == 0xF6 and len(b3) >= 3 and not b3[1] & 0x38) or (b3[0] in (0x74, 0x75) and len(b3) == 2):
                 continue
             else:
