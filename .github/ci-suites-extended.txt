@@ -35,3 +35,5 @@ test_m15_b2
 test_m15_imgmatrix
 test_m15_kbr
 test_m15_osh
+# D388 follow-up: ibm5170 CMOS faults (injected faults in the CPU model; NASM and Unicorn only; about 7 minutes alone, so it is here, not in ci-suites.txt)
+test_m20_cmosfault

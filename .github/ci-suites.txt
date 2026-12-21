@@ -90,3 +90,5 @@ test_m19_privloc
 test_identity_nobaseline
 # the rc1 fix rows on pb686 (the board the suite was written for): in no list until now
 test_rc1_fix
+# D388 follow-up: ibm5170 below 256 KB halts early (injected faults in the CPU model; NASM and Unicorn only; about 40 s)
+test_m20_floor
