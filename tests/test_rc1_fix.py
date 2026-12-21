@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: MIT
 """rc1 fix tests (2026-12-13): the two findings of the independent review of e6d124ba (<private scratch folder>) and the carried-over
 M18.1 review items that reproduce.  Unicorn only: every device is a MODEL (tests/ata_model.py, tests/atapi_model.py, the CMOS of tests/harness.py);
-nothing here ran on iron or in 86Box.  Board pb686.
+nothing here ran on iron or in 86Box.  Board pb686 (M9E_BOARD names another board).
 
   RC1-R1   INT 13h fixed disk and ATAPI into a buffer in the HMA (ES = FFFFh, A20 open, 2 MB of RAM).  The data must land at the physical address
            ES:BX names (100000h and up), or the call must fail with AH=09h (data crosses a 64 KB offset wrap) and write nothing.  The vector table and the
@@ -9,16 +9,73 @@ nothing here ran on iron or in 86Box.  Board pb686.
   RC1-R2   INT 15h AH=88h with an IRQ 8 taken between the index write and the data read: the answer must still be the CMOS 30h/31h value.  An IRQ is
            delivered only where the CPU would (IF = 1 at that point).  Control: the same IRQ at the first instruction of the handler's body
            (before the index write) and an undisturbed call.
-Usage: python tests/test_rc1_fix.py [-DM19_NO_HMA] [-DM19_NO_CMOS88] [ID ...]   Lines PASS / FAIL; exit 1 on any FAIL.  With a -D switch the fix is
-taken out and the main lines must FAIL while the control lines still PASS (tools/m19_changes.json, RED)."""
-import sys, os, struct, pathlib
+Usage: python tests/test_rc1_fix.py [-DM19_NO_HMA] [-DM19_NO_CMOS88] [--base=KB] [ID ...]   Lines PASS / FAIL; exit 1 on any FAIL.  With a -D switch the fix is
+taken out and the main lines must FAIL while the control lines still PASS (tools/m19_changes.json, RED).
+
+Boards.  M9E_BOARD selects the board for EVERY image this suite builds, the ones inside the preludes of tests/test_m8.py and tests/test_floppy_m9f.py
+included (those two name pb686 themselves; until 2026-12-21 the floppy, emulated-floppy and RC1-F4 rows therefore ran the pb686 image whatever M9E_BOARD
+said).  What a board supports is read from its profile, never from its name:
+  ATLAS_ATAPI defined (pb686, 86box-neat)   every row as written above.
+  ATLAS_ATAPI not defined (ibm5170)         the board has no ATAPI driver, no El Torito and no Zip mapping, so the CD, Zip and emulated-floppy rows cannot
+           succeed there.  Each of those rows is run with the SAME device model, CMOS bytes, buffer address and call, and must show NON-EXPOSURE instead:
+           the call fails with CF set (AH=01h for a drive number that does not exist, AH=80h for diskette 00h with no drive), nothing of the medium is
+           found anywhere in memory, the caller's buffer and packet are unchanged, the call touches no IDE port, and no packet command (A0h, A1h, 08h)
+           ever reached the device, POST included.  RC1-NX adds the board-level rows: no drive advertised, no CD boot, and no instruction of
+           src/storage/atapi.inc or eltorito.inc executed in any of those machines (the two modules ARE assembled into such an image: src/core/rom.asm
+           includes them for every board; what the profile removes is every call site).
+           RED for these rows: RC1_PRETEND_NO_ATAPI=1 makes the suite treat a board that HAS the driver as if it had none, so on pb686 every NOT EXPOSED
+           and RC1-NX row must FAIL (a test-only knob: it changes what is expected, never what is built).
+           The fixed-disk, diskette, RC1-D7, RC1-I15, RC1-F4 and RC1-R2 rows run unchanged.  Nothing is skipped and no row passes without a measurement.
+--base=KB (256..640 in 64 KB steps; default 640): base memory, modelled as tests/test_m19_5170mem.py does (the RAM from KB to 640 KB is unmapped: open
+bus), in EVERY machine of the run.  Only for a board whose profile has the base-memory locator (priv.m19_basemem); refused (COULD-NOT-RUN, exit 2) elsewhere.
+RC1-BASE then checks that POST reports that size."""
+import sys, os, re, struct, pathlib
 sys.path.insert(0, 'tests')
 sys.path.insert(0, 'tools')
 DEFS = tuple(a for a in sys.argv[1:] if a.startswith('-D'))
 WANT = [a.upper() for a in sys.argv[1:] if not a.startswith('-')]
+_base = [a for a in sys.argv[1:] if a.startswith('--base=')]
+_other = [a for a in sys.argv[1:] if a.startswith('-') and not a.startswith('-D') and not a.startswith('--base=')]
+if _other or len(_base) > 1 or (_base and not re.fullmatch(r'--base=(256|320|384|448|512|576|640)', _base[0])):
+    print('COULD-NOT-RUN unknown or malformed option(s): %s' % ' '.join(_other + _base)); sys.exit(2)
+BASE_KB = int(_base[0][7:]) if _base else 640
 os.environ.setdefault('M9E_BOARD', 'pb686')
+BOARD = os.environ['M9E_BOARD']
+import harness as H
+from priv import m19_basemem
+BASEMEM = m19_basemem(BOARD, DEFS)
+if BASE_KB != 640 and not BASEMEM:
+    print('COULD-NOT-RUN --base=%d: board %s (defs %s) has no base-memory locator, its base memory is 640 KB only' % (BASE_KB, BOARD, ' '.join(DEFS))); sys.exit(2)
+if BASE_KB != 640:
+    _machine_init = H.Machine.__init__
+
+    def _init_base(self, *a, **k):
+        _machine_init(self, *a, **k)
+        self.uc.mem_unmap(BASE_KB * 1024, 0xA0000 - BASE_KB * 1024)       # base RAM ends at BASE_KB: the rest of 0-9FFFFh is open bus
+    H.Machine.__init__ = _init_base      # the class itself, so the machines of the preludes (KM, RF, test_m8's) get it too
+
+
+def profile_has(cap):
+    """True when boards/<BOARD>/profile.inc defines `cap` on a line that is not a comment, or DEFS give it"""
+    t = pathlib.Path('boards', BOARD, 'profile.inc').read_text(errors='replace')
+    return bool(re.search(r'^\s*%%define\s+%s\b' % cap, t, re.M)) or ('-D' + cap) in DEFS
+
+
+ATAPI = profile_has('ATLAS_ATAPI')
+PRETEND = os.environ.get('RC1_PRETEND_NO_ATAPI') == '1'      # RED knob (module text)
+if PRETEND:
+    ATAPI = False
+FORCED = []                               # (board the callee asked for, board built) of every build made through a prelude
+_build = H.build
+
+
+def _build_board(defs=(), out=None, board=None, **k):
+    FORCED.append((board, BOARD))
+    return _build(defs, board=BOARD, **k)
+
+
 _ARGV = sys.argv
-sys.argv = [_ARGV[0]] + list(DEFS)       # test_m9e reads its -D defines from argv
+sys.argv = [_ARGV[0]] + list(DEFS)       # test_m9e reads its -D defines from argv (and its board from M9E_BOARD)
 _src = open('tests/test_m9e.py', encoding='utf-8').read().split('# ====================================================================== P:')[0]
 NS = {'__name__': 'prelude', '__file__': str(pathlib.Path('tests/test_m9e.py').resolve())}
 exec(compile(_src, 'test_m9e.py[prelude]', 'exec'), NS)
@@ -30,9 +87,66 @@ from atapi_model import Dev
 import test_m12_storage as S
 from test_m14_a16 import cd_image
 from unicorn.x86_const import *
-from unicorn import UC_HOOK_CODE, UC_HOOK_MEM_WRITE
+from unicorn import UC_HOOK_CODE, UC_HOOK_MEM_WRITE, UC_PROT_WRITE
 
 T = {'PASS': 0, 'FAIL': 0}
+ATAPI_EVENTS = ('PACKET', 'IDENTIFY PACKET', 'pkt', 'reset', 'hang', 'blk', 'write', 'eject')       # tests/atapi_model.py: what only a packet-device driver causes
+IDE_PORTS = set(range(0x1F0, 0x1F8)) | {0x3F6} | set(range(0x170, 0x178)) | {0x376}
+
+
+def atapi_ranges():
+    """[(start, end, file)] image offsets of src/storage/atapi.inc and eltorito.inc, from their top-level labels and the map: start = the lowest label of the
+    file, end = the next symbol that is not the file's.  Refuses (AssertionError) when a foreign symbol lies inside, so the range is the module and nothing else."""
+    out = []
+    for f in ('atapi.inc', 'eltorito.inc'):
+        labs = set(re.findall(r'(?m)^([A-Za-z_]\w*):', pathlib.Path('src/storage', f).read_text(errors='replace')))
+        a = [v for k, v in syms.items() if k.split('.')[0] in labs]
+        assert labs and a, 'no label of src/storage/%s is in the image' % f
+        lo, hi = min(a), max(a)
+        assert not [k for k, v in syms.items() if lo <= v <= hi and k.split('.')[0] not in labs], 'a foreign symbol lies inside src/storage/%s' % f
+        out.append((lo, min(v for k, v in syms.items() if v > hi and k.split('.')[0] not in labs), f))
+    return out
+
+
+AEXEC = {'n': 0, 'first': None, 'machines': 0}      # instructions executed inside the ATAPI / El Torito modules, over every RecM of the run
+
+
+class RecM(Machine):
+    """the harness machine with a record of every port access (direction, port, value) made while .rec is set; on a board without ATLAS_ATAPI it also
+    counts every instruction executed inside the ATAPI and El Torito modules (AEXEC), from reset on"""
+    rec, io = False, ()
+
+    def __init__(self, *a, **k):
+        super().__init__(*a, **k)
+        if not ATAPI:
+            AEXEC['machines'] += 1
+
+            def hk(u, addr, size, d):
+                AEXEC['n'] += 1
+                if AEXEC['first'] is None:
+                    AEXEC['first'] = addr
+            for lo, hi, _f in atapi_ranges():
+                self.uc.hook_add(UC_HOOK_CODE, hk, None, 0xF0000 + lo, 0xF0000 + hi - 1)
+
+    def _in(self, uc, port, size, ud):
+        v = super()._in(uc, port, size, ud)
+        if self.rec:
+            self.io.append(('in', port, v))
+        return v
+
+    def _out(self, uc, port, size, val, ud):
+        if self.rec:
+            self.io.append(('out', port, val))
+        return super()._out(uc, port, size, val, ud)
+
+    def call13(self, **k):
+        """INT 13h with the port record on -> (registers, [IDE port accesses], sorted set of every port touched)"""
+        self.io, self.rec = [], True
+        try:
+            r = self.int(0x13, **k)
+        finally:
+            self.rec = False
+        return r, [x for x in self.io if x[1] in IDE_PORTS], sorted({x[1] for x in self.io})
 
 
 def check(name, ok, msg=''):
@@ -42,7 +156,7 @@ def check(name, ok, msg=''):
 
 def post(ide, cd=0, ram_kb=2048):
     c = cmos_default(); c[0x39] = 0; c[0x3D] = (cd & 3) << 2; fix_sums(c)
-    m = Machine(img, syms, c, ram_kb=ram_kb)
+    m = RecM(img, syms, c, ram_kb=ram_kb)
     m.ide = ide
     m.add_card(0x3D4)
     m.boot(0xF0000 + syms['post_setup_hook'], max_insn=40_000_000)
@@ -68,16 +182,35 @@ def prelude(path, marker):
     ns = {'__name__': 'prelude', '__file__': str(pathlib.Path(path).resolve())}
     argv = sys.argv
     sys.argv = [argv[0]] + list(DEFS)
+    n0 = len(FORCED)
+    H.build = _build_board               # the prelude's `from harness import *` takes this: its image is the board under test, whatever board it names
     try:
         exec(compile(src.split(marker)[0], path + '[prelude]', 'exec'), ns)
     finally:
         sys.argv = argv
+        H.build = _build
+    assert len(FORCED) > n0, 'the prelude of %s built no image through harness.build' % path
     return ns
 
 
 def anywhere(m, want, n, bs):
-    mem = m.mem(0, 0x120000)
+    lo = BASE_KB * 1024                  # below 640 KB of base memory the range lo-9FFFFh is unmapped: it holds nothing (FFh keeps the offsets)
+    mem = m.mem(0, lo) + b'\xFF' * (0xA0000 - lo) + m.mem(0xA0000, 0x120000 - 0xA0000)
     return [mem.find(want[bs * i:bs * i + bs]) for i in range(n)]
+
+
+def absent(kind, tag, m, ide, r, touched, ports, want, n, bs, lin, fill, ah, extra_ok=True, extra=''):
+    """the NON-EXPOSURE verdict of one CD / Zip / emulated-floppy row on a board without ATLAS_ATAPI (see the module text)"""
+    got_ah, cf = r['ax'] >> 8, r['fl'] & 1
+    found = anywhere(m, want, n, bs)
+    kept = fill is None or bytes(m.mem(lin, len(fill))) == fill
+    pk = [e for e in ide.log if e[0] in ATAPI_EVENTS]
+    ok = (got_ah, cf) == (ah, 1) and all(x < 0 for x in found) and kept and not touched and not pk and extra_ok
+    check('RC1-R1 %s %s: NOT EXPOSED on %s (no ATLAS_ATAPI): AH=%02Xh CF=1, nothing of the medium in memory, the buffer unchanged, no IDE port touched by the call, no packet command ever sent'
+          % (kind, tag, BOARD, ah), ok,
+          'AX=%04X CF=%d found at %s buffer %s IDE accesses in the call %d, ports touched %s, packet events %s, channel log since reset %s %s' % (
+              r['ax'], cf, ['%06X' % x if x >= 0 else 'none' for x in found[:3]], 'unchanged' if kept else 'CHANGED' if fill is not None else 'not prefilled (gate shut)',
+              len(touched), ['%Xh' % p for p in ports], pk[:3], [e[0] if e[0] != 'ata-cmd' else 'ata-cmd %02Xh' % e[2] for e in ide.log][:8], extra))
 
 
 def judge(tag, r, found, lin, n, expect, extra=''):
@@ -130,6 +263,21 @@ def cd_case(tag, es, bx, cnt, lba, expect, closed=False):
     if not closed:
         m.uc.mem_write(lin, b'\xC3' * (2048 * cnt))
     m.uc.mem_write(0x0520, struct.pack('<BBHHHQ', 0x10, 0, cnt, bx, es, lba))
+    if not ATAPI:
+        # the same CD, CMOS 3Dh, packet and buffer on a board with no ATAPI driver: drive E0h does not exist
+        pkt0 = bytes(m.mem(0x0520, 16))
+        try:
+            r, touched, ports = m.call13(ax=0x4200, dx=0xE0, ds=0, si=0x0520, max_insn=60_000_000)
+        except Exception as e:
+            check('RC1-R1 CD ' + tag, False, 'the call did not return: %s' % e)
+            return
+        want = bytes(ide.dev[0].media[2048 * lba:2048 * (lba + cnt)])
+        pkt1 = bytes(m.mem(0x0520, 16))
+        absent('CD', tag, m, ide, r, touched, ports, want, cnt, 2048, lin, None if closed else b'\xC3' * (2048 * cnt), 0x01)
+        if expect != 'ok':      # the supported board must zero the EDD count word when it refuses; here the BIOS must not write the caller's packet at all
+            check('RC1-R1 CD %s: NOT EXPOSED on %s: the caller\'s packet is not written (the count word still reads %d)' % (tag, BOARD, cnt), pkt1 == pkt0,
+                  'packet before %s after %s' % (pkt0.hex(), pkt1.hex()))
+        return
     try:
         r = m.int(0x13, ax=0x4200, dx=0xE0, ds=0, si=0x0520, max_insn=60_000_000)
     except Exception as e:
@@ -146,7 +294,7 @@ def zip_case(tag, es, bx, n, expect, closed=False):
     zi = S.zip_image()
     ide = AtaIde(Dev('zip', zi))
     c = cmos_default(); c[0x39] = 0; c[0x3D] = (1 << 4); fix_sums(c)
-    m = Machine(img, syms, c, ram_kb=2048)
+    m = RecM(img, syms, c, ram_kb=2048)
     m.ide = ide
     m.add_card(0x3D4)
     m.boot(0xF0000 + syms['post_setup_hook'], max_insn=40_000_000)
@@ -155,6 +303,17 @@ def zip_case(tag, es, bx, n, expect, closed=False):
     lin = (es << 4) + bx
     if not closed:
         m.uc.mem_write(lin, b'\xC3' * (512 * n))
+    if not ATAPI:
+        # the same Zip model and CMOS 3Dh on a board with no ATAPI driver: the Zip is not mapped as fixed disk 80h, and there is no ATA disk, so 80h does not exist
+        try:
+            r, touched, ports = m.call13(ax=0x0200 | n, bx=bx, cx=0x0002, dx=0x0080, es=es, max_insn=20_000_000)
+        except Exception as e:
+            check('RC1-R1 Zip ' + tag, False, 'the call did not return: %s' % e)
+            return
+        n75 = m.mem(0x475, 1)[0]
+        absent('Zip CHS', tag, m, ide, r, touched, ports, bytes(zi[512:512 + 512 * n]), n, 512, lin, None if closed else b'\xC3' * (512 * n), 0x01,
+               extra_ok=n75 == 0, extra='40:75 (fixed disks) = %d' % n75)
+        return
     try:
         r = m.int(0x13, ax=0x0200 | n, bx=bx, cx=0x0002, dx=0x0080, es=es, max_insn=20_000_000)
     except Exception as e:
@@ -191,6 +350,25 @@ def floppy_case(tag, es, bx, expect, closed=False):
 def emu_case(tag, es, bx, n, expect, closed=False):
     E = prelude('tests/test_m8.py', '# =============================================================================== A. detection at POST')
     iso = E['eltorito_iso'](2)
+    if not ATAPI:
+        # the same El Torito CD and CMOS 3Dh on a board with no ATAPI driver: there is no floppy emulation, so drive 00h is the real diskette drive, and CMOS 10h
+        # says there is none ("no drive", AH=80h, never a fake success).  NX4 shows that INT 19h does not boot the CD.
+        ide = E['Ide'](E['Dev']('cd', iso))
+        m = post(ide, cd=1)
+        if closed:
+            close_a20(m)
+        lin = (es << 4) + bx
+        want = b''.join(bytes(iso[20 * 2048 + s * 512:20 * 2048 + s * 512 + 512]) for s in range(1, 1 + n))
+        if not closed:
+            m.uc.mem_write(lin, b'\xC3' * (512 * n))
+        try:
+            r, touched, ports = m.call13(ax=0x0200 | n, bx=bx, cx=0x0002, dx=0x0000, es=es, max_insn=20_000_000)
+        except Exception as e:
+            check('RC1-R1 emulated floppy ' + tag, False, 'the call did not return: %s' % e)
+            return
+        absent('emulated floppy', tag, m, ide, r, touched, ports, want, n, 512, lin, None if closed else b'\xC3' * (512 * n), 0x80,
+               extra_ok=m.cmos[0x10] == 0, extra='CMOS 10h = %02Xh' % m.cmos[0x10])
+        return
     m = E['bootm'](E['Ide'](E['Dev']('cd', iso)), cd=1, ram=2048)
     if not E['run19'](m) or E['bda'](m, 'EM_ACT') != 1:
         check('RC1-R1 emulated floppy ' + tag, False, 'could not run: the floppy-emulation CD boot did not happen')
@@ -372,14 +550,7 @@ def run_f4():
     the CPU would take it (IF = 1 at the instruction after the first address byte), as its net effect on the flip-flop (port 0Ch; the writes after it
     leave the flip-flop clear again).  Control: the same ISR before fd_dma's own clear (harmless on both builds)."""
     from capstone import Cs, CS_ARCH_X86, CS_MODE_16
-    src = open('tests/test_floppy_m9f.py', encoding='utf-8').read().split('# ======================= A.')[0]
-    ns = {'__name__': 'prelude', '__file__': str(pathlib.Path('tests/test_floppy_m9f.py').resolve())}
-    argv = sys.argv
-    sys.argv = [argv[0]] + list(DEFS)
-    try:
-        exec(compile(src, 'test_floppy_m9f.py[prelude]', 'exec'), ns)
-    finally:
-        sys.argv = argv
+    ns = prelude('tests/test_floppy_m9f.py', '# ======================= A.')
     fimg, fsyms = ns['img'], ns['syms']
     a = fsyms['fd_dma']
     ins = list(Cs(CS_ARCH_X86, CS_MODE_16).disasm(bytes(fimg[a:a + 120]), a))
@@ -410,6 +581,98 @@ def run_f4():
               'AH=%02X data ok=%s (ISR point reached %d, with IF=1 %d times)' % (r['ax'] >> 8, got, hit['n'], hit['if']))
 
 
+def run_base():
+    """RC1-BASE: the base memory this run models is the base memory POST found (only on a board with the base-memory locator)"""
+    m = post(AtaIde(S.disk(8192, 1)))
+    b413 = struct.unpack('<H', m.mem(0x413, 2))[0]
+    r = m.int(0x12)
+    # the harness gives open bus as read-only pages of FFh, mapped when first touched: so "not RAM" is "no writable region", read from the emulator's own map
+    ram_above = [(lo, hi) for lo, hi, perms in m.uc.mem_regions() if perms & UC_PROT_WRITE and lo < 0xA0000 and hi >= BASE_KB * 1024]
+    hole = bool(ram_above) if BASE_KB < 640 else False
+    check('RC1-BASE %s with %d KB of base memory: 40:13 and INT 12h report %d (the top 1 KB is the private block)%s' % (BOARD, BASE_KB, BASE_KB - 1, '' if BASE_KB == 640 else '; no writable memory from there to 640 KB'),
+          b413 == BASE_KB - 1 and r['ax'] == BASE_KB - 1 and not hole, '40:13=%d INT 12h AX=%d writable regions reaching above the base: %s' % (b413, r['ax'], ['%05X-%05X' % x for x in ram_above]))
+
+
+def run_nx():
+    """RC1-NX: what a board without ATLAS_ATAPI advertises.  Device models as in the rows above; every call is made with the port record on."""
+    def probe(m, tag, **k):
+        r, touched, ports = m.call13(**k)
+        return r, touched, '%s AX=%04X BX=%04X CX=%04X DX=%04X CF=%d IDE accesses %d' % (tag, r['ax'], r['bx'], r['cx'], r['dx'], r['fl'] & 1, len(touched))
+
+    for kind, mk in (('CD-ROM', lambda: (AtaIde(Dev('cd', cd_image(), 'ATLAS CD MODEL')), 1 << 2)), ('Zip', lambda: (AtaIde(Dev('zip', S.zip_image())), 1 << 4))):
+        ide, c3d = mk()
+        c = cmos_default(); c[0x39] = 0; c[0x3D] = c3d; fix_sums(c)
+        m = RecM(img, syms, c, ram_kb=2048); m.ide = ide; m.add_card(0x3D4)
+        m.boot(0xF0000 + syms['post_setup_hook'], max_insn=40_000_000)
+        pk = [e for e in ide.log if e[0] in ATAPI_EVENTS]
+        n75 = m.mem(0x475, 1)[0]
+        check('RC1-NX2 %s on the channel, CMOS 3Dh asking for it: POST sends no packet command and counts no fixed disk (40:75 = 0)' % kind, not pk and n75 == 0,
+              '40:75=%d packet events %s, channel log %s' % (n75, pk[:3], [e[0] if e[0] != 'ata-cmd' else 'ata-cmd %02Xh' % e[2] for e in ide.log][:10]))
+        res = []
+        for dl in (0x80, 0xE0):
+            r, t1, s1 = probe(m, 'AH=08h DL=%02Xh' % dl, ax=0x0800, dx=dl)
+            ok1 = (r['fl'] & 1) == 1 or (r['dx'] & 255) == 0                      # no drive parameters: CF, or a drive count of 0
+            r, t2, s2 = probe(m, 'AH=15h DL=%02Xh' % dl, ax=0x1500, dx=dl)
+            ok2 = (r['fl'] & 1) == 1 or (r['ax'] >> 8) == 0                       # CF, or type 0 = no such drive (never 1/2/3 = a drive is there)
+            r, t3, s3 = probe(m, 'AH=41h DL=%02Xh' % dl, ax=0x4100, bx=0x55AA, dx=dl)
+            ok3 = (r['fl'] & 1) == 1 and r['bx'] != 0xAA55                        # no INT 13h extensions answered for it
+            res.append((dl, ok1 and ok2 and ok3 and not (t1 or t2 or t3), ' / '.join((s1, s2, s3))))
+        for dl, ok, s in res:
+            check('RC1-NX3 %s on the channel: drive %02Xh is not advertised (AH=08h, AH=15h, AH=41h) and asking touches no IDE port' % (kind, dl), ok and not [e for e in ide.log if e[0] in ATAPI_EVENTS], s)
+        if kind == 'CD-ROM':
+            r, t4, s4 = probe(m, 'AH=4Bh AL=01h DL=E0h', ax=0x4B01, dx=0xE0, ds=0, si=0x0520)
+            # reported, not counted: a board WITH the driver answers CF=1 here as well while no emulation is active, so this line cannot be driven red
+            print('INFO RC1-NX3 CD-ROM on the channel: the El Torito status call (AH=4Bh AL=01h): %s (not a check: it has no RED)' % s4)
+
+    # NX4: INT 19h with nothing but a bootable El Torito CD
+    E = prelude('tests/test_m8.py', '# =============================================================================== A. detection at POST')
+    iso = E['eltorito_iso'](2)
+    ide = E['Ide'](E['Dev']('cd', iso))
+    m = post(ide, cd=1)
+    boot = bytes(iso[20 * 2048:20 * 2048 + 512])
+    seen = {'7c00': False}
+
+    def hk(u, a, s, d):
+        seen['7c00'] = True
+        u.emu_stop()
+    h = m.uc.hook_add(UC_HOOK_CODE, hk, None, 0x7C00, 0x7C00)
+    m.io, m.rec = [], True
+    try:
+        m.int(0x19, max_insn=6_000_000)
+        how = 'returned'
+    except Exception as e:
+        how = 'stopped: %s' % str(e)[:60]
+    m.rec = False
+    m.uc.hook_del(h)
+    pk = [e for e in ide.log if e[0] in ATAPI_EVENTS]
+    at7c = bytes(m.mem(0x7C00, 512))
+    check('RC1-NX4 INT 19h with only a bootable El Torito CD (CMOS 3Dh: CD first): no packet command, the CD boot image is not at 0000:7C00 and 0000:7C00 is never executed',
+          not pk and at7c != boot and not seen['7c00'] and all(x < 0 for x in anywhere(m, boot, 1, 512)),
+          'INT 19h %s within 6,000,000 instructions; packet events %s; channel log %s' % (how, pk[:3], [e[0] for e in ide.log][:8]))
+
+
+def run_nx_exec():
+    """RC1-NX5, last: nothing in this run executed the ATAPI / El Torito modules; control: the counter does count"""
+    rg = atapi_ranges()
+    size = sum(hi - lo for lo, hi, _ in rg)
+    n, first, machines = AEXEC['n'], AEXEC['first'], AEXEC['machines']
+    check('RC1-NX5 %s: no instruction of the ATAPI / El Torito modules (%s; %d bytes assembled into the image, no call site in this profile) was executed in any of the %d machines of this run, from reset on'
+          % (BOARD, ', '.join('%s %05X-%05X' % (f, lo, hi - 1) for lo, hi, f in rg), size, machines), n == 0 and machines > 0,
+          '%d instruction(s) executed there%s' % (n, '' if first is None else ', the first at %05X' % first))
+    m = post(AtaIde(S.disk(8192, 1)))
+    before = AEXEC['n']
+    try:
+        m.uc.reg_write(UC_X86_REG_CS, 0xF000)
+        m.uc.emu_start(0xF0000 + rg[0][0], 0, 0, 1)      # one instruction at the first byte of atapi.inc, run on purpose
+    except Exception:
+        pass
+    check('RC1-NX5 control: the counter counts (one instruction run on purpose at %05X is seen)' % rg[0][0], AEXEC['n'] == before + 1, 'counted %d' % (AEXEC['n'] - before))
+
+
+if (not WANT or 'RC1-BASE' in WANT) and BASEMEM:
+    run_base()
+if (not WANT or 'RC1-NX' in WANT) and not ATAPI:
+    run_nx()
 if not WANT or 'RC1-F4' in WANT:
     run_f4()
 if not WANT or 'RC1-I15' in WANT:
@@ -420,5 +683,13 @@ if not WANT or 'RC1-R1' in WANT:
     run_r1()
 if not WANT or 'RC1-R2' in WANT:
     run_r2()
+if FORCED and BOARD != 'pb686':
+    print('INFO board %s: %d prelude image(s) built for %s where the prelude names %s' % (BOARD, len(FORCED), BOARD, sorted({str(a) for a, _ in FORCED})))
+if BASE_KB != 640 or BASEMEM:
+    print('INFO base memory %d KB in every machine of this run (board %s)' % (BASE_KB, BOARD))
+if not WANT and not ATAPI:
+    run_nx_exec()
+if PRETEND:
+    print('INFO RC1_PRETEND_NO_ATAPI=1: RED run, board %s is treated as if it had no ATAPI driver; the NOT EXPOSED and RC1-NX rows are expected to FAIL' % BOARD)
 print('%d PASS, %d FAIL' % (T['PASS'], T['FAIL']))
 sys.exit(1 if T['FAIL'] else 0)
