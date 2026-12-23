@@ -37,6 +37,9 @@ postcond_tab:
         COND 0xFA, 'F', 0x15, 0, s_nmipar, 'NMI-PA'    ; when: NMI with the RAM parity latch (port 61h bit 7) set
         COND 0xFB, 'F', 0x16, 0, s_nmiio,  'NMI-IO'    ; when: NMI with the I/O channel check latch (port 61h bit 6) set
         COND 0xFC, 'N', 0x00, 0, s_cmos_bad, 'CMOS-B'  ; when: the CMOS checksum is wrong; defaults are loaded
+%ifdef ATLAS_CMOS_VERIFY
+pc_rtclp:                       ; cmos_post also reports this row itself when the settings were kept (F-5170-LOSTPWR)
+%endif
         COND 0xFD, 'N', 0x00, 0, s_rtc_bad, 'RTC-LP'   ; when: the RTC lost power (CMOS 0Dh bit 7 clear); defaults loaded and the clock reset
         COND 0xFE, 'N', 0x00, 0, s_a20no,  'A20-NO'    ; when: the A20 gate would not open through the 8042
         COND 0xE1, 'N', 0x00, 0, s_a20st,  'A20-ST'    ; when: the A20 gate stayed open after the close command

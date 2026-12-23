@@ -680,6 +680,20 @@ cmos_vfy:
 .x:     ret
 %endif
 
+%ifdef ATLAS_CMOS_VERIFY
+; cmos_unif (ES = 0; F-5170-LOSTPWR, D390 item 7): SI = start, CX = count of shadow bytes. ZF set = every byte is the same. A chip that came up all 00h can carry
+; a sum that fits (a sum of zeros is zero), so a range of one repeated value is never taken for saved settings. No range Atlas writes looks like that: 15h/16h hold
+; the base memory size (two different bytes) and 38h is the signature, which no legal value of 39h repeats. Clobbers AL, CX, SI.
+cmos_unif:
+        mov al, [es:si]
+.l:     cmp al, [es:si]
+        jne .x
+        inc si
+        loop .l
+        cmp al, al
+.x:     ret
+%endif
+
 cmos_post:                      ; RTC init + validity + checksum check at POST; prints status
         pusha
         push es
@@ -739,7 +753,30 @@ cmos_post:                      ; RTC init + validity + checksum check at POST; 
         jmp .sumok
 %endif
 .bad:   or bp, 1
-.sumok: test bp, 4
+.sumok:
+%ifdef ATLAS_CMOS_VERIFY
+; F-5170-LOSTPWR (D390 item 7): BP bit 5 = the settings are one repeated value (blank): refused whatever the sums say, and the clock is not trusted either.
+; BP bit 4 = the clock lost power but the settings pass every check (both sums, the signature, not blank): they are kept, only the clock is reset.
+%ifndef BUG_M20_UNIF_OK         ; RED fixture: a blank range whose sum fits is taken for saved settings
+        mov si, SHB + 0x10
+        mov cx, 0x1E
+        call cmos_unif
+        je .unif
+        mov si, SHB + 0x38      ; the Atlas range: 38h-3Ah only, because top_put has already put this boot's code into 3Bh
+        mov cx, 3
+        call cmos_unif
+        jne .nuni
+.unif:  or bp, 0x21
+.nuni:
+%endif
+%ifndef BUG_M20_LP_DEFAULTS     ; RED fixture: lost power always loads the defaults, as before D390
+        cmp bp, 2
+        jne .nkeep
+        or bp, 0x10
+.nkeep:
+%endif
+%endif
+        test bp, 4
         jz .nofa
 %ifdef M19_BASEMEM
         mov al, [es:SHB + 0x3B]         ; M19: the range reset keeps 3Bh bits 6-4 (the top of base memory, written by POST this boot)
@@ -773,11 +810,24 @@ cmos_post:                      ; RTC init + validity + checksum check at POST; 
         and byte [es:SHB + 0x0E], 0x3F
         or [es:SHB + 0x0E], al  ; into the shadow: cmos_defaults keeps it and cmos_commit below writes it; bits 5-0 as they were
 %endif
+%ifdef ATLAS_CMOS_VERIFY
+        test bp, 0x10
+        jnz .rtcrst             ; F-5170-LOSTPWR: settings kept, the clock reset below
+%endif
         test bp, 3
         jz .report
         call cmos_defaults
+%ifdef ATLAS_CMOS_VERIFY
+        test bp, 0x22           ; the clock reset: lost power, or blank settings
+%else
         test bp, 2
+%endif
         jz .nortc
+.rtcrst:
+%ifdef BUG_M20_LP_KEEPCLK       ; RED fixture: the clock that lost power is believed
+        test bp, 0x10
+        jnz .keptm
+%endif
         mov byte [es:SHB + 0], 0        ; RTC lost power: 2026-01-01 00:00:00
         mov byte [es:SHB + 2], 0
         mov byte [es:SHB + 4], 0
@@ -789,6 +839,18 @@ cmos_post:                      ; RTC init + validity + checksum check at POST; 
         mov byte [es:SHB + 0x32], 0x20  ; M17: the century of the reset date (cmos_defaults now keeps a valid one it found)
 %endif
         call rtc_write
+%ifdef ATLAS_CMOS_VERIFY
+        test bp, 0x10
+        jz .nortc
+.keptm: and bp, ~2              ; from here on as for valid settings (the size check runs, nothing is reset to defaults)
+        push bx
+        mov bx, pc_rtclp        ; the RTC-LP row's checkpoint and serial line, then this board's own text (the table text says "defaults loaded")
+        mov al, [cs:bx]
+        out 0x80, al
+        call post_ser
+        pop bx
+        jmp .report
+%endif
 .nortc: mov si, s_cmos_bad
         test bp, 1
         jnz .say
@@ -821,6 +883,11 @@ cmos_post:                      ; RTC init + validity + checksum check at POST; 
         mov si, s_cmos_at
 %endif
 %endif
+%endif
+%ifdef ATLAS_CMOS_VERIFY
+        test bp, 0x10
+        jz .say
+        mov si, s_rtc_kept
 %endif
 .say:   call post_say           ; B3: CMOS-B / RTC-LP are table conditions (non-fatal); the OK text is not
 %ifndef M18_NO_CMSZ
@@ -918,6 +985,7 @@ s_cmos_at:  db 'CMOS settings valid; Atlas options invalid, defaults loaded. Che
 %endif
 %endif
 %ifdef ATLAS_CMOS_VERIFY
+s_rtc_kept: db 'RTC lost power - saved settings kept, clock reset. Check date and time.', 13, 10, 0
 s_cmos_nv:  db 'CMOS fault: a value just written did not read back. Check the clock chip.', 13, 10, 0
 s_cmos_ns:  db 'CMOS fault: the settings did NOT read back as saved. Check the clock chip.', 13, 10, 'Press a key to restart.', 0
 %endif

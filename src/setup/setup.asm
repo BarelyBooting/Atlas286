@@ -359,7 +359,11 @@ setup_main:
 %ifdef BUG_NOCSTSHOW
         xor al, al              ; RED fixture: Setup never looks at the flag
 %endif
+%ifdef ATLAS_CMOS_VERIFY
+        and al, 0x37            ; F-5170-LOSTPWR: and bit 4 (lost power, settings kept), bit 5 (blank settings)
+%else
         and al, 7
+%endif
         mov [V_CST], al
         jz .nocst
         mov byte [V_MSG], 5
@@ -1119,12 +1123,24 @@ prow:                           ; AL = row, SI = string -> column 3 (SI ends beh
         jmp vstr
 cstsel:                         ; the CMOS notice for V_CST: SI = its row-18 string (0 = none), BX = its three-word record (row 18, 20, 21); AL kept
         push ax
+%ifdef ATLAS_CMOS_VERIFY
+        mov bx, cst_kept
+        test byte [V_CST], 0x10
+        jnz .c9
+%endif
         mov bx, cst_bad
         test byte [V_CST], 2
         jz .c1
         mov bx, cst_rtc
         jmp short .c9
-.c1:    test byte [V_CST], 1
+.c1:
+%ifdef ATLAS_CMOS_VERIFY
+        mov bx, cst_unif
+        test byte [V_CST], 0x20
+        jnz .c9
+        mov bx, cst_bad
+%endif
+        test byte [V_CST], 1
         jnz .c9
         mov bx, cst_atl
         test byte [V_CST], 4
@@ -1138,6 +1154,15 @@ cstsel:                         ; the CMOS notice for V_CST: SI = its row-18 str
 cst_bad: dw hs_cb1, hs_cb2, hs_cb3
 cst_rtc: dw hs_cr1, hs_cr2, hs_cr3
 cst_atl: dw hs_ca1, hs_ca2, hs_ca3
+%ifdef ATLAS_CMOS_VERIFY
+cst_kept: dw s_ck1, s_ck2, s_ck3
+cst_unif: dw s_cu1, s_ck2, s_cu3
+s_ck1:  db 'Clock (RTC) lost power: saved settings kept, clock was reset.', 0
+s_ck2:  db 'The CMOS battery may be flat or disconnected. Set the date and time.', 0
+s_ck3:  db 'Check the settings too. Leaving Setup keeps them.', 0
+s_cu1:  db 'CMOS settings were blank: defaults loaded, clock was reset.', 0
+s_cu3:  db 'Set the drives and boot order, then F10.', 0
+%endif
 dlg_t:  dw hs_do_save, hs_do_disc, hs_do_ret
 
 vval:                           ; BP = record, DI at value column
