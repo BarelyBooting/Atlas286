@@ -37,7 +37,7 @@ Corrected 2026-12-19: the E1 line used to say "It also happened once under the o
 
 Status (2026-12-13, owner ruling): E1 is a known issue, owner-accepted, suspected hardware, not proven. It is reopened as a blocker if evidence implicates Atlas or shows corruption or hardware-damage risk. Neither fault is closed. On 2026-12-13 E1 showed up 3 times on this one board (1 on `e6d124b`, 2 on `af60eb3`), cause unattributed. The offline reading of our source found no Atlas defect, which is a limited result: it is reading, not measurement. F000:896E, the address in the final-image reports, is the return of the serial-console poll in the "Press DEL" wait loop and shows where the CPU was waiting. Port 61h bit 6 is the ISA I/O channel check, not parity. A timing interaction is not ruled out and the two images were not compared from the same cold start. If your PB686 shows the same, please report it.
 
-Also needed on the PB686: 640 KiB of conventional memory. The memory check in this release stops a 256 or 512 KiB configuration at POST code F7h, before Setup, and extended memory does not make up for it ([Known limitations](KNOWN-LIMITATIONS.md#memory-640-kib-of-conventional-memory-is-required)). For a fixed disk: an ATA or CompactFlash disk that supports LBA (CHS-only disks are refused on purpose) on a plain IDE or multi-I/O card. Setup works without any hard disk. Floppy types 360 KB, 1.2 MB, 720 KB and 1.44 MB are in the tests; 2.88 MB is modelled in software only [U].
+Also needed on the PB686: 640 KiB of conventional memory. The memory check in this release stops a 256 or 512 KiB configuration at POST code F7h, before Setup, and extended memory does not make up for it ([Known limitations](KNOWN-LIMITATIONS.md#memory-640-kib-of-conventional-memory-is-required)). For a fixed disk: an ATA or CompactFlash disk that supports LBA, on a plain IDE or multi-I/O card. An IDE disk without LBA (CHS only) is detected and writable but not validated ([Known limitations](KNOWN-LIMITATIONS.md#fixed-disks)). Setup works without any hard disk. Floppy types 360 KB, 1.2 MB, 720 KB and 1.44 MB are in the tests; 2.88 MB is modelled in software only [U].
 
 ## Tier 2: tested in an emulator
 
@@ -79,7 +79,8 @@ Other 286 boards, other chipsets, other IDE adapters and drives. They may work. 
 
 ## Unsupported
 
-- ST-506 and MFM disks, CHS-only IDE disks, booting from B:, an A:/B: swap.
+- ST-506 and MFM disks, booting from B:, an A:/B: swap.
+- CHS-only IDE disks (no LBA) as a tested configuration. Atlas does not refuse them: one that identifies itself is presented as a hard disk and can be written to. This has been checked with modelled drives only [U].
 - Chipset tuning pages, a password, a logo screen, low-level format tools, BIOS Boot Specification entries.
 - 386 and later CPUs. The image must contain only 286 instructions, and a test checks that.
 

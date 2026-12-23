@@ -15,7 +15,7 @@ F10 does two jobs. During POST it opens a one-time boot menu. Inside Setup it as
 
 ## Choose your ROMs
 
-**Before you program a chip**, check for **640 KiB of conventional memory**. The memory check in this release stops a 256 or 512 KiB configuration at POST code F7h, before Setup. For a fixed disk, use IDE or CompactFlash with LBA. CHS-only and original MFM drives are unsupported. Setup needs no hard disk. Atlas has no rollback. [Read the recovery guide](docs/INSTALL-AND-RECOVERY.md), read each original ROM twice, compare the reads and keep those chips intact. Use spares and verify each by reading it back.
+**Before you program a chip**, check for **640 KiB of conventional memory**. The memory check in this release stops a 256 or 512 KiB configuration at POST code F7h, before Setup. For a fixed disk, use IDE or CompactFlash with LBA. An older IDE drive without LBA (CHS only) may be detected and written to, but that has not been validated. Leave one that holds data you need disconnected. Original MFM drives are unsupported. Setup needs no hard disk. Atlas has no rollback. [Read the recovery guide](docs/INSTALL-AND-RECOVERY.md), read each original ROM twice, compare the reads and keep those chips intact. Use spares and verify each by reading it back.
 
 The PB686 tests used an earlier build on One ROMs. The exact downloads have no recorded PB686 run. Burned EPROMs remain unqualified.
 
