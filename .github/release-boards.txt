@@ -4,3 +4,4 @@
 # Adding a board here is the act of releasing it: it needs the owner's word, like the release itself.
 pb686
 86box-neat
+ibm5170

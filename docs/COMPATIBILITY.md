@@ -54,24 +54,34 @@ Say which emulator version and machine you used when you quote this.
 
 | Machine | State |
 |---|---|
-| IBM 5170 | Development work exists outside this release. It has never been powered on with Atlas and is not part of 0.9. No claim of support. A private development build has been tested in an emulator only (below). |
+| IBM 5170 | Experimental files from release candidate 2 on. Tested in an emulator and the CPU model only [E] [U]. No physical 5170 has run Atlas. No claim of support. |
 
-Notes on the 5170 work (added 2026-12-19). [Issue #15](https://github.com/BarelyBooting/Atlas286/issues/15) tracks it.
+[Trying Atlas on an IBM 5170](IBM-5170.md) says what to do first, what was tested and what was not. [Issue #15](https://github.com/BarelyBooting/Atlas286/issues/15) tracks it. The PB686 pair is not for a 5170, and the 5170 pair is not for any other board.
 
-- The aim is a 5170 that still has its original IBM BIOS, which needs IBM's setup disk to change a setting. With Atlas the settings would be made in ROM Setup after pressing Del.
-- There is no 5170 image in this preview. Four things are kept apart here:
-  - Public release: v0.9.0-rc.1 has files for the PB686 and for 86Box. It has nothing for a 5170, and none of what follows is part of its qualification.
-  - Private development build: the 5170 work is a separate build that is not published.
-  - Emulator validation [E], 2026-12-19: in 86Box 6.0's IBM AT model, at 256, 512 and 640 KiB of base memory, that build started with its settings lost and no disk in either drive. Del opened Setup. The clock, floppy types and boot order were set from the keyboard and saved, and they were still there after the emulator was closed and started again. An earlier build had booted DOS in 86Box with settings already in place.
-  - Physical validation [I]: none. No real 5170 has run Atlas.
-- What the emulator cannot show: it always reports a good battery, so a real loss of battery power is untested. So are a real keyboard and keyboard controller, any fixed disk, real memory boards and the ROM layouts of real AT boards. No operating system was booted in that test; every drive was empty.
-- The PB686 pair is not for a 5170. It does not fit what an IBM AT needs from its firmware: it carries the PB686's own keyboard-controller and CMOS handling, and its memory check requires 640 KiB. AT boards also differ in the ROM chips they take, so a pair that fits the sockets is not a reason to try it.
-- The 640 KiB requirement belongs to the published images. The 5170 development build has its own memory handling and is not published.
-- The development profile for the 5170 writes CMOS. It keeps its own settings there, and that can replace the fixed-disk configuration the original BIOS stored. After going back to the IBM ROMs, a machine may need to be set up again with IBM's own disk.
-- Atlas does not drive ST-506/MFM disks. The 5170 work is for machines with an IDE drive or CompactFlash card that supports LBA. Fitting Atlas for a while to configure a machine that will go back to the IBM BIOS and an MFM disk is not a use I recommend: Atlas Setup has no IBM fixed-disk type to choose, and the profile can overwrite the one that was there.
-- Nothing here promises a date, a particular board revision, or a replacement for IBM's diagnostics and adapter utilities.
+<details><summary>Superseded text (2026-12-19), from when there was no 5170 file</summary>
 
-If you have a 5170, the useful details are which board, how much base memory and which disk controller.
+> | Machine | State |
+> |---|---|
+> | IBM 5170 | Development work exists outside this release. It has never been powered on with Atlas and is not part of 0.9. No claim of support. A private development build has been tested in an emulator only (below). |
+>
+> Notes on the 5170 work (added 2026-12-19). [Issue #15](https://github.com/BarelyBooting/Atlas286/issues/15) tracks it.
+>
+> - The aim is a 5170 that still has its original IBM BIOS, which needs IBM's setup disk to change a setting. With Atlas the settings would be made in ROM Setup after pressing Del.
+> - There is no 5170 image in this preview. Four things are kept apart here:
+>   - Public release: v0.9.0-rc.1 has files for the PB686 and for 86Box. It has nothing for a 5170, and none of what follows is part of its qualification.
+>   - Private development build: the 5170 work is a separate build that is not published.
+>   - Emulator validation [E], 2026-12-19: in 86Box 6.0's IBM AT model, at 256, 512 and 640 KiB of base memory, that build started with its settings lost and no disk in either drive. Del opened Setup. The clock, floppy types and boot order were set from the keyboard and saved, and they were still there after the emulator was closed and started again. An earlier build had booted DOS in 86Box with settings already in place.
+>   - Physical validation [I]: none. No real 5170 has run Atlas.
+> - What the emulator cannot show: it always reports a good battery, so a real loss of battery power is untested. So are a real keyboard and keyboard controller, any fixed disk, real memory boards and the ROM layouts of real AT boards. No operating system was booted in that test; every drive was empty.
+> - The PB686 pair is not for a 5170. It does not fit what an IBM AT needs from its firmware: it carries the PB686's own keyboard-controller and CMOS handling, and its memory check requires 640 KiB. AT boards also differ in the ROM chips they take, so a pair that fits the sockets is not a reason to try it.
+> - The 640 KiB requirement belongs to the published images. The 5170 development build has its own memory handling and is not published.
+> - The development profile for the 5170 writes CMOS. It keeps its own settings there, and that can replace the fixed-disk configuration the original BIOS stored. After going back to the IBM ROMs, a machine may need to be set up again with IBM's own disk.
+> - Atlas does not drive ST-506/MFM disks. The 5170 work is for machines with an IDE drive or CompactFlash card that supports LBA. Fitting Atlas for a while to configure a machine that will go back to the IBM BIOS and an MFM disk is not a use I recommend: Atlas Setup has no IBM fixed-disk type to choose, and the profile can overwrite the one that was there.
+> - Nothing here promises a date, a particular board revision, or a replacement for IBM's diagnostics and adapter utilities.
+>
+> If you have a 5170, the useful details are which board, how much base memory and which disk controller.
+
+</details>
 
 ## Tier 4: untested
 

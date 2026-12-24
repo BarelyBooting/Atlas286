@@ -25,7 +25,7 @@ test_m9g_kbd
 test_post
 test_regfuzz2
 test_romlint
-# development board ibm5170 (not released): its own suites, and the rc1 fix rows on a board without an ATAPI driver
+# ibm5170: its own suites, and the rc1 fix rows on a board without an ATAPI driver
 test_m19_5170mem
 test_rc1_fix_noatapi
 test_release_assets
