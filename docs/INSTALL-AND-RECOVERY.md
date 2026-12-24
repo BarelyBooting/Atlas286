@@ -3,7 +3,7 @@
 
 You change a BIOS at your own risk. A wrong image, a wrong chip order or a bad write leaves the machine unable to start until you refit its old chips. Atlas has no rollback of its own. This page is about not being stuck. The programming steps for the PB686 itself are in [Programming and recovery](PROGRAMMING-AND-RECOVERY.md); the supported and tested machines are in [Compatibility](COMPATIBILITY.md).
 
-v0.9.0-rc.3 has files for two real boards: the PB686 pair, and an experimental pair for the IBM 5170 that is waiting for its first real one ([Trying Atlas on an IBM 5170](IBM-5170.md)). If your board is neither, stop here and use the [Identify my 286](https://github.com/BarelyBooting/Atlas286/issues/new?template=identify-my-286.yml) form instead of programming anything.
+v0.9.0-rc.4 has files for two real boards: the PB686 pair, and an experimental pair for the IBM 5170 that is waiting for its first real one ([Trying Atlas on an IBM 5170](IBM-5170.md)). If your board is neither, stop here and use the [Identify my 286](https://github.com/BarelyBooting/Atlas286/issues/new?template=identify-my-286.yml) form instead of programming anything.
 
 ## 1. Preserve your original BIOS first
 
@@ -53,7 +53,7 @@ If it stops with `Base memory is not 640 KB: system halted. Check the RAM.` (POS
 
 ## Checking files against SHA256SUMS
 
-[SHA256SUMS](https://github.com/BarelyBooting/Atlas286/releases/download/v0.9.0-rc.3/SHA256SUMS) lists the SHA-256 of every file in the release. Download it into the same folder as the files you chose.
+[SHA256SUMS](https://github.com/BarelyBooting/Atlas286/releases/download/v0.9.0-rc.4/SHA256SUMS) lists the SHA-256 of every file in the release. Download it into the same folder as the files you chose.
 
 For the PB686 you are checking a pair. The IBM 5170 is the same, with `IBM5170-U27-LOW-EVEN.BIN` and `IBM5170-U47-HIGH-ODD.BIN` in place of the PB686 names below. The check passes only when all of this is true:
 
@@ -71,15 +71,15 @@ With `sha256sum` (Linux, Git Bash on Windows, and other systems with GNU coreuti
 
 You need two lines of output, one naming each file, both ending in `OK`:
 
-    RELEASE-0.9r3-5049eff-ATLAS286-PB686-U40-HIGH-ODD.BIN: OK
-    RELEASE-0.9r3-5049eff-ATLAS286-PB686-U41-LOW-EVEN.BIN: OK
+    RELEASE-0.9r4-50ed128-ATLAS286-PB686-U40-HIGH-ODD.BIN: OK
+    RELEASE-0.9r4-50ed128-ATLAS286-PB686-U41-LOW-EVEN.BIN: OK
 
 A missing file shows as `FAILED open or read` and a wrong or swapped one as `FAILED`. Fewer than two lines means `SHA256SUMS` is incomplete: download it again.
 
 In Windows PowerShell:
 
-    $pair = 'RELEASE-0.9r3-5049eff-ATLAS286-PB686-U41-LOW-EVEN.BIN',
-            'RELEASE-0.9r3-5049eff-ATLAS286-PB686-U40-HIGH-ODD.BIN'
+    $pair = 'RELEASE-0.9r4-50ed128-ATLAS286-PB686-U41-LOW-EVEN.BIN',
+            'RELEASE-0.9r4-50ed128-ATLAS286-PB686-U40-HIGH-ODD.BIN'
     foreach ($file in $pair) {
         $line = Select-String -Path SHA256SUMS -SimpleMatch "*$file"
         if (-not $line) { "$file : NOT LISTED IN SHA256SUMS" }

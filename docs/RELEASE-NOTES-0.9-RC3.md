@@ -7,7 +7,7 @@ A test release, not a final one. It adds the first Atlas ROMs for two more 286 c
 
 The published PB686, IBM 5170 and VLSI SCAMP ROMs each booted MS-DOS 6.22 on a real Packard Bell PB686 and passed all 17 of our kit tests. This tests Atlas's shared code on real hardware, not the IBM 5170 board or the SCAMP chipset.
 
-The published SCAT image hung in the memory test on that board, because it wrote to its chipset without checking that the chipset was there. One added check fixed it, and the fixed build booted DOS and passed 17 of 17 the same day. The fix is in the source and will be in the next release. The full table is in [Compatibility](COMPATIBILITY.md#atlas-roms-on-a-real-pb686).
+The published SCAT image hung in the memory test on that board, because it wrote to its chipset without checking that the chipset was there. One added check fixed it, and the fixed build booted DOS and passed 17 of 17 the same day. The fix is in [release candidate 4](RELEASE-NOTES-0.9-RC4.md). The full table is in [Compatibility](COMPATIBILITY.md#atlas-roms-on-a-real-pb686).
 
 These notes used to say that these files had not run on a real machine.
 

@@ -1,7 +1,7 @@
 <!-- SPDX-License-Identifier: CC-BY-4.0 -->
 # Atlas 286 0.9 user guide
 
-**Status: preview text for release candidate 0.9 (v0.9.0-rc.3).** Adapted on 2026-12-12 from the 1.0 draft of 2026-11-02. The only qualified machine is the Packard Bell PB686. The two points the 2026-12-12 text left open (the One ROM command line and the 86Box folder name) were settled on 2026-12-19: see "With One ROM" and "In 86Box" below.
+**Status: preview text for release candidate 0.9 (v0.9.0-rc.4).** Adapted on 2026-12-12 from the 1.0 draft of 2026-11-02. The only qualified machine is the Packard Bell PB686. The two points the 2026-12-12 text left open (the One ROM command line and the 86Box folder name) were settled on 2026-12-19: see "With One ROM" and "In 86Box" below.
 
 ## What Atlas 286 is
 
@@ -16,17 +16,17 @@ On the PB686 and on those two 86Box machines, Atlas 0.9 needs 640 KiB of convent
 
 ## The download
 
-To pick files by machine, use [Choose your ROMs](../README.md#choose-your-roms) in the README. The release is one flat list of files, with no folders. These are the files of v0.9.0-rc.3:
+To pick files by machine, use [Choose your ROMs](../README.md#choose-your-roms) in the README. The release is one flat list of files, with no folders. These are the files of v0.9.0-rc.4:
 
 | File | What it's for |
 |---|---|
-| `RELEASE-0.9r3-5049eff-ATLAS286-PB686-U41-LOW-EVEN.BIN` | the chip for PB686 socket U41 (low, even bytes); in 86Box, the `pb286` machine's `LB_V332P.BIN` |
-| `RELEASE-0.9r3-5049eff-ATLAS286-PB686-U40-HIGH-ODD.BIN` | the chip for PB686 socket U40 (high, odd bytes); in 86Box, the `pb286` machine's `HB_V332P.BIN` |
-| `RELEASE-0.9r3-5049eff-ATLAS286-PB686-COMBINED.BIN` | the two PB686 files interleaved into one 64 KB image, for checking the pair. Not for a chip, and not for a board with one ROM socket. |
-| `RELEASE-0.9r3-5049eff-ATLAS286-IBM5170-U27-LOW-EVEN.BIN`, `RELEASE-0.9r3-5049eff-ATLAS286-IBM5170-U47-HIGH-ODD.BIN` | the experimental pair for an IBM 5170, with a COMBINED file for checking it. Read [Trying Atlas on an IBM 5170](IBM-5170.md) first. |
-| `RELEASE-0.9r3-5049eff-ATLAS286-SCAT-86BOX.BIN`, `RELEASE-0.9r3-5049eff-ATLAS286-SCAMP-86BOX.BIN` | C&T SCAT and VLSI SCAMP images for 86Box only, each with a `.manifest.json`. Not for a chip. See [In 86Box](#in-86box). |
-| `RELEASE-0.9r3-5049eff-ATLAS286-PB686-COMBINED.manifest.json`, `RELEASE-0.9r3-5049eff-ATLAS286-IBM5170-COMBINED.manifest.json` | what the build says about each image: version, commit, mode and hashes |
-| `atlas286-src-5049eff.tar` | the source |
+| `RELEASE-0.9r4-50ed128-ATLAS286-PB686-U41-LOW-EVEN.BIN` | the chip for PB686 socket U41 (low, even bytes); in 86Box, the `pb286` machine's `LB_V332P.BIN` |
+| `RELEASE-0.9r4-50ed128-ATLAS286-PB686-U40-HIGH-ODD.BIN` | the chip for PB686 socket U40 (high, odd bytes); in 86Box, the `pb286` machine's `HB_V332P.BIN` |
+| `RELEASE-0.9r4-50ed128-ATLAS286-PB686-COMBINED.BIN` | the two PB686 files interleaved into one 64 KB image, for checking the pair. Not for a chip, and not for a board with one ROM socket. |
+| `RELEASE-0.9r4-50ed128-ATLAS286-IBM5170-U27-LOW-EVEN.BIN`, `RELEASE-0.9r4-50ed128-ATLAS286-IBM5170-U47-HIGH-ODD.BIN` | the experimental pair for an IBM 5170, with a COMBINED file for checking it. Read [Trying Atlas on an IBM 5170](IBM-5170.md) first. |
+| `RELEASE-0.9r4-50ed128-ATLAS286-SCAT-86BOX.BIN`, `RELEASE-0.9r4-50ed128-ATLAS286-SCAMP-86BOX.BIN` | C&T SCAT and VLSI SCAMP images for 86Box only, each with a `.manifest.json`. Not for a chip. See [In 86Box](#in-86box). |
+| `RELEASE-0.9r4-50ed128-ATLAS286-PB686-COMBINED.manifest.json`, `RELEASE-0.9r4-50ed128-ATLAS286-IBM5170-COMBINED.manifest.json` | what the build says about each image: version, commit, mode and hashes |
+| `atlas286-src-50ed128.tar` | the source |
 | `SHA256SUMS` | a hash for every other file |
 
 Corrected 2026-12-19: this table used to show the names with `pb686/` and `86box-neat/` in front. Those are folders of a local build, not of the release.
@@ -70,7 +70,7 @@ These names were checked against the 86Box 6.0 source ([`src/machine/m_at_286.c`
 
 86Box loads the `pb286` pair as two interleaved halves, so that machine takes the two PB686 files and not the `COMBINED` file. The `ami286` machine loads one 64 KB file. Those names already hold other files in a normal ROM set, so move the existing files somewhere safe first and put them back when you are done. Give the machine at least 640 KiB of memory.
 
-The SCAT and SCAMP files are new in release candidate 3 and are for 86Box only. **Don't program them into a chip.** Neither has run on a board with its own chipset yet, and a wrong memory setup leaves a board dead until its own ROM goes back in.
+The SCAT and SCAMP files are for 86Box only. **Don't program them into a chip.** Neither has run on a board with its own chipset yet, and a wrong memory setup leaves a board dead until its own ROM goes back in.
 
 The `pc7286` machine loads one 128 KB file, so join the 64 KB SCAMP file to itself. In a Windows Command Prompt, in the folder with the download:
 
