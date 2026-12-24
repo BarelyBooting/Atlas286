@@ -13,11 +13,11 @@ S1 every population: the layout chosen, base and extended size, one sizing run, 
 S2 after the sizing run nothing writes 4Dh, though chipset_init runs again on POST's own resumes
 S3 warm start (40:72 = 1234h): no sizing, 4Dh unchanged, also after a program left EMS, shadow RAM and write protection on, or 40000h-9FFFFh off: all off again
    S4 resume (CMOS 0Fh = 0Ah): no sizing, 4Dh and all RAM unchanged
-S5 another chip family in 40h bits 7-4, or no chip (FFh): 4Dh is never written
+S5 another chip family in 40h bits 7-4, or no chip (FFh): no configuration register is written, 4Dh or any other, and none of 208h-20Ah
 S6 no bank at all: POST halts at F3h (RAM-NO)
 RED (planted in scratch copies): R1 no CS_SIZE; R2 sizing inside chipset_init (runs on resumes, a program's RAM is written); R3 the part-size test reduced to
 neighbouring pages (every part looks big); R4 the family test removed;
-R5 no CS_QUIET; R6 the EMS page registers left enabled."""
+R5 no CS_QUIET; R6 the EMS page registers left enabled; R7 chipset_init without the family test."""
 import sys, os, re, json, mmap, ctypes, shutil, tempfile, subprocess, pathlib, collections
 from concurrent.futures import ThreadPoolExecutor
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
@@ -70,7 +70,7 @@ class Scat(Machine):
         self.pages, self.pidx = [list(p) for p in pages or [(0, 0)] * 32], 0
         self.buf = [mmap.mmap(-1, max(k, 4) * KB) for k in fitted]
         self.ptr = [ctypes.addressof(ctypes.c_char.from_buffer(x)) for x in self.buf]
-        self.map, self.w4d, self.sized, self.inits = {}, [], [], 0
+        self.map, self.w4d, self.wcfg, self.sized, self.inits = {}, [], [], [], 0
         c = cmos_default(); c[0x0F] = code
         img, syms = b
         super().__init__(img, syms, c, ram_kb=1024)
@@ -139,12 +139,15 @@ class Scat(Machine):
         if port == 0x22:
             self.idx = val
         elif port == 0x23:
+            self.wcfg.append((self.idx, val))
             if self.idx == 0x4D:
                 self.w4d.append((val, self.resets))
             if self.idx != 0x40:
                 self.regs[self.idx] = val
             if self.idx in (0x4D, 0x4E, 0x4F):
                 self.remap()
+        elif 0x208 <= port <= 0x20A and self.regs[0x40] & 0xF0:
+            self.wcfg.append((port, val))
         elif 0x208 <= port <= 0x20A and self.regs.get(0x4F, 0) & 0x41 == 0x40:
             if port == 0x20A:
                 self.pidx = val & 31
@@ -206,7 +209,8 @@ def main():
         body = 'src/chipset/scat/scat.asm'
         jobs = dict(shipped=(), r1=('src/core/post.asm', (r'^        CS_SIZE\b[^\n]*\n', '')), r2=(body, (r'^chipset_init:\n', 'chipset_init:\n        call scat_size\n')),
                     r3=(body, (r'mov cx, 0x20$', 'mov cx, 1')), r4=(body, (r'^        jnz \.x\n', '')),
-                    r5=('src/core/post.asm', (r'^        CS_QUIET\b[^\n]*\n', '')), r6=(body, (r'^        loop scat_quiet\.p\n', '')))
+                    r5=('src/core/post.asm', (r'^        CS_QUIET\b[^\n]*\n', '')), r6=(body, (r'^        loop scat_quiet\.p\n', '')),
+                    r7=(body, (r'^        jnz \.no\n', '')))
         with ThreadPoolExecutor(3) as ex:
             fut = {k: ex.submit(build, bd, *v) for k, v in jobs.items()}
             B = {}
@@ -239,7 +243,9 @@ def main():
         check('S4 %s: resume 0Ah reaches the program, no sizing, 4Dh and all RAM unchanged' % bd, m.done and m.same and not m.w4d and not m.sized, say(m))
         for v in (0x13, 0xFF):
             m = run(s, (512, 512), version=v)
-            check('S5 %s: 40h = %02Xh: 4Dh never written, POST completes on the power-on layout' % (bd, v), m.done and not m.w4d and m.base == 511, say(m))
+            check('S5 %s: 40h = %02Xh: no configuration register written, POST completes on the power-on layout' % (bd, v), m.done and not m.wcfg and m.inits > 1 and m.base == 511, '%s wcfg=%s' % (say(m), m.wcfg[:4]))
+            m = run(B['r7'], (512, 512), version=v)
+            check('RED R7 %s: 40h = %02Xh: without its family test chipset_init programs another chip' % (bd, v), bool(m.wcfg) and not m.w4d, '%s wcfg=%s' % (say(m), m.wcfg[:4]))
         m = run(s, ())
         check('S6 %s: no RAM, POST halts at F3h' % bd, not m.done and getattr(m, 'last_post', 0) == 0xF3, say(m))
         m = run(B['r1'], (512, 512))
