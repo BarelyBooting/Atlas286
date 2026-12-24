@@ -1,0 +1,8 @@
+{
+  "name": "fe3600-untested",
+  "top": "boards/fe3600-untested/board.asm",
+  "image_bytes": 65536,
+  "output": "ATLAS286-FE3600-UNTESTED.BIN",
+  "split_even_odd": false,
+  "note": "UNTESTED. Written from the Western Digital FE3600 manual and run on a CPU model of that book only. No emulator has this chipset, and no physical board has run it. Do not program it into a chip: a wrong setup leaves a board dead until its own ROM goes back in."
+}

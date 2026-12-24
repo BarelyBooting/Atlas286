@@ -127,6 +127,21 @@
    "reason": "as for ibm5170: the rest of the POST code table; the low bytes 66h and 67h of its string pointers were read as 386 prefixes (2026-12-24)"
   },
   {
+   "board": "fe3600-untested",
+   "match": "pc_rtclp",
+   "reason": "as for ibm5170: the rest of the POST code table; the low byte 67h of a string pointer was read as a 386 prefix (2026-12-24)"
+  },
+  {
+   "board": "fe3600-untested",
+   "match": "fe_qt",
+   "reason": "the first four rows of the register table of fe_quiet (src/chipset/fe3600/fe3600.asm, db, 12 bytes up to fe_qt.mid): read through CS:SI, never executed; a mask 0Fh and the next register number were read as an opcode (2026-12-24)"
+  },
+  {
+   "board": "fe3600-untested",
+   "match": "fe_qt.mid",
+   "reason": "the other seven rows of the same table and its end mark (22 bytes up to fe_report): as fe_qt (2026-12-24)"
+  },
+  {
    "board": "*",
    "match": "c1_font",
    "reason": "the 8x8 font, codes 00h-7Fh, 1024 bytes at F000:FA6E (src/core/entries.asm TABLE; glyph rows generated from src/core/font/font8x8.txt into build/font8x8.inc)"
