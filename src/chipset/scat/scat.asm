@@ -15,17 +15,23 @@ chipset_init:
         SCAT 0x4F, 0x00         ; EMS off, its ports off (p. 76)
         ret
 
-; scat_quiet: chipset_init does not run on a warm start, so its values are written here, and the 32 EMS page registers go back to "not EMS" (p. 42, the power-on
-; value). Otherwise an EMS driver that switches mapping on again (4Fh bit 7) would get the pages of the driver before it. Only on an 82C235: another chip may
-; have something else at 208h. RAM above 256 KB must not be in use yet. The ROM select goes on before the shadow RAM goes off, because this code runs there;
-; the book does not say what the chip does while both are on. All registers but AX and the flags kept.
+; scat_quiet: chipset_init does not run on a warm start, so what a program may have left on is switched off here. The values are the chip's power-on values, page numbers
+; as in chipset_init. The 32 EMS page registers go back to "not EMS" too (p. 42); otherwise an EMS driver that switches mapping on again (4Fh bit 7) would get the pages
+; of the driver before it. Only on an 82C235 (version register 40h, p. 65, as in scat_size): another chip may have something else at 208h. RAM above 256 KB must not be in
+; use yet. The ROM select goes on before the shadow RAM goes off, because this code runs there; the book does not say what the chip does while both are on. All registers
+; but AX and the flags kept.
 scat_quiet:
-        call chipset_init
-        SCAT_RD 0x40            ; version (p. 65), as in scat_size
+        SCAT_RD 0x40
         test al, 0xF0
         jnz .off
         push cx
         push dx
+        SCAT 0x48, 0xC0         ; ROM select for F0000-FFFFF only
+        SCAT 0x4A, 0x00         ; no shadow RAM
+        SCAT 0x4B, 0x00
+        SCAT 0x4C, 0x00
+        SCAT 0x49, 0x00         ; nothing write-protected
+        SCAT 0x4E, 0x00         ; 256-640 KB on the local bus
         SCAT 0x4F, 0x40         ; mapping off, the page registers at 208h-20Ah (p. 76)
         mov cx, 32
 .p:     mov dx, 0x20A
@@ -36,7 +42,7 @@ scat_quiet:
         xor al, al
         out dx, al
         loop scat_quiet.p
-        SCAT 0x4F, 0x00
+        SCAT 0x4F, 0x00         ; the ports off
         pop dx
         pop cx
 .off:   ret
