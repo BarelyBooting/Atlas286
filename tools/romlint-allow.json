@@ -103,6 +103,11 @@
   },
   {
    "board": "86box-scamp",
+   "match": "scamp_size.tab",
+   "reason": "the memory map table of the SCAMP sizing (src/chipset/scamp/scamp.asm, 13 rows of db, 39 bytes up to scamp_report): read through CS:SI, never executed; a part code 0Fh followed by the next row's map code 0Eh was read as an opcode (2026-12-24)"
+  },
+  {
+   "board": "86box-scamp",
    "match": "pc_rtclp",
    "reason": "as for ibm5170: the rest of the POST code table; its string pointer was read as a 386 prefix (2026-12-23)"
   },
