@@ -1,3 +1,4 @@
+<!-- SPDX-License-Identifier: CC-BY-4.0 -->
 # The early chipset op, CS_EARLY
 
 `CS_EARLY` is one of the ops every `src/chipset/<chipset>/ops.inc` must define. POST invokes it once, directly after `cli` and `cld` at `entry`
