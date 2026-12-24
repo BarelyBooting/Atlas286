@@ -2,6 +2,6 @@
 # tools/release_assets.py holds a release's file set to exactly these boards, and tests/test_release_assets.py holds .github/workflows/release.yml to
 # them. A board that is in the tree but not in this list is a development board: CI builds and verifies it, and nothing of it may be in a release.
 # Adding a board here is the act of releasing it: it needs the owner's word, like the release itself.
+# 86box-neat is held out of releases pending a review (owner, 2026-12-22; v0.9.0-rc.2 carried it by mistake and it was removed on 2026-12-23).
 pb686
-86box-neat
 ibm5170
