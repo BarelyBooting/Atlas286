@@ -29,6 +29,7 @@ The PB686 files of `5049eff`, and the PB686 and NEAT files of `df7a027`, differ 
 | C&T SCAT | published v0.9.0-rc.3 | Hung in the extended memory test, two tries |
 | C&T SCAT with the chip check | development build `dd1259b` | Booted DOS, 17 of 17 |
 | VLSI TOPCAT | development build `7dac590` | Booted DOS, 17 of 17 |
+| C&T NEAT, the 86Box test image | development build `7dac590` | Stopped before the floppy check, two tries. This image is on hold pending a review, so it was not looked into |
 
 What it shows: the shared code (POST, the memory test, disks and the BIOS services DOS uses) runs on this real 286 whichever chipset file it is built with, as long as that file leaves an unfamiliar chipset alone. SCAT didn't, and now it does. What it doesn't show yet: any of these ROMs driving its own chipset on a real board. That needs the boards, so if you have one, [say hello](https://github.com/BarelyBooting/Atlas286/issues/new?template=identify-my-286.yml). It is not a reason to fit another board's ROM.
 
