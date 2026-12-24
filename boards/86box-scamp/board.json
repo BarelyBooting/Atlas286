@@ -1,0 +1,10 @@
+{
+  "name": "86box-scamp",
+  "top": "boards/86box-scamp/board.asm",
+  "image_bytes": 65536,
+  "output": "ATLAS286-SCAMP-86BOX.BIN",
+  "split_even_odd": false,
+  "emulator_machine": "pc7286",
+  "emulator_mem_kb": 1024,
+  "note": "For the emulator only: the 86Box v6.0 machine pc7286 takes one linear 128 KB file at E0000h; this image is its upper half (F0000h), FFh fills the lower half. Never run on a physical SCAMP board."
+}
