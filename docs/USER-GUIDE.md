@@ -24,8 +24,7 @@ To pick files by machine, use [Choose your ROMs](../README.md#choose-your-roms) 
 | `RELEASE-0.9r2-df7a027-ATLAS286-PB686-U40-HIGH-ODD.BIN` | the chip for PB686 socket U40 (high, odd bytes); in 86Box, the `pb286` machine's `HB_V332P.BIN` |
 | `RELEASE-0.9r2-df7a027-ATLAS286-PB686-COMBINED.BIN` | the two PB686 files interleaved into one 64 KB image, for checking the pair. Not for a chip, and not for a board with one ROM socket. |
 | `RELEASE-0.9r2-df7a027-ATLAS286-IBM5170-U27-LOW-EVEN.BIN`, `RELEASE-0.9r2-df7a027-ATLAS286-IBM5170-U47-HIGH-ODD.BIN` | the experimental pair for an IBM 5170, with a COMBINED file for checking it. Read [Trying Atlas on an IBM 5170](IBM-5170.md) first. |
-| `RELEASE-0.9r2-df7a027-AMIC206.BIN` | the 86Box test image for the `ami286` machine only |
-| `RELEASE-0.9r2-df7a027-ATLAS286-PB686-COMBINED.manifest.json`, `RELEASE-0.9r2-df7a027-AMIC206.manifest.json` | what the build says about each image: version, commit, mode and hashes |
+| `RELEASE-0.9r2-df7a027-ATLAS286-PB686-COMBINED.manifest.json`, `RELEASE-0.9r2-df7a027-ATLAS286-IBM5170-COMBINED.manifest.json` | what the build says about each image: version, commit, mode and hashes |
 | `atlas286-src-df7a027.tar` | the source |
 | `SHA256SUMS` | a hash for every other file |
 
@@ -68,7 +67,7 @@ These names were checked against the 86Box 6.0 source ([`src/machine/m_at_286.c`
 
 86Box loads the `pb286` pair as two interleaved halves, so that machine takes the two PB686 files and not the `COMBINED` file. The `ami286` machine loads one 64 KB file. Those names already hold other files in a normal ROM set, so move the existing files somewhere safe first and put them back when you are done. Give the machine at least 640 KiB of memory.
 
-The `AMIC206.BIN` image is an 86Box test image only. It is not for a physical AMI or NEAT board.
+The `AMIC206.BIN` image is in v0.9.0-rc.1 only. AMIC206.BIN was in v0.9.0-rc.2 for a few hours on 2026-12-23 by mistake and was removed: it is held back pending a review. It is an 86Box test image only. It is not for a physical AMI or NEAT board.
 
 ## First start
 
