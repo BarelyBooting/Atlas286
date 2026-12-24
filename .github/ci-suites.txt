@@ -59,6 +59,7 @@ test_regfuzz
 test_m19_alias128
 test_rc1_fix_noatapi_512
 test_newboard_identity
+test_early_hook
 
 [shard 3]
 test_floppy_m9g

@@ -59,6 +59,7 @@ PM_HI equ 0xA7A1
 entry:                          ; the POST body, reached from F000:E05B (reset_entry)
         cli
         cld
+        CS_EARLY                ; the chipset's early op (src/chipset/<chipset>/ops.inc): before the first RAM access of every pass through here, cold, warm or resume
 %ifndef BUG_NO_SYSFLAG_GUARD
         in al, 0x64             ; M9b stale-shutdown guard: 8042 system flag (bit 2) clear = power-on, not a warm reset.
         test al, 4              ; Reading 64h changes nothing. A code left in CMOS 0Fh from an earlier session is cleared and ignored.
