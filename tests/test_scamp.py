@@ -1,7 +1,8 @@
 # SPDX-License-Identifier: MIT
 """The SCAMP chipset body (src/chipset/scamp) and the ops it needs in shared code, under Unicorn, on a model written from the VLSI data book, not from an emulator.
 python tests/test_scamp.py [board ...]   (default: every board whose profile names the scamp body)   Exit 0 all PASS, 1 any FAIL, 2 could not run.
-Evidence label U: a model, not iron. No refresh, no timing, no parity; an empty bank reads FFh and drops writes.
+Evidence label U: a model, not iron. No refresh, no timing, no parity; an empty bank drops writes and reads FFh or, in
+one run, the last word on the bus.
 
 THE MODEL (VL82C310/VL82C311/VL82C311L data book, January 1992): index ECh / data EDh (p. 58); FBh / F9h unlock and lock the writes to E8h-EFh (p. 60), locked at
 power-on here (the book does not say); RAMMAP 03h (p. 23) and its maps (Tables 1-3, pp. 19, 20); each 1 KB of address space goes to a bank, row pins and high column
@@ -9,13 +10,14 @@ pins by Tables 5-7 (pp. 21, 22), and a fitted part ignores the pins it does not 
 readings are run; the 384 KB remap (p. 27); SLTPTR 02h (pp. 25, 26); the backfill window (pp. 31, 33); port 92h bit 1 and EEh ORed with the keyboard controller's
 A20 (p. 58); port 92h bit 0 a latch ORed with the controller's reset (p. 59); a CPU reset with A20 closed hangs (p. 59); configuration survives a CPU reset (p. 63).
 
-S1 every population: map, end of on-board memory, base and extended size, one sizing run, EMS and shadow off, no RAMMAP write after it
+S1 every population (Table 7 both ways): map, end of on-board memory, base and extended size, one sizing run, EMS and shadow off, no RAMMAP write after it
 S2 0588h and 058Ah-058Dh are the same after the sizing run as before it     S3 warm start after a program left EMS, backfill and shadow RAM on: off, map unchanged
 S4 resume (CMOS 0Fh = 0Ah): nothing written to the chip, all RAM unchanged  S5 not a SCAMP: no register written; a strapped map 1010/1011: left alone
 S6 no bank at all: POST halts at F3h   S7 a program's port 92h reset: POST's own resets and the 87h return still work   S8 kbc_a20 closes A20 that 92h opened, and opens it
 S9 cpu_reset_post (Setup's save) with A20 closed reaches the reset vector
-RED (scratch copies): R1 no CS_SIZE; R2 sizing inside chipset_init; R3 the cell of the highest column pin replaced by a lower row bit; R4 no part test; R5 the notes
-not carried; R6 no CS_QUIET; R7 no CS_EARLY; R8 no CS_A20_PRE; R9 no CS_RESET_PRE; R10 the 16 MB row without its A22/A23 cells, under the other reading of Table 7."""
+RED (scratch copies): R1 no CS_SIZE; R2 sizing inside chipset_init; R3 bank 0 asked on a row bit in place of MA9; R4 no part test; R5 the notes
+not carried; R6 no CS_QUIET; R7 no CS_EARLY; R8 no CS_A20_PRE; R9 no CS_RESET_PRE; R10 no A22/A23 check for
+16 MB, under the other reading of Table 7; R11 no other word on the bus before the read-back."""
 import sys, os, re, json, mmap, ctypes, shutil, tempfile, subprocess, pathlib, collections
 from concurrent.futures import ThreadPoolExecutor
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
@@ -99,13 +101,13 @@ def cell(a, m, fitted, t7):
 
 
 class Scamp(Machine):
-    def __init__(self, b, fitted, version=0xD6, strap=0x80, code=0, sysflag=False, t7=0, regs=(), p92=0, ram=()):
+    def __init__(self, b, fitted, version=0xD6, strap=0x80, code=0, sysflag=False, t7=0, regs=(), p92=0, ram=(), floating=False):
         self.regs = {0: version, 2: 0xFF, 3: strap, 0x0B: 0x20, 0x0C: 0, 0x0E: 0, 0x0F: 0, 0x10: 0, 0x11: 0}
         self.regs.update(regs)
         self.idx, self.fitted, self.t7, self.locked, self.p92, self.eidx = 0, fitted, t7, True, p92, 0
         self.pages = [[0, 0] for _ in range(64)]
         self.chip = [bytearray(k * KB) for k in fitted]
-        self.wr, self.sized, self.inits, self.stray, self.hang, self.notes, self.moves = [], [], 0, [], None, [], 0
+        self.wr, self.sized, self.inits, self.stray, self.hang, self.notes, self.last, self.floating = [], [], 0, [], None, [], 0xFFFF, floating
         img, syms = b
         self.buf = mmap.mmap(-1, 0x1000000)          # the CPU's view of on-board memory; the chips are the truth when the map changes
         self.ptr = ctypes.addressof(ctypes.c_char.from_buffer(self.buf))
@@ -121,7 +123,7 @@ class Scamp(Machine):
             self.uc.hook_add(UC_HOOK_CODE, f, None, 0xF0000 + syms[s], 0xF0000 + syms[s])
         self.remap()
         for a, v in ram:
-            self.buf[a:a + len(v)] = v
+            self.uc.mem_write(a, v)
 
     def _ini(self, *a): self.inits += 1
     def note(self): return bytes(self.uc.mem_read(0x588, 1)) + bytes(self.uc.mem_read(0x58A, 4))
@@ -142,23 +144,24 @@ class Scamp(Machine):
         return a - t + 0xA0000 if moved and a < t + 0x60000 else None
 
     def remap(self):
-        self.moves += 1
         for a, c in self.tr.items():                  # back into the chips
             if c:
                 self.chip[c[0]][c[1] * KB:c[1] * KB + KB] = self.buf[a:a + KB]
-        new, win = {}, self.ems()
-        for a in [*range(0, 0x40000 if win else 0xA0000, KB), *range(0x100000, 0x1000000, KB)]:
+        new = {}
+        # a part that is not the one the map means, an empty bank, or the EMS window: every access below 640 KB is decoded on its own
+        win = self.ems() or any(k and (self.fitted[i] if i < len(self.fitted) else 0) != k for i, k in enumerate(MAPS.get(self.regs[3] & 15, ())))
+        for a in [*range(0, 0 if win else 0xA0000, KB), *range(0x100000, 0x1000000, KB)]:
             p = self.phys(a)
             if p is not None:
                 new[a] = cell(p, self.regs[3], self.fitted, self.t7)
         for a, c in new.items():
             self.buf[a:a + KB] = self.chip[c[0]][c[1] * KB:c[1] * KB + KB] if c else b'\xFF' * KB
         on = {a & ~0xFFFF for a, c in new.items() if c}          # empty banks and the slot bus: not mapped as RAM
-        dead = {a for a in range(0, 0x40000 if win else 0xA0000, 0x10000) if a not in on}
+        dead = {a for a in range(0, 0 if win else 0xA0000, 0x10000) if a not in on}
         for a in self.on - on:
             self.uc.mem_unmap(a, 0x10000)
         if self.win:
-            self.uc.mem_unmap(0x40000, 0x60000)
+            self.uc.mem_unmap(0, 0xA0000)
         for a in self.dead - dead:
             self.uc.mem_unmap(a, 0x10000)
         for a in on - self.on:
@@ -170,35 +173,38 @@ class Scamp(Machine):
                         pass
             self.uc.mem_map_ptr(a, 0x10000, UC_PROT_ALL, self.ptr + a)
         if win:
-            self.uc.mmio_map(0x40000, 0x60000, self._mrd, None, self._mwr, None)
+            self.uc.mmio_map(0, 0xA0000, self._mrd, None, self._mwr, None)
         for a in dead - self.dead:
             self.uc.mem_map(a, 0x10000, UC_PROT_READ)
             self.uc.mem_write(a, b'\xFF' * 0x10000)
         self.tr, self.on, self.win, self.dead = new, on, win, dead
 
-    def _wcell(self, off):
-        n = 0x0C + off // 0x4000
-        lo, hi = self.pages[n]
-        if n != 0x0C:
-            self.stray.append(0x40000 + off)
-        a = ((hi & 3) << 8 | lo) << 14 | off & 0x3FFF
-        c = cell(a, self.regs[3], self.fitted, self.t7)
-        return c and (self.chip[c[0]], c[1] * KB + (a & 1023), a & ~1023)
+    def _wcell(self, a):         # CPU address below 640 KB -> the chip and the byte in it, or None
+        if a >= 0x40000 and self.ems():
+            n = 0x0C + (a - 0x40000) // 0x4000
+            lo, hi = self.pages[n]
+            if n != 0x0C:
+                self.stray.append(a)
+            a = ((hi & 3) << 8 | lo) << 14 | a & 0x3FFF
+        else:
+            a = self.phys(a)
+        c = None if a is None else cell(a, self.regs[3], self.fitted, self.t7)
+        return c and (self.chip[c[0]], c[1] * KB + (a & 1023))
 
-    def _mrd(self, uc, off, size, ud):
+    def _mrd(self, uc, a, size, ud):
         v = 0
         for i in range(size):
-            c = self._wcell(off + i)
-            v |= (c[0][c[1]] if c else 0xFF) << 8 * i
+            c = self._wcell(a + i)
+            v |= (c[0][c[1]] if c else (self.last >> 8 * i & 255 if self.floating else 0xFF)) << 8 * i
+        self.last = v
         return v
 
-    def _mwr(self, uc, off, size, val, ud):
+    def _mwr(self, uc, a, size, val, ud):
+        self.last = val
         for i in range(size):
-            c = self._wcell(off + i)
+            c = self._wcell(a + i)
             if c:
                 c[0][c[1]] = val >> 8 * i & 255
-                if c[2] < 0x40000:          # the window shows low RAM: keep the CPU's view the same
-                    self.stray.append(c[2])
 
     def a20on(self): return self.a20 or bool(self.p92 & 2)
 
@@ -262,12 +268,13 @@ class Scamp(Machine):
 
 def run(b, fitted, until=None, **k):
     m = Scamp(b, fitted, **k)
-    before = bytes(m.buf[:0xA0000])
+    low = lambda: bytes(m.uc.mem_read(0, 0xA0000)) if not m.win else b''.join(bytes(c) for c in m.chip)
+    before = low()
     end = until or 0xF0000 + b[1]['post_setup_hook']
     cs, ip = m.boot(end, max_insn=120_000_000, max_resets=40)
     m.done = (cs << 4) + ip == end and not m.hang
-    m.same = before == bytes(m.buf[:0xA0000])
-    m.base = int.from_bytes(m.buf[0x413:0x415], 'little')
+    m.same = before == low()
+    m.base = int.from_bytes(m.uc.mem_read(0x413, 2), 'little')
     m.ext = m.cmos[0x30] | m.cmos[0x31] << 8
     m.quiet = m.regs[0x0B] & 0xDF == 0 and not any(m.regs[r] for r in (0x0C, 0x0E, 0x0F, 0x10, 0x11))
     m.maps = [(v, r) for i, v, r in m.wr if i == 3]
@@ -323,9 +330,10 @@ def main():
         body, post = 'src/chipset/scamp/scamp.asm', 'src/core/post.asm'
         gone = lambda op: (r'^        %s\b[^\n]*\n' % op, '')
         jobs = dict(shipped=(), r1=(post, gone('CS_SIZE')), r2=(body, (r'^chipset_init:\n', 'chipset_init:\n        call scamp_size\n')),
-                    r3=(body, (r'(SCAMP_ROW 0x14, 0x26, 0x000, 0, )1 ', r'\g<1>8 ')), r4=(body, (r'^        call scamp_id\n        jne \.x\n        SCAMP_RD', '        SCAMP_RD')),
+                    r3=(body, (r'(SCAMP_BANK 0x08, 0x2000, )0x0400', r'\g<1>0x1000')), r4=(body, (r'^        call scamp_id\n        jne \.x\n        SCAMP_RD', '        SCAMP_RD')),
                     r5=(body, (r'^        pop word \[bx\]\n', '        pop ax\n')), r6=(post, gone('CS_QUIET')), r7=(post, gone('CS_EARLY')), r8=('src/core/m9b.asm', gone('CS_A20_PRE')),
-                    r9=('src/core/at.asm', gone('CS_RESET_PRE')), r10=(body, (r'(SCAMP_ROW 0x09, 0xFF, 0x314, 0, 4, 1, 5), 0x80, 0x81', r'\1')))
+                    r9=('src/core/at.asm', gone('CS_RESET_PRE')), r10=(body, (r'^        cmp al, 0x0F\n        jne \.pick\n', '        jmp .pick\n')),
+                    r11=(body, (r'^        mov word \[di \+ 0x4000\], 0xA5CE\n', '')))
         B = {}
         with ThreadPoolExecutor(2) as ex:
             fut = {k: ex.submit(build, bd, *v) for k, v in jobs.items()}
@@ -339,11 +347,13 @@ def main():
         s = B['shipped']
         P = {p[0]: p for p in POP}
         for p in POP:
-            for t7 in (0, 1) if L in p[0] or len(p[0]) > 1 and p[0][:2] == (M, M) else (0,):
+            for t7 in (0, 1) if L in p[0] or M in p[0] else (0,):
                 m = run(s, p[0], t7=t7)
                 nm = '%s: banks %s KB%s' % (bd, '+'.join(map(str, p[0])), ', Table 7 read the other way' if t7 else '')
                 check('S1 %s give map %02X' % (nm, p[1]), good(m, p) and m.inits > 1 and m.resets > 1, say(m))
                 check('S2 %s: 0588h and 058Ah-058Dh survive the sizing run' % nm, len(m.notes) == 2 and m.notes[0] == m.notes[1], say(m))
+        m = run(s, (S, S), floating=True)
+        check('S1 %s: an empty bank that gives back the last word on the bus is not taken for RAM' % bd, good(m, P[(S, S)]), say(m))
         m = warm(s, ram=PLAIN)
         check('S3 %s: warm start after EMS and shadow were left on: off, no sizing, map unchanged' % bd, m.done and m.quiet and not m.sized and not m.maps and not m.stray and m.base == 639, say(m))
         m = warm(s)
@@ -371,15 +381,16 @@ def main():
         two = P[(S, S)]
         m = run(B['r1'], (S, S)); check('RED R1 %s: no CS_SIZE' % bd, not good(m, two), say(m))
         m = run(B['r2'], (S, S)); check('RED R2 %s: sizing inside chipset_init runs on resumes' % bd, not good(m, two) and len(m.sized) > 1, say(m))
-        m = run(B['r3'], (S,)); check('RED R3 %s: without the MA9 cell a 512 KB bank is taken for 2 MB' % bd, not good(m, P[(S,)]) and m.regs[3] & 15 == 4, say(m))
+        m = run(B['r3'], (S,)); check('RED R3 %s: without the MA9 test a 512 KB bank is taken for a bigger one' % bd, not good(m, P[(S,)]) and m.regs[3] & 15 in (4, 8), say(m))
         m = run(B['r4'], (S, S), version=0xE1); check('RED R4 %s: without the part test another chip is programmed' % bd, bool(m.maps), say(m))
         m = run(B['r5'], (S, S)); check('RED R5 %s: notes not carried' % bd, len(m.notes) == 2 and m.notes[0] != m.notes[1], say(m))
-        m = warm(B['r6'], ram=PLAIN); check('RED R6 %s: no CS_QUIET, EMS stays on through a warm start' % bd, not (m.done and m.quiet and not m.stray), say(m))
+        m = warm(B['r6'], ram=PLAIN); check('RED R6 %s: no CS_QUIET, EMS stays on through a warm start and hides RAM' % bd, not m.quiet and m.base != 639, say(m))
         m = move(B['r7']); check('RED R7 %s: no CS_EARLY, the latch blocks the 87h return' % bd, bool(m.hang), 'latch=%d hang=%s' % (m.latch, m.hang))
         m = a20(B['r8'], 0, True); check('RED R8 %s: no CS_A20_PRE, A20 stays open' % bd, m.a20on(), '92h=%02X' % m.p92)
         m = save(B['r9']); check('RED R9 %s: no CS_RESET_PRE, the reset hangs' % bd, bool(m.hang), 'hang=%s' % m.hang)
-        r = [run(B['r10'], (M, M), t7=t) for t in (0, 1)]
-        check('RED R10 %s: without the A22/A23 cells one reading of Table 7 takes 1M parts for 4M parts' % bd, any(m.regs[3] & 15 == 9 for m in r), ' / '.join(map(say, r)))
+        m = run(B['r11'], (S, S), floating=True); check('RED R11 %s: without the other word on the bus an empty bank looks fitted' % bd, not good(m, P[(S, S)]), say(m))
+        r = [run(B['r10'], (L, M), t7=t) for t in (0, 1)]
+        check('RED R10 %s: without the A22/A23 check one reading of Table 7 takes a 1M part in bank 1 for a 4M part' % bd, any(m.regs[3] & 15 == 9 for m in r), ' / '.join(map(say, r)))
     print('PASS %d FAIL %d COULD-NOT-RUN %d' % (tally['PASS'], tally['FAIL'], tally['COULD-NOT-RUN']))
     sys.exit(1 if tally['FAIL'] else (2 if tally['COULD-NOT-RUN'] or not tally['PASS'] else 0))
 
