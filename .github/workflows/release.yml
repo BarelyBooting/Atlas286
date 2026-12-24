@@ -61,8 +61,12 @@ jobs:
           set -euo pipefail
           python tools/build.py boards/pb686 --release
           python tools/build.py boards/ibm5170 --release
+          python tools/build.py boards/86box-scat --release
+          python tools/build.py boards/86box-scamp --release
           python tools/verify-build.py build/pb686
           python tools/verify-build.py build/ibm5170
+          python tools/verify-build.py build/86box-scat
+          python tools/verify-build.py build/86box-scamp
 
       - name: Collect files and checksums
         env:
@@ -77,6 +81,8 @@ jobs:
           mkdir -p dist
           cp build/pb686/RELEASE-*.BIN build/pb686/RELEASE-*.manifest.json dist/
           cp build/ibm5170/RELEASE-*.BIN build/ibm5170/RELEASE-*.manifest.json dist/
+          cp build/86box-scat/RELEASE-*.BIN build/86box-scat/RELEASE-*.manifest.json dist/
+          cp build/86box-scamp/RELEASE-*.BIN build/86box-scamp/RELEASE-*.manifest.json dist/
           git archive --format=tar --prefix=atlas286-src/ -o "dist/atlas286-src-$(git rev-parse --short=7 HEAD).tar" HEAD
           ( cd dist && sha256sum * > SHA256SUMS && cat SHA256SUMS )
           echo "Tag requested: ${TAG_NAME}. Commit: $(git rev-parse HEAD)"

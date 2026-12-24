@@ -295,6 +295,7 @@ shut_dispatch:
 ; is a key for INT 09h (its IRQ 1 stays pending across the CPU reset); dropping it could leave Shift/Ctrl/Alt stuck. If such a byte did stall the pulse,
 ; the triple-fault fallback resets the CPU ~5 ms later.
 cpu_reset_post:
+        CS_RESET_PRE            ; the chipset's step before a CPU reset that POST follows (src/chipset/<chipset>/ops.inc); not in cpu_reset: the 87h return belongs to a program
         xor cx, cx
 .i:     in al, 0x64
         test al, 2

@@ -216,7 +216,7 @@ def boot_checks(img, syms, board, red=False):
 
 # ================================================================================ R. release vs development
 def stamp_of(img):
-    m = re.search(rb'Atlas 286 \(universal\) (\S+) +\(([^)]*)\)', img)      # D228 item 5: the VERSION field is padded to 5 characters ("0.9r2")
+    m = re.search(rb'Atlas 286 \(universal\) (\S+) +\(([^)]*)\)', img)      # D228 item 5: the VERSION field is padded to 5 characters ("0.9r3")
     return (m.group(1).decode(), m.group(2).decode()) if m else (None, '')
 
 
@@ -263,7 +263,7 @@ def release_checks(img, syms, board, release, tag='', defs=GOOD_DEFS):
         'ROM monitor' in row(9) and claimed is not None and claimed.group(1) == state and (state == 'Off') == release, f'row9={row(9)[:30]!r} row21={line2!r} produced={state}')
     name, stamp = stamp_of(img)
     res['R5 [%s] %s build: the stamp says "%s"%s' % (board, k, 'release' if release else 'no release marker', tag)] = (
-        name == '0.9r2' and (stamp.split()[-1] == 'release') == release, f'{name} ({stamp})')
+        name == '0.9r3' and (stamp.split()[-1] == 'release') == release, f'{name} ({stamp})')
     return res
 
 

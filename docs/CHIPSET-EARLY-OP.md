@@ -40,6 +40,19 @@ On every pass through the reset entry. POST cannot tell the cases apart first, b
 - Save every register; BH is the warm flag.
 - NMI is masked and the parity and channel checks are off, so reading RAM nobody has written is safe.
 
+## CS_QUIET and CS_RESET_PRE
+
+Two more ops every `ops.inc` must define. They are empty for NEAT, discrete, TACT82000 and SCAT, and add no byte there.
+
+`CS_QUIET` runs once per normal POST, cold or warm, as soon as the stack exists. It never runs on a resume. It is where a chipset turns off mapping that
+earlier software left on: EMS pages over 40000h-9FFFFh, shadow RAM. `chipset_init` and `CS_SIZE` do not run on a warm start, so without this op POST tests
+and uses the wrong RAM. It may use the stack and AX.
+
+`CS_RESET_PRE` runs at the top of `cpu_reset_post`, the CPU reset that ends in a normal POST (Setup's save) or in one of POST's own resumes. It is for a chipset
+that has to be prepared before a CPU reset. The VLSI SCAMP hangs if A20 is closed at that moment (data book p. 59). It may use AL. It is not used by the
+INT 15h AH=87h return, which goes back to a program that owns the A20 state.
+
 ## Tests
 
 `tests/test_early_hook.py` checks this in a CPU model with RAM that does not answer until the op has run. It has not been shown on any real chipset.
+`tests/test_scamp.py` shows the fault that `CS_EARLY`, `CS_QUIET`, `CS_A20_PRE` and `CS_RESET_PRE` each prevent on a model of the SCAMP.
