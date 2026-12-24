@@ -10,7 +10,7 @@ pins by Tables 5-7 (pp. 21, 22), and a fitted part ignores the pins it does not 
 readings are run; the 384 KB remap (p. 27); SLTPTR 02h (pp. 25, 26); the backfill window (pp. 31, 33); port 92h bit 1 and EEh ORed with the keyboard controller's
 A20 (p. 58); port 92h bit 0 a latch ORed with the controller's reset (p. 59); a CPU reset with A20 closed hangs (p. 59); configuration survives a CPU reset (p. 63).
 
-S1 every population (Table 7 both ways): map, end of on-board memory, base and extended size, one sizing run, EMS and shadow off, no RAMMAP write after it
+S1 every population (Table 7 both ways): map, end of on-board memory, base and extended size, one sizing run, EMS and shadow off, no RAMMAP write after it, A20 closed at the end
 S2 0588h and 058Ah-058Dh are the same after the sizing run as before it     S3 warm start after a program left EMS, backfill and shadow RAM on: off, map unchanged
 S4 resume (CMOS 0Fh = 0Ah): nothing written to the chip, all RAM unchanged  S5 not a SCAMP: no register written; a strapped map 1010/1011: left alone
 S6 no bank at all: POST halts at F3h   S7 a program's port 92h reset: POST's own resets and the 87h return still work   S8 kbc_a20 closes A20 that 92h opened, and opens it
@@ -281,13 +281,13 @@ def run(b, fitted, until=None, **k):
     return m
 
 
-def say(m): return 'done=%s hang=%s post=%02X map=%02X end=%02X base=%d ext=%d sized=%s last map write in pass %s chipset_init=%d resets=%d quiet=%s stray=%d notes=%s' % (
+def say(m): return 'a20=%d ' % m.a20on() + 'done=%s hang=%s post=%02X map=%02X end=%02X base=%d ext=%d sized=%s last map write in pass %s chipset_init=%d resets=%d quiet=%s stray=%d notes=%s' % (
     m.done, m.hang, getattr(m, 'last_post', 0), m.regs[3], m.regs[2], m.base, m.ext, m.sized, m.maps[-1][1] if m.maps else None, m.inits, m.resets, m.quiet, len(m.stray),
     [n.hex() for n in m.notes])
 
 
 def good(m, p):
-    return m.done and (m.regs[3] & 0x1F, m.regs[2], m.base, m.ext) == p[1:] and m.quiet and m.sized == [1] and all(r == 1 for _, r in m.maps) and not m.stray
+    return m.done and (m.regs[3] & 0x1F, m.regs[2], m.base, m.ext) == p[1:] and m.quiet and m.sized == [1] and all(r == 1 for _, r in m.maps) and not m.stray and not m.a20on()
 
 
 def resume(b, **k):
@@ -390,6 +390,7 @@ def main():
         m = warm(B['r6'], ram=PLAIN); check('RED R6 %s: no CS_QUIET, EMS stays on through a warm start and hides RAM' % bd, not m.quiet and m.base != 639, say(m))
         m = move(B['r7']); check('RED R7 %s: no CS_EARLY, the latch blocks the 87h return' % bd, bool(m.hang), 'latch=%d hang=%s' % (m.latch, m.hang))
         m = a20(B['r8'], 0, True); check('RED R8 %s: no CS_A20_PRE, A20 stays open' % bd, m.a20on(), '92h=%02X' % m.p92)
+        m = run(B['r8'], (M,)); check('RED R8 %s: no CS_A20_PRE, POST ends with A20 open' % bd, m.done and m.a20on() and not good(m, P[(M,)]), say(m))
         m = save(B['r9']); check('RED R9 %s: no CS_RESET_PRE, the reset hangs' % bd, bool(m.hang), 'hang=%s' % m.hang)
         m = run(B['r11'], (S, S), floating=True); check('RED R11 %s: without the other word on the bus an empty bank looks fitted' % bd, not good(m, P[(S, S)]), say(m))
         m = run(B['r12'], (S, S)); check('RED R12 %s: without the unlock a locked chip is not recognised' % bd, not good(m, P[(S, S)]) and not m.maps, say(m))
