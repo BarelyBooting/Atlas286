@@ -9,10 +9,22 @@
    "decision": "existing boards stay byte-identical; ibm5170 has its own baseline from its first VERIFIED build in this tree",
    "declared": [
     {
+     "commit": "196a99e",
+     "date": "2026-12-21",
+     "reason": "the private block is found from the measured memory size, not from CMOS 3Bh; CMOS writes are read back (checkpoint DFh); fewer than 256 KB of base memory halts early at F6h; the sizing loop drives another word on the bus between write and read-back",
+     "by": "the owner asked for one entry per commit, 2026-12-22"
+    },
+    {
+     "commit": "f949626",
+     "date": "2026-12-21",
+     "reason": "task-file access reshaped (DS is set at the call site) so that the original SAFEHW channel-tail rule holds unchanged",
+     "by": "the owner asked for one entry per commit, 2026-12-22"
+    },
+    {
      "commit": "d70572f",
      "date": "2026-12-21",
-     "reason": "private follow-up D388: the firmware lane changed the ibm5170 source in 196a99e (the private block is found from the measured size, not from CMOS 3Bh; CMOS writes are read back, checkpoint DFh; fewer than 256 KB halts early at F6h; bus-hold drive in the sizing loop), f949626 (task-file access reshaped so the original SAFEHW channel-tail rule holds) and d70572f (CMOS-W text out of the shared table). d70572f is the last commit that changes src/ or boards/ibm5170. Evidence: FIRMWARE-REPORT.md of 2026-12-21. Not a release decision: the board is unreleased.",
-     "by": "gates lane, at the coordinator's request, under dispatch D388; for Tony to confirm"
+     "reason": "the CMOS-W text moved out of the condition table shared by all boards; cmos_post reports the row itself",
+     "by": "the owner asked for one entry per commit, 2026-12-22"
     }
    ]
   }
