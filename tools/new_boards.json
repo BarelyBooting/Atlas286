@@ -39,7 +39,14 @@
    "pin": "29ad65c",
    "verified": "2026-12-23: release build of boards/86box-scat at 29ad65c, run in 86Box v6.0 (machine senorscat286); emulator only",
    "decision": "existing boards stay byte-identical; 86box-scat has its own baseline",
-   "declared": []
+   "declared": [
+    {
+     "commit": "6644909",
+     "date": "2026-12-24",
+     "reason": "a warm start switches off EMS, shadow RAM and write protection that a program left on (CS_QUIET)",
+     "by": "asked for by the owner's session, 2026-12-24; NOT YET ACCEPTED by the owner"
+    }
+   ]
   },
   {
    "board": "86box-scamp",
