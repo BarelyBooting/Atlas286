@@ -57,17 +57,6 @@ test_m8
 test_m9c2
 test_regfuzz
 test_m19_alias128
-test_rc1_fix_noatapi_512
-test_newboard_identity
-test_early_hook
-# the SCAT chipset body on a model of its data book (NASM and Unicorn only; about 100 s)
-test_scat
-# the SCAMP chipset body on a model of its data book (NASM and Unicorn only; about 120 s)
-test_scamp
-# the TOPCAT chipset body on a model of its data book (NASM and Unicorn only)
-test_topcat
-# the HT12 chipset body on a model of its data sheet (NASM and Unicorn only)
-test_ht12
 
 [shard 3]
 test_floppy_m9g
@@ -101,3 +90,16 @@ test_identity_nobaseline
 test_rc1_fix
 # D388 follow-up: ibm5170 below 256 KB halts early (injected faults in the CPU model; NASM and Unicorn only; about 40 s)
 test_m20_floor
+
+[shard 4]
+test_rc1_fix_noatapi_512
+test_newboard_identity
+test_early_hook
+# the SCAT chipset body on a model of its data book (NASM and Unicorn only; about 100 s)
+test_scat
+# the SCAMP chipset body on a model of its data book (NASM and Unicorn only; about 120 s)
+test_scamp
+# the TOPCAT chipset body on a model of its data book (NASM and Unicorn only)
+test_topcat
+# the HT12 chipset body on a model of its data sheet (NASM and Unicorn only)
+test_ht12
