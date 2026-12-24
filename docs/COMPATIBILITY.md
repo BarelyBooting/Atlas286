@@ -1,20 +1,21 @@
 <!-- SPDX-License-Identifier: CC-BY-4.0 -->
-# Compatibility (v0.9.0-rc.2)
+# Compatibility (v0.9.0-rc.3)
 
 Every line says where it was proven. [I] real hardware, [E] the 86Box emulator, [U] the CPU model the tests run on (Unicorn, a 286 configuration), [S] reading the source. An emulator or a model is not evidence about a real board.
 
 ## Which build ran where
 
-Four builds appear on this page. They are not the same bytes, so the results are not interchangeable.
+Five builds appear on this page. They are not the same bytes, so the results are not interchangeable.
 
 | Build | Where it ran | What that is evidence of |
 |---|---|---|
 | `af60eb3` | The one test PB686, 2026-12-13, with a pair of One ROMs [I] | The physical results listed under Tier 1 |
 | `6350fda` | 86Box 6.0, machines `ami286` and `pb286`, 2026-12-14 and 15 [E] | The emulator results under Tier 2 |
+| `5049eff` | Built and verified by CI. This is the published v0.9.0-rc.3 set. Run in 86Box 6.0 before release, 2026-12-24 [E]: all four sets start, open Setup and reach the boot step; the IBM 5170 pair passes the Setup tests; the SCAT and SCAMP images run MS-DOS 6.22. | Emulator results of the exact files. No recorded run on a real board |
 | `df7a027` | Built and verified by CI. This is the published v0.9.0-rc.2 set. Run in 86Box 6.0 before release, 2026-12-23 [E]: all three sets built from it start, open Setup and reach the boot step (the NEAT set was then removed from the release, see the [release notes](RELEASE-NOTES-0.9-RC2.md)); the IBM 5170 pair passes the Setup tests. | Emulator start-up of the exact files. No recorded run on a real board |
 | `42ad5d5` | Built and verified by CI. This is the published v0.9.0-rc.1 set. Run in 86Box 6.0 after release, 2026-12-23 [E]. | Emulator results of the exact files. No recorded PB686 run |
 
-The PB686 and NEAT files of `df7a027` differ from `42ad5d5` only in the version, commit, date and checksum bytes. `42ad5d5` differs from `af60eb3` in the reworded CMOS checksum warning and the identity fields (commit stamp, date and the checksum-balancing bytes), and from `6350fda` in the identity fields only. Neither test result belongs to the published files. The byte comparison is in the [qualification report](QUALIFICATION-PUBLIC.md), sections 1 and 8.
+The PB686 files of `5049eff`, and the PB686 and NEAT files of `df7a027`, differ from `42ad5d5` only in the version, commit, date and checksum bytes. `42ad5d5` differs from `af60eb3` in the reworded CMOS checksum warning and the identity fields (commit stamp, date and the checksum-balancing bytes), and from `6350fda` in the identity fields only. Neither test result belongs to the published files. The byte comparison is in the [qualification report](QUALIFICATION-PUBLIC.md), sections 1 and 8.
 
 ## Tier 1: tested on real hardware
 
@@ -46,8 +47,8 @@ Also needed on the PB686: 640 KiB of conventional memory. The memory check in th
 |---|---|
 | 86Box `ami286` (NEAT chipset), image `...-AMIC206.BIN` | Builds and boots [E]. ATAPI CD-ROM, El Torito boot and the second IDE channel have only been exercised here. 86Box 6.0 with the `6350fda` images, 2026-12-14 and 15: boot from hard disk, CD-ROM and floppy; HIMEM with DOS=HIGH; floppy FORMAT of all four sizes; storage with a warm reboot; MS-DOS 6.22 and Windows 3.1 in standard mode (installed, three DOS boxes, Notepad save, File Manager, exit). All passed; details and the two test faults found on the way are in `docs/QUALIFICATION-PUBLIC.md` sections 5 to 7. The `AMIC206.BIN` image is an 86Box test image only and is not for a physical AMI or NEAT board. |
 | 86Box `pb286`, the PB686 pair staged as `LB_V332P.BIN` (the U41 LOW / EVEN file) and `HB_V332P.BIN` (the U40 HIGH / ODD file) | The second machine in the same runs [E]: the floppy FORMAT, storage and Windows 3.1 standard-mode rows ran on both machines (`docs/QUALIFICATION-PUBLIC.md` sections 6 and 7). The reset sequence ran on this machine: 100 resets in a row, 99 warm and 1 cold, then a file compare. A separate run made 50 cold boots, in two sets of 25. This is 86Box's model of a Packard Bell 286 and says nothing more about a real PB686 than Tier 1 does. |
-| 86Box `senorscat286` (C&T SCAT, 82C235), development board `86box-scat` | Source only, no download yet. Built from the C&T data book, 2026-12-23 [E]: starts, opens Setup and sizes memory at 512, 640, 1024, 1536, 2048, 3072 and 4096 KB (at 3072 KB, 1 MB goes unused); MS-DOS 6.22 from floppy and IDE disk, HIMEM with DOS=HIGH at 1 MB and 4 MB, warm restart. No ATAPI. Never run on a physical SCAT board. |
-| 86Box `pc7286` (VLSI SCAMP, VL82C311), development board `86box-scamp` | Source only, no download yet. Built from the VLSI data book, 2026-12-23 [E]: starts, opens Setup and sizes memory at 1, 2, 3, 4, 5, 6, 8, 12 and 16 MB (above 16 MB the rest goes unused); MS-DOS 6.22 from floppy, and from IDE disk with a warm restart; HIMEM with DOS=HIGH at 1, 4 and 16 MB. The machine's own disk controller and serial ports need its super I/O chip set up, which Atlas does not do, so the disk runs used a helper floppy. No ATAPI. Never run on a physical SCAMP board. |
+| 86Box `senorscat286` (C&T SCAT, 82C235), board `86box-scat` | Released for 86Box only, from v0.9.0-rc.3. Built from the C&T data book, 2026-12-23 [E]: starts, opens Setup and sizes memory at 512, 640, 1024, 1536, 2048, 3072 and 4096 KB (at 3072 KB, 1 MB goes unused); MS-DOS 6.22 from floppy and IDE disk, HIMEM with DOS=HIGH at 1 MB and 4 MB, warm restart. No ATAPI. Never run on a physical SCAT board. |
+| 86Box `pc7286` (VLSI SCAMP, VL82C311), board `86box-scamp` | Released for 86Box only, from v0.9.0-rc.3. Built from the VLSI data book, 2026-12-23 [E]: starts, opens Setup and sizes memory at 1, 2, 3, 4, 5, 6, 8, 12 and 16 MB (above 16 MB the rest goes unused); MS-DOS 6.22 from floppy, and from IDE disk with a warm restart; HIMEM with DOS=HIGH at 1, 4 and 16 MB. The machine's own disk controller and serial ports need its super I/O chip set up, which Atlas does not do, so the disk runs used a helper floppy. No ATAPI. Never run on a physical SCAMP board. |
 | The IBM 5170 pair on 86Box C&T CS8220 machines: `super286c` (Hyundai Super-286C), `at122`, `wellamerastar`, `dells200` | The published v0.9.0-rc.2 files, 2026-12-23 [E]: all four start and open Setup at 640 KB, `super286c` also at 512 KB and 1 MB. MS-DOS 6.22 from floppy and IDE disk on `super286c` and `at122`, from IDE disk on `wellamerastar`; not tried on `dells200`. The emulator does not show what a real board's custom chips or keyboard controller lines need, so this is not a reason to fit the pair in one. |
 | The IBM 5170 pair on 86Box `quadt286` (G2 GC103) | The published v0.9.0-rc.2 files, 2026-12-23 [E]: starts, opens Setup, MS-DOS 6.22 from floppy and IDE disk at 640 KB. The same caution applies. |
 
