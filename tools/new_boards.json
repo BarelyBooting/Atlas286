@@ -45,6 +45,12 @@
      "date": "2026-12-24",
      "reason": "a warm start switches off EMS, shadow RAM and write protection that a program left on (CS_QUIET)",
      "by": "asked for by the owner's session, 2026-12-24; NOT YET ACCEPTED by the owner"
+    },
+    {
+     "commit": "3f8d24b",
+     "date": "2026-12-24",
+     "reason": "the same switch-off without calling chipset_init (test_early_hook E5), after the check that the chip is an 82C235",
+     "by": "asked for by the owner's session, 2026-12-24; NOT YET ACCEPTED by the owner"
     }
    ]
   },
