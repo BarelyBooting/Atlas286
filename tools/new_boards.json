@@ -40,6 +40,13 @@
    "verified": "2026-12-23: release build of boards/86box-scat at 29ad65c, run in 86Box v6.0 (machine senorscat286); emulator only",
    "decision": "existing boards stay byte-identical; 86box-scat has its own baseline",
    "declared": []
+  },
+  {
+   "board": "86box-scamp",
+   "pin": "bd0d857",
+   "verified": "2026-12-23: release build of boards/86box-scamp at bd0d857, run in 86Box v6.0 (machine pc7286); emulator only",
+   "decision": "existing boards stay byte-identical; 86box-scamp has its own baseline",
+   "declared": []
   }
  ]
 }
