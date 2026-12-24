@@ -83,7 +83,7 @@ jobs:
           for b in $boards; do
             python tools/build.py "boards/$b" --release 2>&1 | tee "ci-logs/build-$b.log"
             python tools/verify-build.py "build/$b" 2>&1 | tee "ci-logs/verify-$b.log"
-            python tools/floorcheck.py build/"$b"/RELEASE-*-COMBINED.BIN 2>&1 | tee "ci-logs/floorcheck-$b.log"
+            python tools/floorcheck.py "$(ls -S build/"$b"/RELEASE-*.BIN | head -n 1)" 2>&1 | tee "ci-logs/floorcheck-$b.log"
           done
 
       - name: Same commit builds the same image (second checkout)
