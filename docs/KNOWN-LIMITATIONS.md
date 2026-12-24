@@ -32,7 +32,7 @@ Corrected 2026-12-22: this section used to say "CHS-only disks are refused on pu
 
 Current summary (2026-12-24). The one test PB686 is old, and it has two separate faults that are suspected hardware. Neither has been tracked down, so both issues stay open.
 
-- E1, IOCHK ([issue #6](https://github.com/BarelyBooting/Atlas286/issues/6)): the board has halted with `I/O channel check (IOCHK) - system halted`. It happened once in 12 cold boots on 2026-12-24, and the next start was fine. No record shows an IOCHK halt under the original BIOS.
+- E1, IOCHK ([issue #6](https://github.com/BarelyBooting/Atlas286/issues/6)): the board has halted with `I/O channel check (IOCHK) - system halted`. It happened three times in 18 cold boots on 2026-12-24, all with the PB686's own ROM. No record shows an IOCHK halt under the original BIOS.
 - P1, RAM parity ([issue #7](https://github.com/BarelyBooting/Atlas286/issues/7)): a parity fault repeats at the same offset in each 512-byte block of one 256 KB bank, though the data reads back correct. The event of 2026-09-07 under the original BIOS was recorded as a memory parity interrupt, so it belongs here and not under E1.
 
 Neither cause has been measured. If your PB686 does the same, please say so on the issue: a second machine would settle a lot.
@@ -50,7 +50,8 @@ The bench PB686 has stopped at power-on with `I/O channel check (IOCHK) - system
 ## Scope
 
 - One qualified board, the PB686. One PB686 does not show that Atlas works on other chipsets.
-- The published `5049eff` PB686, IBM 5170 and SCAMP files (v0.9.0-rc.3) booted MS-DOS 6.22 on the test PB686 on 2026-12-24 and passed 17 of 17 kit tests ([Compatibility](COMPATIBILITY.md#atlas-roms-on-a-real-pb686)). The SCAT file hung in the memory test there; the fix is in the source. The PB686 and IBM 5170 pairs differ from v0.9.0-rc.2 only in the version, commit, date and checksum bytes. The SCAT and SCAMP images are for 86Box only.
+- All four published v0.9.0-rc.4 sets (`50ed128`) booted MS-DOS 6.22 on the test PB686 on 2026-12-24 and passed 17 of 17 kit tests ([Compatibility](COMPATIBILITY.md#atlas-roms-on-a-real-pb686)). Their PB686, IBM 5170 and SCAMP files differ from v0.9.0-rc.3 only in the version, commit and checksum bytes. The SCAT and SCAMP images are for 86Box only.
+- The published `5049eff` PB686, IBM 5170 and SCAMP files (v0.9.0-rc.3) booted MS-DOS 6.22 on the test PB686 on 2026-12-24 and passed 17 of 17 kit tests ([Compatibility](COMPATIBILITY.md#atlas-roms-on-a-real-pb686)). The SCAT file hung in the memory test there; v0.9.0-rc.4 fixes that. The PB686 and IBM 5170 pairs differ from v0.9.0-rc.2 only in the version, commit, date and checksum bytes. The SCAT and SCAMP images are for 86Box only.
 - The published `df7a027` files (v0.9.0-rc.2) have no recorded run on a real board. They differ from v0.9.0-rc.1 only in the version, commit, date and checksum bytes, apart from the new IBM 5170 pair.
 - The published `42ad5d5` files (v0.9.0-rc.1) have no recorded run on the PB686. The board ran `af60eb3`, the emulator ran `6350fda`, and the published set differs from the first in a reworded CMOS checksum warning and the identity fields (commit stamp, date and the checksum-balancing bytes), and from the second in the identity fields only ([Compatibility](COMPATIBILITY.md#which-build-ran-where)). Burned EPROMs are not qualified; the board ran on One ROMs.
 - The final image ran on the board: 2 clean cold boots and 5 clean warm resets, plus 2 IOCHK halts (E1). The planned endurance gate of 20 cold and 20 warm boots (`docs/QUALIFICATION-0.9.md`) was not completed on the final image. The owner waived it for this release candidate. Results from the earlier build e6d124b are history and do not count for the final image.

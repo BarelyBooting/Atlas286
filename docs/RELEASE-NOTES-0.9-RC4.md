@@ -5,7 +5,7 @@ A test release, not a final one. It makes the C&T SCAT ROM behave on real hardwa
 
 ## SCAT: two fixes that came from a real 286
 
-- **It checks that its chipset is there before it writes to it.** On 24 December 2026 the candidate 3 SCAT ROM hung in the memory test on a real Packard Bell PB686, which has a different chipset. With this check, the same machine booted MS-DOS 6.22 and passed all 17 of our kit tests.
+- **It checks that its chipset is there before it writes to it.** On 24 December 2026 the candidate 3 SCAT ROM hung in the memory test on a real Packard Bell PB686, which has a different chipset. The candidate 4 ROM booted MS-DOS 6.22 on the same machine and passed all 17 of our kit tests.
 - **It switches leftover memory mapping off at a warm restart.** A program that left EMS or shadow RAM on could make Atlas see the wrong memory after Ctrl+Alt+Del. This one has been tested in the project's CPU model.
 
 The SCAT and SCAMP images are still for the 86Box emulator only. Please don't program them into a chip yet: neither has run on a board with its own chipset. If you have one of those boards, [I'd love to hear from you](https://github.com/BarelyBooting/Atlas286/issues/new?template=identify-my-286.yml).

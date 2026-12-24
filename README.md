@@ -9,15 +9,15 @@ Atlas 286 is an open-source PC/AT-compatible BIOS, written from scratch. I've be
 
 The plan is to get more 286s running from the same source, with a ROM set for each board that needs one. This preview has a pair for the PB686, an experimental pair for the IBM 5170, and SCAT and SCAMP images for the 86Box emulator.
 
-**[Download the v0.9.0-rc.3 prerelease](https://github.com/BarelyBooting/Atlas286/releases/tag/v0.9.0-rc.3)** | [Choose your ROMs](#choose-your-roms) | [Install and recover](docs/INSTALL-AND-RECOVERY.md) | [Report your 286](#report-your-286)
+**[Download the v0.9.0-rc.4 prerelease](https://github.com/BarelyBooting/Atlas286/releases/tag/v0.9.0-rc.4)** | [Choose your ROMs](#choose-your-roms) | [Install and recover](docs/INSTALL-AND-RECOVERY.md) | [Report your 286](#report-your-286)
 
 F10 does two jobs. During POST it opens a one-time boot menu. Inside Setup it asks whether to save your changes and reboot. The [user guide](docs/USER-GUIDE.md) covers both.
 
 ## It runs on real hardware
 
-On 24 December 2026 I put the published v0.9.0-rc.3 ROMs for the PB686, the IBM 5170 and the VLSI SCAMP into a real Packard Bell PB686, one set after another. Each one booted MS-DOS 6.22 and passed all 17 tests in our test kit.
+On 24 December 2026 I put all four v0.9.0-rc.4 ROM sets into a real Packard Bell PB686, one after another: PB686, IBM 5170, C&T SCAT and VLSI SCAMP. Every one booted MS-DOS 6.22 and passed all 17 tests in our test kit.
 
-That's three ROM sets on one real 286, which is why I'm excited about where this can go. It tested the code every Atlas ROM shares. The chipset code still needs its own boards, and I don't have most of them. **You might.** If there's a 286 in your cupboard, [tell me what it is](#report-your-286).
+That's four ROM sets on one real 286, which is why I'm excited about where this can go. It tested the code every Atlas ROM shares. The chipset code still needs its own boards, and I don't have most of them. **You might.** If there's a 286 in your cupboard, [tell me what it is](#report-your-286).
 
 ## Choose your ROMs
 
@@ -25,32 +25,32 @@ That's three ROM sets on one real 286, which is why I'm excited about where this
 
 The PB686 files here are the ones that booted DOS on my real PB686, from a pair of One ROMs. Nobody has reported this build on burned EPROMs yet, so yours could be the first.
 
-Pick the row for your machine. The files are attached to the [v0.9.0-rc.3 prerelease](https://github.com/BarelyBooting/Atlas286/releases/tag/v0.9.0-rc.3).
+Pick the row for your machine. The files are attached to the [v0.9.0-rc.4 prerelease](https://github.com/BarelyBooting/Atlas286/releases/tag/v0.9.0-rc.4).
 
 | Your machine | What to get |
 |---|---|
-| Packard Bell PB686 | **Download both.** [U41 LOW / EVEN, 32 KiB](https://github.com/BarelyBooting/Atlas286/releases/download/v0.9.0-rc.3/RELEASE-0.9r3-5049eff-ATLAS286-PB686-U41-LOW-EVEN.BIN) and [U40 HIGH / ODD, 32 KiB](https://github.com/BarelyBooting/Atlas286/releases/download/v0.9.0-rc.3/RELEASE-0.9r3-5049eff-ATLAS286-PB686-U40-HIGH-ODD.BIN). U41 and U40 are the PB686's socket numbers. They mean nothing on another board. [Programming guide](docs/PROGRAMMING-AND-RECOVERY.md) |
+| Packard Bell PB686 | **Download both.** [U41 LOW / EVEN, 32 KiB](https://github.com/BarelyBooting/Atlas286/releases/download/v0.9.0-rc.4/RELEASE-0.9r4-50ed128-ATLAS286-PB686-U41-LOW-EVEN.BIN) and [U40 HIGH / ODD, 32 KiB](https://github.com/BarelyBooting/Atlas286/releases/download/v0.9.0-rc.4/RELEASE-0.9r4-50ed128-ATLAS286-PB686-U40-HIGH-ODD.BIN). U41 and U40 are the PB686's socket numbers. They mean nothing on another board. [Programming guide](docs/PROGRAMMING-AND-RECOVERY.md) |
 | 86Box 6.0, machine `pb286` | The PB686 pair from the first row. 86Box loads the U41 LOW / EVEN file as `LB_V332P.BIN` and the U40 HIGH / ODD file as `HB_V332P.BIN`. The [user guide](docs/USER-GUIDE.md#in-86box) has the folder names. |
 | 86Box 6.0, machine `ami286` | [AMIC206.BIN, 64 KiB](https://github.com/BarelyBooting/Atlas286/releases/download/v0.9.0-rc.1/RELEASE-0.9r1-42ad5d5-AMIC206.BIN), from release candidate 1. This image is held back from newer releases pending a review. It is an 86Box test image only. Don't program it for a physical AMI or NEAT board. |
-| 86Box 6.0, machine `senorscat286` (C&T SCAT) | [SCAT image, 64 KiB](https://github.com/BarelyBooting/Atlas286/releases/download/v0.9.0-rc.3/RELEASE-0.9r3-5049eff-ATLAS286-SCAT-86BOX.BIN). **86Box only for now**, so please don't program it into a chip. Got a real SCAT board? [I want to hear from you](#report-your-286). The [user guide](docs/USER-GUIDE.md#in-86box) has the folder and file name. |
-| 86Box 6.0, machine `pc7286` (VLSI SCAMP) | [SCAMP image, 64 KiB](https://github.com/BarelyBooting/Atlas286/releases/download/v0.9.0-rc.3/RELEASE-0.9r3-5049eff-ATLAS286-SCAMP-86BOX.BIN). **86Box only for now**, so please don't program it into a chip. Got a real SCAMP board? [I want to hear from you](#report-your-286). The machine wants a 128 KiB file; the [user guide](docs/USER-GUIDE.md#in-86box) has the one command that makes it. |
-| IBM PC/AT 5170 | **Experimental, and looking for its first real 5170.** Could it be yours? **Download both.** [U27 LOW / EVEN, 32 KiB](https://github.com/BarelyBooting/Atlas286/releases/download/v0.9.0-rc.3/RELEASE-0.9r3-5049eff-ATLAS286-IBM5170-U27-LOW-EVEN.BIN) and [U47 HIGH / ODD, 32 KiB](https://github.com/BarelyBooting/Atlas286/releases/download/v0.9.0-rc.3/RELEASE-0.9r3-5049eff-ATLAS286-IBM5170-U47-HIGH-ODD.BIN). Read [Trying Atlas on an IBM 5170](docs/IBM-5170.md) before you program anything. |
+| 86Box 6.0, machine `senorscat286` (C&T SCAT) | [SCAT image, 64 KiB](https://github.com/BarelyBooting/Atlas286/releases/download/v0.9.0-rc.4/RELEASE-0.9r4-50ed128-ATLAS286-SCAT-86BOX.BIN). **86Box only for now**, so please don't program it into a chip. Got a real SCAT board? [I want to hear from you](#report-your-286). The [user guide](docs/USER-GUIDE.md#in-86box) has the folder and file name. |
+| 86Box 6.0, machine `pc7286` (VLSI SCAMP) | [SCAMP image, 64 KiB](https://github.com/BarelyBooting/Atlas286/releases/download/v0.9.0-rc.4/RELEASE-0.9r4-50ed128-ATLAS286-SCAMP-86BOX.BIN). **86Box only for now**, so please don't program it into a chip. Got a real SCAMP board? [I want to hear from you](#report-your-286). The machine wants a 128 KiB file; the [user guide](docs/USER-GUIDE.md#in-86box) has the one command that makes it. |
+| IBM PC/AT 5170 | **Experimental, and looking for its first real 5170.** Could it be yours? **Download both.** [U27 LOW / EVEN, 32 KiB](https://github.com/BarelyBooting/Atlas286/releases/download/v0.9.0-rc.4/RELEASE-0.9r4-50ed128-ATLAS286-IBM5170-U27-LOW-EVEN.BIN) and [U47 HIGH / ODD, 32 KiB](https://github.com/BarelyBooting/Atlas286/releases/download/v0.9.0-rc.4/RELEASE-0.9r4-50ed128-ATLAS286-IBM5170-U47-HIGH-ODD.BIN). Read [Trying Atlas on an IBM 5170](docs/IBM-5170.md) before you program anything. |
 | Headland, SCAT, SCAMP, Hyundai or any other real 286 board | No ROM for it yet, and I want to make one. Send me the board markings with the [Identify my 286](https://github.com/BarelyBooting/Atlas286/issues/new?template=identify-my-286.yml) form, or reply on [issue #16](https://github.com/BarelyBooting/Atlas286/issues/16). A matching chipset or socket count alone doesn't establish compatibility, so please don't flash anything on a guess. |
 
 ### Checking the PB686 files
 
-[COMBINED, 64 KiB](https://github.com/BarelyBooting/Atlas286/releases/download/v0.9.0-rc.3/RELEASE-0.9r3-5049eff-ATLAS286-PB686-COMBINED.BIN) is the interleaved image before it is split into the pair. It is for checking the pair. Don't burn it for a single-socket board.
+[COMBINED, 64 KiB](https://github.com/BarelyBooting/Atlas286/releases/download/v0.9.0-rc.4/RELEASE-0.9r4-50ed128-ATLAS286-PB686-COMBINED.BIN) is the interleaved image before it is split into the pair. It is for checking the pair. Don't burn it for a single-socket board.
 
-Check each file against [SHA256SUMS](https://github.com/BarelyBooting/Atlas286/releases/download/v0.9.0-rc.3/SHA256SUMS). For the pair, both files have to be present and both have to match. The commands are in [Checking files against SHA256SUMS](docs/INSTALL-AND-RECOVERY.md#checking-files-against-sha256sums).
+Check each file against [SHA256SUMS](https://github.com/BarelyBooting/Atlas286/releases/download/v0.9.0-rc.4/SHA256SUMS). For the pair, both files have to be present and both have to match. The commands are in [Checking files against SHA256SUMS](docs/INSTALL-AND-RECOVERY.md#checking-files-against-sha256sums).
 
 ### What ran where
 
-- **Real hardware, the published files.** The v0.9.0-rc.3 PB686, IBM 5170 and SCAMP ROMs each booted MS-DOS 6.22 on my PB686 and passed 17 of 17 kit tests, 24 December 2026. The published SCAT image hung in the memory test on that board, because it wrote to its chipset without checking that the chipset was there. One added check fixed it, and the fixed build booted DOS and passed 17 of 17 the same day. The fix is in the source and will be in the next release.
+- **Real hardware, the published files.** All four v0.9.0-rc.4 ROM sets booted MS-DOS 6.22 on my PB686 and passed 17 of 17 kit tests, 24 December 2026. The [full table](docs/COMPATIBILITY.md#atlas-roms-on-a-real-pb686) has every ROM I tried.
 - **Real hardware, an earlier build.** `af60eb3` booted DOS on the same PB686 on two cold starts and five warm resets. The longer run of 20 cold starts and 20 warm resets is still to do ([issue #5](https://github.com/BarelyBooting/Atlas286/issues/5)).
 - In 86Box 6.0, build `6350fda` ran DOS 6.22 and Windows 3.1 in standard mode. An emulator is a model, not a board.
-- The published build `5049eff` (v0.9.0-rc.3) was run in 86Box 6.0 before it was released: all four ROM sets started, opened Setup and reached the boot step, the 5170 pair passed the Setup tests at 256, 512 and 640 KiB, and the SCAT and SCAMP images booted MS-DOS 6.22. The PB686 files differ from v0.9.0-rc.1 only in the version, commit, date and checksum bytes, and that release differs from the bench build in the CMOS warning and the identity fields.
+- **86Box 6.0, the published files.** Before release, all four ROM sets of `50ed128` started, opened Setup and reached the boot step, the 5170 pair passed the Setup tests at 256, 512 and 640 KiB, and the SCAT and SCAMP images booted MS-DOS 6.22.
 
-My test PB686 is old, and it has a suspected hardware fault of its own. Now and then it halts at power-on with an I/O channel check ([issue #6](https://github.com/BarelyBooting/Atlas286/issues/6)): once in 12 cold boots on 24 December, twice in the December runs of `af60eb3`. One bank of its RAM also shows a parity fault ([issue #7](https://github.com/BarelyBooting/Atlas286/issues/7)). I haven't tracked down either cause yet.
+My test PB686 is old, and it has a suspected hardware fault of its own. Now and then it halts at power-on with an I/O channel check ([issue #6](https://github.com/BarelyBooting/Atlas286/issues/6)): three times in 18 cold boots on 24 December, twice in the December runs of `af60eb3`. One bank of its RAM also shows a parity fault ([issue #7](https://github.com/BarelyBooting/Atlas286/issues/7)). I haven't tracked down either cause yet.
 
 The [qualification report](docs/QUALIFICATION-PUBLIC.md) has the counts and keeps real hardware, emulator, CPU-model and CI results apart. [Known limitations](docs/KNOWN-LIMITATIONS.md) explains the memory check, and [Compatibility](docs/COMPATIBILITY.md) has the rest.
 
@@ -76,14 +76,14 @@ GitHub needs a free account for all three. Please don't post dumps of the origin
 
 ## What is supported
 
-Status: release candidate for 0.9 (v0.9.0-rc.3). This is a hobby project and a preview.
+Status: release candidate for 0.9 (v0.9.0-rc.4). This is a hobby project and a preview.
 
 | Tier | Machines | Meaning |
 |---|---|---|
 | Released and tested on real hardware | Packard Bell PB686 (TI TACT82xxx chipset), with a pair of One ROMs | Files are in the release. The published files booted MS-DOS 6.22 on the board and passed 17 of 17 kit tests on 24 December 2026. The longer endurance run is still to do. |
 | Released and tested in an emulator | 86Box 6.0 `ami286` (a NEAT board) and `pb286` | The `pb286` files are in the release; the `ami286` image is in v0.9.0-rc.1 only. An earlier build (`6350fda`) boots and passes the emulator runs. These are emulator models, not evidence about real boards. |
 | Experimental, first tester wanted | IBM 5170 | Files from release candidate 2 on. Setup, starting from lost settings, works in 86Box 6.0's IBM AT model, and the files boot DOS on a real PB686. Next: a real 5170. |
-| Emulator only | C&T SCAT (86Box `senorscat286`) and VLSI SCAMP (86Box `pc7286`) | Files from release candidate 3 on. They boot MS-DOS 6.22 in 86Box 6.0. Real SCAT and SCAMP boards come next, so please don't program these yet. |
+| Emulator only | C&T SCAT (86Box `senorscat286`) and VLSI SCAMP (86Box `pc7286`) | They boot MS-DOS 6.22 in 86Box 6.0. Real SCAT and SCAMP boards come next, so please don't program these yet. |
 | Wanted | Every other 286 board | Not tried yet. Two boards with the same chipset can still need different ROMs, so send me the markings first. |
 
 The details, with the evidence behind each line, are in [Compatibility](docs/COMPATIBILITY.md).
@@ -91,7 +91,7 @@ The details, with the evidence behind each line, are in [Compatibility](docs/COM
 ## Quick start for a PB686
 
 1. Read [Install and recover](docs/INSTALL-AND-RECOVERY.md). Read each original ROM twice, compare the two reads, label the chips and put them away untouched. They are the way back.
-2. Download both PB686 files and [SHA256SUMS](https://github.com/BarelyBooting/Atlas286/releases/download/v0.9.0-rc.3/SHA256SUMS), and [check both files against the list](docs/INSTALL-AND-RECOVERY.md#checking-files-against-sha256sums). Both have to match.
+2. Download both PB686 files and [SHA256SUMS](https://github.com/BarelyBooting/Atlas286/releases/download/v0.9.0-rc.4/SHA256SUMS), and [check both files against the list](docs/INSTALL-AND-RECOVERY.md#checking-files-against-sha256sums). Both have to match.
 3. Program the U41 (even) and U40 (odd) files into two spare 27256-type chips or two One ROMs, never over the originals. Read each back and compare, then fit them. The PB686 steps are in [Programming and recovery](docs/PROGRAMMING-AND-RECOVERY.md).
 4. At power-on you should see the Atlas banner, then `Press DEL to enter Setup, F10 for the boot menu`. Setup and the boot menu are described in the [user guide](docs/USER-GUIDE.md).
 
