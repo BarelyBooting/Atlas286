@@ -3,7 +3,7 @@
 
 You change a BIOS at your own risk. A wrong image, a wrong chip order or a bad write leaves the machine unable to start until you refit its old chips. Atlas has no rollback of its own. This page is about not being stuck. The programming steps for the PB686 itself are in [Programming and recovery](PROGRAMMING-AND-RECOVERY.md); the supported and tested machines are in [Compatibility](COMPATIBILITY.md).
 
-The only files for a real board in v0.9.0-rc.1 are the PB686 pair. If your board is not a PB686, stop here and use the [Identify my 286](https://github.com/BarelyBooting/Atlas286/issues/new?template=identify-my-286.yml) form instead of programming anything.
+v0.9.0-rc.2 has files for two real boards: the PB686 pair, and an experimental pair for the IBM 5170 that no real 5170 has run ([Trying Atlas on an IBM 5170](IBM-5170.md)). If your board is neither, stop here and use the [Identify my 286](https://github.com/BarelyBooting/Atlas286/issues/new?template=identify-my-286.yml) form instead of programming anything.
 
 ## 1. Preserve your original BIOS first
 
@@ -17,7 +17,7 @@ The only files for a real board in v0.9.0-rc.1 are the PB686 pair. If your board
 ## 2. Check the replacement before you fit it
 
 - Compatibility. The PB686 BIOS is two 28-pin ROMs of the 27256 type (32 KB each). 27C256 EPROMs, W27E257-class EEPROMs and a pair of One ROMs are the known choices. Check the part's datasheet against your socket: size, pinout, voltage, and for an EEPROM or One ROM whether it matches the 27256 pin layout.
-- Memory. v0.9.0-rc.1 needs 640 KiB of conventional memory. The memory check in this release stops a 256 or 512 KiB configuration at POST code F7h, before Setup, with `Base memory is not 640 KB: system halted. Check the RAM.` Extended memory does not make up for it. Check what your board has fitted before you program a chip. The reason is in [Known limitations](KNOWN-LIMITATIONS.md#memory-640-kib-of-conventional-memory-is-required).
+- Memory. The PB686 pair needs 640 KiB of conventional memory (the IBM 5170 pair works from 256 KiB). The memory check in the PB686 pair stops a 256 or 512 KiB configuration at POST code F7h, before Setup, with `Base memory is not 640 KB: system halted. Check the RAM.` Extended memory does not make up for it. Check what your board has fitted before you program a chip. The reason is in [Known limitations](KNOWN-LIMITATIONS.md#memory-640-kib-of-conventional-memory-is-required).
 - Files. Check both downloaded files against `SHA256SUMS`. Both must be present and both must match: see [Checking files against SHA256SUMS](#checking-files-against-sha256sums) below. Use the `U41-LOW-EVEN` file for the chip in U41 and the `U40-HIGH-ODD` file for the chip in U40. The `COMBINED` file is the whole 64 KB image and is not for one chip.
 - Program, then read back. Write each chip, then read it back to a file and compare the SHA-256 with the file you wrote, or use the programmer's verify. A chip that does not read back exactly is not fitted.
 - Orientation. Pin 1 matches the socket's notch. Check that no pin is folded under.
@@ -53,9 +53,9 @@ If it stops with `Base memory is not 640 KB: system halted. Check the RAM.` (POS
 
 ## Checking files against SHA256SUMS
 
-[SHA256SUMS](https://github.com/BarelyBooting/Atlas286/releases/download/v0.9.0-rc.1/SHA256SUMS) lists the SHA-256 of every file in the release. Download it into the same folder as the files you chose.
+[SHA256SUMS](https://github.com/BarelyBooting/Atlas286/releases/download/v0.9.0-rc.2/SHA256SUMS) lists the SHA-256 of every file in the release. Download it into the same folder as the files you chose.
 
-For the PB686 you are checking a pair. The check passes only when all of this is true:
+For the PB686 you are checking a pair. The IBM 5170 is the same, with `IBM5170-U27-LOW-EVEN.BIN` and `IBM5170-U47-HIGH-ODD.BIN` in place of the PB686 names below. The check passes only when all of this is true:
 
 - both files are in the folder, under their published names;
 - `SHA256SUMS` has a line for each of the two names;
@@ -71,15 +71,15 @@ With `sha256sum` (Linux, Git Bash on Windows, and other systems with GNU coreuti
 
 You need two lines of output, one naming each file, both ending in `OK`:
 
-    RELEASE-0.9r1-42ad5d5-ATLAS286-PB686-U40-HIGH-ODD.BIN: OK
-    RELEASE-0.9r1-42ad5d5-ATLAS286-PB686-U41-LOW-EVEN.BIN: OK
+    RELEASE-0.9r2-df7a027-ATLAS286-PB686-U40-HIGH-ODD.BIN: OK
+    RELEASE-0.9r2-df7a027-ATLAS286-PB686-U41-LOW-EVEN.BIN: OK
 
 A missing file shows as `FAILED open or read` and a wrong or swapped one as `FAILED`. Fewer than two lines means `SHA256SUMS` is incomplete: download it again.
 
 In Windows PowerShell:
 
-    $pair = 'RELEASE-0.9r1-42ad5d5-ATLAS286-PB686-U41-LOW-EVEN.BIN',
-            'RELEASE-0.9r1-42ad5d5-ATLAS286-PB686-U40-HIGH-ODD.BIN'
+    $pair = 'RELEASE-0.9r2-df7a027-ATLAS286-PB686-U41-LOW-EVEN.BIN',
+            'RELEASE-0.9r2-df7a027-ATLAS286-PB686-U40-HIGH-ODD.BIN'
     foreach ($file in $pair) {
         $line = Select-String -Path SHA256SUMS -SimpleMatch "*$file"
         if (-not $line) { "$file : NOT LISTED IN SHA256SUMS" }
