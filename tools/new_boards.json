@@ -54,6 +54,13 @@
    "verified": "2026-12-23: release build of boards/86box-scamp at bd0d857, run in 86Box v6.0 (machine pc7286); emulator only",
    "decision": "existing boards stay byte-identical; 86box-scamp has its own baseline",
    "declared": []
+  },
+  {
+   "board": "topcat-untested",
+   "pin": "2aa6caa",
+   "verified": "2026-12-24: built at 2aa6caa and run on the CPU model of tests/test_topcat.py only; no emulator has this chipset with a 286 and no physical board has run it",
+   "decision": "existing boards stay byte-identical; topcat-untested has its own baseline",
+   "declared": []
   }
  ]
 }
