@@ -1,7 +1,7 @@
 <!-- SPDX-License-Identifier: CC-BY-4.0 -->
 # Atlas 286 0.9 user guide
 
-**Status: preview text for release candidate 0.9 (v0.9.0-rc.2).** Adapted on 2026-12-12 from the 1.0 draft of 2026-11-02. The only qualified machine is the Packard Bell PB686. The two points the 2026-12-12 text left open (the One ROM command line and the 86Box folder name) were settled on 2026-12-19: see "With One ROM" and "In 86Box" below.
+**Status: preview text for release candidate 0.9 (v0.9.0-rc.3).** Adapted on 2026-12-12 from the 1.0 draft of 2026-11-02. The only qualified machine is the Packard Bell PB686. The two points the 2026-12-12 text left open (the One ROM command line and the 86Box folder name) were settled on 2026-12-19: see "With One ROM" and "In 86Box" below.
 
 ## What Atlas 286 is
 
@@ -10,22 +10,23 @@ Atlas 286 is an open-source PC/AT-compatible BIOS, written from scratch. The 0.9
 - Packard Bell PB686, the board it is tested on.
 - 86Box's `ami286` machine (a NEAT board) and its `pb286` machine, for trying it without hardware.
 
-Release candidate 2 adds experimental files for the IBM 5170, tested in an emulator only ([Trying Atlas on an IBM 5170](IBM-5170.md)). Other boards are not supported in 0.9.
+Release candidate 2 adds experimental files for the IBM 5170, tested in an emulator only ([Trying Atlas on an IBM 5170](IBM-5170.md)). Release candidate 3 adds images for 86Box's C&T SCAT and VLSI SCAMP machines. Other boards are not supported in 0.9.
 
 On the PB686 and on those two 86Box machines, Atlas 0.9 needs 640 KiB of conventional memory. With less it stops during POST before Setup; see "First start" below.
 
 ## The download
 
-To pick files by machine, use [Choose your ROMs](../README.md#choose-your-roms) in the README. The release is one flat list of files, with no folders. These are the files of v0.9.0-rc.2:
+To pick files by machine, use [Choose your ROMs](../README.md#choose-your-roms) in the README. The release is one flat list of files, with no folders. These are the files of v0.9.0-rc.3:
 
 | File | What it's for |
 |---|---|
-| `RELEASE-0.9r2-df7a027-ATLAS286-PB686-U41-LOW-EVEN.BIN` | the chip for PB686 socket U41 (low, even bytes); in 86Box, the `pb286` machine's `LB_V332P.BIN` |
-| `RELEASE-0.9r2-df7a027-ATLAS286-PB686-U40-HIGH-ODD.BIN` | the chip for PB686 socket U40 (high, odd bytes); in 86Box, the `pb286` machine's `HB_V332P.BIN` |
-| `RELEASE-0.9r2-df7a027-ATLAS286-PB686-COMBINED.BIN` | the two PB686 files interleaved into one 64 KB image, for checking the pair. Not for a chip, and not for a board with one ROM socket. |
-| `RELEASE-0.9r2-df7a027-ATLAS286-IBM5170-U27-LOW-EVEN.BIN`, `RELEASE-0.9r2-df7a027-ATLAS286-IBM5170-U47-HIGH-ODD.BIN` | the experimental pair for an IBM 5170, with a COMBINED file for checking it. Read [Trying Atlas on an IBM 5170](IBM-5170.md) first. |
-| `RELEASE-0.9r2-df7a027-ATLAS286-PB686-COMBINED.manifest.json`, `RELEASE-0.9r2-df7a027-ATLAS286-IBM5170-COMBINED.manifest.json` | what the build says about each image: version, commit, mode and hashes |
-| `atlas286-src-df7a027.tar` | the source |
+| `RELEASE-0.9r3-5049eff-ATLAS286-PB686-U41-LOW-EVEN.BIN` | the chip for PB686 socket U41 (low, even bytes); in 86Box, the `pb286` machine's `LB_V332P.BIN` |
+| `RELEASE-0.9r3-5049eff-ATLAS286-PB686-U40-HIGH-ODD.BIN` | the chip for PB686 socket U40 (high, odd bytes); in 86Box, the `pb286` machine's `HB_V332P.BIN` |
+| `RELEASE-0.9r3-5049eff-ATLAS286-PB686-COMBINED.BIN` | the two PB686 files interleaved into one 64 KB image, for checking the pair. Not for a chip, and not for a board with one ROM socket. |
+| `RELEASE-0.9r3-5049eff-ATLAS286-IBM5170-U27-LOW-EVEN.BIN`, `RELEASE-0.9r3-5049eff-ATLAS286-IBM5170-U47-HIGH-ODD.BIN` | the experimental pair for an IBM 5170, with a COMBINED file for checking it. Read [Trying Atlas on an IBM 5170](IBM-5170.md) first. |
+| `RELEASE-0.9r3-5049eff-ATLAS286-SCAT-86BOX.BIN`, `RELEASE-0.9r3-5049eff-ATLAS286-SCAMP-86BOX.BIN` | C&T SCAT and VLSI SCAMP images for 86Box only, each with a `.manifest.json`. Not for a chip. See [In 86Box](#in-86box). |
+| `RELEASE-0.9r3-5049eff-ATLAS286-PB686-COMBINED.manifest.json`, `RELEASE-0.9r3-5049eff-ATLAS286-IBM5170-COMBINED.manifest.json` | what the build says about each image: version, commit, mode and hashes |
+| `atlas286-src-5049eff.tar` | the source |
 | `SHA256SUMS` | a hash for every other file |
 
 Corrected 2026-12-19: this table used to show the names with `pb686/` and `86box-neat/` in front. Those are folders of a local build, not of the release.
