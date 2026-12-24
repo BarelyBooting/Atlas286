@@ -42,7 +42,7 @@ On every pass through the reset entry. POST cannot tell the cases apart first, b
 
 ## CS_QUIET and CS_RESET_PRE
 
-Two more ops every `ops.inc` must define. They are empty for NEAT, discrete, TACT82000 and SCAT, and add no byte there.
+Two more ops every `ops.inc` must define. They are empty for NEAT, discrete and TACT82000, and add no byte there. SCAT has `CS_QUIET` only.
 
 `CS_QUIET` runs once per normal POST, cold or warm, as soon as the stack exists. It never runs on a resume. It is where a chipset turns off mapping that
 earlier software left on: EMS pages over 40000h-9FFFFh, shadow RAM. `chipset_init` and `CS_SIZE` do not run on a warm start, so without this op POST tests

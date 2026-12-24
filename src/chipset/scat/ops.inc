@@ -49,9 +49,13 @@
         call scat_size
 %endmacro
 
-; CS_QUIET and CS_RESET_PRE (docs/CHIPSET-EARLY-OP.md): empty here, no byte.
+; CS_QUIET: once per normal POST, cold or warm, never on a resume. EMS, shadow RAM and write protection that earlier software left on go off, and 256-640 KB is
+; on the local bus again (docs/CHIPSET-EARLY-OP.md). Uses AX.
 %macro CS_QUIET 0
+        call scat_quiet
 %endmacro
+
+; CS_RESET_PRE (docs/CHIPSET-EARLY-OP.md): empty here, no byte.
 %macro CS_RESET_PRE 0
 %endmacro
 

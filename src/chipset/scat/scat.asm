@@ -15,6 +15,32 @@ chipset_init:
         SCAT 0x4F, 0x00         ; EMS off, its ports off (p. 76)
         ret
 
+; scat_quiet: chipset_init does not run on a warm start, so its values are written here, and the 32 EMS page registers go back to "not EMS" (p. 42, the power-on
+; value). Otherwise an EMS driver that switches mapping on again (4Fh bit 7) would get the pages of the driver before it. Only on an 82C235: another chip may
+; have something else at 208h. RAM above 256 KB must not be in use yet. The ROM select goes on before the shadow RAM goes off, because this code runs there;
+; the book does not say what the chip does while both are on. All registers but AX and the flags kept.
+scat_quiet:
+        call chipset_init
+        SCAT_RD 0x40            ; version (p. 65), as in scat_size
+        test al, 0xF0
+        jnz .off
+        push cx
+        push dx
+        SCAT 0x4F, 0x40         ; mapping off, the page registers at 208h-20Ah (p. 76)
+        mov cx, 32
+.p:     mov dx, 0x20A
+        mov al, cl
+        dec al                  ; index 31 to 0, no auto-increment (p. 42)
+        out dx, al
+        mov dx, 0x209
+        xor al, al
+        out dx, al
+        loop scat_quiet.p
+        SCAT 0x4F, 0x00
+        pop dx
+        pop cx
+.off:   ret
+
 ; scat_size: cold start only. The chip cannot say what is fitted (p. 74 gives layouts, no status), so the banks are measured through one 16 KB EMS window at
 ; 4000:0000, which reaches any address in real mode (pp. 41, 42). Bank 0 is at address 0 in every layout, so POST's stack and scratch stay where they are; the
 ; cells written are at 1000h of a page, which nothing uses this early. Parity and channel checks are off here (post.asm, port 61h) and NMI is masked.
