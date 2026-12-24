@@ -3,8 +3,8 @@
 ; Left at the power-on value because the right value depends on the board, not on the chip: 01h DMA timing (p. 64), 41h bus clock and refresh pulse (p. 65),
 ; 44h which peripherals sit on the XD bus (p. 66), 46h processor clock and parity (p. 68). 47h must not be written (p. 68).
 
-; chipset_init runs on every cold POST and again after each of POST's own protected-mode returns (probe_resume, mt_resume), so it writes constants only and
-; never 4Dh: the layout belongs to scat_size, and RAM holds data on the later calls. Clobbers AL.
+; chipset_init: every value below is the chip's own power-on value, written in case something other than a power-on led here. POST calls it with data in RAM too
+; (probe_resume, mt_resume), so it never writes the layout in 4Dh; that is scat_size's. Clobbers AX.
 chipset_init:
         SCAT 0x48, 0xC0         ; ROM select for F0000-FFFFF only (p. 69, the power-on value); first, so the ROM is there when shadow RAM goes off
         SCAT 0x4A, 0x00         ; no shadow RAM (pp. 71-73)
@@ -31,11 +31,7 @@ scat_size:
         pusha
         push es
         cld
-        mov al, 0x40            ; version (p. 65): bits 7-4 are 0 on an 82C235. Any other family has another layout table, and an absent chip reads FFh:
-        out 0x22, al            ; leave the memory as it powered up
-        jmp short $+2
-        in al, 0x23
-        jmp short $+2
+        SCAT_RD 0x40            ; version (p. 65): bits 7-4 are 0 on an 82C235. For another family, or no chip (FFh), leave the memory as it powered up
         test al, 0xF0
         jnz .x
         push word 0x4000
@@ -44,7 +40,6 @@ scat_size:
         mov dx, 0x20A
         xor al, al              ; page register pair 0 = the window at 40000h (p. 42)
         out dx, al
-        jmp short $+2
         xor bx, bx
         call .map               ; the window has an address before the mapping goes on
         SCAT 0x4F, 0xC0         ; EMS mapping on
@@ -84,16 +79,13 @@ scat_size:
 .one:   mov al, 1
 .set:   or al, SCAT_WAIT
         mov ah, al
-        mov al, 0x4D
+        mov al, 0x4D            ; the layout is in AH: the SCAT macro with a value found at run time
         out 0x22, al
-        jmp short $+2
-        mov al, ah
+        xchg al, ah
         out 0x23, al
-        jmp short $+2
         mov dx, 0x209           ; page register pair 0 back to "not EMS" (p. 42), then EMS off
         xor al, al
         out dx, al
-        jmp short $+2
         SCAT 0x4F, 0x00
 .x:     pop es
         popa
@@ -105,13 +97,11 @@ scat_size:
 .map:   mov dx, 0x208
         mov al, bl
         out dx, al
-        jmp short $+2
         mov dx, 0x209
         mov al, bh
         and al, 3
         or al, 0x80
         out dx, al
-        jmp short $+2
         ret
 
 ; .three: are pages BX, BX + CX and BX + 2 CX three different pieces of RAM? CF clear = yes. All three are written before any is read, twice, the second time
@@ -166,17 +156,11 @@ scat_size:
 scat_report:
         mov si, s_scat
         call puts
-        mov al, 0x40
-        out 0x22, al
-        jmp short $+2
-        in al, 0x23
+        SCAT_RD 0x40
         call print_hex
         mov si, s_scatl
         call puts
-        mov al, 0x4D
-        out 0x22, al
-        jmp short $+2
-        in al, 0x23
+        SCAT_RD 0x4D
         and al, 0x0F
         call print_hex
         mov si, s_crlf
