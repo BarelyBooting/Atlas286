@@ -42,7 +42,7 @@ On every pass through the reset entry. POST cannot tell the cases apart first, b
 
 ## CS_QUIET and CS_RESET_PRE
 
-Two more ops every `ops.inc` must define. They are empty for NEAT, discrete and TACT82000, and add no byte there. SCAT has `CS_QUIET` only. TOPCAT has both.
+Two more ops every `ops.inc` must define. They are empty for NEAT, discrete and TACT82000, and add no byte there. SCAT and HT12 have `CS_QUIET` only. TOPCAT has both.
 
 `CS_QUIET` runs once per normal POST, cold or warm, as soon as the stack exists. It never runs on a resume. It is where a chipset turns off mapping that
 earlier software left on: EMS pages over 40000h-9FFFFh, shadow RAM. `chipset_init` and `CS_SIZE` do not run on a warm start, so without this op POST tests
@@ -57,4 +57,4 @@ INT 15h AH=87h return, which goes back to a program that owns the A20 state.
 `tests/test_early_hook.py` checks this in a CPU model with RAM that does not answer until the op has run. It has not been shown on any real chipset.
 `tests/test_scamp.py` shows the fault that `CS_EARLY`, `CS_QUIET`, `CS_A20_PRE` and `CS_RESET_PRE` each prevent on a model of the SCAMP.
 `tests/test_scat.py` does the same for the `CS_QUIET` of the SCAT, and `tests/test_topcat.py` for all four on a model of the TOPCAT, a chipset no board or
-emulator has run Atlas on.
+emulator has run Atlas on. `tests/test_ht12.py` does the same for `CS_EARLY`, `CS_QUIET` and `CS_A20_PRE` on a model of the Headland HT12, under the same limit.
