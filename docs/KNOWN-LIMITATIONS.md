@@ -16,7 +16,11 @@ Both published images carry this check, the PB686 pair and the 86Box test image.
 
 ## Fixed disks
 
-A fixed disk has to be an IDE drive or a CompactFlash card that supports LBA, on a plain IDE or multi-I/O card. CHS-only disks are refused on purpose. Original ST-506/MFM drives and their controllers are not supported. None of this is needed for Setup: the clock, floppy types and boot order can be set with no hard disk fitted.
+For a fixed disk, use an IDE drive or a CompactFlash card that supports LBA, on a plain IDE or multi-I/O card. Original ST-506/MFM drives and their controllers are not supported. None of this is needed for Setup: the clock, floppy types and boot order can be set with no hard disk fitted.
+
+IDE drives without LBA (CHS only) are detected but not validated. If the drive identifies itself with a usable geometry, POST shows its size followed by `CHS`, and programs can read it and write to it. POST and Setup do not write to it themselves. Both published images behave this way in the project's CPU model, with modelled drives. No such drive has been qualified on real hardware. Do not connect one that holds data you need. If you are not sure whether your drive supports LBA, treat it as CHS only.
+
+Corrected 2026-12-22: this section used to say "CHS-only disks are refused on purpose." That was wrong for v0.9.0-rc.1.
 
 ## Open fault on the test machine (E1, P1): not closed
 
