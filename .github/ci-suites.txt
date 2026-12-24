@@ -59,6 +59,9 @@ test_regfuzz
 test_m19_alias128
 test_rc1_fix_noatapi_512
 test_newboard_identity
+test_early_hook
+# the SCAT chipset body on a model of its data book (NASM and Unicorn only; about 100 s)
+test_scat
 
 [shard 3]
 test_floppy_m9g

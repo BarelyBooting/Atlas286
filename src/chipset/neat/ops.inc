@@ -103,4 +103,14 @@
         push bx
 %endmacro
 
+; CS_EARLY: invoked first in POST (entry, post.asm), before any RAM access, on EVERY pass through the reset entry: power-on, warm start, and the resumes
+; after a CPU reset (CMOS 0Fh), where RAM holds a running program. Contract: docs/CHIPSET-EARLY-OP.md. Empty: chipset_init does all of this chipset's set-up, as before.
+%macro CS_EARLY 0
+%endmacro
+
+; CS_SIZE: invoked once on a cold start (post.asm .cold), after chipset_init and before ext_probe; never on a resume or a warm start. Contract:
+; docs/CHIPSET-EARLY-OP.md. Empty: chipset_init maps the widest geometry and ext_probe finds the top, as before.
+%macro CS_SIZE 0
+%endmacro
+
 %define ATLAS_CHIPSET_OPS             ; src/core/rom.asm refuses to build without a chipset ops file

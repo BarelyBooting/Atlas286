@@ -1,0 +1,10 @@
+{
+  "name": "86box-scat",
+  "top": "boards/86box-scat/board.asm",
+  "image_bytes": 65536,
+  "output": "ATLAS286-SCAT-86BOX.BIN",
+  "split_even_odd": false,
+  "emulator_machine": "senorscat286",
+  "emulator_mem_kb": 1024,
+  "note": "For the emulator only: the 86Box v6.0 machine senorscat286 takes one linear 64 KB file at F0000h. Never run on a physical 82C235 board."
+}
