@@ -334,6 +334,7 @@ entry:                          ; the POST body, reached from F000:E05B (reset_e
         je .warm
         xor bh, bh
 .cold:  call chipset_init
+        CS_SIZE                 ; the chipset's cold-only memory sizing (src/chipset/<chipset>/ops.inc): the resumes and the warm start never come through here
 %ifdef ATLAS_EXT_PROBE
         MARK 1, 'P'
         call ext_probe          ; M3: board feature, sizes ext memory via PM, resets the CPU, resumes above

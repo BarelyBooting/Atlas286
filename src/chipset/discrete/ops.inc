@@ -28,4 +28,9 @@
 %macro CS_EARLY 0
 %endmacro
 
+; CS_SIZE: invoked once on a cold start (post.asm .cold), after chipset_init and before ext_probe; never on a resume or a warm start. Contract:
+; docs/CHIPSET-EARLY-OP.md. Empty: nothing to program.
+%macro CS_SIZE 0
+%endmacro
+
 %define ATLAS_CHIPSET_OPS             ; src/core/rom.asm refuses to build without a chipset ops file

@@ -30,4 +30,16 @@ On every pass through the reset entry. POST cannot tell the cases apart first, b
 7. Refresh (timer channel 1) is not programmed yet on a power-on start; POST does that at checkpoint 03h.
 8. Chipset ports only, never through a DX the scanner cannot resolve (`tests/test_m16_arch.py`).
 
+## The cold-only sizing op, CS_SIZE
+
+`CS_SIZE` is a second op every `ops.inc` must define. POST invokes it once at `.cold`, after `chipset_init` and before the extended-memory probe.
+`chipset_init` cannot size memory itself, because POST calls it again after each of its own protected-mode returns.
+
+- It runs only on a cold start, when RAM holds nothing worth keeping. It never runs on a resume or a warm start.
+- It has a stack at 0030:0100. That stack, 0000:0588 and 0000:058A-058D must survive, so the lowest RAM must not move while the layout changes.
+- Save every register; BH is the warm flag.
+- NMI is masked and the parity and channel checks are off, so reading RAM nobody has written is safe.
+
+## Tests
+
 `tests/test_early_hook.py` checks this in a CPU model with RAM that does not answer until the op has run. It has not been shown on any real chipset.
