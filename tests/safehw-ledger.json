@@ -154,7 +154,7 @@
       "note": "M19 (2026-11-04): third board, boards/ibm5170 (discrete AT logic, src/chipset/discrete/ has no port I/O). With three boards a profile is a board's emitters minus those EVERY board has."
     },
     "86box-scat": {
-      "routine_ports": {"chipset_init": ["0x22", "0x23"], "cmos_post": ["0x80"], "scat_report": ["0x22", "0x23"], "scat_size": ["0x22", "0x23", "0x208", "0x209", "0x20A"], "top_put": ["0x70"]},
+      "routine_ports": {"chipset_init": ["0x22", "0x23"], "cmos_post": ["0x80"], "scat_report": ["0x22"], "scat_size": ["0x22", "0x23", "0x208", "0x209", "0x20A"], "top_put": ["0x70"]},
       "note": "2026-12-23: fourth board, boards/86box-scat (C&T 82C235, src/chipset/scat/). 22h/23h are the chip's configuration index and data ports (data book p. 63); 208h-20Ah are its EMS page registers (p. 42), used only by scat_size on a cold start to measure the memory and then switched off. cmos_post and top_put: own-CMOS board with the same base-memory code as ibm5170, so its notes apply."
     }
   },
