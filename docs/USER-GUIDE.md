@@ -64,8 +64,18 @@ These names were checked against the 86Box 6.0 source ([`src/machine/m_at_286.c`
 | `ami286` | `RELEASE-<version>-<commit>-AMIC206.BIN` | `roms/machines/ami286/AMIC206.BIN` |
 | `pb286` | `...-ATLAS286-PB686-U41-LOW-EVEN.BIN` | `roms/machines/pb286/LB_V332P.BIN` |
 | `pb286` | `...-ATLAS286-PB686-U40-HIGH-ODD.BIN` | `roms/machines/pb286/HB_V332P.BIN` |
+| `senorscat286` (C&T SCAT) | `...-ATLAS286-SCAT-86BOX.BIN` | `roms/machines/senor286/AMI-DSC2-1115-061390-K8.rom` |
+| `pc7286` (VLSI SCAMP) | `...-ATLAS286-SCAMP-86BOX.BIN`, joined to itself (see below) | `roms/machines/pc7286/PC7286 BIOS (AM27C010@DIP32).BIN` |
 
 86Box loads the `pb286` pair as two interleaved halves, so that machine takes the two PB686 files and not the `COMBINED` file. The `ami286` machine loads one 64 KB file. Those names already hold other files in a normal ROM set, so move the existing files somewhere safe first and put them back when you are done. Give the machine at least 640 KiB of memory.
+
+The SCAT and SCAMP files are new in release candidate 3 and are for 86Box only. **Don't program them into a chip.** Neither has run on a real board, and a wrong memory setup leaves a board dead until its own ROM goes back in.
+
+The `pc7286` machine loads one 128 KB file, so join the 64 KB SCAMP file to itself. In a Windows Command Prompt, in the folder with the download:
+
+    copy /b RELEASE-<version>-<commit>-ATLAS286-SCAMP-86BOX.BIN + RELEASE-<version>-<commit>-ATLAS286-SCAMP-86BOX.BIN "PC7286 BIOS (AM27C010@DIP32).BIN"
+
+On Linux, `cat` the file twice into that name. The result must be 131072 bytes. Boot this machine from a floppy: its built-in hard disk controller starts switched off, and Atlas doesn't turn it on yet.
 
 The `AMIC206.BIN` image is in v0.9.0-rc.1 only. AMIC206.BIN was in v0.9.0-rc.2 for a few hours on 2026-12-23 by mistake and was removed: it is held back pending a review. It is an 86Box test image only. It is not for a physical AMI or NEAT board.
 
