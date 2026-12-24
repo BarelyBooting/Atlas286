@@ -73,6 +73,13 @@
    "verified": "2026-12-24: built at 2aa6caa and run on the CPU model of tests/test_topcat.py only; no emulator has this chipset with a 286 and no physical board has run it",
    "decision": "existing boards stay byte-identical; topcat-untested has its own baseline",
    "declared": []
+  },
+  {
+   "board": "ht12-untested",
+   "pin": "cc27abb",
+   "verified": "2026-12-24: built at cc27abb and run on the CPU model of tests/test_ht12.py only; no emulator has this chipset and no physical board has run it",
+   "decision": "existing boards stay byte-identical; ht12-untested has its own baseline",
+   "declared": []
   }
  ]
 }
