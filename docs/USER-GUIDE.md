@@ -70,7 +70,7 @@ These names were checked against the 86Box 6.0 source ([`src/machine/m_at_286.c`
 
 86Box loads the `pb286` pair as two interleaved halves, so that machine takes the two PB686 files and not the `COMBINED` file. The `ami286` machine loads one 64 KB file. Those names already hold other files in a normal ROM set, so move the existing files somewhere safe first and put them back when you are done. Give the machine at least 640 KiB of memory.
 
-The SCAT and SCAMP files are new in release candidate 3 and are for 86Box only. **Don't program them into a chip.** Neither has run on a real board, and a wrong memory setup leaves a board dead until its own ROM goes back in.
+The SCAT and SCAMP files are new in release candidate 3 and are for 86Box only. **Don't program them into a chip.** Neither has run on a board with its own chipset yet, and a wrong memory setup leaves a board dead until its own ROM goes back in.
 
 The `pc7286` machine loads one 128 KB file, so join the 64 KB SCAMP file to itself. In a Windows Command Prompt, in the folder with the download:
 
@@ -145,7 +145,7 @@ Inside Setup, F10 means save and reboot. During POST it opens this menu.
 
 - 640 KiB of conventional memory is required. The memory check in this release stops a 256 or 512 KiB configuration at POST code F7h, before Setup.
 - A fixed disk must be an IDE drive or CompactFlash card with LBA. Setup itself needs no hard disk.
-- First boot after power-on on the test PB686 can stop with `I/O channel check (IOCHK) - system halted`. The next cold start is normally fine. The cause is not found ([issue #6](https://github.com/BarelyBooting/Atlas286/issues/6)). The same board has a separate RAM parity fault ([issue #7](https://github.com/BarelyBooting/Atlas286/issues/7)). Details are in [Known limitations](KNOWN-LIMITATIONS.md).
+- First boot after power-on on the test PB686 can stop with `I/O channel check (IOCHK) - system halted`. The next cold start is normally fine. It looks like that machine's own hardware, and the cause is not tracked down ([issue #6](https://github.com/BarelyBooting/Atlas286/issues/6)). The same board has a separate RAM parity fault ([issue #7](https://github.com/BarelyBooting/Atlas286/issues/7)). Details are in [Known limitations](KNOWN-LIMITATIONS.md).
 - Keys typed during POST are thrown away. Only Del, F10 and F12 are read. Type commands once the DOS prompt is up. Planned for 1.x.
 - No booting from B:. Planned for 1.x, with an A:/B: swap.
 - Disks partitioned under another BIOS may need repartitioning, because Atlas doesn't read a partition table to copy the old geometry. A disk partitioned under an earlier Atlas build may be affected too. Back it up first.
