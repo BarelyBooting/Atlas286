@@ -61,8 +61,10 @@ jobs:
           set -euo pipefail
           python tools/build.py boards/pb686 --release
           python tools/build.py boards/86box-neat --release
+          python tools/build.py boards/ibm5170 --release
           python tools/verify-build.py build/pb686
           python tools/verify-build.py build/86box-neat
+          python tools/verify-build.py build/ibm5170
 
       - name: Collect files and checksums
         env:
@@ -77,9 +79,15 @@ jobs:
           mkdir -p dist
           cp build/pb686/RELEASE-*.BIN build/pb686/RELEASE-*.manifest.json dist/
           cp build/86box-neat/RELEASE-*.BIN build/86box-neat/RELEASE-*.manifest.json dist/
+          cp build/ibm5170/RELEASE-*.BIN build/ibm5170/RELEASE-*.manifest.json dist/
           git archive --format=tar --prefix=atlas286-src/ -o "dist/atlas286-src-$(git rev-parse --short=7 HEAD).tar" HEAD
           ( cd dist && sha256sum * > SHA256SUMS && cat SHA256SUMS )
           echo "Tag requested: ${TAG_NAME}. Commit: $(git rev-parse HEAD)"
+
+      # The draft may hold the files of the boards in .github/release-boards.txt and nothing else: a development board that is in the tree
+      # (CI builds it) must not reach a release because someone added one more line above.
+      - name: The file set is exactly the released boards
+        run: python tools/release_assets.py --dist dist
 
       - name: Create the draft prerelease
         env:

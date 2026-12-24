@@ -33,7 +33,102 @@ PRIV_SEG equ PRIV_KB * 64
 PRIV_PHYS equ PRIV_SEG * 16
 PRIV_SIG_LO equ 0x5441          ; bytes 'A' 'T' (offset 0)
 PRIV_SIG_HI equ 0x504C          ; bytes 'L' 'P' (offset 2): the header reads 'ATLP'
+PRIV_HOME equ 0x12              ; F-5170-PRIVLOC: M19_BASEMEM boards keep the block's code ((top - 192) / 64, in bits 6-4, from the top POST sized) at 40:12, the BDA byte the
+                                ; IBM map calls reserved (manufacturing test), outside the 40:A1-40:FF range named above. The choice of this byte is provisional (review pending). No byte elsewhere
 
+; M19: ATLAS_BASE_LOCATE (set by a board file: the ibm5170 only) says base memory may be any 64 KB step from
+; 256 to 640 KB, so the block's segment is not a constant: every access finds the block through priv_loc (src/core/basemem.asm), which checks the code of the
+; top and the block's header and falls back to a 1 KB zero block in ROM. M19_NO_5170MEM folds it back.
+; F-5170-PRIVLOC: POST keeps the code of the top it sized at 40:PRIV_HOME (priv_home); priv_loc reads that byte, so no block access touches port 70h/71h.
+; F-5170-HOMEDIRECT (2026-12-21): the code comes from the sized top itself; POST still writes it into CMOS 3Bh bits 6-4 (top_put), which this build never reads
+; back to find the block. M19_NO_PRIVLOC folds PRIVLOC back (priv_loc reads CMOS 3Bh on every access, as before).
+; Every macro below emits exactly the bytes it always did when the capability is off, so the other boards stay byte-identical.
+%ifdef ATLAS_BASE_LOCATE
+%ifndef M19_NO_5170MEM
+%define M19_BASEMEM
+%endif
+%endif
+%ifdef M19_BASEMEM
+%ifdef ATLAS_NMI_LOCALISE
+%error "M19_BASEMEM: M15 B3 (ATLAS_NMI_LOCALISE) is not built with the base-memory locator: it tracks what port 70h holds across block accesses (B3_M70), and the M19_NO_PRIVLOC locator writes 70h on every access. The combination has never been built or tested"
+%endif
+%ifdef COUNT_SHUT
+%error "M19_BASEMEM: COUNT_SHUT counts in the block from the stackless shutdown path; not built with the locator"
+%endif
+%macro PV 1+                    ; one instruction on a private field: DS = the private block (located) for that instruction only; flags are preserved
+        push ds
+        call priv_ds
+        %1
+        pop ds
+%endmacro
+%macro PDS 0                    ; DS = the private block (the caller pushed DS); flags and every other register preserved
+        call priv_ds
+%endmacro
+%macro PSEGA 0                  ; AX = the private block's segment; flags and every other register preserved
+        call priv_loc
+%endmacro
+%macro PSEG 1                   ; %1 (a general register other than AX) = the private block's segment; flags and every other register preserved
+        push ax
+        call priv_loc
+        mov %1, ax
+        pop ax
+%endmacro
+%macro PSEGM 1                  ; the word at %1 (no AX in the address) = the private block's segment; flags and every register preserved
+        push ax
+        call priv_loc
+        mov word %1, ax
+        pop ax
+%endmacro
+%macro PSEG_DS_NS 0             ; DS = the private block WITHOUT a stack (the shutdown resume: SS:SP may be 0000:0000, see B4 in at.asm). AX and the flags change.
+%ifndef M19_NO_PRIVLOC
+        mov ax, 0x40            ; F-5170-PRIVLOC: priv_loc's lookup written out (no call, no push, no port): the code in the RAM home 40:PRIV_HOME,
+        mov ds, ax              ; then the block's header
+        mov al, [PRIV_HOME]
+%ifndef BUG_M19_NOVALIDATE
+        test al, 0x8F           ; a bit outside 6-4: not a code POST wrote
+        jnz %%fb
+%endif
+        and al, 0x70
+        jz %%fb
+%else
+        mov al, 0xBB            ; priv_loc's lookup written out (no call, no push): the code in 3Bh bits 6-4, then the block's header
+        out 0x70, al            ; (NMI stays masked: the caller turns it back on from NMI_FLG itself)
+        jmp short $+2
+        in al, 0x71
+        and al, 0x70
+        jz %%fb
+%endif
+        mov ah, al
+        xor al, al
+        add ax, 0x2FC0
+        mov ds, ax
+%ifndef BUG_M19_NOVALIDATE
+        cmp word [0], PRIV_SIG_LO
+        jne %%fb
+        cmp word [2], PRIV_SIG_HI
+        jne %%fb
+        cmp word [4], ~PRIV_SIG_LO & 0xFFFF
+        jne %%fb
+        cmp word [6], ~PRIV_SIG_HI & 0xFFFF
+        jne %%fb
+%endif
+        jmp short %%ok
+%%fb:   mov ax, 0xF000 + ((priv_null - $$) >> 4)
+        mov ds, ax
+%%ok:
+%endmacro
+%macro PSEG_POST 0              ; POST only, before priv_create and any option ROM: AX = 40:13 * 64, the segment POST sized (flags changed, CX kept)
+        push ds
+        mov ax, 0x40
+        mov ds, ax
+        mov ax, [0x13]
+        pop ds
+        push cx
+        mov cl, 6
+        shl ax, cl
+        pop cx
+%endmacro
+%else
 %macro PV 1+                    ; one instruction on a private field: DS = the private block for that instruction only; flags are preserved
         push ds
         push word PRIV_SEG
@@ -41,6 +136,27 @@ PRIV_SIG_HI equ 0x504C          ; bytes 'L' 'P' (offset 2): the header reads 'AT
         %1
         pop ds
 %endmacro
+%macro PDS 0
+        push word PRIV_SEG
+        pop ds
+%endmacro
+%macro PSEGA 0
+        mov ax, PRIV_SEG
+%endmacro
+%macro PSEG 1
+        mov %1, PRIV_SEG
+%endmacro
+%macro PSEGM 1
+        mov word %1, PRIV_SEG
+%endmacro
+%macro PSEG_POST 0
+        mov ax, PRIV_SEG
+%endmacro
+%macro PSEG_DS_NS 0
+        mov ax, PRIV_SEG
+        mov ds, ax
+%endmacro
+%endif
 
 ; M17 B1-11: the stall counter of a tick-only wait (post_setup_hook, mon_window, mgetc_t). CX counts passes in which the BDA tick (40:6C) did not move; LOOP takes it
 ; to zero after 65,536 (CX = 0 on entry) and the wait ends as a timeout: a stopped IRQ 0 can no longer hold it. Every pass of those loops is at least 40 clocks, so 65,536
@@ -181,7 +297,7 @@ OPT_END   equ 0x124              ; M15 OROMCLN: word (124-125): the end of the p
 %ifdef M15_NO_OROMCLN
         xor ax, ax
 %else
-        mov ax, PRIV_SEG
+        PSEGA
 %endif
 %endmacro
 %macro SCV 1+                   ; one instruction on a scan-state word from code that runs with DS = 0 (with the group off, the instruction as it was)

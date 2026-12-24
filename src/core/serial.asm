@@ -74,8 +74,7 @@ post_mirror:                    ; from POST putc: AL = char
 %ifdef M15_NO_MIR
         PV mov byte [SER_MIR], 0      ; never retry a dead port
 %else
-        push word PRIV_SEG            ; M15 MIR: DS = the private block for the rest of the routine (.x restores the caller's DS)
-        pop ds
+        PDS            ; M15 MIR: DS = the private block for the rest of the routine (.x restores the caller's DS)
 %ifndef BUG_M15_MIR_RETRY               ; RED fixture: the mirror is not switched off (every later character waits its full bound again)
         mov byte [SER_MIR], 0         ; never retry a dead port
 %endif
@@ -1124,7 +1123,7 @@ c_regs: mov si, s_rg
         mov ax, 0x40
         test dl, 0x80           ; M9d2: bit 7 of the width byte = a field of the private block (PRIV_SEG), not the BDA
         jz .bs
-        mov ax, PRIV_SEG
+        PSEGA
         and dl, 0x7F
 .bs:    mov es, ax
         cmp dl, 2
@@ -1163,11 +1162,27 @@ c_load: mov cl, 1
         adc dx, 0
 %ifndef BUG_M17_LOADPRIV        ; RED fixture (M17, review s3 #7): the end may reach A0000h, through the BIOS private block
 %ifndef M17_NO_LOADPRIV         ; M16 configuration (tools/m17_changes.json): the M16 code, the end may reach A0000h
+%ifdef M19_BASEMEM
+        push bx                 ; M19: the load must end at or below the block's physical address, the block found (segment * 16)
+        push cx
+        PSEG bx
+        mov cx, bx
+        shl cx, 4               ; CX = the low 16 bits
+        shr bx, 12              ; BX = bits 19-16
+        cmp dx, bx
+        jne .m19c
+        cmp ax, cx
+.m19c:  pop cx
+        pop bx
+        ja .rng
+        jmp .ok
+%else
         cmp dx, PRIV_PHYS >> 16 ; M17 (review s3 #7): the load must end at or below PRIV_PHYS (9FC00h), the start of the BIOS private block
         ja .rng
         jb .ok
         cmp ax, PRIV_PHYS & 0xFFFF
         ja .rng
+%endif
 %else
         cmp dx, 0x0A
         ja .rng

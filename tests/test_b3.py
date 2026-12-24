@@ -31,12 +31,29 @@ check('S4 codes unique, ids unique and 6 characters, class F or N, every message
 fat = [r for r in rows if r['cls'] == 'F']
 check('S5 fatal conditions have distinct non-empty beep patterns (the ear can tell them apart); non-fatal ones are silent', len({r['beeps'] for r in fat}) == len(fat) and all(r['beeps'] for r in fat) and all(r['beeps'] == 0 for r in rows if r['cls'] == 'N'), f'{[(hex(r["code"]), hex(r["beeps"])) for r in fat]}')
 src_all = {p: p.read_text(encoding='utf-8', errors='replace') for p in G.src_files()}
+def self_reported(r, src=None):
+    """D391: a row whose text cannot be in the table (only one board has it) reports itself: the pc_ label directly on ITS COND line is loaded into BX outside postcodes.asm,
+    and the next instructions write the row's checkpoint byte to port 80h and call post_ser, as post_say does.  All of it, in that order, or the row is not wired."""
+    src = src or src_all
+    lab = re.search(r'(?m)^(pc_\w+):[^\n]*\n(?:\s*;[^\n]*\n)*\s+COND\s+0x%02X\b' % r['code'], asm_text)
+    if not lab: return False
+    seq = r'(?m)^\s+mov\s+bx,\s*%s\b[^\n]*\n\s+mov\s+al,\s*\[cs:bx\][^\n]*\n\s+out\s+0x80,\s*al\b[^\n]*\n\s+call\s+post_ser\b' % lab.group(1)
+    return any(re.search(seq, t) for p, t in src.items() if p.name != 'postcodes.asm')
 def used(r):
+    if r['label'] == '0' and self_reported(r): return True
     if r['label'] != '0':
         return any(re.search(r'mov\s+si,\s*%s\b' % r['label'], t) and 'post_say' in t for p, t in src_all.items() if p.name != 'postcodes.asm')
     return any(re.search(r'mov\s+al,\s*0x%02X\b[^\n]*\n\s*jmp\s+post_fatal_early' % r['code'], t, re.I) for t in src_all.values())
 unw = [r['id'] for r in rows if not used(r)]
-check('S6 every table row is WIRED: its label is loaded into SI in a file that calls post_say (or its code is jumped to through post_fatal_early)', not unw, f'unwired: {unw}')
+check('S6 every table row is WIRED: its label is loaded into SI in a file that calls post_say, or its code is jumped to through post_fatal_early, or (no text in the table) the row reports itself', not unw, f'unwired: {unw}')
+own = [r for r in rows if r['label'] == '0' and self_reported(r)]
+def doctored(a, b): return {p: re.sub(a, b, t) for p, t in src_all.items()}
+for r in own:                                     # RED: each part of the self-report taken away on its own must unwire the row
+    lab = re.search(r'(?m)^(pc_\w+):[^\n]*\n(?:\s*;[^\n]*\n)*\s+COND\s+0x%02X\b' % r['code'], asm_text).group(1)
+    pre = r'(mov\s+bx,\s*%s\b[^\n]*\n)(\s+mov\s+al,\s*\[cs:bx\][^\n]*\n)(\s+out\s+0x80,\s*al\b[^\n]*\n)(\s+call\s+post_ser\b)' % lab
+    reds = {'label not loaded': doctored(pre, r'xor bx, bx\n\2\3\4'), 'no checkpoint': doctored(pre, r'\1\2\4'), 'no serial line': doctored(pre, r'\1\2\3'), 'commented out': doctored(r'(?m)^(.*\bmov\s+bx,\s*%s\b)' % lab, r';\1')}
+    missed = [k for k, src in reds.items() if src == src_all or self_reported(r, src)]
+    check('RED S6 %s: without its label, its checkpoint, its serial line, or with the code commented out, the row counts as unwired' % r['id'], not missed, f'missed: {missed}')
 lit = set()
 for p, t in src_all.items():
     for m in re.finditer(r'^\s+POST\s+0x([EF][0-9A-Fa-f])\b', t, re.M): lit.add(int(m.group(1), 16))

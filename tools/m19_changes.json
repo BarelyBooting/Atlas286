@@ -1,6 +1,6 @@
 {
  "schema": 1,
- "what": "the approved byte-changing M19 changes, one M19_NO_* fallback switch each (AR-112 item 2, D305). With every M19_NO_* defined a board builds the M18.1 bytes (b6093b21; tests/test_m19_identity.py); every switch of every family defined is still the M16 configuration. Read by tools/m17cfg.py. Each switch is also its item's RED: the item's test must fail with the switch defined. [release/0.9-prep keeps the 13 board-independent switches of the 0.9 baseline (2026-12-12, D379); the 5170 and FD55AA entries stay on m19/cand-1127.]",
+ "what": "the approved byte-changing M19 changes, one M19_NO_* fallback switch each (AR-112 item 2, D305). With every M19_NO_* defined a board builds the M18.1 bytes (b6093b21; tests/test_m19_identity.py); every switch of every family defined is still the M16 configuration. Read by tools/m17cfg.py. Each switch is also its item's RED: the item's test must fail with the switch defined. [release/0.9-prep keeps the 13 board-independent switches of the 0.9 baseline (2026-12-12, D379); the four ibm5170 entries (5170MEM, EARLYUNSUP, ALIAS128FIX, PRIVLOC) came in with the board profile; the FD55AA change is not in this tree.]",
  "base": "b6093b21 (M18.1, smoke baseline 7a61b24c)",
  "switches": [
   {
@@ -11,6 +11,40 @@
    "review": "bug-hunt row B-c9, M18 iron 2026-11-03: INT 1Ah AH=04h handed back the century byte 2Ah unchanged",
    "decision": "D301 (AR-110 item 2), D305 (AR-112 item 2), D306 (AR-113 item 10)",
    "reason": "INT 1Ah AH=04h hands back any CMOS 32h century byte that is not packed BCD as 20h, as it already did for 00h and FFh; the M18.1 code passed such a byte through. RED: tests/test_m9d.py -DM19_NO_CENTURY fails F3r"
+  },
+  {
+   "switch": "M19_NO_5170MEM",
+   "commits": [
+    "aaccebba",
+    "b210e7ba",
+    "cecc9654"
+   ],
+   "review": "the 5170 profile halted at \"Base memory is not 640 KB\" on 86Box's IBM PC/AT with 512 KB base",
+   "decision": "owner ruling: any 64 KB step from 256 to 640 KB, 3 spare bits in CMOS 38h-3Fh, rewritten every boot, every reader validates, with a RED",
+   "reason": "ibm5170 only (boards/ibm5170/profile.inc ATLAS_BASE_LOCATE): POST sizes base memory in 64 KB steps from 256 to 640 KB, puts the private 1 KB block at the top found, and writes the top as a code 1-7 in CMOS 3Bh bits 6-4 on every boot; priv_loc validates the code and the block header and falls back to a 1 KB zero block in ROM. Other boards get no byte from it. RED: tests/test_m19_5170mem.py -DM19_NO_5170MEM"
+  },
+  {
+   "switch": "M19_NO_EARLYUNSUP",
+   "inside": "M19_NO_5170MEM",
+   "commits": [
+    "cecc9654",
+    "4bf05c81",
+    "22458043"
+   ],
+   "review": "why a format-call refusal sits under M19_BASEMEM; SAFEHW S4 (a refusal makes no call and no OUT); F-5170-HDSEL for the compare on the caller's AH",
+   "decision": "KEPT for SAFEHW S4, reason rewritten from the code as it stands (2026-12-21, follow-up to the 2026-12-19 review); its place in shared code is still the owner's to decide. Superseded wording (2026-11-06 to 2026-12-19): the refusal avoided 'a port 70h write'; false since F-5170-PRIVLOC (2026-11-07), after which no block access touches port 70h",
+   "reason": "M19_BASEMEM boards only (ibm5170): INT 13h AH=05h-07h is refused before hd_sel moves HD_CUR and leaves through .fail0, so the refusal makes no call at all on its way out (SAFEHW S4: a refused format call makes no call and no OUT). Without it the refusal is decided after hd_sel and its exit resets HD_CUR, which on this board is a priv_ds call (a RAM read of 40:12 and a header check; no port). RED: tests/test_m15_safehw_static.py R4b (the profile built with M19_NO_EARLYUNSUP is caught by S4, finding FORMAT-REFUSAL)"
+  },
+  {
+   "switch": "M19_NO_ALIAS128FIX",
+   "inside": "M19_NO_5170MEM",
+   "commits": [
+    "7df2b7f2",
+    "82746a35"
+   ],
+   "review": "F-5170-ALIAS128 (provisional name, 2026-11-06): on ibm5170 with a 128 KB board decoded modulo 128 KB, priv_create zeroed 1 KB at 20000h, physical 0000h, wiping the IVT and POST's stack before the size check halted",
+   "decision": "PROVISIONAL, DEFENSIVE HARDENING ONLY (2026-12-21): since F-5170-FLOOR POST halts below 256 KB before priv_create, so the default build and the M19_NO_ALIAS128FIX build cannot be told apart by any injected-fault run (tests/test_m20_floor.py P1); the guard decides only when the floor is compiled out (-DBUG_M20_NO_FLOOR, tests/test_m19_alias128.py). No board that decodes base RAM modulo 128 KB is on record and no emulator models one: the fault it guards is modelled, never observed",
+   "reason": "M19_BASEMEM boards only (ibm5170): priv_create makes no private block when 40:13 * 64 is below (256 - 1) * 64, so every access finds the zero block in ROM and POST halts at .privok (RAM-SM, F7h) as on pb686. A measured 255 KB gives 40:13 = 255, as a legal 256 KB top does, so priv_create also needs a code in the RAM home (40:12, M19_NO_PRIVLOC's; that part of the code sits under both switches). RED: tests/test_m19_alias128.py -DM19_NO_ALIAS128FIX"
   },
   {
    "switch": "M19_NO_RTC1",
@@ -103,6 +137,16 @@
    "review": "F-DISK-4 (review disk DISK-4, 2026-11-05; BUGHUNT-2026-11): INT 13h AH=15h on a fixed-disk number with no disk returned CF=1 AH=01h instead of CF clear AH=00h (no such drive)",
    "decision": "AR-116 item 10 (the confirmed review findings are fixed in M19, with tests/test_m19_review.py as their tests); no D number on record for it yet",
    "reason": "a fixed-disk number at or above HD_PRES answers AH=15h with AH=00h, CF clear, 40:74 left alone, as the diskette path does; every other function still fails 01h. RED: tests/test_m19_review.py -DM19_NO_DISK4 fails RV-DISK4 (--red M19_NO_DISK4)"
+  },
+  {
+   "switch": "M19_NO_PRIVLOC",
+   "inside": "M19_NO_5170MEM",
+   "commits": [
+    "f0638ce6"
+   ],
+   "review": "F-5170-PRIVLOC (provisional name, 2026-11-07): on ibm5170 priv_loc wrote port 70h on every private-field access, so an interrupt that reached the block moved a program's CMOS index and NMI mask",
+   "decision": "owner ruling: read the locator bits once at POST and keep them in RAM, nothing touches 70h at run time; the choice of the RAM home 40:12 (PRIV_HOME) is provisional",
+   "reason": "M19_BASEMEM boards only (ibm5170): POST reads CMOS 3Bh bits 6-4 once after top_put (priv_home) into 40:12; priv_loc and PSEG_DS_NS read that byte with the same checks (bits outside 6-4, code 0, the header), so no block access after POST touches port 70h/71h. RED: tests/test_m19_privloc.py -DM19_NO_PRIVLOC"
   },
   {
    "switch": "M19_NO_RF1",

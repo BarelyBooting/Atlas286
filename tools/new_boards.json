@@ -1,0 +1,38 @@
+{
+ "schema": 1,
+ "what": "boards added after the historical reference sets were made. tools/m16_identity.py reports the variants of a board listed here as NO BASELINE when the reference set has no row at all for that board: built, not compared, counted in a tally of their own, never as identical. A listed board the set does contain is compared like any other. Each listed board has its own checks in tests/test_newboard_identity.py: its pin (the commit of its first VERIFIED build in this tree), two independent clean builds, and its even/odd pair. A later change to a pinned board's bytes is declared: add an entry to 'declared' naming the commit that has the new bytes and its reason; the newest declared commit is then the pin the test compares with. Every run of the test and of the tool prints each declared change (DECLARED CHANGE ...); the test also shows that HEAD differs from the pin the declaration replaced, so a declaration that changes nothing is refused.",
+ "boards": [
+  {
+   "board": "ibm5170",
+   "pin": "914eef7",
+   "verified": "2026-12-19: tools/verify-build.py VERIFIED on the release build of boards/ibm5170 at the commit that added the board to this tree (914eef7 on this branch)",
+   "decision": "existing boards stay byte-identical; ibm5170 has its own baseline from its first VERIFIED build in this tree",
+   "declared": [
+    {
+     "commit": "196a99e",
+     "date": "2026-12-21",
+     "reason": "the private block is found from the measured memory size, not from CMOS 3Bh; CMOS writes are read back (checkpoint DFh); fewer than 256 KB of base memory halts early at F6h; the sizing loop drives another word on the bus between write and read-back",
+     "by": "the owner asked for one entry per commit, 2026-12-22"
+    },
+    {
+     "commit": "f949626",
+     "date": "2026-12-21",
+     "reason": "task-file access reshaped (DS is set at the call site) so that the original SAFEHW channel-tail rule holds unchanged",
+     "by": "the owner asked for one entry per commit, 2026-12-22"
+    },
+    {
+     "commit": "d70572f",
+     "date": "2026-12-21",
+     "reason": "the CMOS-W text moved out of the condition table shared by all boards; cmos_post reports the row itself",
+     "by": "the owner asked for one entry per commit, 2026-12-22"
+    },
+    {
+     "commit": "44a48a3",
+     "date": "2026-12-22",
+     "reason": "lost clock power keeps settings that pass every check and resets the clock; blank CMOS (one repeated value) is refused even when its sum fits",
+     "by": "accepted by the owner, 2026-12-23"
+    }
+   ]
+  }
+ ]
+}

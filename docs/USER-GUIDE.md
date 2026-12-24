@@ -10,9 +10,9 @@ Atlas 286 is an open-source PC/AT-compatible BIOS, written from scratch. The 0.9
 - Packard Bell PB686, the board it is tested on.
 - 86Box's `ami286` machine (a NEAT board) and its `pb286` machine, for trying it without hardware.
 
-Other boards, including the IBM 5170, are not supported in 0.9.
+Release candidate 2 adds experimental files for the IBM 5170, tested in an emulator only ([Trying Atlas on an IBM 5170](IBM-5170.md)). Other boards are not supported in 0.9.
 
-Atlas 0.9 needs 640 KiB of conventional memory, on the PB686 and in 86Box. With less it stops during POST before Setup; see "First start" below.
+On the PB686 and on those two 86Box machines, Atlas 0.9 needs 640 KiB of conventional memory. With less it stops during POST before Setup; see "First start" below.
 
 ## The download
 

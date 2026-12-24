@@ -28,12 +28,18 @@ postcond_tab:
         COND 0xF3, 'F', 0x03, 1, 0,        'RAM-NO'    ; when: the very first KB of base memory failed its write / read-back (no RAM, or a dead bank 0)
         COND 0xF4, 'F', 0x13, 0, s_mtfat,  'RAM-BS'    ; when: the RAM test (B1) found a fault below 640 KB
         COND 0xF5, 'N', 0x00, 0, s_mtred,  'RAM-EX'    ; when: the RAM test (B1) found a fault in extended memory; CMOS 30h/31h is shortened to the blocks below it
-        COND 0xF7, 'F', 0x14, 0, s_small,  'RAM-SM'    ; when: base memory is not 640 KB (the private block needs the top KB, D18)
+%ifdef M19_BASEMEM
+        COND 0xF6, 'F', 0x24, 1, 0,        'RAM-LO'    ; when: base-locate boards only (ibm5170): fewer than 256 KB of base memory answered the probe (absent, faulty, or the same RAM decoded again); checked before the chipset body, the extended-memory probe and any CMOS write, and again after sizing
+%endif
+        COND 0xF7, 'F', 0x14, 0, s_small,  'RAM-SM'    ; when: base memory is not 640 KB (the private block needs the top KB, D18); on a base-locate board (ibm5170, 256 to 640 KB legal): the private block was not found in the last KB of the sized memory
         COND 0xF8, 'N', 0x00, 0, s_nokbd,  'KBD-NA'    ; when: the keyboard did not take the LED command in three tries
         COND 0xF9, 'N', 0x00, 0, s_optwd2, 'OPT-WD'    ; when: the POST watchdog gave up on an option ROM after about 60 s (M18 IS-04, D176; 30 s with M18_NO_IS04) and put the IVT back as it was before that ROM (the text follows "Option ROM at <segment>")
         COND 0xFA, 'F', 0x15, 0, s_nmipar, 'NMI-PA'    ; when: NMI with the RAM parity latch (port 61h bit 7) set
         COND 0xFB, 'F', 0x16, 0, s_nmiio,  'NMI-IO'    ; when: NMI with the I/O channel check latch (port 61h bit 6) set
         COND 0xFC, 'N', 0x00, 0, s_cmos_bad, 'CMOS-B'  ; when: the CMOS checksum is wrong; defaults are loaded
+%ifdef ATLAS_CMOS_VERIFY
+pc_rtclp:                       ; cmos_post also reports this row itself when the settings were kept (F-5170-LOSTPWR)
+%endif
         COND 0xFD, 'N', 0x00, 0, s_rtc_bad, 'RTC-LP'   ; when: the RTC lost power (CMOS 0Dh bit 7 clear); defaults loaded and the clock reset
         COND 0xFE, 'N', 0x00, 0, s_a20no,  'A20-NO'    ; when: the A20 gate would not open through the 8042
         COND 0xE1, 'N', 0x00, 0, s_a20st,  'A20-ST'    ; when: the A20 gate stayed open after the close command
@@ -82,6 +88,11 @@ postcond_tab:
 %endif
 %ifndef M18_NO_RTCRUN
         COND 0xDE, 'N', 0x00, 0, s_rtcst,  'RTC-ST'    ; when: cold POST: the RTC's update-in-progress flag was not seen in over a second (clock stopped) (M18, D238)
+%endif
+%ifdef ATLAS_CMOS_VERIFY
+pc_cmosw:                       ; cmos_post reports this row itself (checkpoint, serial line, then its own text): the text is not in the table because
+                                ; docs/POST-CODES.md is one table for every board and each text in it must be in every board's image (tests/test_m15_uxp2.py X4b)
+        COND 0xDF, 'N', 0x00, 0, 0, 'CMOS-W'   ; when: boards that read CMOS writes back (ibm5170) only, and there WITH a screen line, "CMOS fault: a value just written did not read back. Check the clock chip." (this table's text column cannot carry a text only one board has): after POST wrote its settings, a register in 10h-3Fh (or the top-of-memory code in 3Bh) did not read back as written: the clock chip is failing and a setting may not be kept
 %endif
 postcond_end:
 POSTCOND_N equ (postcond_end - postcond_tab) / POSTCOND_LEN

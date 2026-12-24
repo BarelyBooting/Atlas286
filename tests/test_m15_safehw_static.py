@@ -311,7 +311,7 @@ def rules(scan, board, L):
             tag = 'var' if lit is None else '0x%02X' % lit
             allowed_idx = cm['helper_callers'].get(hname, {}).get(c['routine'])
             bo_ = [q for q in cm.get('helper_callers_board_only', []) if q['helper'] == hname and q['routine'] == c['routine'] and q['index'] == tag]
-            if bo_ and bo_[0]['board'] != board: F.append(('BOARD-LEAK', '%s calls %s with index %s: ledgered for the %s build only' % (c['routine'], hname, tag, bo_[0]['board'])))
+            if bo_ and board not in {q['board'] for q in bo_}: F.append(('BOARD-LEAK', '%s calls %s with index %s: ledgered for the %s build(s) only' % (c['routine'], hname, tag, ', '.join(sorted(q['board'] for q in bo_)))))      # M19 (2026-11-04): any matching entry for this board (was bo_[0] only: two own-CMOS boards)
             if allowed_idx is None or tag not in allowed_idx:
                 F.append(('CMOS-UNLEDGERED', '%s called from %s (%s:%d) with index %s; ledger allows %s' % (hname, c['routine'], c['file'], c['line'], tag, allowed_idx)))
             if lit is not None and lit > H(cm['max_literal_index']):
@@ -664,7 +664,7 @@ def listing_chan_rows():
 
 def main():
     print('SAFEHW static: boards %s; ledger %s; NASM %s' % (BOARDS, LEDGER_PATH.name, 'present' if nasm_ok() else 'ABSENT'))
-    check('SH-2', 'S0 boards derived from the tree are exactly the two this ledger covers', BOARDS == sorted(k for k in LEDGER['board_profiles'] if k != 'note'), BOARDS)      # M16 K0a: the ledger's board_profiles keys, not two typed names (same answer today)
+    check('SH-2', 'S0 boards derived from the tree are exactly the %d this ledger covers (board_profiles)' % len([k for k in LEDGER['board_profiles'] if k != 'note']), BOARDS == sorted(k for k in LEDGER['board_profiles'] if k != 'note'), BOARDS)      # M16 K0a: the ledger's board_profiles keys, not two typed names (same answer today)
     base_tree = scratch_copy()
     base = full_run(base_tree, with_build=True)
     nb = len(base['built'])
@@ -768,6 +768,11 @@ def main():
         [('src/core/int13.asm', '.read:  xor dl, dl\n        jmp .chs', '.read:  mov dl, 1\n        jmp .chs')], ['DISPATCH'], with_build=False)
     red('SH-2', 'R4 a second ATA WRITE caller: the ATA AH=05h refusal is completed with a write call',
         [('src/core/int13.asm', '.unsup: mov ah, 0x0C\n', '.unsup: call m3a_ata_write\n        mov ah, 0x0C\n')], ['FORMAT-REFUSAL', 'CALLER-UNLEDGERED'], with_build=False)
+    # 2026-11-06: the early AH=05h-07h refusal under M19_BASEMEM has its own switch. With it off, hd_sel runs first and the
+    # refusal's exit must reset HD_CUR through the locator (call priv_ds; no port since F-5170-PRIVLOC, the 2026-11-06 wording said "a port 70h write"):
+    # S4's bare refusal (no call, no OUT) is lost, so the switch is load-bearing for S4.
+    red('SH-2', 'R4b ibm5170 built with M19_NO_EARLYUNSUP: the AH=05h-07h refusal decided after hd_sel, its exit now calls the locator',
+        [('boards/ibm5170/profile.inc', None, '\n%define M19_NO_EARLYUNSUP\n')], ['FORMAT-REFUSAL'], with_build=False, must=('ibm5170', 'priv_ds'))
     red('SH-2', 'R5 FDC WRITE DATA (45h) becomes reachable from INT 13h AH=04h (verify)',
         [('src/storage/floppy.inc', '.verify: mov byte [bp - 1], 0x46', '.verify: mov byte [bp - 1], 0x45')], ['FDC-DISPATCH', 'FDC-UNLEDGERED'], with_build=False)
     red('SH-2', 'R6 a new routine sends FDC WRITE DATA 45h through fd_out',

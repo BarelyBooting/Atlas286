@@ -289,6 +289,10 @@ cmos_defaults:                  ; shadow 0Eh,10h-3Fh to defaults; keeps the meas
         mov al, [es:SHB + 0x3B]         ; RED fixture (M18 FD-06): 3Bh bit 2 (Primary IDE channel None) kept through the defaults
         push ax
 %endif
+%ifdef M19_BASEMEM
+        mov al, [es:SHB + 0x3B]         ; M19: 3Bh bits 6-4 are the top of base memory, POST's, kept through the defaults
+        push ax
+%endif
 %ifdef DRV_OURS
 %ifdef AR9_ON
         and byte [es:SHB + 0x0E], 0xC0  ; M18 AR-9: bits 7-6 are POST's status of this boot, kept by Load defaults; bits 5-0 cleared as before
@@ -345,6 +349,13 @@ cmos_defaults:                  ; shadow 0Eh,10h-3Fh to defaults; keeps the meas
 %ifdef RELEASE_BUILD
         mov si, def_rel
         call def_apply
+%endif
+%ifdef M19_BASEMEM
+        pop ax
+%ifndef BUG_M19_DEFAULTS_DROP           ; RED fixture: Load defaults clears the top of base memory (3Bh bits 6-4)
+        and al, 0x70
+        or [es:SHB + 0x3B], al
+%endif
 %endif
 %ifdef BUG_FD06_KEEPDEF
         pop ax
@@ -650,6 +661,39 @@ rtc_get:                        ; AL = RTC register (0,2,4,7,8,9) -> AL packed B
         ret
 rtc_regs: db 0, 2, 4, 7, 8, 9, 6, 0xFF
 
+%ifdef ATLAS_CMOS_VERIFY
+; cmos_vfy (ES = 0; F-5170-CMOSVFY, 2026-12-21): does CMOS 10h-3Fh hold what the shadow holds? Right after cmos_commit it must: the commit wrote every
+; owned register from the shadow and took every other bit from CMOS into it. ZF set = every register read back equal; ZF clear = one did not (a cell
+; that does not take or keep a write). Reads only. Clobbers AX, BX.
+cmos_vfy:
+        mov bx, 0x10
+.l:     mov al, bl
+        call cmos_rd
+%ifdef BUG_M20_VFY_BLIND        ; RED fixture: the read-back is compared with itself (never differs)
+        mov [es:bx + SHB], al
+%endif
+        cmp al, [es:bx + SHB]
+        jne .x
+        inc bx
+        cmp bl, 0x40
+        jb .l
+.x:     ret
+%endif
+
+%ifdef ATLAS_CMOS_VERIFY
+; cmos_unif (ES = 0; F-5170-LOSTPWR, D390 item 7): SI = start, CX = count of shadow bytes. ZF set = every byte is the same. A chip that came up all 00h can carry
+; a sum that fits (a sum of zeros is zero), so a range of one repeated value is never taken for saved settings. No range Atlas writes looks like that: 15h/16h hold
+; the base memory size (two different bytes) and 38h is the signature, which no legal value of 39h repeats. Clobbers AL, CX, SI.
+cmos_unif:
+        mov al, [es:si]
+.l:     cmp al, [es:si]
+        jne .x
+        inc si
+        loop .l
+        cmp al, al
+.x:     ret
+%endif
+
 cmos_post:                      ; RTC init + validity + checksum check at POST; prints status
         pusha
         push es
@@ -709,8 +753,36 @@ cmos_post:                      ; RTC init + validity + checksum check at POST; 
         jmp .sumok
 %endif
 .bad:   or bp, 1
-.sumok: test bp, 4
+.sumok:
+%ifdef ATLAS_CMOS_VERIFY
+; F-5170-LOSTPWR (D390 item 7): BP bit 5 = the settings are one repeated value (blank): refused whatever the sums say, and the clock is not trusted either.
+; BP bit 4 = the clock lost power but the settings pass every check (both sums, the signature, not blank): they are kept, only the clock is reset.
+%ifndef BUG_M20_UNIF_OK         ; RED fixture: a blank range whose sum fits is taken for saved settings
+        mov si, SHB + 0x10
+        mov cx, 0x1E
+        call cmos_unif
+        je .unif
+        mov si, SHB + 0x38      ; the Atlas range: 38h-3Ah only, because top_put has already put this boot's code into 3Bh
+        mov cx, 3
+        call cmos_unif
+        jne .nuni
+.unif:  or bp, 0x21
+.nuni:
+%endif
+%ifndef BUG_M20_LP_DEFAULTS     ; RED fixture: lost power always loads the defaults, as before D390
+        cmp bp, 2
+        jne .nkeep
+        or bp, 0x10
+.nkeep:
+%endif
+%endif
+        test bp, 4
         jz .nofa
+%ifdef M19_BASEMEM
+        mov al, [es:SHB + 0x3B]         ; M19: the range reset keeps 3Bh bits 6-4 (the top of base memory, written by POST this boot)
+        and al, 0x70
+        push ax
+%endif
         mov di, SHB + 0x38
         mov cx, 6
         xor al, al
@@ -718,6 +790,10 @@ cmos_post:                      ; RTC init + validity + checksum check at POST; 
         inc di
         loop .fa
         mov byte [es:SHB + 0x38], 0xA2
+%ifdef M19_BASEMEM
+        pop ax
+        or [es:SHB + 0x3B], al
+%endif
 %ifndef M17_NO_FPS1
         or byte [es:SHB + 0x3D], 0x40   ; M17 FPS-1 (D154 I2, D154-5): the Atlas range initialised alone gets the step test default On too (def_tab is not applied on this path)
 %endif
@@ -734,11 +810,24 @@ cmos_post:                      ; RTC init + validity + checksum check at POST; 
         and byte [es:SHB + 0x0E], 0x3F
         or [es:SHB + 0x0E], al  ; into the shadow: cmos_defaults keeps it and cmos_commit below writes it; bits 5-0 as they were
 %endif
+%ifdef ATLAS_CMOS_VERIFY
+        test bp, 0x10
+        jnz .rtcrst             ; F-5170-LOSTPWR: settings kept, the clock reset below
+%endif
         test bp, 3
         jz .report
         call cmos_defaults
+%ifdef ATLAS_CMOS_VERIFY
+        test bp, 0x22           ; the clock reset: lost power, or blank settings
+%else
         test bp, 2
+%endif
         jz .nortc
+.rtcrst:
+%ifdef BUG_M20_LP_KEEPCLK       ; RED fixture: the clock that lost power is believed
+        test bp, 0x10
+        jnz .keptm
+%endif
         mov byte [es:SHB + 0], 0        ; RTC lost power: 2026-01-01 00:00:00
         mov byte [es:SHB + 2], 0
         mov byte [es:SHB + 4], 0
@@ -750,6 +839,18 @@ cmos_post:                      ; RTC init + validity + checksum check at POST; 
         mov byte [es:SHB + 0x32], 0x20  ; M17: the century of the reset date (cmos_defaults now keeps a valid one it found)
 %endif
         call rtc_write
+%ifdef ATLAS_CMOS_VERIFY
+        test bp, 0x10
+        jz .nortc
+.keptm: and bp, ~2              ; from here on as for valid settings (the size check runs, nothing is reset to defaults)
+        push bx
+        mov bx, pc_rtclp        ; the RTC-LP row's checkpoint and serial line, then this board's own text (the table text says "defaults loaded")
+        mov al, [cs:bx]
+        out 0x80, al
+        call post_ser
+        pop bx
+        jmp .report
+%endif
 .nortc: mov si, s_cmos_bad
         test bp, 1
         jnz .say
@@ -783,6 +884,11 @@ cmos_post:                      ; RTC init + validity + checksum check at POST; 
 %endif
 %endif
 %endif
+%ifdef ATLAS_CMOS_VERIFY
+        test bp, 0x10
+        jz .say
+        mov si, s_rtc_kept
+%endif
 .say:   call post_say           ; B3: CMOS-B / RTC-LP are table conditions (non-fatal); the OK text is not
 %ifndef M18_NO_CMSZ
         test bp, 3              ; M18 (D238, AR-56 item 3): only when both sums were good and nothing was reset to defaults (the stored size means something)
@@ -792,6 +898,28 @@ cmos_post:                      ; RTC init + validity + checksum check at POST; 
 %endif
         call cmos_measured
         call cmos_commit
+%ifdef ATLAS_CMOS_VERIFY
+        call cmos_vfy           ; F-5170-CMOSVFY: POST has just written its settings; a chip that does not give them back gets a line of its own
+        jne .nheld              ; (CMOS-W, checkpoint DFh), after whatever the checksum line said above
+%ifdef M19_BASEMEM
+%ifndef M19_NO_PRIVLOC
+        mov al, [es:SHB + 0x3B] ; ... and so does a 3Bh that does not hold the code top_put wrote this boot (the one POST keeps in the RAM home). This
+        and al, 0x70            ; build does not use those bits, so nothing is lost: the line is there because the chip is failing
+        cmp al, [es:0x400 + PRIV_HOME]
+        jne .nheld
+%endif
+%endif
+        jmp short .held
+.nheld: push bx
+        mov bx, pc_cmosw        ; the CMOS-W row (src/core/postcodes.asm): its checkpoint and serial line, as post_say does for a row that has a text
+        mov al, [cs:bx]
+        out 0x80, al
+        call post_ser
+        pop bx
+        mov si, s_cmos_nv
+        call puts
+.held:
+%endif
 %ifdef BUG_M17_S2_NOSUM        ; RED fixture: the bit set in CMOS after the save, the sums not repaired
 %ifdef RELEASE_BUILD
         PV test byte [CMOS_ST], 8
@@ -856,6 +984,11 @@ s_cmos_at:  db 'CMOS settings valid; Atlas options invalid, defaults loaded. Che
 %endif
 %endif
 %endif
+%ifdef ATLAS_CMOS_VERIFY
+s_rtc_kept: db 'RTC lost power - saved settings kept, clock reset. Check date and time.', 13, 10, 0
+s_cmos_nv:  db 'CMOS fault: a value just written did not read back. Check the clock chip.', 13, 10, 0
+s_cmos_ns:  db 'CMOS fault: the settings did NOT read back as saved. Check the clock chip.', 13, 10, 'Press a key to restart.', 0
+%endif
 s_ext:      db 'Extended memory (sized): ', 0
 s_extinit:  db 'Extended memory initialised: ', 0
 
@@ -919,6 +1052,24 @@ ext_probe:
 %endif
         jmp probe_resume        ; on into POST the way the reset's resume goes (POST stack, gate closed, chipset_init), without the 8042 pulse
 .go:
+%endif
+%endif
+%ifdef ATLAS_CMOS_VERIFY
+%ifndef BUG_M20_PROBE_NOCHK     ; RED fixture: the probe trusts the shutdown byte unseen
+        mov ax, 0x0A0F          ; F-5170-CMOSVFY (2026-12-21): the probe returns from protected mode through a CPU reset, and the reset entry knows it
+        call cmos_wr            ; only by CMOS 0Fh = 0Ah. A cell that does not give 0Ah back would turn that reset into a cold POST and the probe
+        mov al, 0x0F            ; again, for ever (checkpoint 04h, a dark screen). So 0Fh is written and read here, before protected mode: when it
+        call cmos_rd            ; does not hold, no protected mode this boot, extended memory 0 KB, and POST goes on in real mode
+        cmp al, 0x0A
+        je .cvok
+        mov ax, 0x000F
+        call cmos_wr
+        mov ax, 0x0030
+        call cmos_wr
+        mov al, 0x31
+        call cmos_wr
+        jmp probe_resume
+.cvok:
 %endif
 %endif
         xor ax, ax

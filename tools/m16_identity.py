@@ -30,10 +30,21 @@ The reference's VERSION is read from the reference image's own banner.  That is 
 recorded sha256 before anything is compared (review of lane/idver, finding 3).  compare_variant also refuses a candidate whose VERSION differs from the
 reference's when the listing reports any number of version locations other than VERSION_SITES, zero included (review finding 1).
 
-Output: one line per variant (IDENTICAL / DIFFERENT / COULD-NOT-BUILD) and a summary `N of M identical`.
+Output: one line per variant (IDENTICAL / DIFFERENT / COULD-NOT-BUILD / NO BASELINE) and a summary `N of M identical`.
+NO BASELINE: a board that tools/new_boards.json lists AND that has no row at all in the reference set (it did not exist when the set was made) has nothing
+to be compared with here.  Each of its variants that BUILDS, with every file its manifest lists present and matching, is reported NO BASELINE and counted in a
+tally of its own: never in N, never in M, never as identical.  Nothing else becomes NO BASELINE: a variant of such a board that does not build is
+COULD-NOT-BUILD; a listed board that the reference set does contain is compared like any other board (a variant of it missing from the set is DIFFERENT); an
+unlisted board missing from the set is DIFFERENT; a listed board that is not in the tree is DIFFERENT.  A run in which nothing was compared (only NO BASELINE
+rows) exits 2, never 0.  The new board's own checks (its pin, two independent clean builds, the even/odd pair) are tests/test_newboard_identity.py.
 Retired switches (D113): tools/m16_retired.json lists M14_NO_* / NO_F1_* switches deleted from the source.  Their reference rows print as RETIRED (not counted
 in N of M, never a pass); the run refuses (exit 2) if a listed switch is still in the source, has no reference variant, or its evidence file's sha256 changed.
-Exit 0 only if every variant is identical; 1 if any differs; 2 if it could not run (no reference, empty population, a variant that could not be built and none differs).
+Exit 0 only if every compared variant is identical and at least one was compared; 1 if any differs; 2 if it could not run (no reference, empty population,
+a variant that could not be built and none differs, nothing compared).
+A reference set made from a commit of this repository (a public clone has no other: --make-reference --rev <base commit> --config default, compared with
+--config default) is checked against the retired list by the rule the M17 tag reference already had: a switch that tools/m16_retired.json ALREADY listed at
+the reference's own commit was retired before the set was made and has no variant in it.  A retired name that is neither in the set nor in that commit's
+list is still refused; a reference whose commit this repository does not have gets the plain rule.
 
 M17 (D122 item 3, the differential contract): --config auto (the default) builds every variant of a tree that has M17_NO_* switches in its M16 CONFIGURATION,
 every M17_NO_* defined (tools/m17cfg.py derives them from src/boards and checks them against tools/m17_changes.json; an inconsistent tree is refused, exit 2).
@@ -284,6 +295,9 @@ def build_variant(base, v, work, idx):
         comb = [f for f in man["files"] if f.get("role") == "combined"]
         if len(comb) != 1:
             return dict(status="could-not-build", why="manifest lists %d combined images" % len(comb))
+        bad = artifact_problems(bdir, man, cfg)
+        if bad:
+            return dict(status="could-not-build", why="artifact: " + "; ".join(bad[:4]))
         img = (bdir / comb[0]["name"]).read_bytes()
         lst = bdir / ("listing-release.txt" if v["mode"] == "release" else "listing.txt")
         mask = mask_ranges(img, lst.read_text(errors="replace"), (vroot / "build" / "version.inc").read_text(errors="replace"), cfg.get("balance") == "lanes")
@@ -297,6 +311,39 @@ def build_variant(base, v, work, idx):
                 _rmtree(vroot)
             except OSError:
                 pass
+
+
+def artifact_problems(bdir, man, cfg):
+    """the files a build's manifest lists, checked on disk: each present with its recorded size and sha256; on a board whose board.json says split_even_odd,
+    exactly one even and one odd file, which interleaved (even first) give the combined image.  -> list of problems; any one makes the variant COULD-NOT-BUILD,
+    so an incomplete build is never compared and never NO BASELINE."""
+    bad, got = [], {}
+    for f in man.get("files") or []:
+        p = pathlib.Path(bdir) / f["name"]
+        if not p.is_file():
+            bad.append("%s (%s) is listed in the manifest but missing" % (f["name"], f.get("role")))
+            continue
+        b = p.read_bytes()
+        if len(b) != f.get("size") or hashlib.sha256(b).hexdigest() != f.get("sha256"):
+            bad.append("%s (%s) does not match the manifest's size/sha256" % (f["name"], f.get("role")))
+        got.setdefault(f.get("role"), []).append(b)
+    if cfg.get("split_even_odd"):
+        for role in ("even", "odd"):
+            if len(got.get(role, [])) != 1:
+                bad.append("%d %s file(s) listed and present, exactly 1 expected (board.json split_even_odd)" % (len(got.get(role, [])), role))
+        if not bad and len(got.get("combined", [])) == 1:
+            if interleave(got["even"][0], got["odd"][0]) != got["combined"][0]:
+                bad.append("the even and odd files do not interleave to the combined image")
+    return bad
+
+
+def interleave(even, odd):
+    """even bytes at 0, 2, 4, ...; odd bytes at 1, 3, 5, ...; None when the two lengths differ"""
+    if len(even) != len(odd):
+        return None
+    out = bytearray(2 * len(even))
+    out[0::2], out[1::2] = even, odd
+    return bytes(out)
 
 
 def build_all(base, variants, work, jobs):
@@ -387,7 +434,7 @@ def verify_reference(ref, man):
 def compare_variant(row, cur, ref_dir):
     """-> (verdict, detail) for one reference row against one fresh build result"""
     if row is None:
-        return "DIFFERENT", "variant is not in the reference set"
+        return "DIFFERENT", NOT_IN_REF
     if row["status"] != "built":
         return "COULD-NOT-BUILD", "reference could not build it: " + row.get("why", "")
     if cur["status"] != "built":
@@ -491,8 +538,81 @@ def tag_pin(man, repo, tag=M17_TAG):
     return None
 
 
+NEW_BOARDS = "tools/new_boards.json"
+NOT_IN_REF = "variant is not in the reference set"
+NO_BASELINE = "NO BASELINE"
+
+
+def new_boards(root):
+    """{board: entry} from tools/new_boards.json of the tree at root; {} when the file is absent.  A board listed there that the reference set does not
+    contain has no baseline here (NO BASELINE); its own checks are tests/test_newboard_identity.py."""
+    p = pathlib.Path(root) / NEW_BOARDS
+    if not p.is_file():
+        return {}
+    try:
+        d = json.loads(p.read_text(encoding="utf-8"))
+    except ValueError as e:
+        raise Refused("%s is not JSON: %s" % (NEW_BOARDS, e))
+    ents = d.get("boards") if isinstance(d, dict) else None
+    if not isinstance(ents, list) or not ents:
+        raise Refused("%s: 'boards' must be a non-empty list (an empty population is a refusal)" % NEW_BOARDS)
+    out = {}
+    for e in ents:
+        if not isinstance(e, dict) or not e.get("board") or not e.get("pin") or not e.get("decision"):
+            raise Refused("%s: every entry needs board, pin and decision: %r" % (NEW_BOARDS, e))
+        if e["board"] in out:
+            raise Refused("%s: board %s is listed twice" % (NEW_BOARDS, e["board"]))
+        for d in e.get("declared") or []:      # a declared change says which commit, when and why, or it is not a declaration
+            if not isinstance(d, dict) or not all(isinstance(d.get(k), str) and d[k].strip() for k in ("commit", "date", "reason")):
+                raise Refused("%s: board %s: every 'declared' entry needs commit, date and reason: %r" % (NEW_BOARDS, e["board"], d))
+        out[e["board"]] = e
+    return out
+
+
+def pin_of(e):
+    """the commit a listed board is compared with today: its newest declared commit, or its first pin when nothing was declared since"""
+    return ([d["commit"] for d in e.get("declared") or []] or [e["pin"]])[-1]
+
+
+def declared_lines(nb, boards=None):
+    """one line per declared change of the listed boards (all of them, or those in `boards`), for a tool's output: a declared change is never silent"""
+    out = []
+    for b, e in sorted(nb.items()):
+        ds = e.get("declared") or []
+        if boards is not None and b not in boards:
+            continue
+        for i, d in enumerate(ds):
+            out.append("DECLARED CHANGE %s %d of %d: its bytes changed at commit %s (%s), compared since then with %s, before that with %s: %s" % (
+                b, i + 1, len(ds), d["commit"], d["date"], d["commit"], ds[i - 1]["commit"] if i else e["pin"], d["reason"]))
+    return out
+
+
+def no_baseline_boards(nb, ref_boards):
+    """the listed boards that have NO row in the reference set.  A listed board the set does contain has a baseline and is compared like any other."""
+    return {b for b in nb if b not in set(ref_boards)}
+
+
+def judge_variant(v, row, cur, ref_dir, nobase, nb):
+    """-> (verdict, detail) for one variant of the tree.  NO BASELINE only for a variant with no reference row, of a board in `nobase`, that built
+    (build_variant has then checked every file of its manifest); everything else is compare_variant's verdict, so a build error stays COULD-NOT-BUILD and
+    a variant missing from a set that has the board stays DIFFERENT."""
+    if row is None and v["board"] in nobase:
+        if cur["status"] != "built":
+            return "COULD-NOT-BUILD", "%s (a board with no baseline must still build)" % cur["why"]
+        e = nb[v["board"]]
+        return NO_BASELINE, "board %s has no row in this reference set and is listed in %s: built, %d bytes, sha256 %s; not compared here, not counted as identical (its pin %s, %d declared change(s) since its first pin %s: tests/test_newboard_identity.py)" % (
+            v["board"], NEW_BOARDS, len(cur["img"]), hashlib.sha256(cur["img"]).hexdigest(), pin_of(e), len(e.get("declared") or []), e["pin"])
+    return compare_variant(row, cur, ref_dir)
+
+
+def listed_but_absent(nb, tree_boards, boards):
+    """a board tools/new_boards.json lists that the tree does not have (and that --board did not leave out) is a difference, not a silence"""
+    return [(b + ":*", "DIFFERENT", "board %s is listed in %s but the tree has no boards/%s/board.json" % (b, NEW_BOARDS, b))
+            for b in sorted(nb) if b not in tree_boards and (not boards or b in boards)]
+
+
 def check(ref, base, work, fast, jobs, boards=None, log=print, config="auto"):
-    """-> (exit code, [(id, verdict, detail)]); RETIRED rows are listed but are neither identical nor different"""
+    """-> (exit code, [(id, verdict, detail)]); RETIRED and NO BASELINE rows are listed but are neither identical nor different"""
     man = load_reference(ref)
     bad = verify_reference(ref, man)
     if bad:
@@ -504,7 +624,9 @@ def check(ref, base, work, fast, jobs, boards=None, log=print, config="auto"):
     log("reference: commit %s, %s, made %s, manifest sha256 %s" % (man["commit"][:7], man["nasm"], man["made"], hashlib.sha256((pathlib.Path(ref) / "manifest.json").read_bytes()).hexdigest()))
     ret = load_retired(base)
     present = [n for names in switch_names(base).values() for n in names]
-    prior = retired_at(base, man["commit"]) if config == "m17" else set()      # D228 item 5: retired before the tag, so absent from its reference
+    prior = retired_at(base, man["commit"])      # retired before the reference was made (its own commit already lists them), so absent from it.  D228 item 5 gave the
+    #                                              M17 tag reference this rule; any reference made from a commit of this repository now has it (a public clone has no
+    #                                              other kind).  68be871, the M15 set's commit, lists none, so for that set this is the plain rule as before.
     log(check_retired(ret, present, {r["label"] for r in man["variants"] if r["mode"] == "fallback"} | prior))
     variants = derive_variants(base, fast=fast, boards=boards, config=config, refver=ref_field(man))
     cfg = variants[0].get("cfg") or []
@@ -514,18 +636,34 @@ def check(ref, base, work, fast, jobs, boards=None, log=print, config="auto"):
     sel = {v["id"] for v in variants}
     res = build_all(base, variants, work, jobs)
     out = []
+    nb = new_boards(base)
+    nobase = no_baseline_boards(nb, {r["board"] for r in man["variants"]})
     for v in variants:
-        verdict, detail = compare_variant(rows.get(v["id"]), res[v["id"]], ref)
+        verdict, detail = judge_variant(v, rows.get(v["id"]), res[v["id"]], ref, nobase, nb)
         out.append((v["id"], verdict, detail))
     out += missing_rows(rows, sel, set(ret["switches"]), fast, boards)   # a reference variant the tree no longer produces is a difference unless retired
+    out += listed_but_absent(nb, {v["board"] for v in variants}, boards)
     for vid, verdict, detail in out:
         log("%-16s %-22s %s" % (verdict, vid, detail))
     n = sum(1 for _, v, _ in out if v == "IDENTICAL")
     nr = sum(1 for _, v, _ in out if v == "RETIRED")
-    log("%d of %d identical; %d reference variant(s) RETIRED in this selection" % (n, len(out) - nr, nr))
+    nbt = {}
+    for vid, v, _ in out:
+        if v == NO_BASELINE:
+            nbt[vid.split(":")[0]] = nbt.get(vid.split(":")[0], 0) + 1
+    nn = sum(nbt.values())
+    compared = len(out) - nr - nn
+    log("%d of %d identical; %d reference variant(s) RETIRED in this selection" % (n, compared, nr))
+    if nn:
+        log("%d variant(s) NO BASELINE (%s): built, not compared, not counted in the line above" % (nn, ", ".join("%s %d" % kv for kv in sorted(nbt.items()))))
+        for line in declared_lines(nb, set(nbt)):
+            log(line)
     if any(v == "DIFFERENT" for _, v, _ in out):
         return 1, out
     if any(v == "COULD-NOT-BUILD" for _, v, _ in out) or not out:
+        return 2, out
+    if not compared:
+        log("COULD NOT RUN: no variant was compared with the reference set (NO BASELINE is not a pass)")
         return 2, out
     return 0, out
 

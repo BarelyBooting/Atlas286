@@ -61,6 +61,11 @@ NUM_M   equ 0xFF
 NUM_M   equ 0x01
 %endif
 %endif
+%ifdef M19_BASEMEM
+%if NUM_M & 0x70
+%error "M19_BASEMEM: the NUM LOCK row would write CMOS 3Bh bits 6-4, the top of base memory (build without -DM17_NO_POSTBEEP, or with -DM19_NO_5170MEM)"
+%endif
+%endif
 
 post_setup_hook:
 %ifdef AUTO_SETUP
@@ -136,8 +141,7 @@ u_del:  db 'Press DEL to enter Setup, F10 for the boot menu', 13, 10, 0
 ; typed on COM1 counts too (ser_pump). DS = 40h on entry; returns to POST.
 boot_menu:
         push ds
-        push word PRIV_SEG
-        pop ds
+        PDS
         mov dx, [FD_TYPEA]      ; DL, DH = the types of A:, B: (0 = none)
 %ifdef ATLAS_ATAPI
         mov ax, [AT_T0]         ; AL, AH = ATAPI devices 0, 1 (1 = CD-ROM, 2 = Zip)
@@ -355,7 +359,11 @@ setup_main:
 %ifdef BUG_NOCSTSHOW
         xor al, al              ; RED fixture: Setup never looks at the flag
 %endif
+%ifdef ATLAS_CMOS_VERIFY
+        and al, 0x37            ; F-5170-LOSTPWR: and bit 4 (lost power, settings kept), bit 5 (blank settings)
+%else
         and al, 7
+%endif
         mov [V_CST], al
         jz .nocst
         mov byte [V_MSG], 5
@@ -600,6 +608,20 @@ do_save:
         call rtc_merge          ; M11b (D40): re-read the clock now; only the fields the user edited keep their shadow value
         call rtc_write
 .nr:
+%ifdef ATLAS_CMOS_VERIFY
+%ifndef BUG_M20_SAVE_BLIND      ; RED fixture: the save restarts without looking, as before F-5170-CMOSVFY
+        call cmos_vfy           ; F-5170-CMOSVFY (2026-12-21): the save is read back before the restart. When CMOS does not hold what was written,
+        je .held                ; say so on a clear screen and wait for a key: the restart alone would look like a save that worked
+        mov al, [V_OMODE]
+        xor ah, ah
+        int 0x10
+        mov si, s_cmos_ns
+        call puts
+        xor ah, ah
+        int 0x16
+.held:
+%endif
+%endif
 %ifdef BUG_SAVE_HLT
         xor cx, cx              ; RED fixture (M13 tier B): the M12 save, FEh then HLT for ever when the 8042 does not pulse
 .i:     in al, 0x64
@@ -1101,12 +1123,24 @@ prow:                           ; AL = row, SI = string -> column 3 (SI ends beh
         jmp vstr
 cstsel:                         ; the CMOS notice for V_CST: SI = its row-18 string (0 = none), BX = its three-word record (row 18, 20, 21); AL kept
         push ax
+%ifdef ATLAS_CMOS_VERIFY
+        mov bx, cst_kept
+        test byte [V_CST], 0x10
+        jnz .c9
+%endif
         mov bx, cst_bad
         test byte [V_CST], 2
         jz .c1
         mov bx, cst_rtc
         jmp short .c9
-.c1:    test byte [V_CST], 1
+.c1:
+%ifdef ATLAS_CMOS_VERIFY
+        mov bx, cst_unif
+        test byte [V_CST], 0x20
+        jnz .c9
+        mov bx, cst_bad
+%endif
+        test byte [V_CST], 1
         jnz .c9
         mov bx, cst_atl
         test byte [V_CST], 4
@@ -1120,6 +1154,15 @@ cstsel:                         ; the CMOS notice for V_CST: SI = its row-18 str
 cst_bad: dw hs_cb1, hs_cb2, hs_cb3
 cst_rtc: dw hs_cr1, hs_cr2, hs_cr3
 cst_atl: dw hs_ca1, hs_ca2, hs_ca3
+%ifdef ATLAS_CMOS_VERIFY
+cst_kept: dw s_ck1, s_ck2, s_ck3
+cst_unif: dw s_cu1, s_ck2, s_cu3
+s_ck1:  db 'Clock (RTC) lost power: saved settings kept, clock was reset.', 0
+s_ck2:  db 'The CMOS battery may be flat or disconnected. Set the date and time.', 0
+s_ck3:  db 'Check the settings too. Leaving Setup keeps them.', 0
+s_cu1:  db 'CMOS settings were blank: defaults loaded, clock was reset.', 0
+s_cu3:  db 'Set the drives and boot order, then F10.', 0
+%endif
 dlg_t:  dw hs_do_save, hs_do_disc, hs_do_ret
 
 vval:                           ; BP = record, DI at value column
@@ -1197,7 +1240,7 @@ ro_hdu: PV mov al, [bx + HD_ST]
         mov si, HD_MOD1
 %ifdef BUG_SETUP_ATTR
 .mm:    push ds                 ; RED (D60 F1): DS stays PRIV_SEG while vch runs, so vch reads V_ATTR (0905h) from PRIV_SEG:0905h (= A0505h), not segment 0
-        mov ax, PRIV_SEG
+        PSEGA
         mov ds, ax
 .l:     lodsw                   ; IDENTIFY words 27-46: model, byte-swapped pairs
 %else
@@ -1232,7 +1275,7 @@ ro_hdu: PV mov al, [bx + HD_ST]
         jz .gs
         mov si, G1_TOTLO
 .gs:    push ds
-        mov ax, PRIV_SEG
+        PSEGA
         mov ds, ax
         mov ax, [si]
         mov dx, [si + 2]

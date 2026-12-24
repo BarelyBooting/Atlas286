@@ -464,7 +464,7 @@ a20_post:
 %ifdef COUNT_SHUT
         push ds
         push ax
-        mov ax, PRIV_SEG
+        PSEGA
         mov ds, ax
         mov word [0x200], 0             ; M9d2: COUNT_SHUT counters in the private block
         mov word [0x202], 0
@@ -1091,7 +1091,7 @@ nmi_scan:
         test ax, ax
         jz .none
         PV mov [B3_NB], ax
-        mov ax, PRIV_SEG
+        PSEGA
         mov es, ax
         mov di, B3_TBL          ; the 87h table: zero, then the two data descriptors (limit 255, present data segment); the source base is set per piece
         mov cx, 24

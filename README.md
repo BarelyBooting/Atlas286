@@ -26,7 +26,7 @@ Pick the row for your machine. The files are attached to the [v0.9.0-rc.1 prerel
 | Packard Bell PB686 | **Download both.** [U41 LOW / EVEN, 32 KiB](https://github.com/BarelyBooting/Atlas286/releases/download/v0.9.0-rc.1/RELEASE-0.9r1-42ad5d5-ATLAS286-PB686-U41-LOW-EVEN.BIN) and [U40 HIGH / ODD, 32 KiB](https://github.com/BarelyBooting/Atlas286/releases/download/v0.9.0-rc.1/RELEASE-0.9r1-42ad5d5-ATLAS286-PB686-U40-HIGH-ODD.BIN). U41 and U40 are the PB686's socket numbers. They mean nothing on another board. [Programming guide](docs/PROGRAMMING-AND-RECOVERY.md) |
 | 86Box 6.0, machine `pb286` | The PB686 pair from the first row. 86Box loads the U41 LOW / EVEN file as `LB_V332P.BIN` and the U40 HIGH / ODD file as `HB_V332P.BIN`. The [user guide](docs/USER-GUIDE.md#in-86box) has the folder names. |
 | 86Box 6.0, machine `ami286` | [AMIC206.BIN, 64 KiB](https://github.com/BarelyBooting/Atlas286/releases/download/v0.9.0-rc.1/RELEASE-0.9r1-42ad5d5-AMIC206.BIN). This is an 86Box test image only. Don't program it for a physical AMI or NEAT board. |
-| IBM PC/AT 5170 | In development. There is no 5170 image in this preview. [Issue #15](https://github.com/BarelyBooting/Atlas286/issues/15) tracks it, and [I'd like to hear about your board](#ibm-pcat-5170). |
+| IBM PC/AT 5170 | **Experimental, never run on a real 5170.** A U27 LOW / EVEN and U47 HIGH / ODD pair, from release candidate 2 on: see the [releases page](https://github.com/BarelyBooting/Atlas286/releases). Read [Trying Atlas on an IBM 5170](docs/IBM-5170.md) before you program anything. |
 | Headland, SCAT, Hyundai or any other 286 | No verified match in this preview, so there is nothing to download yet. Send me the board markings with the [Identify my 286](https://github.com/BarelyBooting/Atlas286/issues/new?template=identify-my-286.yml) form, or reply on [issue #16](https://github.com/BarelyBooting/Atlas286/issues/16). A matching chipset or socket count alone doesn't establish compatibility, so please don't flash anything on a guess. |
 
 ### Checking the PB686 files
@@ -45,16 +45,13 @@ The [qualification report](docs/QUALIFICATION-PUBLIC.md) has the counts and keep
 
 ## IBM PC/AT 5170
 
-**Still have the setup disk for your IBM AT?** I'd like to change the battery, press Del and set up a 5170 right there. In 86Box 6.0's IBM AT model, at 256, 512 and 640 KiB, a private development build started with its settings lost and no disk in either drive. Del opened Setup, the clock, floppy types and boot order were set and saved, and they were still there after the emulator was closed and started again. No physical 5170 has run it, and there's no 5170 image in this preview. [Tell me which board, memory and disk controller you have](https://github.com/BarelyBooting/Atlas286/issues/15).
+**Still have the setup disk for your IBM AT?** With Atlas you change the battery, press Del and set up the machine right there. In 86Box 6.0's IBM AT model, at 256, 512 and 640 KiB, it starts with its settings lost and no disk in either drive. You can set the clock, floppy types and boot order in Setup, and they are still there after a restart.
 
-Four things are easy to mix up here, so I keep them apart:
+Release candidate 2 has the first ROM pair for it. **It is experimental, and no physical 5170 has run it.** The emulator can't show what a real keyboard, battery, disk or board will do. It replaces the settings the IBM BIOS kept, and it doesn't support the original MFM hard disk. [Trying Atlas on an IBM 5170](docs/IBM-5170.md) has the steps and the risks.
 
-- The public release is v0.9.0-rc.1. It has files for the PB686 and for 86Box, and nothing for a 5170.
-- The IBM work is a private development build. It is not published and it is not part of the release or its test record.
-- Its result above is emulator validation. The emulator always reports a good battery, so real battery loss has not been tested. Neither has a real keyboard, a real disk or a real board.
-- Physical validation of that build is none. No 5170 has run Atlas.
+If you have a 5170 and spare 27256-type chips, I'd love your help. Not ready to program anything? [Tell me which board, ROM chips, memory and disk controller you have](https://github.com/BarelyBooting/Atlas286/issues/15). That helps too.
 
-The PB686 pair is not a stand-in. It does not fit what an IBM AT needs from its firmware, and its memory check wants 640 KiB. The [compatibility notes](docs/COMPATIBILITY.md#tier-3-development-tier) say what the 5170 work does to CMOS and why it is not for a machine that boots from its original MFM disk.
+The PB686 pair is not a stand-in for a 5170, and the 5170 pair is not for any other board.
 
 ## Report your 286
 
@@ -74,7 +71,7 @@ Status: release candidate for 0.9 (v0.9.0-rc.1). This is a hobby project and a p
 |---|---|---|
 | Released and tested on real hardware | Packard Bell PB686 (TI TACT82xxx chipset), with a pair of One ROMs | Files are in the release. An earlier build (`af60eb3`) passed the checks listed in the [qualification report](docs/QUALIFICATION-PUBLIC.md) on the board; the published files have no recorded PB686 run. The endurance gate was not completed and was waived. Two open caveats (E1, P1). |
 | Released and tested in an emulator | 86Box 6.0 `ami286` (a NEAT board) and `pb286` | Files are in the release. An earlier build (`6350fda`) boots and passes the emulator runs. These are emulator models, not evidence about real boards. |
-| Private development build, emulator only | IBM 5170 | Not in this release and not published. Setup starting from lost settings passed in 86Box 6.0's IBM AT model. No physical 5170 has run Atlas. |
+| Experimental, emulator only | IBM 5170 | Files from release candidate 2 on. Setup, starting from lost settings, works in 86Box 6.0's IBM AT model. No physical 5170 has run Atlas. |
 | Unsupported | Every other 286 board | Not tried. The same chipset does not make a board supported. |
 
 The details, with the evidence behind each line, are in [Compatibility](docs/COMPATIBILITY.md).
@@ -93,7 +90,7 @@ You need Windows, Python 3, NASM 3.02 and git. The tests also need `pip install 
     python tools/build.py boards/pb686 --release
     python tools/verify-build.py build/pb686
 
-The same commit builds the same image every time, so you can compare your SHA-256 values with the release's `SHA256SUMS`. More in [Building Atlas 286](docs/BUILD.md). The build has only been run on Windows; the repository's CI does the same on a GitHub Windows runner.
+The same commit builds the same image every time, so you can compare your SHA-256 values with the release's `SHA256SUMS`. More in [Building Atlas 286](docs/BUILD.md). The repository's CI does the same on a GitHub Windows runner. On Linux, with NASM 3.02 built from source, the build reproduced the release candidate 1 ROM files exactly.
 
 ## Reading test output
 

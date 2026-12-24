@@ -1279,8 +1279,7 @@ OSH_KB  equ 0x02
 %endif
 osh_beg:                        ; AL = device, IF = 0, its wait condition not met: if no wait of the device is open, mark it open and call INT 15h 90h.
         push ds                 ; CF = 1: announced (look again: the event may have come meanwhile), IF as the hook left it. CF = 0: already open, IF = 0 kept. Clobbers AX
-        push word PRIV_SEG
-        pop ds
+        PDS
         test [OSH_OPEN], al     ; (CF = 0)
         jnz .x
         or [OSH_OPEN], al
@@ -1299,8 +1298,7 @@ osh_beg:                        ; AL = device, IF = 0, its wait condition not me
 osh_end:                        ; AL = device: if its wait is open, close it and call INT 15h 91h (interrupts on). CF = 1 when it did. IF as on entry. Clobbers AX
         pushf
         push ds
-        push word PRIV_SEG
-        pop ds
+        PDS
         cli
         test [OSH_OPEN], al
         jz .x

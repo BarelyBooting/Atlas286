@@ -294,6 +294,11 @@ entry:                          ; the POST body, reached from F000:E05B (reset_e
 %ifdef IS17_ON
         mov [0x58C], bp         ; M18 IS-17: the self-test outcome (01xxh = answered xxh, not 55h), carried like the ABh result
 %endif
+%ifdef M19_BASEMEM
+%ifndef BUG_M20_NO_FLOOR        ; RED fixture: no floor check, here or after sizing (a base below 256 KB runs on to the RAM-SM check, as before F-5170-FLOOR)
+        call base_floor         ; F-5170-FLOOR (2026-12-21): fewer than 256 KB of base RAM halts HERE (checkpoint F6h, RAM-LO, beeps), before the
+%endif                          ; chipset body, the extended-memory probe, any CMOS write, the IVT/BDA build and any block access (src/core/basemem.asm)
+%endif
         PV mov byte [NMI_FLG], 0
 %ifdef ATLAS_KBC_RMW
 %ifndef BUG_KBC_RMW_RUNTIME
@@ -418,9 +423,21 @@ entry:                          ; the POST body, reached from F000:E05B (reset_e
 .size:  mov ds, dx
         mov si, [0]
         mov word [0], 0xA55A
+%ifdef M19_BASEMEM
+%ifndef BUG_M20_NO_BUSDRIVE     ; RED fixture: the word is read straight back, as before F-5170-BUSHOLD
+        push bp                 ; F-5170-BUSHOLD (2026-12-21): another word (the KB count, never one of the two patterns) is driven on the data bus between
+        pop bp                  ; the write and the read-back, so a bus that merely keeps the last value above the top of RAM cannot pass for memory. Base
+%endif                          ; below 640 KB is legal only on a base-locate board, so only there; the stack (0030:0100, KB 0) exists since .ramok
+%endif
         cmp word [0], 0xA55A
         jne .sized
         mov word [0], 0x5AA5
+%ifdef M19_BASEMEM
+%ifndef BUG_M20_NO_BUSDRIVE
+        push bp
+        pop bp
+%endif
+%endif
         cmp word [0], 0x5AA5
         jne .sized
 %ifndef M17_NO_BASEALIAS
@@ -452,6 +469,15 @@ entry:                          ; the POST body, reached from F000:E05B (reset_e
         cmp bp, 640
         jb .size
 .sized: mov [0], si
+%ifdef M19_BASEMEM
+%ifndef BUG_M20_NO_FLOOR
+        cmp bp, 256             ; F-5170-FLOOR: the floor again on the size POST will use (base_floor ran before the chipset body and the probe's reset)
+        jae .floorok
+        mov al, 0xF6
+        jmp post_fatal_early
+.floorok:
+%endif
+%endif
         MARK 4, 'S'
         POST 0x08               ; IVT + BDA
         xor ax, ax
@@ -489,10 +515,21 @@ entry:                          ; the POST body, reached from F000:E05B (reset_e
         xor ax, ax
         rep stosw               ; zero 0040:0000-00FF
         mov ax, bp              ; M9d2 (D18): the top 1 KB of 640 KB is the Atlas private block: 40:13 (= INT 12h, the "Base memory" line, CMOS 15h/16h) is one KB lower.
+%ifdef M19_BASEMEM
+        cmp ax, 256             ; M19: any 64 KB step from 256 to 640 KB. Below 256 KB POST has already halted (F-5170-FLOOR, RAM-LO, after .sized);
+        jb .keepsz              ; this branch is what a build without that check takes (the measured size; .privok then finds no block)
+        and ax, 0xFFC0          ; a size between two steps rounds down to the step below
+        call top_put            ; CMOS 3Bh bits 6-4 = the top, on every boot (cold and warm)
+%ifndef M19_NO_PRIVLOC
+        call priv_home          ; F-5170-PRIVLOC: the code of this top into the RAM home 40:PRIV_HOME (F-5170-HOMEDIRECT: from AX, not a CMOS read-back); below 256 KB the home stays 0 (BDA clear above)
+%endif
+        dec ax                  ; 40:13 = the top - 1: the block is the last KB
+%else
         cmp ax, PRIV_KB + 1     ; 40:0E (EBDA segment = LPT4 on an AT) is NOT written. A board with less than 640 KB gets its measured size and POST halts after the banner.
         jb .keepsz
 %ifndef BUG_NO_PRIV_LOWER
         mov ax, PRIV_KB
+%endif
 %endif
 .keepsz: mov [0x13], ax
 %ifdef BUG_WRITE_0E
@@ -549,7 +586,7 @@ entry:                          ; the POST body, reached from F000:E05B (reset_e
         test bh, bh
         jz .nocarry
         push ds
-        mov ax, PRIV_SEG
+        PSEG_POST                       ; AX = the block POST just sized (PRIV_SEG on a fixed board)
         mov ds, ax
         cmp word [0], PRIV_SIG_LO       ; only from a block that is still intact (signature and complement)
         jne .nc
@@ -891,8 +928,17 @@ entry:                          ; the POST body, reached from F000:E05B (reset_e
         mov si, s_kb
         call puts
         pop ax
+%ifdef M19_BASEMEM
+        mov dx, ax              ; M19: the block must be where 40:13 says (40:13 * 64), found by the locator (code AND header): a measured size below 256 KB,
+        mov cl, 6               ; or one with no RAM under the block, finds the zero block instead, so no private block, no boot
+        shl dx, cl
+        PSEGA
+        cmp ax, dx
+        je .privok
+%else
         cmp ax, PRIV_KB         ; M9d2: not the board's 640 KB (minus the private block): no private block, no boot
         je .privok
+%endif
         mov si, s_small         ; B3: RAM-SM, fatal (post_say: checkpoint F7h, serial line, text, beeps)
         call post_say
         POST 0xF7
@@ -1147,7 +1193,24 @@ base_init:
 priv_create:
         push es
         cld
-        mov ax, PRIV_SEG
+        PSEG_POST               ; M19: the block POST sized (40:13 * 64); PRIV_SEG on a fixed board
+%ifdef M19_BASEMEM
+%ifndef M19_NO_ALIAS128FIX      ; DEFENSIVE HARDENING ONLY since F-5170-FLOOR (2026-12-21): POST now halts below 256 KB before it gets here, so in the default build this guard
+                                ; is never the thing that decides (tests/test_m20_floor.py P1 cannot tell the two builds apart); it is kept so that no build of this board, whatever
+                                ; else is compiled out, makes a block below 256 KB. No board that decodes its base RAM modulo 128 KB is on record; the case is modelled, not observed.
+                                ; F-5170-ALIAS128 (provisional name, 2026-11-06): below 256 KB, 40:13 is the measured size and POST halts at .privok. No block then:
+        cmp ax, (256 - 1) * 64  ; 40:13 * 64 is the KB just above the RAM, which on a board decoded modulo that size is physical 0 (the IVT and POST's stack).
+        jb .none                ; Without the block every access finds the zero block in ROM, as it already did, and .privok halts (RAM-SM, F7h) as on pb686.
+%ifndef M19_NO_PRIVLOC
+        push ds                 ; a measured 255 KB leaves 40:13 = 255, the same as a legal 256 KB top, so the compare above lets it through and the
+        push word 0x40          ; block would go into the KB the probe just failed (or open bus). Only a top that went through top_put and priv_home has a code in
+        pop ds                  ; the RAM home: home 0 means no legal top this boot, so no block. Shares M19_NO_ALIAS128FIX (provisional)
+        cmp byte [PRIV_HOME], 0
+        pop ds
+        je .none
+%endif
+%endif
+%endif
         mov es, ax
         xor di, di
         mov cx, 0x200
@@ -1161,12 +1224,15 @@ priv_create:
         mov word [es:8], 0x400
         mov word [es:10], 1
 %endif
+%ifdef M19_BASEMEM
+.none:
+%endif
         pop es
         ret
 post_scratch_clear:
         push es
         cld
-        mov ax, PRIV_SEG
+        PSEGA
         mov es, ax
         mov di, PS_LO
         mov cx, (PS_HI - PS_LO + 1) / 2
@@ -1796,7 +1862,12 @@ s_small:  db 'Atlas needs 640 KB of base memory for its private block (D18): hal
 %ifdef M15_NO_UXP2             ; M15 UXP2 UX-P-05: the halt first, then the remedy, as the other fatal RAM lines (memtest.asm, the parity NMI)
 s_small:  db 'Base memory is not 640 KB: check the RAM. System halted.', 13, 10, 0
 %else
+%ifdef M19_BASEMEM              ; F-5170-FLOOR (2026-12-21): on a base-locate board 256 to 640 KB is legal and a smaller base halts at F6h before video, so RAM-SM
+                                ; (F7h) is left with one cause: the private block was not found in the last KB of the sized memory. The 640 KB wording is the next line's
+s_small:  db 'Memory fault at the top of base memory: system halted. Check the RAM.', 13, 10, 0
+%else
 s_small:  db 'Base memory is not 640 KB: system halted. Check the RAM.', 13, 10, 0
+%endif
 %endif
 %endif
 %ifdef M15_NO_UXP
