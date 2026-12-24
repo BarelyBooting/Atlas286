@@ -113,6 +113,9 @@ Read-only. There is nothing to change here.
 @ 1.3 | CPU speed | board=86box-scamp
 This board build has no CPU speed control.
 Read-only. There is nothing to change here.
+@ 1.3 | CPU speed | board=topcat-untested
+This board build has no CPU speed control.
+Read-only. There is nothing to change here.
 @ 1.4 | Serial POST mirror (COM1 8N1)
 Copy start-up text to COM1 at this speed (8N1). Off copies nothing.
 COM1 also runs the monitor and redirection at this speed (Off: 9600).
@@ -195,6 +198,8 @@ The read-only rows show this start-up's readings again.
 $ ld3 | board=86box-scat
 The read-only rows show this start-up's readings again.
 $ ld3 | board=86box-scamp
+The read-only rows show this start-up's readings again.
+$ ld3 | board=topcat-untested
 The read-only rows show this start-up's readings again.
 $ loaded
 Defaults loaded, not saved yet. F10 or Esc asks whether to save them.

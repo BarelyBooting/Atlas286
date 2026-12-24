@@ -6,6 +6,9 @@
 ; chipset_init: every value below is the chip's own power-on value, written in case something other than a power-on led here. POST calls it with data in RAM too
 ; (probe_resume, mt_resume), so it never writes the layout in 4Dh; that is scat_size's. Clobbers AX.
 chipset_init:
+        SCAT_RD 0x40            ; only on an 82C235 (version register, p. 65), as in scat_size: on a PB686 (TI TACT82000) these writes hung POST at the start of the
+        test al, 0xF0           ; extended memory test, 2026-12-24; without them the same image booted DOS
+        jnz .no
         SCAT 0x48, 0xC0         ; ROM select for F0000-FFFFF only (p. 69, the power-on value); first, so the ROM is there when shadow RAM goes off
         SCAT 0x4A, 0x00         ; no shadow RAM (pp. 71-73)
         SCAT 0x4B, 0x00
@@ -13,7 +16,39 @@ chipset_init:
         SCAT 0x49, 0x00         ; nothing write-protected (p. 70)
         SCAT 0x4E, 0x00         ; RAS lines not encoded, 256-640 KB on the local bus, no upper boundary (p. 75)
         SCAT 0x4F, 0x00         ; EMS off, its ports off (p. 76)
-        ret
+.no:    ret
+
+; scat_quiet: chipset_init does not run on a warm start, so what a program may have left on is switched off here. The values are the chip's power-on values, page numbers
+; as in chipset_init. The 32 EMS page registers go back to "not EMS" too (p. 42); otherwise an EMS driver that switches mapping on again (4Fh bit 7) would get the pages
+; of the driver before it. Only on an 82C235 (version register 40h, p. 65, as in scat_size): another chip may have something else at 208h. RAM above 256 KB must not be in
+; use yet. The ROM select goes on before the shadow RAM goes off, because this code runs there; the book does not say what the chip does while both are on. All registers
+; but AX and the flags kept.
+scat_quiet:
+        SCAT_RD 0x40
+        test al, 0xF0
+        jnz .off
+        push cx
+        push dx
+        SCAT 0x48, 0xC0         ; ROM select for F0000-FFFFF only
+        SCAT 0x4A, 0x00         ; no shadow RAM
+        SCAT 0x4B, 0x00
+        SCAT 0x4C, 0x00
+        SCAT 0x49, 0x00         ; nothing write-protected
+        SCAT 0x4E, 0x00         ; 256-640 KB on the local bus
+        SCAT 0x4F, 0x40         ; mapping off, the page registers at 208h-20Ah (p. 76)
+        mov cx, 32
+.p:     mov dx, 0x20A
+        mov al, cl
+        dec al                  ; index 31 to 0, no auto-increment (p. 42)
+        out dx, al
+        mov dx, 0x209
+        xor al, al
+        out dx, al
+        loop scat_quiet.p
+        SCAT 0x4F, 0x00         ; the ports off
+        pop dx
+        pop cx
+.off:   ret
 
 ; scat_size: cold start only. The chip cannot say what is fitted (p. 74 gives layouts, no status), so the banks are measured through one 16 KB EMS window at
 ; 4000:0000, which reaches any address in real mode (pp. 41, 42). Bank 0 is at address 0 in every layout, so POST's stack and scratch stay where they are; the

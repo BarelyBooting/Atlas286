@@ -11,11 +11,27 @@ Five builds appear on this page. They are not the same bytes, so the results are
 |---|---|---|
 | `af60eb3` | The one test PB686, 2026-12-13, with a pair of One ROMs [I] | The physical results listed under Tier 1 |
 | `6350fda` | 86Box 6.0, machines `ami286` and `pb286`, 2026-12-14 and 15 [E] | The emulator results under Tier 2 |
-| `5049eff` | Built and verified by CI. This is the published v0.9.0-rc.3 set. Run in 86Box 6.0 before release, 2026-12-24 [E]: all four sets start, open Setup and reach the boot step; the IBM 5170 pair passes the Setup tests; the SCAT and SCAMP images run MS-DOS 6.22. | Emulator results of the exact files. No recorded run on a real board |
+| `5049eff` | Built and verified by CI. This is the published v0.9.0-rc.3 set. Run in 86Box 6.0 before release, 2026-12-24 [E]: all four sets start, open Setup and reach the boot step; the IBM 5170 pair passes the Setup tests; the SCAT and SCAMP images run MS-DOS 6.22. Run on the test PB686 the same day [I]: see [Atlas ROMs on a real PB686](#atlas-roms-on-a-real-pb686). | Emulator and real-hardware results of the exact files |
 | `df7a027` | Built and verified by CI. This is the published v0.9.0-rc.2 set. Run in 86Box 6.0 before release, 2026-12-23 [E]: all three sets built from it start, open Setup and reach the boot step (the NEAT set was then removed from the release, see the [release notes](RELEASE-NOTES-0.9-RC2.md)); the IBM 5170 pair passes the Setup tests. | Emulator start-up of the exact files. No recorded run on a real board |
 | `42ad5d5` | Built and verified by CI. This is the published v0.9.0-rc.1 set. Run in 86Box 6.0 after release, 2026-12-23 [E]. | Emulator results of the exact files. No recorded PB686 run |
 
 The PB686 files of `5049eff`, and the PB686 and NEAT files of `df7a027`, differ from `42ad5d5` only in the version, commit, date and checksum bytes. `42ad5d5` differs from `af60eb3` in the reworded CMOS checksum warning and the identity fields (commit stamp, date and the checksum-balancing bytes), and from `6350fda` in the identity fields only. Neither test result belongs to the published files. The byte comparison is in the [qualification report](QUALIFICATION-PUBLIC.md), sections 1 and 8.
+
+## Atlas ROMs on a real PB686
+
+24 December 2026 [I]. One Packard Bell PB686 (TI TACT82000 chipset), a pair of One ROMs, MS-DOS 6.22 from a CompactFlash card, and ATLTEST, our 17-test kit.
+
+| ROM | Files | Result on the PB686 |
+|---|---|---|
+| PB686 | published v0.9.0-rc.3 | Booted DOS, 17 of 17 |
+| IBM 5170 | published v0.9.0-rc.3 | Booted DOS, 17 of 17 |
+| VLSI SCAMP | published v0.9.0-rc.3 | Booted DOS, 17 of 17 |
+| C&T SCAT | published v0.9.0-rc.3 | Hung in the extended memory test, two tries |
+| C&T SCAT with the chip check | development build `dd1259b` | Booted DOS, 17 of 17 |
+| VLSI TOPCAT | development build `7dac590` | Booted DOS, 17 of 17 |
+| C&T NEAT, the 86Box test image | development build `7dac590` | Stopped before the floppy check, two tries. This image is on hold pending a review, so it was not looked into |
+
+What it shows: the shared code (POST, the memory test, disks and the BIOS services DOS uses) runs on this real 286 whichever chipset file it is built with, as long as that file leaves an unfamiliar chipset alone. SCAT didn't, and now it does. What it doesn't show yet: any of these ROMs driving its own chipset on a real board. That needs the boards, so if you have one, [say hello](https://github.com/BarelyBooting/Atlas286/issues/new?template=identify-my-286.yml). It is not a reason to fit another board's ROM.
 
 ## Tier 1: tested on real hardware
 
@@ -30,9 +46,9 @@ Physical tests on this board, 2026-12-13 [I], one unit. Counts come from the mai
 - Endurance gate on the final image: not passed. It stopped after its first cycle when the bench's daily IOCHK limit was reached, and the owner waived it for this release candidate.
 - The released images differ from `af60eb3` in two places only: the reworded CMOS checksum warning (same slot, no code moved) and the identity fields. So the rc.1 images themselves have not run on this board. Details: `docs/QUALIFICATION-PUBLIC.md` section 8.
 
-Two caveats are open and stated here so you can weigh them (details in `docs/KNOWN-LIMITATIONS.md`):
+About this one test machine: it is old, and it has two faults of its own that are suspected hardware and not tracked down (details in `docs/KNOWN-LIMITATIONS.md`):
 
-- E1 ([issue #6](https://github.com/BarelyBooting/Atlas286/issues/6)): the test PB686 has halted at power-on with `I/O channel check (IOCHK) - system halted`, 14 times on record to 2026-11-27. The cause is not found.
+- E1 ([issue #6](https://github.com/BarelyBooting/Atlas286/issues/6)): the test PB686 has halted at power-on with `I/O channel check (IOCHK) - system halted`, 14 times on record to 2026-11-27, 3 times on 2026-12-13 and once in 12 cold boots on 2026-12-24. The next start is normally fine.
 - P1 ([issue #7](https://github.com/BarelyBooting/Atlas286/issues/7)): a RAM parity fault repeats at the same offset in each 512-byte block of one 256 KB bank, though the data reads back correct. A parity event also happened under the original BIOS on 2026-09-07. The cause is not found.
 
 Corrected 2026-12-19: the E1 line used to say "It also happened once under the original Phoenix BIOS on 2026-09-07 (a parity event)" and "The leading suspicion is the board or its power supply, which has never been recapped, but that is a hypothesis." The 2026-09-07 event was recorded as a memory parity interrupt, so it is listed under P1. No record shows an IOCHK halt under the original BIOS. The two faults are separate, both are open, and nothing on record shows that Atlas, the board or its power supply caused either.
@@ -49,6 +65,7 @@ Also needed on the PB686: 640 KiB of conventional memory. The memory check in th
 | 86Box `pb286`, the PB686 pair staged as `LB_V332P.BIN` (the U41 LOW / EVEN file) and `HB_V332P.BIN` (the U40 HIGH / ODD file) | The second machine in the same runs [E]: the floppy FORMAT, storage and Windows 3.1 standard-mode rows ran on both machines (`docs/QUALIFICATION-PUBLIC.md` sections 6 and 7). The reset sequence ran on this machine: 100 resets in a row, 99 warm and 1 cold, then a file compare. A separate run made 50 cold boots, in two sets of 25. This is 86Box's model of a Packard Bell 286 and says nothing more about a real PB686 than Tier 1 does. |
 | 86Box `senorscat286` (C&T SCAT, 82C235), board `86box-scat` | Released for 86Box only, from v0.9.0-rc.3. Built from the C&T data book, 2026-12-23 [E]: starts, opens Setup and sizes memory at 512, 640, 1024, 1536, 2048, 3072 and 4096 KB (at 3072 KB, 1 MB goes unused); MS-DOS 6.22 from floppy and IDE disk, HIMEM with DOS=HIGH at 1 MB and 4 MB, warm restart. No ATAPI. Never run on a physical SCAT board. |
 | 86Box `pc7286` (VLSI SCAMP, VL82C311), board `86box-scamp` | Released for 86Box only, from v0.9.0-rc.3. Built from the VLSI data book, 2026-12-23 [E]: starts, opens Setup and sizes memory at 1, 2, 3, 4, 5, 6, 8, 12 and 16 MB (above 16 MB the rest goes unused); MS-DOS 6.22 from floppy, and from IDE disk with a warm restart; HIMEM with DOS=HIGH at 1, 4 and 16 MB. The machine's own disk controller and serial ports need its super I/O chip set up, which Atlas does not do, so the disk runs used a helper floppy. No ATAPI. Never run on a physical SCAMP board. |
+| VLSI TOPCAT 286 (VL82C320 and VL82C331), development board `topcat-untested` | Source only, untested. Written from the VLSI data manual, 2026-12-24, and run only on a CPU model made from the same manual. 86Box 6.0 has no 286 machine with this chipset, and no board has run it. **Do not program it into a chip.** |
 | The IBM 5170 pair on 86Box C&T CS8220 machines: `super286c` (Hyundai Super-286C), `at122`, `wellamerastar`, `dells200` | The published v0.9.0-rc.2 files, 2026-12-23 [E]: all four start and open Setup at 640 KB, `super286c` also at 512 KB and 1 MB. MS-DOS 6.22 from floppy and IDE disk on `super286c` and `at122`, from IDE disk on `wellamerastar`; not tried on `dells200`. The emulator does not show what a real board's custom chips or keyboard controller lines need, so this is not a reason to fit the pair in one. |
 | The IBM 5170 pair on 86Box `quadt286` (G2 GC103) | The published v0.9.0-rc.2 files, 2026-12-23 [E]: starts, opens Setup, MS-DOS 6.22 from floppy and IDE disk at 640 KB. The same caution applies. |
 
@@ -60,7 +77,7 @@ Say which emulator version and machine you used when you quote this.
 
 | Machine | State |
 |---|---|
-| IBM 5170 | Experimental files from release candidate 2 on. Tested in an emulator and the CPU model only [E] [U]. No physical 5170 has run Atlas. No claim of support. |
+| IBM 5170 | Experimental files from release candidate 2 on. Tested in an emulator and the CPU model [E] [U], and booted DOS on a real PB686 [I]. Waiting for its first real 5170. |
 
 [Trying Atlas on an IBM 5170](IBM-5170.md) says what to do first, what was tested and what was not. [Issue #15](https://github.com/BarelyBooting/Atlas286/issues/15) tracks it. The PB686 pair is not for a 5170, and the 5170 pair is not for any other board.
 

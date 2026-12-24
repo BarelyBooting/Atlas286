@@ -64,6 +64,8 @@ test_early_hook
 test_scat
 # the SCAMP chipset body on a model of its data book (NASM and Unicorn only; about 120 s)
 test_scamp
+# the TOPCAT chipset body on a model of its data book (NASM and Unicorn only)
+test_topcat
 
 [shard 3]
 test_floppy_m9g
