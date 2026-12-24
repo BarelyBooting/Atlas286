@@ -21,10 +21,18 @@
 ; at power-on (pp. 19, 65). A program that reset the CPU through port 92h leaves bit 0 set until it is written again, and that latch is ORed with the
 ; keyboard controller's reset (p. 59), which Atlas uses: after such a reset with a shutdown code, the next INT 15h AH=87h would hang in its own reset. So bit 0 is
 ; cleared; bit 1 (A20) belongs to whoever set it and is kept.
+; The second half is for 86Box v6.0 only. Its RAM below 640 KB is folded until RAMMAP is written for the first time, and it shows this by bit 7 of RAMMAP reading 0. On
+; the chip that bit always reads 1 (p. 23) and the straps have set the map before the first instruction, so nothing is written there, and nothing on a resume.
 %macro CS_EARLY 0
         in al, 0x92
         and al, 0xFE
         out 0x92, al
+        SCAMP_RD 0x03
+        test al, 0x80
+        jnz %%k
+        or al, 0x80
+        out 0xED, al
+%%k:
 %endmacro
 
 ; CS_QUIET: once per normal POST, cold or warm, never on a resume. EMS, backfill and shadow RAM that earlier software left on go off.

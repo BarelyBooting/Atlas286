@@ -8,19 +8,18 @@
 chipset_init:
         ret
 
-; scamp_id: ZF set = a SCAMP. Version register 00h, bits 7-2 = the part (p. 70): D0h-D3h is the 310, D4h-D7h the 311 and 311L. Clobbers AL.
+; scamp_id: ZF set = a SCAMP. A locked chip ignores the index port too, so the dummy write to FBh that lifts the lock comes first (p. 60). Version register 00h, bits 7-2 = the part (p. 70): D0h-D3h is the 310, D4h-D7h the 311 and 311L. Clobbers AL.
 scamp_id:
+        out 0xFB, al
         SCAMP_RD 0x00
         and al, 0xF8
         cmp al, 0xD0
         ret
 
-; scamp_quiet: EMS page and backfill registers off (0Bh, 0Ch, p. 33), A0000-FFFFF back to slots and ROM (0Eh-11h = 00, p. 29). The dummy write to FBh lifts a
-; configuration lock (p. 60). All registers but AX and the flags kept.
+; scamp_quiet: EMS page and backfill registers off (0Bh, 0Ch, p. 33), A0000-FFFFF back to slots and ROM (0Eh-11h = 00, p. 29). All registers but AX and the flags kept.
 scamp_quiet:
         call scamp_id
         jne .x
-        out 0xFB, al
         SCAMP 0x0B, 0x00
         SCAMP 0x0C, 0x00
         SCAMP 0x0E, 0x00
@@ -40,7 +39,7 @@ scamp_quiet:
 ;   stack: the bank tests use registers only. The cells have address bit 13 set, a row bit in every map, so they never hit the stack.
 ; Maps 1010 and 1011 are never chosen, and nothing is done when the board's straps chose one of them.
 ; Every register and the flags kept.
-%macro SCAMP_MAP 0              ; AL = map code and remap bit, DH = the ROM move bits: write RAMMAP (03h, p. 23). AX changed
+%macro SCAMP_MAP 0              ; AL = map code and remap bit, DH = the bits to keep: write RAMMAP (03h, p. 23). AX changed
         or al, dh
         mov ah, al
         mov al, 0x03
@@ -71,6 +70,7 @@ scamp_size:
         cmp al, 0x0A
         je .x
         and dh, 0x60            ; DH = the ROM move bits (p. 27), kept as they are
+        or dh, 0x80             ; and bit 7, which always reads 1 (p. 23)
         xor ax, ax
         mov ds, ax
         mov cx, 8
@@ -81,7 +81,6 @@ scamp_size:
         loop .sv
         push word 0x4000
         pop es
-        out 0xFB, al            ; configuration unlocked (p. 60)
         SCAMP 0x02, 0xFF        ; SLTPTR: all of it on board while measuring; the backfill window needs it at 1 MB or above (p. 26)
         xor bx, bx              ; BL = the parts, two bits a bank, bank 0 lowest: 0 none, 1 256K, 2 1M, 3 4M
         SCAMP_BANK 0x08, 0x2000, 0x0400, 0

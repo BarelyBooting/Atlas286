@@ -5,7 +5,7 @@ Evidence label U: a model, not iron. No refresh, no timing, no parity; an empty 
 one run, the last word on the bus.
 
 THE MODEL (VL82C310/VL82C311/VL82C311L data book, January 1992): index ECh / data EDh (p. 58); FBh / F9h unlock and lock the writes to E8h-EFh (p. 60), locked at
-power-on here (the book does not say); RAMMAP 03h (p. 23) and its maps (Tables 1-3, pp. 19, 20); each 1 KB of address space goes to a bank, row pins and high column
+power-on here with the index on another register (the book does not say); RAMMAP 03h (p. 23) and its maps (Tables 1-3, pp. 19, 20); each 1 KB of address space goes to a bank, row pins and high column
 pins by Tables 5-7 (pp. 21, 22), and a fitted part ignores the pins it does not have; Table 7's interleaved column names A12 twice and A22 nowhere, so both
 readings are run; the 384 KB remap (p. 27); SLTPTR 02h (pp. 25, 26); the backfill window (pp. 31, 33); port 92h bit 1 and EEh ORed with the keyboard controller's
 A20 (p. 58); port 92h bit 0 a latch ORed with the controller's reset (p. 59); a CPU reset with A20 closed hangs (p. 59); configuration survives a CPU reset (p. 63).
@@ -17,7 +17,7 @@ S6 no bank at all: POST halts at F3h   S7 a program's port 92h reset: POST's own
 S9 cpu_reset_post (Setup's save) with A20 closed reaches the reset vector
 RED (scratch copies): R1 no CS_SIZE; R2 sizing inside chipset_init; R3 bank 0 asked on a row bit in place of MA9; R4 no part test; R5 the notes
 not carried; R6 no CS_QUIET; R7 no CS_EARLY; R8 no CS_A20_PRE; R9 no CS_RESET_PRE; R10 no A22/A23 check for
-16 MB, under the other reading of Table 7; R11 no other word on the bus before the read-back."""
+16 MB, under the other reading of Table 7; R11 no other word on the bus before the read-back; R12 no unlock."""
 import sys, os, re, json, mmap, ctypes, shutil, tempfile, subprocess, pathlib, collections
 from concurrent.futures import ThreadPoolExecutor
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
@@ -101,13 +101,13 @@ def cell(a, m, fitted, t7):
 
 
 class Scamp(Machine):
-    def __init__(self, b, fitted, version=0xD6, strap=0x80, code=0, sysflag=False, t7=0, regs=(), p92=0, ram=(), floating=False):
+    def __init__(self, b, fitted, version=0xD6, strap=0x80, code=0, sysflag=False, t7=0, regs=(), p92=0, ram=(), floating=False, bit7=0x80):
         self.regs = {0: version, 2: 0xFF, 3: strap, 0x0B: 0x20, 0x0C: 0, 0x0E: 0, 0x0F: 0, 0x10: 0, 0x11: 0}
         self.regs.update(regs)
-        self.idx, self.fitted, self.t7, self.locked, self.p92, self.eidx = 0, fitted, t7, True, p92, 0
+        self.idx, self.fitted, self.t7, self.locked, self.p92, self.eidx = 0x10, fitted, t7, bool(bit7), p92, 0
         self.pages = [[0, 0] for _ in range(64)]
         self.chip = [bytearray(k * KB) for k in fitted]
-        self.wr, self.sized, self.inits, self.stray, self.hang, self.notes, self.last, self.floating = [], [], 0, [], None, [], 0xFFFF, floating
+        self.wr, self.sized, self.inits, self.stray, self.hang, self.notes, self.last, self.floating, self.bit7 = [], [], 0, [], None, [], 0xFFFF, floating, bit7
         img, syms = b
         self.buf = mmap.mmap(-1, 0x1000000)          # the CPU's view of on-board memory; the chips are the truth when the map changes
         self.ptr = ctypes.addressof(ctypes.c_char.from_buffer(self.buf))
@@ -211,7 +211,7 @@ class Scamp(Machine):
     def _in(self, uc, port, size, ud):
         if port == 0xED:
             v = self.regs.get(self.idx, 0)
-            return v | {3: 0x80, 0x0B: 0x20}.get(self.idx, 0)
+            return v | {3: self.bit7, 0x0B: 0x20}.get(self.idx, 0)
         if port == 0x92:
             return self.p92
         if port == 0xEE:
@@ -333,6 +333,7 @@ def main():
                     r3=(body, (r'(SCAMP_BANK 0x08, 0x2000, )0x0400', r'\g<1>0x1000')), r4=(body, (r'^        call scamp_id\n        jne \.x\n        SCAMP_RD', '        SCAMP_RD')),
                     r5=(body, (r'^        pop word \[bx\]\n', '        pop ax\n')), r6=(post, gone('CS_QUIET')), r7=(post, gone('CS_EARLY')), r8=('src/core/m9b.asm', gone('CS_A20_PRE')),
                     r9=('src/core/at.asm', gone('CS_RESET_PRE')), r10=(body, (r'^        cmp al, 0x0F\n        jne \.pick\n', '        jmp .pick\n')),
+                    r12=(body, (r'^        out 0xFB, al\n', '')),
                     r11=(body, (r'^        mov word \[di \+ 0x4000\], 0xA5CE\n', '')))
         B = {}
         with ThreadPoolExecutor(2) as ex:
@@ -354,12 +355,14 @@ def main():
                 check('S2 %s: 0588h and 058Ah-058Dh survive the sizing run' % nm, len(m.notes) == 2 and m.notes[0] == m.notes[1], say(m))
         m = run(s, (S, S), floating=True)
         check('S1 %s: an empty bank that gives back the last word on the bus is not taken for RAM' % bd, good(m, P[(S, S)]), say(m))
+        m = run(s, (S, S), strap=0, bit7=0)
+        check('S1 %s: RAMMAP bit 7 reads 0 at power-on (86Box, which has no lock; not the chip): the map is written back once, first of all, then as ever' % bd, good(m, P[(S, S)]) and m.wr[0] == (3, 0x80, 1), say(m))
         m = warm(s, ram=PLAIN)
         check('S3 %s: warm start after EMS and shadow were left on: off, no sizing, map unchanged' % bd, m.done and m.quiet and not m.sized and not m.maps and not m.stray and m.base == 639, say(m))
         m = warm(s)
         check('S3 %s: control, the same start without 40:72 sizes' % bd, good(m, P[(M,)]), say(m))
         m = resume(s)
-        check('S4 %s: resume 0Ah reaches the program, chip not written, all RAM unchanged' % bd, m.done and m.same and not m.wr and not m.sized, say(m))
+        check('S4 %s: resume 0Ah reaches the program, chip not written, all RAM unchanged' % bd, m.done and m.same and not [w for w in m.wr if w[0] != 'locked'] and not m.sized, say(m))
         for v in (0xE1, 0xFF):
             m = run(s, (S, S), version=v)
             check('S5 %s: version %02Xh: no register written, POST completes on the power-on map' % (bd, v), m.done and not [w for w in m.wr if w[0] not in ('locked',)] and m.base == 511, say(m))
@@ -389,6 +392,7 @@ def main():
         m = a20(B['r8'], 0, True); check('RED R8 %s: no CS_A20_PRE, A20 stays open' % bd, m.a20on(), '92h=%02X' % m.p92)
         m = save(B['r9']); check('RED R9 %s: no CS_RESET_PRE, the reset hangs' % bd, bool(m.hang), 'hang=%s' % m.hang)
         m = run(B['r11'], (S, S), floating=True); check('RED R11 %s: without the other word on the bus an empty bank looks fitted' % bd, not good(m, P[(S, S)]), say(m))
+        m = run(B['r12'], (S, S)); check('RED R12 %s: without the unlock a locked chip is not recognised' % bd, not good(m, P[(S, S)]) and not m.maps, say(m))
         r = [run(B['r10'], (L, M), t7=t) for t in (0, 1)]
         check('RED R10 %s: without the A22/A23 check one reading of Table 7 takes a 1M part in bank 1 for a 4M part' % bd, any(m.regs[3] & 15 == 9 for m in r), ' / '.join(map(say, r)))
     print('PASS %d FAIL %d COULD-NOT-RUN %d' % (tally['PASS'], tally['FAIL'], tally['COULD-NOT-RUN']))
