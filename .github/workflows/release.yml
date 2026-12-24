@@ -60,10 +60,8 @@ jobs:
         run: |
           set -euo pipefail
           python tools/build.py boards/pb686 --release
-          python tools/build.py boards/86box-neat --release
           python tools/build.py boards/ibm5170 --release
           python tools/verify-build.py build/pb686
-          python tools/verify-build.py build/86box-neat
           python tools/verify-build.py build/ibm5170
 
       - name: Collect files and checksums
@@ -78,7 +76,6 @@ jobs:
           if printf '%s' "$TAG_NAME" | grep -q '[^0-9A-Za-z._-]'; then echo "Tag name has characters outside 0-9 A-Z a-z . _ -" >&2; exit 1; fi
           mkdir -p dist
           cp build/pb686/RELEASE-*.BIN build/pb686/RELEASE-*.manifest.json dist/
-          cp build/86box-neat/RELEASE-*.BIN build/86box-neat/RELEASE-*.manifest.json dist/
           cp build/ibm5170/RELEASE-*.BIN build/ibm5170/RELEASE-*.manifest.json dist/
           git archive --format=tar --prefix=atlas286-src/ -o "dist/atlas286-src-$(git rev-parse --short=7 HEAD).tar" HEAD
           ( cd dist && sha256sum * > SHA256SUMS && cat SHA256SUMS )

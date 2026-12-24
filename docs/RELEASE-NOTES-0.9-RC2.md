@@ -7,11 +7,15 @@ A test release, not a final one. It adds a first ROM for the IBM 5170.
 
 A ROM pair for the IBM PC/AT 5170, with Setup built in. Press Del and set the clock, floppy types and boot order with no setup disk. It works with 256 to 640 KiB of base memory. **It has run in an emulator only. No physical 5170 has run Atlas.** Read [Trying Atlas on an IBM 5170](IBM-5170.md) before you program anything.
 
-## Packard Bell PB686 and 86Box
+## Removed: the 86Box `ami286` image
 
-Nothing changed in how these ROMs behave. They differ from release candidate 1 only in the version, commit, date and checksum bytes. If you run candidate 1, there is no reason to change. These exact files have not run on a real PB686.
+AMIC206.BIN was in v0.9.0-rc.2 for a few hours on 2026-12-23 by mistake and was removed: it is held back pending a review. v0.9.0-rc.1 still has it. `SHA256SUMS` in the release still lists the two removed files.
 
-They still need 640 KiB of conventional memory.
+## Packard Bell PB686
+
+Nothing changed in how this ROM pair behaves. The files differ from release candidate 1 only in the version, commit, date and checksum bytes. If you run candidate 1, there is no reason to change. These exact files have not run on a real PB686.
+
+The pair still needs 640 KiB of conventional memory.
 
 ## Still true
 

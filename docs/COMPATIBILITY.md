@@ -1,19 +1,20 @@
 <!-- SPDX-License-Identifier: CC-BY-4.0 -->
-# Compatibility (v0.9.0-rc.1)
+# Compatibility (v0.9.0-rc.2)
 
 Every line says where it was proven. [I] real hardware, [E] the 86Box emulator, [U] the CPU model the tests run on (Unicorn, a 286 configuration), [S] reading the source. An emulator or a model is not evidence about a real board.
 
 ## Which build ran where
 
-Three builds appear on this page. They are not the same bytes, so the results are not interchangeable.
+Four builds appear on this page. They are not the same bytes, so the results are not interchangeable.
 
 | Build | Where it ran | What that is evidence of |
 |---|---|---|
 | `af60eb3` | The one test PB686, 2026-12-13, with a pair of One ROMs [I] | The physical results listed under Tier 1 |
 | `6350fda` | 86Box 6.0, machines `ami286` and `pb286`, 2026-12-14 and 15 [E] | The emulator results under Tier 2 |
-| `42ad5d5` | Built and verified by CI. This is the published v0.9.0-rc.1 set. | No recorded PB686 run and no emulator run of these exact files |
+| `df7a027` | Built and verified by CI. This is the published v0.9.0-rc.2 set. Run in 86Box 6.0 before release, 2026-12-23 [E]: all three sets built from it start, open Setup and reach the boot step (the NEAT set was then removed from the release, see the [release notes](RELEASE-NOTES-0.9-RC2.md)); the IBM 5170 pair passes the Setup tests. | Emulator start-up of the exact files. No recorded run on a real board |
+| `42ad5d5` | Built and verified by CI. This is the published v0.9.0-rc.1 set. Run in 86Box 6.0 after release, 2026-12-23 [E]. | Emulator results of the exact files. No recorded PB686 run |
 
-`42ad5d5` differs from `af60eb3` in the reworded CMOS checksum warning and the identity fields (commit stamp, date and the checksum-balancing bytes), and from `6350fda` in the identity fields only. Neither test result belongs to the published files. The byte comparison is in the [qualification report](QUALIFICATION-PUBLIC.md), sections 1 and 8.
+The PB686 and NEAT files of `df7a027` differ from `42ad5d5` only in the version, commit, date and checksum bytes. `42ad5d5` differs from `af60eb3` in the reworded CMOS checksum warning and the identity fields (commit stamp, date and the checksum-balancing bytes), and from `6350fda` in the identity fields only. Neither test result belongs to the published files. The byte comparison is in the [qualification report](QUALIFICATION-PUBLIC.md), sections 1 and 8.
 
 ## Tier 1: tested on real hardware
 

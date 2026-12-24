@@ -114,7 +114,7 @@ try:
         code, out = tool(clone, '--dist', d, '--list', lst)
         good('C control: the same dist is EXACT when the list given names %s too (the list is what R1 failed on)' % U, code == 0 and 'RESULT: EXACT' in out, 'exit %d %s' % (code, tail(out, 1)))
         d = copy_dist(dist, 'dist-leak-renamed')
-        comb = [p for p in ufiles if 'COMBINED.BIN' in p.name][0]
+        comb = max((p for p in ufiles if p.suffix == '.BIN'), key=lambda p: p.stat().st_size)      # the board's whole image: COMBINED.BIN of a pair, or the one file of a single-ROM board
         shutil.copy2(comb, d / 'EXTRA-IMAGE.BIN')
         write_sums(d)
         code, out = tool(clone, '--dist', d)

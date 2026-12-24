@@ -29,7 +29,9 @@ body:
       options:
         - PB686 pair (U41 LOW / EVEN and U40 HIGH / ODD) in a real board
         - PB686 pair in 86Box (pb286)
-        - AMIC206.BIN in 86Box (ami286)
+        - IBM 5170 pair (U27 LOW / EVEN and U47 HIGH / ODD) in a real board
+        - IBM 5170 pair in 86Box
+        - AMIC206.BIN from v0.9.0-rc.1 in 86Box (ami286)
         - Built from source
         - Something else (say what under Symptoms)
     validations:
