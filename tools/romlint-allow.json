@@ -102,6 +102,11 @@
    "reason": "as for ibm5170: the rest of the POST code table; its string pointer 2667h was read as a 67h prefix (2026-12-23)"
   },
   {
+   "board": "86box-scamp",
+   "match": "pc_rtclp",
+   "reason": "as for ibm5170: the rest of the POST code table; its string pointer was read as a 386 prefix (2026-12-23)"
+  },
+  {
    "board": "*",
    "match": "c1_font",
    "reason": "the 8x8 font, codes 00h-7Fh, 1024 bytes at F000:FA6E (src/core/entries.asm TABLE; glyph rows generated from src/core/font/font8x8.txt into build/font8x8.inc)"
