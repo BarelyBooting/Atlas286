@@ -25,6 +25,12 @@
      "date": "2026-12-21",
      "reason": "the CMOS-W text moved out of the condition table shared by all boards; cmos_post reports the row itself",
      "by": "the owner asked for one entry per commit, 2026-12-22"
+    },
+    {
+     "commit": "44a48a3",
+     "date": "2026-12-22",
+     "reason": "lost clock power keeps settings that pass every check and resets the clock; blank CMOS (one repeated value) is refused even when its sum fits",
+     "by": "accepted by the owner, 2026-12-23"
     }
    ]
   }
