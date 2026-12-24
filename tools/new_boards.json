@@ -51,6 +51,12 @@
      "date": "2026-12-24",
      "reason": "the same switch-off without calling chipset_init (test_early_hook E5), after the check that the chip is an 82C235",
      "by": "asked for by the owner's session, 2026-12-24; NOT YET ACCEPTED by the owner"
+    },
+    {
+     "commit": "b4b01db",
+     "date": "2026-12-24",
+     "reason": "chipset_init writes nothing unless the version register says 82C235; without the check the image hung on a PB686",
+     "by": "asked for by the owner's session, 2026-12-24; NOT YET ACCEPTED by the owner"
     }
    ]
   },
