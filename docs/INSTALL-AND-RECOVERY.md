@@ -3,7 +3,7 @@
 
 You change a BIOS at your own risk. A wrong image, a wrong chip order or a bad write leaves the machine unable to start until you refit its old chips. Atlas has no rollback of its own. This page is about not being stuck. The programming steps for the PB686 itself are in [Programming and recovery](PROGRAMMING-AND-RECOVERY.md); the supported and tested machines are in [Compatibility](COMPATIBILITY.md).
 
-v0.9.0-rc.3 has files for two real boards: the PB686 pair, and an experimental pair for the IBM 5170 that no real 5170 has run ([Trying Atlas on an IBM 5170](IBM-5170.md)). If your board is neither, stop here and use the [Identify my 286](https://github.com/BarelyBooting/Atlas286/issues/new?template=identify-my-286.yml) form instead of programming anything.
+v0.9.0-rc.3 has files for two real boards: the PB686 pair, and an experimental pair for the IBM 5170 that is waiting for its first real one ([Trying Atlas on an IBM 5170](IBM-5170.md)). If your board is neither, stop here and use the [Identify my 286](https://github.com/BarelyBooting/Atlas286/issues/new?template=identify-my-286.yml) form instead of programming anything.
 
 ## 1. Preserve your original BIOS first
 
@@ -47,7 +47,7 @@ Plan this before the first power-on.
 4. If the old BIOS does not start either, suspect the socket, a bent pin or the board, not Atlas.
 5. Report it with the [hardware compatibility form](https://github.com/BarelyBooting/Atlas286/issues/new?template=hardware-compatibility.yml): the banner or "no banner", the last POST code if you have one, the SHA-256 of each file you programmed and the machine. If the fault damaged hardware or lost data, follow [SECURITY.md](../SECURITY.md) instead.
 
-If your PB686 stops with `I/O channel check (IOCHK) - system halted`, see the open fault E1 in `docs/KNOWN-LIMITATIONS.md` and say whether your original BIOS shows it too.
+If your PB686 stops with `I/O channel check (IOCHK) - system halted`, see [our test machine](KNOWN-LIMITATIONS.md#our-test-machine-e1-p1) and say whether your original BIOS shows it too.
 
 If it stops with `Base memory is not 640 KB: system halted. Check the RAM.` (POST code F7h, one long and four short beeps), the machine has less than 640 KiB of conventional memory or some of it is not being found. The halt is deliberate: this release does not run on that configuration. That is what the source specifies for 256 and 512 KiB. A board nobody has tried can stop earlier, or differently, for reasons of its own.
 
