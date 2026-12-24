@@ -295,6 +295,7 @@ entry:                          ; the POST body, reached from F000:E05B (reset_e
 %ifdef IS17_ON
         mov [0x58C], bp         ; M18 IS-17: the self-test outcome (01xxh = answered xxh, not 55h), carried like the ABh result
 %endif
+        CS_QUIET                ; the chipset's EMS and shadow RAM off (src/chipset/<chipset>/ops.inc): cold and warm, never a resume, before RAM above 256 KB is touched
 %ifdef M19_BASEMEM
 %ifndef BUG_M20_NO_FLOOR        ; RED fixture: no floor check, here or after sizing (a base below 256 KB runs on to the RAM-SM check, as before F-5170-FLOOR)
         call base_floor         ; F-5170-FLOOR (2026-12-21): fewer than 256 KB of base RAM halts HERE (checkpoint F6h, RAM-LO, beeps), before the

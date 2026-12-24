@@ -49,4 +49,10 @@
         call scat_size
 %endmacro
 
+; CS_QUIET and CS_RESET_PRE (docs/CHIPSET-EARLY-OP.md): empty here, no byte.
+%macro CS_QUIET 0
+%endmacro
+%macro CS_RESET_PRE 0
+%endmacro
+
 %define ATLAS_CHIPSET_OPS             ; src/core/rom.asm refuses to build without a chipset ops file
