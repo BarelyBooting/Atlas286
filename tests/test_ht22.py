@@ -465,8 +465,8 @@ def main():
         gone = lambda op: (r'^        %s\b[^\n]*\n' % op, '')
         jobs = dict(shipped=(), r1=(post, gone('CS_SIZE')), r2=(post, gone('CS_QUIET')), r3=(post, gone('CS_EARLY')), r4=('src/core/m9b.asm', gone('CS_A20_PRE')), r5=('src/core/at.asm', gone('CS_RESET_PRE')),
                     r6=(ops, (r'^(        cmp al, 0x10\n)        jne %%k\n', r'\1')), r6b=(body, (r'^\.n:     mov al, ah\n', '.n:     cmp al, al\n        mov al, ah\n')), r7=(ops, (r'^        mov dx, 0x1EF\n        out dx, al\n        cmp al, 0xCC\n', '        mov dx, 0x1EF\n        cmp al, 0xCC\n        je %%s\n        out dx, al\n%%s:\n        cmp al, 0xCC\n')), r8=(ops, (r'^        mov ax, 0x0803$', '        mov ax, 0x0003')),
-                    r9=(body, (r'^        mov word \[es:bx \+ 0x1000\], 0x0FF0\n', '')), r10=(body, (r'^        jne \.a                  ; no MA9[^\n]*\n', '')),
-                    r11=(body, (r'^        pop word \[bx\]\n', '        pop ax\n')), r12=(body, (r'^        loop \.m\n', '')), r13=(body, (r'^        test al, al\n        jnz \.x\n        mov ds, ax[^\n]*\n', '        xor ax, ax\n        mov ds, ax\n')),
+                    r9=(body, (r'^        mov word \[bx \+ 0x1000\], 0x0FF0\n', '')), r10=(body, (r'^        jne \.a                  ; no MA9[^\n]*\n', '')),
+                    r11=(body, (r'^        pop word \[es:bx\]\n', '        pop ax\n')), r12=(body, (r'^        loop \.m\n', '')), r13=(body, (r'^        test al, al\n        jnz \.x\n        mov es, ax[^\n]*\n', '        xor ax, ax\n        mov es, ax\n')),
                     r14=(body, (r'^\.got:   je \.ok$', '.got:   jmp .ok')), r15=(body, (r'^        mov bh, 0x04\n', '        mov bh, 0\n')),
                     r16=(ops, (r'^(        test al, al\n)        jnz %%k\n', r'\1        jz %%z\n        mov dx, 0x1ED\n        mov al, 0\n        out dx, al\n        mov dx, 0x1EF\n        in al, dx\n        and al, 0xE4\n        out dx, al\n        jmp %%k\n%%z:\n')),
                     r17=(ops, (r'^(        mov al, bl\n)        out dx, al\n', r'\1')), r17b=(body, (r'^(\.n:     mov al, ah\n        mov dx, 0x1ED\n)        out dx, al\n', r'\1')), r18=(body, (r', 0xFE       ;', ', 0x00       ;', 4)), r19=(body, (r'^        mov bl, 0x7F ', '        mov bl, 0xFF ')),
@@ -528,7 +528,7 @@ def main():
             m = run(s, fit, order=True)
             check('S11 %s: %s KB on a chip that puts the larger parts first: back to 512 KB, POST completes' % (bd, '+'.join(map(str, fit))), good(m, 0), say(m))
         m = run(s, (M,))
-        check('S12 %s: the POST line' % bd, 'Chipset: HT22 (untested), layout 0420' in m.text, repr(re.sub(' +', ' ', m.text))[:500])
+        check('S12 %s: the POST line' % bd, bool(re.search(r'Chipset: HT22 \(untested\), layout 04\s', m.text)), repr(re.sub(' +', ' ', m.text))[:500])
         m = run(s, (S, S), chip=None, regs={2: 0xC0})
         check('S12 %s: without the chip and without RAM no report, F3h (the line for another board: S13)' % bd, getattr(m, 'last_post', 0) == 0xF3, say(m))
         m = other(s)

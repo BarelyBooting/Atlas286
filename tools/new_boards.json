@@ -139,7 +139,13 @@
     {
      "commit": "bcd17d5",
      "date": "2026-12-24",
-     "reason": "the chipset code takes 348 bytes less, because tools/floorcheck.py failed the first version (G 2796, 3072 needed); the POST line is shorter; no function dropped",
+     "reason": "the chipset code takes 293 bytes less in the release build (first written here as 348, which compared a development build), because tools/floorcheck.py failed the first version (G 2796, 3072 needed); the POST line is shorter; no function dropped",
+     "by": "asked for by the coordinating session, 2026-12-24, before any release of this board; not yet accepted by the owner"
+    },
+    {
+     "commit": "65690ba",
+     "date": "2026-12-24",
+     "reason": "53 bytes less again: floor margin +70 in the release build; the POST line gives the layout code only; no function dropped",
      "by": "asked for by the coordinating session, 2026-12-24, before any release of this board; not yet accepted by the owner"
     }
    ]
