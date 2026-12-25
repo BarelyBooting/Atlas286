@@ -4,5 +4,5 @@
   "image_bytes": 65536,
   "output": "ATLAS286-HT12-UNTESTED.BIN",
   "split_even_odd": false,
-  "note": "UNTESTED. Written from the Headland HT12 data sheet and run on a CPU model of that book only. No emulator has this chipset, and no physical board has run it. Do not program it into a chip: a wrong setup leaves a board dead until its own ROM goes back in."
+  "note": "UNTESTED. Written from the Headland HT12 data sheet and run on a CPU model of that book only. No emulator has this chipset, and no physical board has run it. Keep the board's own ROM: a wrong setup leaves the board dead until it goes back in. First start with a video card and a floppy drive only."
 }

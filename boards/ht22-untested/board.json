@@ -7,5 +7,5 @@
   "even_name": "ATLAS286-HT22-UNTESTED-LOW-EVEN.BIN",
   "odd_name": "ATLAS286-HT22-UNTESTED-HIGH-ODD.BIN",
   "balance": "lanes",
-  "note": "UNTESTED. Written from the Headland HT22 data sheet and run on a CPU model of that sheet only. No emulator has this chipset, and no physical board has run it. LOW-EVEN and HIGH-ODD are the two chips of a 16-bit BIOS (sheet p. 88); a board with one 8-bit chip takes the COMBINED file. Do not program it into a chip: a wrong setup leaves a board dead until its own ROM goes back in."
+  "note": "UNTESTED. Written from the Headland HT22 data sheet and run on a CPU model of that sheet only. No emulator has this chipset, and no physical board has run it. LOW-EVEN and HIGH-ODD are the two chips of a 16-bit BIOS (sheet p. 88); a board with one 8-bit chip takes the COMBINED file. Keep the board's own ROM: a wrong setup leaves the board dead until it goes back in. First start with a video card and a floppy drive only."
 }

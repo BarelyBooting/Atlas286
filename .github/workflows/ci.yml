@@ -79,6 +79,26 @@ jobs:
           python tools/verify-build.py build/86box-scamp 2>&1 | tee ci-logs/verify-86box-scamp.log
           python tools/floorcheck.py build/86box-scamp/RELEASE-*.BIN 2>&1 | tee ci-logs/floorcheck-86box-scamp.log
 
+      - name: Build, verify and floor-check the released boards that are untested on their own chipsets
+        run: |
+          set -euo pipefail
+          python tools/build.py boards/cs8220-untested --release 2>&1 | tee ci-logs/build-cs8220-untested.log
+          python tools/build.py boards/gc10x-untested --release 2>&1 | tee ci-logs/build-gc10x-untested.log
+          python tools/build.py boards/gc103-untested --release 2>&1 | tee ci-logs/build-gc103-untested.log
+          python tools/build.py boards/um82c230-untested --release 2>&1 | tee ci-logs/build-um82c230-untested.log
+          python tools/build.py boards/vlsi-100-untested --release 2>&1 | tee ci-logs/build-vlsi-100-untested.log
+          python tools/build.py boards/vlsi-200-untested --release 2>&1 | tee ci-logs/build-vlsi-200-untested.log
+          python tools/build.py boards/ht12-untested --release 2>&1 | tee ci-logs/build-ht12-untested.log
+          python tools/build.py boards/ht22-untested --release 2>&1 | tee ci-logs/build-ht22-untested.log
+          python tools/build.py boards/topcat-untested --release 2>&1 | tee ci-logs/build-topcat-untested.log
+          python tools/build.py boards/fe3600-untested --release 2>&1 | tee ci-logs/build-fe3600-untested.log
+          python tools/build.py boards/suntac-e8-untested --release 2>&1 | tee ci-logs/build-suntac-e8-untested.log
+          python tools/build.py boards/suntac-98-untested --release 2>&1 | tee ci-logs/build-suntac-98-untested.log
+          for b in cs8220-untested gc10x-untested gc103-untested um82c230-untested vlsi-100-untested vlsi-200-untested ht12-untested ht22-untested topcat-untested fe3600-untested suntac-e8-untested suntac-98-untested; do
+            python tools/verify-build.py "build/$b" 2>&1 | tee "ci-logs/verify-$b.log"
+            python tools/floorcheck.py "$(ls -S build/"$b"/RELEASE-*.BIN | head -n 1)" 2>&1 | tee "ci-logs/floorcheck-$b.log"
+          done
+
       # A board that is in the tree but not in .github/release-boards.txt is a development board. It is built, verified and scanned here so that it
       # cannot rot, and nothing of it is uploaded or released: release.yml checks its file set against the same list (tools/release_assets.py).
       - name: Build, verify and floor-check the development boards (not released, nothing uploaded)
