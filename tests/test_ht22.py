@@ -18,7 +18,7 @@ S1 every layout of p. 74 and a few other fits: layout, CR0-CR6, base and extende
 S2 0588h and 058Ah-058Dh are the same after the sizing as before it   S3 warm start and a start without 40:72 after a program left EMS, shadow, sleep mode and a low CR3 on
 S4 resume (CMOS 0Fh = 0Ah): no register written, index as it was, all RAM unchanged   S5 another chip or none: nothing written   S6 no RAM: POST halts at F3h
 S7 a port 92h reset   S8 kbc_a20 closes A20 that 92h opened, and opens it   S9 cpu_reset_post with A20 closed   S10 the sizing alone on 192 populations
-S11 a chip that puts the larger parts first: 512 KB, POST completes   S12 the POST line   S13 a board without the chip and with RAM of its own: nothing written, POST completes
+S11 a chip that puts the larger parts first: 512 KB, POST completes; the sizing alone on every mixed layout of p. 74 in both orders: 512 KB when bank 0 is not at address 0, else the full layout   S12 the POST line   S13 a board without the chip and with RAM of its own: nothing written, POST completes
 RED (scratch copies): R1 no CS_SIZE; R2 no CS_QUIET; R3 no CS_EARLY; R4 no CS_A20_PRE; R5 no CS_RESET_PRE; R6 no identification in CS_EARLY, R6b none in ht22_id; R7 CR2 left; R8 CR3 left; R9 no other word on the bus;
 R10 no MA9 question; R11 the notes not carried; R12 map registers not cleared; R13 a layout in use is measured again; R14 no check of the low cell; R15 CR0 bit 2 left 0; R16 quiet on a
 resume; R17 index not put back by CS_EARLY, R17b by ht22_id; R18 16 MB ends at 00h; R19 sleep left on; R20 no MA10 question; R21 CS_EARLY writes on every pass."""
@@ -89,7 +89,7 @@ class Decoder:
             groups += [(p, 1, q[0])] if len(q) == 2 and q[0] == q[1] else [(p + i, 0, k) for i, k in enumerate(q)]
         self.banks = [(g, i, k) for g, i, k in groups for _ in range(1 + i)]       # EMS: by bank number
         if order:                                 # S11: the larger parts at address 0
-            groups.sort(key=lambda g: -g[2])
+            groups.sort(key=lambda g: g[2] if order == 'small' else -g[2])
         self.r, base, self.fitted = [], 0, fitted
         for g, i, k in groups:
             n = (k << i) * KB
@@ -527,6 +527,13 @@ def main():
         for fit in ((S, S, M), (M, L)):
             m = run(s, fit, order=True)
             check('S11 %s: %s KB on a chip that puts the larger parts first: back to 512 KB, POST completes' % (bd, '+'.join(map(str, fit))), good(m, 0), say(m))
+        mixed, wrong = [(c, b) for c, b in LAY.items() if len(set(b)) > 1], []
+        for (c, b), order in itertools.product(mixed, ('large', 'small')):
+            m = size_only(s, b, order=order)
+            moved = b[0] != (max if order == 'large' else min)(b)
+            if m.code() != (0 if moved else c) or m.regs[3] != end(sum(LAY[m.code()])) or m.bad or not m.held:
+                wrong.append((hex(c), order, hex(m.code()), m.regs[3], m.held, m.bad[:2]))
+        check('S11 %s: %d mixed layouts, larger or smaller parts first: 512 KB when bank 0 is not at address 0, else the full layout' % (bd, len(mixed)), len(mixed) == 10 and not wrong, str(wrong[:4]))
         m = run(s, (M,))
         check('S12 %s: the POST line' % bd, bool(re.search(r'Chipset: HT22 \(untested\), layout 04\s', m.text)), repr(re.sub(' +', ' ', m.text))[:500])
         m = run(s, (S, S), chip=None, regs={2: 0xC0})
@@ -555,6 +562,8 @@ def main():
         except (UcError, RuntimeError) as e:
             r14 = (True, 'ran away: %s' % e)
         check('RED R14 %s: without the check of the low cell the other order loses the stack' % bd, *r14)
+        kept = [hex(c) for c, b in mixed for m in [size_only(B['r14'], b, order='large')] if b[0] != max(b) and m.code() == 0 and m.held]
+        check('RED R14 %s: the same on every mixed layout that moves bank 0' % bd, not kept, str(kept))
         m = run(B['r15'], (M,)); check('RED R15 %s: CR0 bit 2 left 0 on a 2 MB board is seen' % bd, not good(m, 4) and not m.regs[0] & 4, say(m))
         m = resume(B['r16']); check('RED R16 %s: EMS switched off under a resuming program is seen' % bd, not resumed(m) and not m.regs[0] & 2, say(m))
         m = resume(B['r17']); check('RED R17 %s: the index register is not put back' % bd, m.idx != 5 or not resumed(m), say(m))

@@ -1,0 +1,11 @@
+{
+  "name": "poach-untested",
+  "top": "boards/poach-untested/board.asm",
+  "image_bytes": 65536,
+  "output": "ATLAS286-POACH-UNTESTED-COMBINED.BIN",
+  "split_even_odd": true,
+  "even_name": "ATLAS286-POACH-UNTESTED-LOW-EVEN.BIN",
+  "odd_name": "ATLAS286-POACH-UNTESTED-HIGH-ODD.BIN",
+  "balance": "lanes",
+  "note": "UNTESTED: no physical board has run it. ZyMOS POACH pair, the Intel 82230 and 82231. Two 27256-type chips (32 KB each), low/even and high/odd bytes; a board with other sockets needs another file. Written from the data sheets; docs/COMPATIBILITY.md says what an emulator has shown. Keep the original ROMs: they are the way back."
+}
