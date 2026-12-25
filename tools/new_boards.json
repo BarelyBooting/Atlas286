@@ -163,6 +163,13 @@
    "verified": "2026-12-24: built at 6ea4df8 and run on the CPU model of tests/test_suntac.py; no physical board has run it",
    "decision": "existing boards stay byte-identical; suntac-98-untested has its own baseline",
    "declared": []
+  },
+  {
+   "board": "poach-untested",
+   "pin": "be26683",
+   "verified": "2026-12-25: built at be26683, VERIFIED by tools/verify-build.py, and run on the CPU model of tests/test_strapped.py; no physical board has run it",
+   "decision": "existing boards stay byte-identical; poach-untested has its own baseline",
+   "declared": []
   }
  ]
 }
