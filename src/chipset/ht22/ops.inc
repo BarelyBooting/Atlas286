@@ -5,28 +5,6 @@
 
 ; Control registers CR0-CR6 (p. 75, p. 83): index at 1EDh, data at 1EFh, both read/write; no unlock and no delay is described. Index bits 7-3 are written as zero.
 
-; HT22_ID: ZF set = an HT22. CR4 bits 7-4 are the chip identification, 0001 (p. 79), and the index register reads back what was written (p. 75), which an empty bus does
-; not. Asking takes one write, to the index register, which is put back as it was. No stack, no RAM. Changes AX, DX.
-%macro HT22_ID 0
-        mov dx, 0x1ED
-        in al, dx
-        mov ah, al
-        mov al, 4
-        out dx, al
-        in al, dx
-        and al, 7               ; the reserved bits may read as anything
-        xor al, 4
-        jnz %%n
-        mov dx, 0x1EF
-        in al, dx
-        and al, 0xF0
-        xor al, 0x10
-%%n:    xchg al, ah
-        mov dx, 0x1ED
-        out dx, al
-        test ah, ah
-%endmacro
-
 ; CS_EARLY: first in POST, on every pass through the reset entry, resumes included; no stack, no RAM (docs/CHIPSET-EARLY-OP.md).
 ; Port 92h bit 0 starts a CPU reset when it goes to 1 and stays set through it (p. 31, p. 65): it is cleared, so that the next reset through that port works. Bit 1 (A20) is kept.
 ; CR3 is the start of memory that is not on the board, in 64 KB steps, and it is 0 after the hardware reset: all board memory disabled (p. 79, p. 71). CR3 = 0 therefore means a
@@ -34,41 +12,46 @@
 ; one wait state with a 286 (p. 78); CR3 = 08h, the 512 KB that the power-on setting of CR0 stands for, one bank of 256K parts (p. 74). A bigger part answers there too: it has two or
 ; four times the cells, and the pins it has more are 0 or follow higher addresses (p. 73). NMI is not masked here: POST does it on both ways on from here (post.asm, 8Fh to port 70h)
 ; before it reads RAM. On any other pass the chip is not written and the index is put back.
+; Asked as in ht22_id (ht22.asm), written out here because there is no stack. BL = the index as it was.
 %macro CS_EARLY 0
-        HT22_ID
-        jne %%x
-        in al, 0x92
-        test al, 1
-        jz %%r
-        and al, 0xFE
-        out 0x92, al
-%%r:
         mov dx, 0x1ED
         in al, dx
         mov bl, al
+        mov al, 4
+        out dx, al
+        in al, dx
+        and al, 7
+        cmp al, 4
+        jne %%k
+        mov dx, 0x1EF
+        in al, dx
+        and al, 0xF0
+        cmp al, 0x10
+        jne %%k
+        in al, 0x92
+        and al, 0xFE
+        out 0x92, al
+        mov dx, 0x1ED
         mov al, 3
         out dx, al
         mov dx, 0x1EF
         in al, dx
         test al, al
         jnz %%k
+        mov ax, 0xCC02          ; AL = index, AH = value
+%%w:
         mov dx, 0x1ED
-        mov al, 2
         out dx, al
+        mov al, ah
         mov dx, 0x1EF
-        mov al, 0xCC
         out dx, al
-        mov dx, 0x1ED
-        mov al, 3
-        out dx, al
-        mov dx, 0x1EF
-        mov al, 0x08
-        out dx, al
+        cmp al, 0xCC
+        mov ax, 0x0803
+        je %%w
 %%k:
         mov dx, 0x1ED
         mov al, bl
         out dx, al
-%%x:
 %endmacro
 
 ; CS_QUIET: once per normal POST, cold or warm, never on a resume. EMS, shadow RAM and sleep mode that earlier software left on go off, and the end of board memory is set again.
@@ -87,23 +70,21 @@
         test bl, bl
         jnz %%o
         push dx
-        HT22_ID
+        call ht22_id
         pop dx
         jne %%o
         in al, 0x92
-        test al, 2
-        jz %%o
         and al, 0xFC
         out 0x92, al
 %%o:
 %endmacro
 
 ; CS_RESET_PRE: first in cpu_reset_post (at.asm). The ROM answers at 0E0000-0FFFFF and FE0000-FFFFFF (p. 14, p. 88). With A20 forced low the reset vector FFFFF0 would be EFFFF0, where
-; the book has no ROM. INFERRED: the book does not say whether the ROM select sees A20 before or after the gate. Opening it does no harm: POST closes it. Changes AX, CX.
+; the book has no ROM. INFERRED: the book does not say whether the ROM select sees A20 before or after the gate. Opening it does no harm: POST closes it. Changes AX.
 %macro CS_RESET_PRE 0
-        mov cx, dx
-        HT22_ID
-        mov dx, cx
+        push dx
+        call ht22_id
+        pop dx
         jne %%x
         in al, 0x92
         and al, 0xFE
