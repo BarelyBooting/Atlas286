@@ -27,6 +27,7 @@ STRAPS = {   # board -> {strap code: (KB from 0, KB from 1 MB)}
                                                   # DERIVED: the book gives banks and "0-640K and 1 Meg and above" (p. 2), no table; the 384 KB is relocated (p. 7)
     'um82c230-untested': {0: (512, 0), 1: (640, 0), 2: (640, 384), 3: (640, 1408), 7: (640, 3456)},               # UMC p. 6-102; MS2-0. The split is DERIVED: 384 KB remapped (overview)
     'poach-untested': {0: (256, 0), 1: (512, 0), 2: (640, 0), 3: (512, 512), 4: (640, 384), 5: (640, 3456), 6: (640, 14336)},   # NOT from the book: the board decides (Intel p. 4-680, 4-681: up to 16 MB). Common AT layouts, to show that the size is measured
+    'fe3400-untested': {0: (256, 0), 1: (512, 0), 2: (640, 0), 3: (512, 512), 4: (640, 384), 5: (640, 3456), 6: (640, 14336)},   # NOT from the sheets: the board decides (Faraday FE3000A p. 1: 256K and 1M RAM chips). Common AT layouts, to show that the size is measured
     'vlsi-100-untested': {0: (512, 0), 1: (640, 0), 2: (640, 384), 3: (640, 1408), 4: (640, 3456)},               # VLSI Figure 1, p. 4-55; RAMSEL2-0
 }
 
