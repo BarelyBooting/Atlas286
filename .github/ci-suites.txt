@@ -110,3 +110,5 @@ test_strapped
 test_vl82c200
 # the HT22 chipset body on a model of its data sheet (NASM and Unicorn only)
 test_ht22
+# the Suntac chipset body, two boards, on a model of its data sheets and board manual (NASM and Unicorn only)
+test_suntac

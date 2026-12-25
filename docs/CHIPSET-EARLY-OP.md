@@ -60,3 +60,6 @@ INT 15h AH=87h return, which goes back to a program that owns the A20 state.
 emulator has run Atlas on. `tests/test_ht12.py` does the same for `CS_EARLY`, `CS_QUIET` and `CS_A20_PRE` on a model of the Headland HT12, under the same limit,
 and `tests/test_fe3600.py` for `CS_QUIET` and `CS_RESET_PRE` on a model of the Western Digital FE3600.
 `tests/test_ht22.py` covers all five on a model of the Headland HT22, the one chipset here whose `CS_EARLY` has to switch the RAM on.
+
+`tests/test_suntac.py` covers `CS_EARLY` on a model of the Suntac ST62C00x. That op is an exception to how the others work: it writes one register without first
+identifying the chip, because the chip can only be read after the write. It is why Suntac has one board per EMS port, and why its images are for that chipset only.

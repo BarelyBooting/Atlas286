@@ -136,6 +136,20 @@
    "verified": "2026-12-24: built at e348093 and run on the CPU model of tests/test_ht22.py only; no emulator has a 286 machine with this chipset and no physical board has run it",
    "decision": "existing boards stay byte-identical; ht22-untested has its own baseline",
    "declared": []
+  },
+  {
+   "board": "suntac-e8-untested",
+   "pin": "6ea4df8",
+   "verified": "2026-12-24: built at 6ea4df8 and run on the CPU model of tests/test_suntac.py; no physical board has run it",
+   "decision": "existing boards stay byte-identical; suntac-e8-untested has its own baseline",
+   "declared": []
+  },
+  {
+   "board": "suntac-98-untested",
+   "pin": "6ea4df8",
+   "verified": "2026-12-24: built at 6ea4df8 and run on the CPU model of tests/test_suntac.py; no physical board has run it",
+   "decision": "existing boards stay byte-identical; suntac-98-untested has its own baseline",
+   "declared": []
   }
  ]
 }

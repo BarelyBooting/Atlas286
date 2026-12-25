@@ -52,7 +52,9 @@ HELP_ALLOW = {('@ 1.3', 'pb686'), ('@ 1.3', '86box-neat'), ('$ ld3', 'pb686'), (
               ('@ 1.3', 'um82c230-untested'), ('$ ld3', 'um82c230-untested'),
               ('@ 1.3', 'vlsi-100-untested'), ('$ ld3', 'vlsi-100-untested'),
               ('@ 1.3', 'vlsi-200-untested'), ('$ ld3', 'vlsi-200-untested'),
-              ('@ 1.3', 'ht22-untested'), ('$ ld3', 'ht22-untested')}      # M19 (2026-11-04): the ibm5170's own copies of the two 86box-neat no-speed records (same text)
+              ('@ 1.3', 'ht22-untested'), ('$ ld3', 'ht22-untested'),
+              ('@ 1.3', 'suntac-e8-untested'), ('$ ld3', 'suntac-e8-untested'),
+              ('@ 1.3', 'suntac-98-untested'), ('$ ld3', 'suntac-98-untested')}      # M19 (2026-11-04): the ibm5170's own copies of the two 86box-neat no-speed records (same text)
 # Routines whose `in ..., dx` has a DX the walk cannot resolve (measured 2026-10-19 on 55de91f, both boards; the SAFEHW ledger list covers OUT only).
 # c_ib / c_iw are the ROM monitor's port-read commands: they read ANY port the user names, chipset ports included (finding for M17, not a K0a change).
 IN_UNRESOLVED_PINNED = {

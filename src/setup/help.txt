@@ -143,6 +143,12 @@ Read-only. There is nothing to change here.
 @ 1.3 | CPU speed | board=ht22-untested
 This board build has no CPU speed control.
 Read-only. There is nothing to change here.
+@ 1.3 | CPU speed | board=suntac-e8-untested
+This board build has no CPU speed control.
+Read-only. There is nothing to change here.
+@ 1.3 | CPU speed | board=suntac-98-untested
+This board build has no CPU speed control.
+Read-only. There is nothing to change here.
 @ 1.4 | Serial POST mirror (COM1 8N1)
 Copy start-up text to COM1 at this speed (8N1). Off copies nothing.
 COM1 also runs the monitor and redirection at this speed (Off: 9600).
@@ -245,6 +251,10 @@ The read-only rows show this start-up's readings again.
 $ ld3 | board=vlsi-200-untested
 The read-only rows show this start-up's readings again.
 $ ld3 | board=ht22-untested
+The read-only rows show this start-up's readings again.
+$ ld3 | board=suntac-e8-untested
+The read-only rows show this start-up's readings again.
+$ ld3 | board=suntac-98-untested
 The read-only rows show this start-up's readings again.
 $ loaded
 Defaults loaded, not saved yet. F10 or Esc asks whether to save them.

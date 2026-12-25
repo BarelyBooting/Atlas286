@@ -1,0 +1,11 @@
+{
+  "name": "suntac-98-untested",
+  "top": "boards/suntac-98-untested/board.asm",
+  "image_bytes": 65536,
+  "output": "ATLAS286-SUNTAC-98-UNTESTED-COMBINED.BIN",
+  "split_even_odd": true,
+  "even_name": "ATLAS286-SUNTAC-98-UNTESTED-LOW-EVEN.BIN",
+  "odd_name": "ATLAS286-SUNTAC-98-UNTESTED-HIGH-ODD.BIN",
+  "balance": "lanes",
+  "note": "UNTESTED, for Suntac ST62C00x / ST62BC00x boards with the EMS port at 98h only. DIP switch 4 is OFF for this port on the HT-286 and the Magitronic B233. Written from the data sheets and two board manuals, run on a CPU model only; no physical board has run it. It writes 93h to port 98h at every start WITHOUT being able to check first that the chipset is there. Two 27256 chips, on the HT-286 the low (even) one in ROM1 (IC23) and the high (odd) one in ROM3 (IC33); the Magitronic B233 calls the second socket ROM2. Do not program it into a chip without the board's own ROMs at hand to put back."
+}
