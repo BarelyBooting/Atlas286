@@ -123,7 +123,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3, 4]
+        shard: [1, 2, 3, 4, 5, 6, 7, 8]
     steps:
       - name: Keep line endings as stored
         run: git config --global core.autocrlf false
@@ -149,8 +149,8 @@ jobs:
       - name: Install Python packages
         run: python -m pip install --disable-pip-version-check unicorn==2.1.4 capstone==5.0.9
 
-      - name: Core regression suites (shard ${{ matrix.shard }} of 4)
-        run: python tools/ci_suites.py .github/ci-suites.txt --shard ${{ matrix.shard }} --log-dir ci-logs
+      - name: Core regression suites (shard ${{ matrix.shard }} of 8)
+        run: python tools/ci_suites.py .github/ci-suites.txt --shard ${{ matrix.shard }} --timeout 1800 --log-dir ci-logs
 
       - name: Upload logs (only if a step failed)
         if: failure()
