@@ -18,7 +18,7 @@ S1 every layout of p. 74 and a few other fits: layout, CR0-CR6, base and extende
 S2 0588h and 058Ah-058Dh are the same after the sizing as before it   S3 warm start and a start without 40:72 after a program left EMS, shadow, sleep mode and a low CR3 on
 S4 resume (CMOS 0Fh = 0Ah): no register written, index as it was, all RAM unchanged   S5 another chip or none: nothing written   S6 no RAM: POST halts at F3h
 S7 a port 92h reset   S8 kbc_a20 closes A20 that 92h opened, and opens it   S9 cpu_reset_post with A20 closed   S10 the sizing alone on 192 populations
-S11 a chip that puts the larger parts first: 512 KB, POST completes   S12 the POST line
+S11 a chip that puts the larger parts first: 512 KB, POST completes   S12 the POST line   S13 a board without the chip and with RAM of its own: nothing written, POST completes
 RED (scratch copies): R1 no CS_SIZE; R2 no CS_QUIET; R3 no CS_EARLY; R4 no CS_A20_PRE; R5 no CS_RESET_PRE; R6 no identification; R7 CR2 left; R8 CR3 left; R9 no other word on the bus;
 R10 no MA9 question; R11 the notes not carried; R12 map registers not cleared; R13 a layout in use is measured again; R14 no check of the low cell; R15 CR0 bit 2 left 0; R16 quiet on a
 resume; R17 index not put back; R18 16 MB ends at 00h; R19 sleep left on; R20 no MA10 question; R21 CS_EARLY writes on every pass."""
