@@ -1,0 +1,11 @@
+{
+  "name": "vlsi-200-untested",
+  "top": "boards/vlsi-200-untested/board.asm",
+  "image_bytes": 65536,
+  "output": "ATLAS286-VLSI-200-UNTESTED-COMBINED.BIN",
+  "split_even_odd": true,
+  "even_name": "ATLAS286-VLSI-200-UNTESTED-LOW-EVEN.BIN",
+  "odd_name": "ATLAS286-VLSI-200-UNTESTED-HIGH-ODD.BIN",
+  "balance": "lanes",
+  "note": "UNTESTED: no physical board has run it. VLSI VL82C201, VL82C202, VL82C203, VL82C204. Two 27256-type chips (32 KB each), low/even and high/odd bytes; a board with other sockets needs another file. Written from the data sheets; docs/COMPATIBILITY.md says what an emulator has shown. Keep the original ROMs: they are the way back."
+}

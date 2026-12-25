@@ -8,3 +8,16 @@ pb686
 ibm5170
 86box-scat
 86box-scamp
+# untested on their own chipsets, released to find testers (owner, 2026-12-24: a ROM for every chipset); the file names say UNTESTED
+cs8220-untested
+gc10x-untested
+gc103-untested
+um82c230-untested
+vlsi-100-untested
+vlsi-200-untested
+ht12-untested
+ht22-untested
+topcat-untested
+fe3600-untested
+suntac-e8-untested
+suntac-98-untested

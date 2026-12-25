@@ -87,6 +87,82 @@
    "verified": "2026-12-24: built at ab180c8 and run on the CPU model of tests/test_fe3600.py only; no emulator has this chipset and no physical board has run it",
    "decision": "existing boards stay byte-identical; fe3600-untested has its own baseline",
    "declared": []
+  },
+  {
+   "board": "cs8220-untested",
+   "pin": "fe24788",
+   "verified": "2026-12-24: built at fe24788 and run on the CPU model of tests/test_strapped.py; no physical board has run it",
+   "decision": "existing boards stay byte-identical; cs8220-untested has its own baseline",
+   "declared": []
+  },
+  {
+   "board": "gc10x-untested",
+   "pin": "fe24788",
+   "verified": "2026-12-24: built at fe24788 and run on the CPU model of tests/test_strapped.py; no physical board has run it",
+   "decision": "existing boards stay byte-identical; gc10x-untested has its own baseline",
+   "declared": []
+  },
+  {
+   "board": "gc103-untested",
+   "pin": "fe24788",
+   "verified": "2026-12-24: built at fe24788 and run on the CPU model of tests/test_strapped.py; no physical board has run it",
+   "decision": "existing boards stay byte-identical; gc103-untested has its own baseline",
+   "declared": []
+  },
+  {
+   "board": "um82c230-untested",
+   "pin": "fe24788",
+   "verified": "2026-12-24: built at fe24788 and run on the CPU model of tests/test_strapped.py; no physical board has run it",
+   "decision": "existing boards stay byte-identical; um82c230-untested has its own baseline",
+   "declared": []
+  },
+  {
+   "board": "vlsi-100-untested",
+   "pin": "fe24788",
+   "verified": "2026-12-24: built at fe24788 and run on the CPU model of tests/test_strapped.py; no physical board has run it",
+   "decision": "existing boards stay byte-identical; vlsi-100-untested has its own baseline",
+   "declared": []
+  },
+  {
+   "board": "vlsi-200-untested",
+   "pin": "fe24788",
+   "verified": "2026-12-24: built at fe24788 and run on the CPU model of tests/test_vl82c200.py; no physical board has run it",
+   "decision": "existing boards stay byte-identical; vlsi-200-untested has its own baseline",
+   "declared": []
+  },
+  {
+   "board": "ht22-untested",
+   "pin": "e348093",
+   "verified": "2026-12-24: built at e348093 and run on the CPU model of tests/test_ht22.py only; no emulator has a 286 machine with this chipset and no physical board has run it",
+   "decision": "existing boards stay byte-identical; ht22-untested has its own baseline",
+   "declared": [
+    {
+     "commit": "bcd17d5",
+     "date": "2026-12-24",
+     "reason": "the chipset code takes 293 bytes less in the release build (first written here as 348, which compared a development build), because tools/floorcheck.py failed the first version (G 2796, 3072 needed); the POST line is shorter; no function dropped",
+     "by": "asked for by the coordinating session, 2026-12-24, before any release of this board; not yet accepted by the owner"
+    },
+    {
+     "commit": "65690ba",
+     "date": "2026-12-24",
+     "reason": "53 bytes less again: floor margin +70 in the release build; the POST line gives the layout code only; no function dropped",
+     "by": "asked for by the coordinating session, 2026-12-24, before any release of this board; not yet accepted by the owner"
+    }
+   ]
+  },
+  {
+   "board": "suntac-e8-untested",
+   "pin": "6ea4df8",
+   "verified": "2026-12-24: built at 6ea4df8 and run on the CPU model of tests/test_suntac.py; no physical board has run it",
+   "decision": "existing boards stay byte-identical; suntac-e8-untested has its own baseline",
+   "declared": []
+  },
+  {
+   "board": "suntac-98-untested",
+   "pin": "6ea4df8",
+   "verified": "2026-12-24: built at 6ea4df8 and run on the CPU model of tests/test_suntac.py; no physical board has run it",
+   "decision": "existing boards stay byte-identical; suntac-98-untested has its own baseline",
+   "declared": []
   }
  ]
 }

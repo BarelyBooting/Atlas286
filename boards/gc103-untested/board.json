@@ -1,0 +1,11 @@
+{
+  "name": "gc103-untested",
+  "top": "boards/gc103-untested/board.asm",
+  "image_bytes": 65536,
+  "output": "ATLAS286-GC103-UNTESTED-COMBINED.BIN",
+  "split_even_odd": true,
+  "even_name": "ATLAS286-GC103-UNTESTED-LOW-EVEN.BIN",
+  "odd_name": "ATLAS286-GC103-UNTESTED-HIGH-ODD.BIN",
+  "balance": "lanes",
+  "note": "UNTESTED: no physical board has run it. Headland (G-2) GC103. Two 27256-type chips (32 KB each), low/even and high/odd bytes; a board with other sockets needs another file. Written from the data sheets; docs/COMPATIBILITY.md says what an emulator has shown. Keep the original ROMs: they are the way back."
+}

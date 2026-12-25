@@ -6,10 +6,10 @@ D164 item 3: "VERSION becomes a fixed-width 5-character field, padded, from M18 
 reference's width: ATLAS_IDENTITY_REFVER, honoured by tools/build.py only beside ATLAS_NASMENV_TESTMODE=1 (D132: that mode is tools/m16_identity.py's alone, and
 tools/verify-build.py refuses any release built in it).  Every build runs in a private clone of the tree; nothing here edits this tree.
 
-  V1  tools/build.py VERSION is "0.9r4": 5 characters (rc4, 2026-12-24; was "0.9r3", before that "0.9r2", before that "0.9r1", before that "M18  "), the text then spaces, the text not empty
+  V1  tools/build.py VERSION is "0.9r5": 5 characters (rc5, 2026-12-24; was "0.9r4", before that "0.9r3", before that "0.9r2", before that "0.9r1", before that "M18  "), the text then spaces, the text not empty
   V2  RED: a VERSION of 3 characters, of 6, and one with a leading space, each set in a clone, are refused by tools/build.py before anything is written
-  V3  a release build of the clone: the banner reads "Atlas 286 (universal) 0.9r4 (", tools/relcheck.py stamp_of gives the version "0.9r4", every file name
-      starts RELEASE-0.9r4-<commit>-, and tools/verify-build.py says VERIFIED (exit 0)
+  V3  a release build of the clone: the banner reads "Atlas 286 (universal) 0.9r5 (", tools/relcheck.py stamp_of gives the version "0.9r5", every file name
+      starts RELEASE-0.9r5-<commit>-, and tools/verify-build.py says VERIFIED (exit 0)
   V4  RED: ATLAS_IDENTITY_REFVER without ATLAS_NASMENV_TESTMODE=1 is refused (development build)
   V5  with ATLAS_NASMENV_TESTMODE=1, NASMENV and ATLAS_IDENTITY_REFVER=M15 a development build carries the 3-character "M18"; RED: a reference field of 2
       characters ("M1") is refused; RED: a release built that way is refused by tools/verify-build.py (exit 1)
@@ -103,9 +103,9 @@ try:
     snap, was_dirty = treesnap.snapshot(ROOT)
     print('INFO tree under test: %s (%s)' % (snap[:7], 'working tree snapshot' if was_dirty else 'HEAD, clean tree'))
     ver = VRX.findall((ROOT / 'tools' / 'build.py').read_text(encoding='utf-8'))
-    good('V1 tools/build.py has one VERSION, "0.9r4": 5 characters, the text then spaces', ver == ['0.9r4'] and len(ver[0]) == 5 and ver[0] == ver[0].rstrip().ljust(5) and ver[0].strip() != '', ver)
+    good('V1 tools/build.py has one VERSION, "0.9r5": 5 characters, the text then spaces', ver == ['0.9r5'] and len(ver[0]) == 5 and ver[0] == ver[0].rstrip().ljust(5) and ver[0].strip() != '', ver)
 
-    for bad in ('M18', '0.9r4 ', ' 0.9r'):
+    for bad in ('M18', '0.9r5 ', ' 0.9r'):
         c, _ = m.make_base(ROOT, snap, WORK, 'v2_%d' % len(bad) + ('s' if bad.startswith(' ') else ''))
         set_version(c, bad, commit=False)
         rc, out = build(c)
@@ -119,8 +119,8 @@ try:
         man, img, names = combined(c)
         st = relcheck.stamp_of(img)
         head = relcheck.head7(c)
-        good('V3 the release banner reads "Atlas 286 (universal) 0.9r4 (" and stamp_of gives "0.9r4"', b'Atlas 286 (universal) 0.9r4 (' in img and st['version'] == '0.9r4' and man.get('version') == '0.9r4', (st['version'], man.get('version')))
-        good('V3 every release file name starts RELEASE-0.9r4-%s-' % head, names and all(n.startswith('RELEASE-0.9r4-%s-' % head) for n in names), names)
+        good('V3 the release banner reads "Atlas 286 (universal) 0.9r5 (" and stamp_of gives "0.9r5"', b'Atlas 286 (universal) 0.9r5 (' in img and st['version'] == '0.9r5' and man.get('version') == '0.9r5', (st['version'], man.get('version')))
+        good('V3 every release file name starts RELEASE-0.9r5-%s-' % head, names and all(n.startswith('RELEASE-0.9r5-%s-' % head) for n in names), names)
         vr, vo = verify(c)
         good('V3 tools/verify-build.py says VERIFIED for that release (exit 0)', vr == 0 and 'VERIFIED' in vo, (vr, vo.strip()[-200:]))
 

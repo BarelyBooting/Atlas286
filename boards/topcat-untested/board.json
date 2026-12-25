@@ -4,5 +4,5 @@
   "image_bytes": 65536,
   "output": "ATLAS286-TOPCAT-UNTESTED.BIN",
   "split_even_odd": false,
-  "note": "UNTESTED. Written from the VLSI TOPCAT data manual and run on a CPU model of that book only. No emulator has this chipset with a 286, and no physical board has run it. Do not program it into a chip: a wrong memory setup leaves a board dead until its own ROM goes back in."
+  "note": "UNTESTED. Written from the VLSI TOPCAT data manual and run on a CPU model of that book only. No emulator has this chipset with a 286, and no physical board has run it. Keep the board's own ROM: a wrong memory setup leaves the board dead until it goes back in. First start with a video card and a floppy drive only."
 }

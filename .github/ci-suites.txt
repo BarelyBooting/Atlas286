@@ -3,105 +3,120 @@
 # whose recorded time (tools/m16_timings.json) is about 2.5 minutes or less. Exclusions and reasons: docs/BUILD.md, section CI.
 
 [shard 1]
-test_m11_serial
-test_m13_kbc
-test_m14_a16
 test_m14_cpu286
-test_m14_g3
-test_m14_verify_noa15
-test_m15_floorcheck
-test_m15_mir
-test_m15_resetmatrix
-test_m15_safehw_static
 test_m17_century
-test_m17_dmamask
-test_m17_int15if
-test_m17_postcodes
-test_m17_spurious
-test_m17_unsupported
-test_m17_wt86
-test_m9e
-test_m9g_kbd
-test_post
-test_regfuzz2
-test_romlint
-# ibm5170: its own suites, and the rc1 fix rows on a board without an ATAPI driver
-test_m19_5170mem
 test_rc1_fix_noatapi
-test_release_assets
+test_floppy_m6b
+test_m9g_fpu
 
 [shard 2]
+test_post
 test_floppy
-test_floppy_m6b
-test_m11
+test_m17_int15_8x
+test_m17_handoff
+test_m9a
+test_rc1_fix_noatapi_512
+
+[shard 3]
+test_m14_g3
+test_m15_safehw_static
+test_m17_spurious
+test_m17_wt86
+test_m17_wdread
+test_m7
+test_m15_parcln
+test_m15_uxp2
+test_m9b
+# the HT12 chipset body on a model of its data sheet (NASM and Unicorn only)
+test_ht12
+
+[shard 4]
+test_m14_a16
+test_m15_resetmatrix
+test_regfuzz2
+# ibm5170: its own suites, and the rc1 fix rows on a board without an ATAPI driver
+test_m19_5170mem
 test_m12_crc
-test_m13_tierb
 test_m14_e1
+test_m15_symmap
+test_m9c2
+test_regfuzz
+test_m12_release
+test_m17_stor1
+# the boards set by straps and the VL82C200 series body, each on a model of its data sheet (NASM and Unicorn only)
+test_strapped
+# the Suntac chipset body, two boards, on a model of its data sheets and board manual (NASM and Unicorn only)
+test_suntac
+
+[shard 5]
+test_m15_mir
+test_m9g_kbd
 test_m14_g4
 test_m15_oromcln
 test_m15_pmcln
-test_m15_stamp
-test_m15_symmap
-test_m17_a20chk
-test_m17_basealias
-test_m17_ff53
 test_m17_floorcheck
-test_m17_int15_8x
 test_m17_irq2
-test_m17_s2
-test_m17_wdread
-test_m4
-test_m5
-test_m7
-test_m8
-test_m9c2
-test_regfuzz
-test_m19_alias128
-
-[shard 3]
-test_floppy_m9g
-test_floppyx
-test_m12_fpu
-test_m12_release
 test_m13_iochk
-test_m15_fdstate
-test_m15_parcln
-test_m15_rtccln
 test_m15_stor
-test_m15_uxp2
-test_m17_exc
-test_m17_handoff
-test_m17_prtsc
-test_m17_ramends
 test_m17_rtc3
-test_m17_s1
-test_m17_stor1
 test_m19_review
-test_m6
-test_m9a
-test_m9b
 test_m9d
-test_m9g_fpu
-test_setup
-test_spdx
 test_m19_privloc
-test_identity_nobaseline
-# the rc1 fix rows on pb686 (the board the suite was written for): in no list until now
-test_rc1_fix
 # D388 follow-up: ibm5170 below 256 KB halts early (injected faults in the CPU model; NASM and Unicorn only; about 40 s)
 test_m20_floor
 
-[shard 4]
-test_rc1_fix_noatapi_512
-test_newboard_identity
+[shard 6]
+test_m15_floorcheck
+test_m17_int15if
+test_m9e
+test_release_assets
+test_m11
+test_m13_tierb
+test_m17_a20chk
+test_m17_basealias
+test_m4
+test_m8
+test_floppyx
+test_identity_nobaseline
 test_early_hook
-# the SCAT chipset body on a model of its data book (NASM and Unicorn only; about 100 s)
-test_scat
 # the SCAMP chipset body on a model of its data book (NASM and Unicorn only; about 120 s)
 test_scamp
+test_vl82c200
+
+[shard 7]
+test_m11_serial
+test_m13_kbc
+test_m17_dmamask
+test_m17_postcodes
+test_m17_unsupported
+test_romlint
+test_m15_fdstate
+test_m17_exc
+test_m17_prtsc
+test_m17_ramends
+test_m17_s1
+test_setup
+test_spdx
+# the rc1 fix rows on pb686 (the board the suite was written for): in no list until now
+test_rc1_fix
+# the HT22 chipset body on a model of its data sheet (NASM and Unicorn only)
+test_ht22
+
+[shard 8]
+test_m14_verify_noa15
+test_m15_stamp
+test_m17_ff53
+test_m17_s2
+test_m5
+test_m19_alias128
+test_floppy_m9g
+test_m12_fpu
+test_m15_rtccln
+test_m6
+test_newboard_identity
+# the SCAT chipset body on a model of its data book (NASM and Unicorn only; about 100 s)
+test_scat
 # the TOPCAT chipset body on a model of its data book (NASM and Unicorn only)
 test_topcat
-# the HT12 chipset body on a model of its data sheet (NASM and Unicorn only)
-test_ht12
 # the FE3600 chipset body on a model of its manual (NASM and Unicorn only)
 test_fe3600

@@ -63,10 +63,46 @@ jobs:
           python tools/build.py boards/ibm5170 --release
           python tools/build.py boards/86box-scat --release
           python tools/build.py boards/86box-scamp --release
+          python tools/build.py boards/cs8220-untested --release
+          python tools/build.py boards/gc10x-untested --release
+          python tools/build.py boards/gc103-untested --release
+          python tools/build.py boards/um82c230-untested --release
+          python tools/build.py boards/vlsi-100-untested --release
+          python tools/build.py boards/vlsi-200-untested --release
+          python tools/build.py boards/ht12-untested --release
+          python tools/build.py boards/ht22-untested --release
+          python tools/build.py boards/topcat-untested --release
+          python tools/build.py boards/fe3600-untested --release
+          python tools/build.py boards/suntac-e8-untested --release
+          python tools/build.py boards/suntac-98-untested --release
           python tools/verify-build.py build/pb686
           python tools/verify-build.py build/ibm5170
           python tools/verify-build.py build/86box-scat
           python tools/verify-build.py build/86box-scamp
+          python tools/verify-build.py build/cs8220-untested
+          python tools/verify-build.py build/gc10x-untested
+          python tools/verify-build.py build/gc103-untested
+          python tools/verify-build.py build/um82c230-untested
+          python tools/verify-build.py build/vlsi-100-untested
+          python tools/verify-build.py build/vlsi-200-untested
+          python tools/verify-build.py build/ht12-untested
+          python tools/verify-build.py build/ht22-untested
+          python tools/verify-build.py build/topcat-untested
+          python tools/verify-build.py build/fe3600-untested
+          python tools/verify-build.py build/suntac-e8-untested
+          python tools/verify-build.py build/suntac-98-untested
+          python tools/floorcheck.py "$(ls -S build/cs8220-untested/RELEASE-*.BIN | head -n 1)"
+          python tools/floorcheck.py "$(ls -S build/gc10x-untested/RELEASE-*.BIN | head -n 1)"
+          python tools/floorcheck.py "$(ls -S build/gc103-untested/RELEASE-*.BIN | head -n 1)"
+          python tools/floorcheck.py "$(ls -S build/um82c230-untested/RELEASE-*.BIN | head -n 1)"
+          python tools/floorcheck.py "$(ls -S build/vlsi-100-untested/RELEASE-*.BIN | head -n 1)"
+          python tools/floorcheck.py "$(ls -S build/vlsi-200-untested/RELEASE-*.BIN | head -n 1)"
+          python tools/floorcheck.py "$(ls -S build/ht12-untested/RELEASE-*.BIN | head -n 1)"
+          python tools/floorcheck.py "$(ls -S build/ht22-untested/RELEASE-*.BIN | head -n 1)"
+          python tools/floorcheck.py "$(ls -S build/topcat-untested/RELEASE-*.BIN | head -n 1)"
+          python tools/floorcheck.py "$(ls -S build/fe3600-untested/RELEASE-*.BIN | head -n 1)"
+          python tools/floorcheck.py "$(ls -S build/suntac-e8-untested/RELEASE-*.BIN | head -n 1)"
+          python tools/floorcheck.py "$(ls -S build/suntac-98-untested/RELEASE-*.BIN | head -n 1)"
 
       - name: Collect files and checksums
         env:
@@ -83,6 +119,18 @@ jobs:
           cp build/ibm5170/RELEASE-*.BIN build/ibm5170/RELEASE-*.manifest.json dist/
           cp build/86box-scat/RELEASE-*.BIN build/86box-scat/RELEASE-*.manifest.json dist/
           cp build/86box-scamp/RELEASE-*.BIN build/86box-scamp/RELEASE-*.manifest.json dist/
+          cp build/cs8220-untested/RELEASE-*.BIN build/cs8220-untested/RELEASE-*.manifest.json dist/
+          cp build/gc10x-untested/RELEASE-*.BIN build/gc10x-untested/RELEASE-*.manifest.json dist/
+          cp build/gc103-untested/RELEASE-*.BIN build/gc103-untested/RELEASE-*.manifest.json dist/
+          cp build/um82c230-untested/RELEASE-*.BIN build/um82c230-untested/RELEASE-*.manifest.json dist/
+          cp build/vlsi-100-untested/RELEASE-*.BIN build/vlsi-100-untested/RELEASE-*.manifest.json dist/
+          cp build/vlsi-200-untested/RELEASE-*.BIN build/vlsi-200-untested/RELEASE-*.manifest.json dist/
+          cp build/ht12-untested/RELEASE-*.BIN build/ht12-untested/RELEASE-*.manifest.json dist/
+          cp build/ht22-untested/RELEASE-*.BIN build/ht22-untested/RELEASE-*.manifest.json dist/
+          cp build/topcat-untested/RELEASE-*.BIN build/topcat-untested/RELEASE-*.manifest.json dist/
+          cp build/fe3600-untested/RELEASE-*.BIN build/fe3600-untested/RELEASE-*.manifest.json dist/
+          cp build/suntac-e8-untested/RELEASE-*.BIN build/suntac-e8-untested/RELEASE-*.manifest.json dist/
+          cp build/suntac-98-untested/RELEASE-*.BIN build/suntac-98-untested/RELEASE-*.manifest.json dist/
           git archive --format=tar --prefix=atlas286-src/ -o "dist/atlas286-src-$(git rev-parse --short=7 HEAD).tar" HEAD
           ( cd dist && sha256sum * > SHA256SUMS && cat SHA256SUMS )
           echo "Tag requested: ${TAG_NAME}. Commit: $(git rev-parse HEAD)"
