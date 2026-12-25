@@ -1,0 +1,70 @@
+# SPDX-License-Identifier: MIT
+name: Board report (short)
+description: You ran Atlas on a real 286. Tell me how far it got. Two minutes, and a blank screen counts.
+title: "Board report: "
+labels: ["hardware compatibility"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thank you for trying it! The [tester guide](https://github.com/BarelyBooting/Atlas286/blob/main/docs/TESTER-GUIDE.md) covers picking a ROM, backing up and going back.
+
+        **Lost data or damaged hardware?** Don't post it here. Follow [SECURITY.md](https://github.com/BarelyBooting/Atlas286/blob/main/SECURITY.md) instead. Please don't attach copies of your original ROMs.
+  - type: input
+    id: board
+    attributes:
+      label: Computer or motherboard
+      placeholder: "for example Packard Bell PB686, or a clone board marked ..."
+    validations:
+      required: true
+  - type: input
+    id: chipset
+    attributes:
+      label: Markings on the big chips
+      placeholder: "for example VL82C201, VL82C202"
+    validations:
+      required: true
+  - type: input
+    id: rom
+    attributes:
+      label: Which ROM file or set
+      description: The file name is best, because it carries the version.
+      placeholder: "RELEASE-0.9r5-b322c5d-ATLAS286-VLSI-200-UNTESTED"
+    validations:
+      required: true
+  - type: dropdown
+    id: result
+    attributes:
+      label: How far did it get?
+      options:
+        - Nothing on the screen
+        - Banner, then it stopped
+        - Setup opens, but no boot
+        - DOS or another system boots
+        - DOS boots, with problems
+    validations:
+      required: true
+  - type: dropdown
+    id: recovered
+    attributes:
+      label: Does the machine still start with its original ROMs?
+      options:
+        - "Yes"
+        - "No"
+        - Not tried
+    validations:
+      required: true
+  - type: textarea
+    id: details
+    attributes:
+      label: What did you see?
+      description: Messages, beeps, POST codes, memory size, video card, drives. Photos are welcome.
+    validations:
+      required: true
+  - type: checkboxes
+    id: clean
+    attributes:
+      label: Before you send
+      options:
+        - label: There are no original ROM dumps or private details in this report.
+          required: true
