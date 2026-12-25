@@ -11,8 +11,9 @@ chipset_init:
         ret
 
 ; ht22_id: ZF set = an HT22. CR4 bits 7-4 are the chip identification, 0001 (p. 79), and the index register reads back what was written (p. 75), which an empty bus does not. Asking takes
-; one write, to the index register, which is put back as it was. Changes AX, DX.
+; one write, to the index register, which is put back as it was. Changes AX.
 ht22_id:
+        push dx
         mov dx, 0x1ED
         in al, dx
         mov ah, al
@@ -29,6 +30,7 @@ ht22_id:
 .n:     mov al, ah
         mov dx, 0x1ED
         out dx, al
+        pop dx
         ret
 
 ; ht22_rd: AL = control register AL. Changes DX.
@@ -69,18 +71,19 @@ ht22_map:
         out dx, ax
         ret
 
-; ht22_code: AL = the memory layout in use, bit 4 = CR1 bit 6, bit 3 = CR6 bit 0, bits 2-0 = CR0 bits 7-5: the register columns of the table on p. 74. Changes AH, DX.
+; ht22_code: AL = the memory layout in use: bits 2-0 = CR0 bits 7-5, bit 6 = CR6 bit 0, bit 7 = CR1 bit 6, the register columns of the table on p. 74. AH holds two of the three only.
+; Changes DX.
 ht22_code:
         mov al, 1
         call ht22_rd
         and ax, 0x0040          ; AH = 0
-        shr al, 2
         mov ah, al
         mov al, 6
         call ht22_rd
         and al, 1
-        shl al, 3
+        ror al, 3
         or ah, al
+        add ah, ah
         xor al, al
         call ht22_rd
         shr al, 5
@@ -108,19 +111,16 @@ ht22_top:
         mov bh, 0
         jb ht22_rmw0
         mov bh, 0x04
-; ht22_rmw0: ht22_rmw for CR0. ht22_rmw: AL = index, BL = AND mask, BH = OR mask. Reads the register, and writes it only when a bit has to change. Changes AX, DX.
+; ht22_rmw0: ht22_rmw for CR0. ht22_rmw: AL = index, BL = AND mask, BH = OR mask. Changes AL, DX.
 ht22_rmw0:
         xor al, al
 ht22_rmw:
         call ht22_rd
-        mov ah, al
         and al, bl
         or al, bh
-        cmp al, ah
-        je .x
         mov dx, 0x1EF
         out dx, al
-.x:     ret
+        ret
 
 ; ht22_size: cold start only. The chip does not say what is fitted, so each bank is asked, through EMS, which selects a bank by number in real mode (p. 87).
 ;   The question is put in the layout of four 1M banks (code 07h). There the bank is A11 and the higher bank bit; the column half of MA9 is A10 and that of MA10 is address bit 21 (p. 73).
@@ -140,12 +140,12 @@ ht22_size:
         call ht22_code
         test al, al
         jnz .x
-        mov ds, ax              ; AX = 0: ht22_code leaves only layout bits in AH
+        mov es, ax              ; AX = 0: ht22_code leaves only layout bits in AH
         push word 0x4000
-        pop es
+        pop ds
         mov cx, 8
         mov bx, 0x580
-.sv:    push word [bx]
+.sv:    push word [es:bx]
         inc bx
         inc bx
         loop .sv
@@ -157,33 +157,29 @@ ht22_size:
         mov bx, 0x02FF          ; EMS on: every map register is "not mapped" since ht22_quiet
         call ht22_rmw0
         xor si, si              ; SI = the parts, two bits a bank, bank 0 lowest: 0 none, 1 256K, 2 1M, 3 4M
-        mov di, 3
+        mov di, 7               ; 4 + the bank
 .bk:    mov bx, di
-        and bx, 2
-        shl bx, 7               ; map bit 8: the higher bank bit
-        or bh, 0x02             ; map bit 9: mapped
-        xor al, al              ; the page at 40000
+        shr bx, 1               ; carry = the lower bank bit, down to SBB: MOV, OUT, LEA and CALL leave it alone
+        mov bh, bl              ; map bit 8: the higher bank bit; bit 9: mapped. Bits 1-0 are address bits 15-14: well above the stack and POST's notes
+        mov al, 0               ; the page at 40000
         call ht22_map
-        or bh, 0x04             ; map bit 10: address bit 21
+        lea bx, [bx + 0x400]    ; map bit 10: address bit 21
         mov al, 1               ; the page at 44000
         call ht22_map
-        mov bx, di
-        and bx, 1
-        shl bx, 11              ; A11: the lower bank bit
-        or bh, 0x20             ; a row that nobody uses
+        sbb bx, bx
+        and bx, 0x0800          ; A11: the lower bank bit
         mov bp, 0x5A31
         call .ask
         push cx
         not bp                  ; again with every bit the other way
         call .ask
         pop ax
-        cmp ax, cx
-        jae .mn
-        mov cx, ax              ; the smaller answer counts
-.mn:    shl si, 2
+        and cx, ax              ; two answers that differ give the smaller one or none
+        shl si, 2
         or si, cx
         dec di
-        jns .bk
+        cmp di, 3
+        ja .bk
         call ht22_quiet         ; EMS off, and the two pages not mapped
 
         mov di, .tab - 3
@@ -209,7 +205,7 @@ ht22_size:
         mov bx, 0x590
 .rs:    dec bx
         dec bx
-        pop word [bx]
+        pop word [es:bx]
         loop .rs
         call ht22_top
 .x:     pop es
@@ -217,74 +213,72 @@ ht22_size:
         popa
         ret
 
-; .lay: BL = layout code. Sets it with the 384 KB kept low (EMS then reaches all of the DRAM, p. 76) and checks that address 0200 is still the same cell: ZF set = yes. DS = 0.
-; No stack; goes on at BP. Changes AX, BL, CL, DX, DI.
-.lay:   mov word [0x200], 0x9C63
+; .lay: BL = layout code. Sets it with the 384 KB kept low (EMS then reaches all of the DRAM, p. 76) and checks that address 0200 is still the same cell: ZF set = yes. ES = 0.
+; No stack; goes on at BP. Changes AL, BL, DX, DI.
+.lay:   mov word [es:0x200], 0x9C63
         or bl, 0x20             ; becomes CR0 bit 2
         mov di, .reg
-.l:     mov cl, [cs:di + 2]
-        ror bl, cl
+.l:     ror bl, 3               ; every bit at its place for this register
         mov dx, 0x1ED
         mov al, [cs:di]
         out dx, al
         mov dx, 0x1EF
         in al, dx
-        mov ah, [cs:di + 1]
-        and al, ah
-        not ah
-        and ah, bl
-        or al, ah
+        xor al, bl
+        and al, [cs:di + 1]     ; what stays
+        xor al, bl
         out dx, al
-        add di, 3
+        inc di
+        inc di
         cmp di, .tab
         jne .l
-        cmp word [0x200], 0x9C63
+        cmp word [es:0x200], 0x9C63
         jmp bp
 
 ; .ask: BX = offset in the page at 40000, BP = the pattern. CX = the part. The last write goes to another row (A12) and leaves a different word on the data lines, so an empty bank cannot
 ; answer with what was just written. Changes AX.
 .ask:   xor cx, cx
         mov ax, bp
-        mov [es:bx + 0x4000], ax
+        mov [bx + 0x4000], ax
         rol ax, 1
-        mov [es:bx + 0x400], ax
+        mov [bx + 0x400], ax
         rol ax, 1
-        mov [es:bx], ax
-        mov word [es:bx + 0x1000], 0x0FF0
-        cmp [es:bx], ax
+        mov [bx], ax
+        mov word [bx + 0x1000], 0x0FF0
+        cmp [bx], ax
         jne .a                  ; nothing there
         inc cx
         ror ax, 1
-        cmp [es:bx + 0x400], ax
+        cmp [bx + 0x400], ax
         jne .a                  ; no MA9: 256K
         inc cx
         ror ax, 1
-        cmp [es:bx + 0x4000], ax
+        cmp [bx + 0x4000], ax
         jne .a                  ; no MA10: 1M
         inc cx
 .a:     ret
 
-; .lay's registers: index, the bits to keep, and how far the layout code turns right first: bit 3 is CR6 bit 0, bits 2-0 are CR0 bits 7-5, bit 4 is CR1 bit 6 (p. 74).
-.reg:   db 6, 0xFE, 3
-        db 0, 0x1B, 0
-        db 1, 0xBF, 3
+; .lay's registers: index and the bits to keep. The code turns right 3 for each: bits 2-0 come to CR0 bits 7-5, then bit 6 to CR6 bit 0, then bit 7 to CR1 bit 6.
+.reg:   db 0, 0x1B
+        db 6, 0xFE
+        db 1, 0xBF
 ; The table on p. 74, largest first: layout code; the part in each bank (bank 1 of the book, RAS0, is number 0 here), as in SI; the end of board memory in 64 KB steps, 16h for 1 MB with the 384 KB above it.
 %define P(a, b, c, d) (d) << 6 | (c) << 4 | (b) << 2 | (a)
-.tab:   db 0x1F, P(2,2,3,3), 0xFE       ; 20 MB    1M 1M 4M 4M
-        db 0x0E, P(2,3,3,0), 0xFE       ; 18 MB    1M 4M 4M
-        db 0x1B, P(1,1,3,3), 0xFE       ; 17 MB    256K 256K 4M 4M
-        db 0x09, P(3,3,0,0), 0xFE       ; 16 MB    4M 4M
-        db 0x1E, P(2,2,3,0), 0xC0       ; 12 MB    1M 1M 4M
-        db 0x0D, P(2,3,0,0), 0xA0       ; 10 MB    1M 4M
-        db 0x1A, P(1,1,3,0), 0x90       ; 9 MB     256K 256K 4M
-        db 0x08, P(3,0,0,0), 0x80       ; 8 MB     4M
+.tab:   db 0xC7, P(2,2,3,3), 0xFE       ; 20 MB    1M 1M 4M 4M
+        db 0x46, P(2,3,3,0), 0xFE       ; 18 MB    1M 4M 4M
+        db 0xC3, P(1,1,3,3), 0xFE       ; 17 MB    256K 256K 4M 4M
+        db 0x41, P(3,3,0,0), 0xFE       ; 16 MB    4M 4M
+        db 0xC6, P(2,2,3,0), 0xC0       ; 12 MB    1M 1M 4M
+        db 0x45, P(2,3,0,0), 0xA0       ; 10 MB    1M 4M
+        db 0xC2, P(1,1,3,0), 0x90       ; 9 MB     256K 256K 4M
+        db 0x40, P(3,0,0,0), 0x80       ; 8 MB     4M
         db 0x07, P(2,2,2,2), 0x80       ; 8 MB     1M 1M 1M 1M
         db 0x06, P(2,2,2,0), 0x60       ; 6 MB     1M 1M 1M
-        db 0x13, P(1,1,2,2), 0x50       ; 5 MB     256K 256K 1M 1M
-        db 0x17, P(2,2,1,1), 0x50       ; 5 MB     1M 1M 256K 256K
-        db 0x16, P(2,2,1,0), 0x48       ; 4.5 MB   1M 1M 256K
+        db 0x83, P(1,1,2,2), 0x50       ; 5 MB     256K 256K 1M 1M
+        db 0x87, P(2,2,1,1), 0x50       ; 5 MB     1M 1M 256K 256K
+        db 0x86, P(2,2,1,0), 0x48       ; 4.5 MB   1M 1M 256K
         db 0x05, P(2,2,0,0), 0x40       ; 4 MB     1M 1M
-        db 0x12, P(1,1,2,0), 0x30       ; 3 MB     256K 256K 1M
+        db 0x82, P(1,1,2,0), 0x30       ; 3 MB     256K 256K 1M
         db 0x04, P(2,0,0,0), 0x20       ; 2 MB     1M
         db 0x03, P(1,1,1,1), 0x20       ; 2 MB     256K 256K 256K 256K
         db 0x02, P(1,1,1,0), 0x18       ; 1.5 MB   256K 256K 256K
@@ -292,7 +286,7 @@ ht22_size:
         db 0x00, 0x00, 0x08             ; 512 KB   256K, and the power-on layout when nothing fits
 %undef P
 
-; ht22_report: DS = CS. One line: the layout code (p. 74) and the end of board memory (CR3), two hex digits each, as the chip gives them back. Uses AX, DX, SI.
+; ht22_report: DS = CS. One line with the layout code (ht22_code) as the chip gives it back; .tab has the parts and the end of memory for it. Uses AX, DX, SI.
 ht22_report:
         call ht22_id
         mov si, s_ht22no
@@ -300,9 +294,6 @@ ht22_report:
         mov si, s_ht22
         call puts
         call ht22_code
-        call print_hex
-        mov al, 3
-        call ht22_rd
         call print_hex
         mov si, s_crlf
 .p:     jmp puts

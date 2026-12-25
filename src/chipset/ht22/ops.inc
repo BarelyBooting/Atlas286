@@ -69,9 +69,7 @@
 %macro CS_A20_PRE 0
         test bl, bl
         jnz %%o
-        push dx
         call ht22_id
-        pop dx
         jne %%o
         in al, 0x92
         and al, 0xFC
@@ -82,13 +80,11 @@
 ; CS_RESET_PRE: first in cpu_reset_post (at.asm). The ROM answers at 0E0000-0FFFFF and FE0000-FFFFFF (p. 14, p. 88). With A20 forced low the reset vector FFFFF0 would be EFFFF0, where
 ; the book has no ROM. INFERRED: the book does not say whether the ROM select sees A20 before or after the gate. Opening it does no harm: POST closes it. Changes AX.
 %macro CS_RESET_PRE 0
-        push dx
         call ht22_id
-        pop dx
         jne %%x
         in al, 0x92
-        and al, 0xFE
-        or al, 2
+        or al, 3
+        dec ax                  ; bit 1 on, bit 0 off
         out 0x92, al
 %%x:
 %endmacro
