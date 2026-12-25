@@ -1,5 +1,5 @@
 ; SPDX-License-Identifier: MIT
-; The Suntac ST62C00x / ST62BC00x ops, macros only. Included by port-e8.inc or port-98.inc, which name the EMS port; a board profile includes one of those two, never this
+; The Suntac ST62C00x / ST62BC00x ops, macros only. A board profile includes port-e8.inc or port-98.inc, which name the EMS port, and then this
 ; file. Sources and page numbers: suntac.asm. No physical board has run this: a CPU model (tests/test_suntac.py) only.
 
 ; CS_EARLY: first in POST, before any RAM access and before POST starts refresh (checkpoint 03h). "After power is turned on, and before DRAM begins refreshing, an initial
