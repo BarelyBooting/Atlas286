@@ -1,6 +1,6 @@
 ; SPDX-License-Identifier: MIT
 ; Atlas 286 (universal) for Suntac ST62C00x / ST62BC00x boards with the EMS port at 98h. UNTESTED: a CPU model only, no board. One 64 KB image at F0000h, for two 27256
-; chips in ROM1 and ROM3 (manual p. 16). Which of the two is even is not in the documents held. There is no code here.
+; chips: low (even) byte in ROM1 (IC23), high (odd) byte in ROM3 (IC33) (manual p. 2, p. 4, p. 16). There is no code here.
         bits 16
         cpu 286
 %include "boards/suntac-98-untested/profile.inc"

@@ -1,6 +1,7 @@
 ; SPDX-License-Identifier: MIT
 ; Suntac ST62C00x / ST62BC00x (five-chip 286 AT set). Atlas's own code, written from two documents: the G S Technology data sheets (book pages 9-43, cited "sheet p. nn")
-; and four pages of the board manual "SUNTAC HT-286" (pp. 14-17, cited "manual p. nn"). CPU model only: never run on a board.
+; and the "HT-286 Installation Manual" (cited "manual p. nn"). The Magitronic B233 manual (pp. 17-20) has the same registers and values. CPU model only: never run on a board.
+; Both boards can wire the CPU speed to the keyboard controller's output port bit 2 (HT-286 p. 4, JP7). Atlas writes that bit as 1 with every A20 change, so the speed may change.
 ; What the software may set is one thing, EMS register R0 (ops.inc). Memory size, ROM type and EMS port come from pins (sheet p. 20, p. 22, p. 40).
 ;
 ; This chip cannot be recognised before it is written to: no identification register is described, and R0 can be read only after a write has set its bit 7 (manual p. 17).

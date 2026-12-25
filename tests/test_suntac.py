@@ -1,10 +1,10 @@
 # SPDX-License-Identifier: MIT
-"""The Suntac chipset body (src/chipset/suntac) and its ops, under Unicorn, on a model written from the data sheets and four pages of a board manual.
+"""The Suntac chipset body (src/chipset/suntac) and its ops, under Unicorn, on a model written from the data sheets and a board manual.
 python tests/test_suntac.py [board ...]   (default: every board whose profile names the suntac body)   Exit 0 all PASS, 1 any FAIL, 2 could not run.
 Evidence label U: a model, not iron, and the only chipset evidence there is: no board has run this code. Model and firmware come from the same pages, so this cannot show
 that the pages are right.
 
-THE MODEL ("sheet" = G S Technology data sheets, book pages; "manual" = SUNTAC HT-286 pp. 14-17): memory modes 0-7 by pins (sheet p. 20); EMS port by pin, E8h or 98h (sheet
+THE MODEL ("sheet" = G S Technology data sheets, book pages; "manual" = HT-286 Installation Manual): memory modes 0-7 by pins (sheet p. 20); EMS port by pin, E8h or 98h (sheet
 p. 40); R0 = its own port address A9-A3 in bits 6-0, written bit 7 = may be read, read bit 7 = 1 until the write has been passed on (manual p. 14, p. 17); refresh is asked
 for by timer channel 1 (OUT1, sheet p. 15), taken to start when POST has loaded that counter.
 ASSUMED, the documents do not say: bits 6-0 read back as written; the transfer happens in the first refresh; R0 before any write reads FFh; registers survive a CPU reset;
