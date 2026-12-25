@@ -9,7 +9,7 @@ Atlas 286 is an open-source PC/AT-compatible BIOS, written from scratch. I've be
 
 The plan is to get more 286s running from the same source, with a ROM set for each board that needs one. This preview has a pair for the PB686, an experimental pair for the IBM 5170, SCAT and SCAMP images for the 86Box emulator, and ROMs for [11 more 286 chipsets](#looking-for-their-first-real-board), each looking for its first real board.
 
-**[Download the v0.9.0-rc.5 prerelease](https://github.com/BarelyBooting/Atlas286/releases/tag/v0.9.0-rc.5)** | [Choose your ROMs](#choose-your-roms) | [Install and recover](docs/INSTALL-AND-RECOVERY.md) | [Report your 286](#report-your-286)
+**[Download the v0.9.0-rc.5 prerelease](https://github.com/BarelyBooting/Atlas286/releases/tag/v0.9.0-rc.5)** | [Choose your ROMs](#choose-your-roms) | [Test it on your 286](docs/TESTER-GUIDE.md) | [Install and recover](docs/INSTALL-AND-RECOVERY.md) | [Report your 286](#report-your-286)
 
 F10 does two jobs. During POST it opens a one-time boot menu. Inside Setup it asks whether to save your changes and reboot. The [user guide](docs/USER-GUIDE.md) covers both.
 
@@ -57,12 +57,12 @@ Written from each maker's own manuals and data sheets. **Yours could be the firs
 | **VLSI TOPCAT 286** | VL82C320, VL82C331 | [one 64 KB file](https://github.com/BarelyBooting/Atlas286/releases/download/v0.9.0-rc.5/RELEASE-0.9r5-b322c5d-ATLAS286-TOPCAT-UNTESTED.BIN) |
 | **Western Digital FE3600** | FE3001, FE3010B, FE3021, FE3031 | [one 64 KB file](https://github.com/BarelyBooting/Atlas286/releases/download/v0.9.0-rc.5/RELEASE-0.9r5-b322c5d-ATLAS286-FE3600-UNTESTED.BIN) |
 
-Before you try one:
+**New to this? Start with the one-page [tester guide](docs/TESTER-GUIDE.md).** Before you try one:
 
 - **Read your board's own ROMs twice, compare, and keep them.** If a ROM doesn't suit your board it stays dead until they go back in.
 - **Start with a video card and a floppy drive, no hard disk.**
 - **Match the chipset and the sockets.** A pair is for two 32 KB, 27256-type chips. If your board takes something else, [tell me](https://github.com/BarelyBooting/Atlas286/issues/new?template=identify-my-286.yml) and I'll make the files.
-- Then [tell me what happened](https://github.com/BarelyBooting/Atlas286/issues/new?template=hardware-compatibility.yml). A blank screen is a perfectly good result.
+- Then [tell me what happened](https://github.com/BarelyBooting/Atlas286/issues/new?template=board-report.yml). A blank screen is a perfectly good result.
 
 ### Checking the PB686 files
 
