@@ -4,7 +4,7 @@
 Assembles with NASM 3.02 (explicit path, not PATH; ATLAS_NASM can name another full path), checks size, patches the last byte so the byte sum is 0 mod 256."""
 import json, subprocess, sys, pathlib, datetime
 
-VERSION = "0.9r5"     # the one version constant: banner text comes from here.  D164 item 3 (set by D228 item 5): a fixed-width 5-character field, the text then spaces ("M18  ", then "0.9r1" = 0.9.0 release candidate 1, git tag v0.9.0-rc.1, 2026-12-13, then "0.9r2" = v0.9.0-rc.2, then "0.9r3" = v0.9.0-rc.3, then "0.9r4" = v0.9.0-rc.4; later "1.0rc").  Kept at 5 characters on purpose: a wider field moves every byte after the banner, and the image then stays byte-comparable with the qualified e6d124b image only at the stamp, date and checksum bytes.  No hyphen, because file names split on it
+VERSION = "0.9r6"     # the one version constant: banner text comes from here.  D164 item 3 (set by D228 item 5): a fixed-width 5-character field, the text then spaces ("M18  ", then "0.9r1" = 0.9.0 release candidate 1, git tag v0.9.0-rc.1, 2026-12-13, then "0.9r2" = v0.9.0-rc.2, then "0.9r3" = v0.9.0-rc.3, then "0.9r4" = v0.9.0-rc.4, then "0.9r5" = v0.9.0-rc.5, then "0.9r6" = v0.9.0-rc.6; later "1.0rc").  Kept at 5 characters on purpose: a wider field moves every byte after the banner, and the image then stays byte-comparable with the qualified e6d124b image only at the stamp, date and checksum bytes.  No hyphen, because file names split on it
 FIELD = 5
 IDENT_TEXT = "M18"     # the text a build carries in identity test mode (ATLAS_IDENTITY_REFVER, tools/m16_identity.py) when VERSION is longer than the reference's 3-character "M15"/"M17" field
 root = pathlib.Path(__file__).resolve().parent.parent
