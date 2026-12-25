@@ -1,0 +1,11 @@
+{
+  "name": "gc10x-untested",
+  "top": "boards/gc10x-untested/board.asm",
+  "image_bytes": 65536,
+  "output": "ATLAS286-GC10X-UNTESTED-COMBINED.BIN",
+  "split_even_odd": true,
+  "even_name": "ATLAS286-GC10X-UNTESTED-LOW-EVEN.BIN",
+  "odd_name": "ATLAS286-GC10X-UNTESTED-HIGH-ODD.BIN",
+  "balance": "lanes",
+  "note": "UNTESTED: no physical board has run it. G-2 (later Headland) GC101 and GC102. Two 27256-type chips (32 KB each), low/even and high/odd bytes; a board with other sockets needs another file. Written from the data sheets; docs/COMPATIBILITY.md says what an emulator has shown. Keep the original ROMs: they are the way back."
+}
