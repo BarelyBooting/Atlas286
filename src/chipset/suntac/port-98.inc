@@ -11,4 +11,3 @@
 %macro SUNTAC_R0_IN 0
         in al, 0x98
 %endmacro
-%include "src/chipset/suntac/ops.inc"
