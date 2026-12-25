@@ -93,7 +93,14 @@
    "pin": "e348093",
    "verified": "2026-12-24: built at e348093 and run on the CPU model of tests/test_ht22.py only; no emulator has a 286 machine with this chipset and no physical board has run it",
    "decision": "existing boards stay byte-identical; ht22-untested has its own baseline",
-   "declared": []
+   "declared": [
+    {
+     "commit": "bcd17d5",
+     "date": "2026-12-24",
+     "reason": "the chipset code takes 348 bytes less, because tools/floorcheck.py failed the first version (G 2796, 3072 needed); the POST line is shorter; no function dropped",
+     "by": "asked for by the coordinating session, 2026-12-24, before any release of this board; not yet accepted by the owner"
+    }
+   ]
   }
  ]
 }
