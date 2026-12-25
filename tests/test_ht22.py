@@ -19,9 +19,9 @@ S2 0588h and 058Ah-058Dh are the same after the sizing as before it   S3 warm st
 S4 resume (CMOS 0Fh = 0Ah): no register written, index as it was, all RAM unchanged   S5 another chip or none: nothing written   S6 no RAM: POST halts at F3h
 S7 a port 92h reset   S8 kbc_a20 closes A20 that 92h opened, and opens it   S9 cpu_reset_post with A20 closed   S10 the sizing alone on 192 populations
 S11 a chip that puts the larger parts first: 512 KB, POST completes   S12 the POST line   S13 a board without the chip and with RAM of its own: nothing written, POST completes
-RED (scratch copies): R1 no CS_SIZE; R2 no CS_QUIET; R3 no CS_EARLY; R4 no CS_A20_PRE; R5 no CS_RESET_PRE; R6 no identification; R7 CR2 left; R8 CR3 left; R9 no other word on the bus;
+RED (scratch copies): R1 no CS_SIZE; R2 no CS_QUIET; R3 no CS_EARLY; R4 no CS_A20_PRE; R5 no CS_RESET_PRE; R6 no identification in CS_EARLY, R6b none in ht22_id; R7 CR2 left; R8 CR3 left; R9 no other word on the bus;
 R10 no MA9 question; R11 the notes not carried; R12 map registers not cleared; R13 a layout in use is measured again; R14 no check of the low cell; R15 CR0 bit 2 left 0; R16 quiet on a
-resume; R17 index not put back; R18 16 MB ends at 00h; R19 sleep left on; R20 no MA10 question; R21 CS_EARLY writes on every pass."""
+resume; R17 index not put back by CS_EARLY, R17b by ht22_id; R18 16 MB ends at 00h; R19 sleep left on; R20 no MA10 question; R21 CS_EARLY writes on every pass."""
 import sys, os, re, json, mmap, ctypes, shutil, tempfile, subprocess, pathlib, collections, itertools
 from concurrent.futures import ThreadPoolExecutor
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
@@ -464,12 +464,12 @@ def main():
         body, ops, post = 'src/chipset/ht22/ht22.asm', 'src/chipset/ht22/ops.inc', 'src/core/post.asm'
         gone = lambda op: (r'^        %s\b[^\n]*\n' % op, '')
         jobs = dict(shipped=(), r1=(post, gone('CS_SIZE')), r2=(post, gone('CS_QUIET')), r3=(post, gone('CS_EARLY')), r4=('src/core/m9b.asm', gone('CS_A20_PRE')), r5=('src/core/at.asm', gone('CS_RESET_PRE')),
-                    r6=(ops, (r'^        test ah, ah$', '        cmp ah, ah')), r7=(ops, (r'^        mov al, 0xCC$', '        mov al, 0')), r8=(ops, (r'^        mov al, 0x08$', '        mov al, 0')),
+                    r6=(ops, (r'^(        cmp al, 0x10\n)        jne %%k\n', r'\1')), r6b=(body, (r'^\.n:     mov al, ah\n', '.n:     cmp al, al\n        mov al, ah\n')), r7=(ops, (r'^        mov dx, 0x1EF\n        out dx, al\n        cmp al, 0xCC\n', '        mov dx, 0x1EF\n        cmp al, 0xCC\n        je %%s\n        out dx, al\n%%s:\n        cmp al, 0xCC\n')), r8=(ops, (r'^        mov ax, 0x0803$', '        mov ax, 0x0003')),
                     r9=(body, (r'^        mov word \[es:bx \+ 0x1000\], 0x0FF0\n', '')), r10=(body, (r'^        jne \.a                  ; no MA9[^\n]*\n', '')),
                     r11=(body, (r'^        pop word \[bx\]\n', '        pop ax\n')), r12=(body, (r'^        loop \.m\n', '')), r13=(body, (r'^        test al, al\n        jnz \.x\n        mov ds, ax[^\n]*\n', '        xor ax, ax\n        mov ds, ax\n')),
-                    r14=(body, (r'^\.got:   je \.ok$', '.got:   jmp .ok')), r15=(body, (r'^        mov bx, 0x04FF\n', '        mov bx, 0x00FB\n')),
+                    r14=(body, (r'^\.got:   je \.ok$', '.got:   jmp .ok')), r15=(body, (r'^        mov bh, 0x04\n', '        mov bh, 0\n')),
                     r16=(ops, (r'^(        test al, al\n)        jnz %%k\n', r'\1        jz %%z\n        mov dx, 0x1ED\n        mov al, 0\n        out dx, al\n        mov dx, 0x1EF\n        in al, dx\n        and al, 0xE4\n        out dx, al\n        jmp %%k\n%%z:\n')),
-                    r17=(ops, (r'^(%%n:    xchg al, ah\n        mov dx, 0x1ED\n)        out dx, al\n', r'\1')), r18=(body, (r', 0xFE       ;', ', 0x00       ;', 4)), r19=(body, (r'^        mov bx, 0x007F\n', '        mov bx, 0x00FF\n')),
+                    r17=(ops, (r'^(        mov al, bl\n)        out dx, al\n', r'\1')), r17b=(body, (r'^(\.n:     mov al, ah\n        mov dx, 0x1ED\n)        out dx, al\n', r'\1')), r18=(body, (r', 0xFE       ;', ', 0x00       ;', 4)), r19=(body, (r'^        mov bl, 0x7F ', '        mov bl, 0xFF ')),
                     r20=(body, (r'^        jne \.a                  ; no MA10[^\n]*\n', '')), r21=(ops, (r'^        jnz %%k\n', '')))
         B = {}
         with ThreadPoolExecutor(3) as ex:
@@ -528,7 +528,7 @@ def main():
             m = run(s, fit, order=True)
             check('S11 %s: %s KB on a chip that puts the larger parts first: back to 512 KB, POST completes' % (bd, '+'.join(map(str, fit))), good(m, 0), say(m))
         m = run(s, (M,))
-        check('S12 %s: the POST line' % bd, 'Headland HT22 (untested), ID 10, memory layout 04, end 20' in m.text, repr(re.sub(' +', ' ', m.text))[:500])
+        check('S12 %s: the POST line' % bd, 'Chipset: HT22 (untested), layout 0420' in m.text, repr(re.sub(' +', ' ', m.text))[:500])
         m = run(s, (S, S), chip=None, regs={2: 0xC0})
         check('S12 %s: without the chip and without RAM no report, F3h (the line for another board: S13)' % bd, getattr(m, 'last_post', 0) == 0xF3, say(m))
         m = other(s)
@@ -541,7 +541,8 @@ def main():
         m = again(B['r3']); check('RED R3 %s: no CS_EARLY, the second port 92h reset does not come' % bd, m.latch == 3 and not m.reset_req, 'latch=%d' % m.latch)
         m = a20(B['r4'], 0, True); check('RED R4 %s: no CS_A20_PRE, A20 stays open' % bd, m.a20on(), '92h=%d' % m.p92)
         m = save(B['r5']); check('RED R5 %s: no CS_RESET_PRE, the reset hangs' % bd, bool(m.hang), 'hang=%s' % m.hang)
-        m = run(B['r6'], (S, S), chip=0x20); check('RED R6 %s: without the identification another chip is written' % bd, bool(m.wr), say(m))
+        m = run(B['r6'], (S, S), chip=0x20); check('RED R6 %s: without the identification in CS_EARLY another chip is written' % bd, bool(m.wr), say(m))
+        m = other(B['r6b']); check('RED R6b %s: without the one in ht22_id a board of another kind is written' % bd, bool(m.wr), say(m))
         m = run(B['r7'], (S, S)); check('RED R7 %s: CR2 bits 7-6 left' % bd, not m.done and getattr(m, 'last_post', 0) == 0xF3, say(m))
         m = run(B['r8'], (S, S)); check('RED R8 %s: CR3 left at 0' % bd, not m.done and getattr(m, 'last_post', 0) == 0xF3, say(m))
         m = run(B['r9'], (S,), floating=True); check('RED R9 %s: without the other word on the bus an empty bank looks fitted' % bd, not good(m, 0) and m.code() != 0, say(m))
@@ -557,7 +558,7 @@ def main():
         m = run(B['r15'], (M,)); check('RED R15 %s: CR0 bit 2 left 0 on a 2 MB board is seen' % bd, not good(m, 4) and not m.regs[0] & 4, say(m))
         m = resume(B['r16']); check('RED R16 %s: EMS switched off under a resuming program is seen' % bd, not resumed(m) and not m.regs[0] & 2, say(m))
         m = resume(B['r17']); check('RED R17 %s: the index register is not put back' % bd, m.idx != 5 or not resumed(m), say(m))
-        m = a20(B['r17'], 0, True); check('RED R17 %s: the same in kbc_a20' % bd, not m.held, 'index=%02X' % m.idx)
+        m = a20(B['r17b'], 0, True); check('RED R17b %s: the same in kbc_a20' % bd, not m.held, 'index=%02X' % m.idx)
         m = run(B['r18'], (L, L)); check('RED R18 %s: 16 MB written as 00h switches all memory off' % bd, not good(m, 9), say(m))
         m = warm(B['r19']); check('RED R19 %s: sleep mode left on' % bd, not warmed(m) and m.regs[5] & 0x80, say(m))
         m = size_only(B['r20'], (M,)); check('RED R20 %s: without the MA10 question 1M parts are taken for 4M parts' % bd, m.code() == 8, 'layout=%02X' % m.code())
