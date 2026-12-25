@@ -1,6 +1,6 @@
 ; SPDX-License-Identifier: MIT
 ; Ops for the 286 chipsets that board straps set up and that look like a plain AT to the BIOS: C&T CS8220, G-2 GC101/GC102, Headland GC103, UMC UM82C230, VLSI VL82C100
-; series. Macros only. The set of op names and their parameter counts is the shared interface. No port of any of these chipsets is read or written; the page references
+; series, ZyMOS POACH (Intel 82230/82231). Macros only. The set of op names and their parameter counts is the shared interface. No port of any of these chipsets is read or written; the page references
 ; are in each boards/<b>/profile.inc. As src/chipset/discrete/, but for the POST line and CS_RESET_PRE.
 
 ; CS_EARLY: empty. Memory needs nothing before its first use, and none of the books describes a port 92h.
