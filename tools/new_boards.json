@@ -57,6 +57,12 @@
      "date": "2026-12-24",
      "reason": "chipset_init writes nothing unless the version register says 82C235; without the check the image hung on a PB686",
      "by": "asked for by the owner's session, 2026-12-24; accepted by the owner 2026-12-24 (D407)"
+    },
+    {
+     "commit": "c597900",
+     "date": "2026-12-25",
+     "reason": "a warm start also closes A20 that a program opened through port 92h; before this POST reported E1h and addresses at 1 MB did not wrap",
+     "by": "asked for by the owner 2026-12-25 (D420 item 13)"
     }
    ]
   },

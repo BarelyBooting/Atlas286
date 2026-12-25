@@ -18,7 +18,8 @@
         in al, 0x23
 %endmacro
 
-; CS_A20_PRE: invoked in kbc_a20 (m9b.asm). A20 is the 8042 output; the chip combines it with its own port 92h bit 1 (pp. 38, 78), which Atlas never sets.
+; CS_A20_PRE: invoked in kbc_a20 (m9b.asm). A20 is the 8042 output; the chip combines it with its own port 92h bit 1 (pp. 38, 78), which Atlas never sets. A program may:
+; CS_QUIET clears it.
 %macro CS_A20_PRE 0
 %endmacro
 
@@ -49,8 +50,8 @@
         call scat_size
 %endmacro
 
-; CS_QUIET: once per normal POST, cold or warm, never on a resume. EMS, shadow RAM and write protection that earlier software left on go off, and 256-640 KB is
-; on the local bus again (docs/CHIPSET-EARLY-OP.md). Uses AX.
+; CS_QUIET: once per normal POST, cold or warm, never on a resume. EMS, shadow RAM and write protection that earlier software left on go off, A20 that it opened
+; through port 92h is closed, and 256-640 KB is on the local bus again (docs/CHIPSET-EARLY-OP.md). Uses AX.
 %macro CS_QUIET 0
         call scat_quiet
 %endmacro
