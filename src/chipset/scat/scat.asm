@@ -23,6 +23,9 @@ chipset_init:
 ; of the driver before it. Only on an 82C235 (version register 40h, p. 65, as in scat_size): another chip may have something else at 208h. RAM above 256 KB must not be in
 ; use yet. The ROM select goes on before the shadow RAM goes off, because this code runs there; the book does not say what the chip does while both are on. All registers
 ; but AX and the flags kept.
+; A20: a program may have opened it with port 92h bit 1 (p. 78), and that outlasts a warm start. The book says only that this bit and the keyboard controller's gate are
+; "combined internally" (p. 38). So the keyboard controller closes its gate first, and only if addresses at 1 MB still do not wrap is port 92h written: 0, which clears bit 1,
+; the reserved bits 7-2, and bit 0, whose change from 0 to 1 resets the CPU (p. 78).
 scat_quiet:
         SCAT_RD 0x40
         test al, 0xF0
@@ -46,7 +49,14 @@ scat_quiet:
         out dx, al
         loop scat_quiet.p
         SCAT 0x4F, 0x00         ; the ports off
-        pop dx
+        xor al, al
+        call kbc_a20            ; uses AX, CX
+        call a20_test           ; IF = 0 here; uses AX, DX
+        test al, al
+        jz .shut
+        xor al, al
+        out 0x92, al
+.shut:  pop dx
         pop cx
 .off:   ret
 

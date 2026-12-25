@@ -7,17 +7,19 @@ THE MODEL (C&T 82C235 data book, revision 1.1): index 22h / data 23h (p. 63); 4D
 fitted part's size, because small parts have no MA9 (512 KB bank) or no MA9 and MA8 (128 KB bank) pin (Table 1.5, p. 40); EMS pages 0-23 at 40000h-9FFFFh, page
 registers 208h-20Ah (pp. 41, 42), on with 4Fh bits 7 and 6 (p. 76); 4Eh bit 5 sends 40000h-9FFFFh to the I/O channel (p. 75). Shadow RAM and write
 protection are registers only: the ROM stays readable in the model whatever they say. The book does not say which 384 KB of bank 1 layout 0011 shows above 1 MB; the model takes
-A0000h-FFFFFh of the linear map. The registers keep their values through a CPU reset (NOT stated by the book; the INFO row shows the other case).
+A0000h-FFFFFh of the linear map. A20 is open when the keyboard controller's gate OR port 92h bit 1 is set; the book says only that the two are "combined internally" (p. 38), so
+one run takes AND instead. With A20 closed 100000h-10FFFFh shows 0-FFFFh; higher addresses do not wrap in the model. The registers keep their values through a CPU reset (NOT stated by the book; the INFO row shows the other case).
 
 S1 every population: the layout chosen, base and extended size, one sizing run, the chip left with EMS, shadow and write protection off
 S2 after the sizing run nothing writes 4Dh, though chipset_init runs again on POST's own resumes
-S3 warm start (40:72 = 1234h): no sizing, 4Dh unchanged, also after a program left EMS, shadow RAM and write protection on, or 40000h-9FFFFh off: all off again
+S3 warm start (40:72 = 1234h): no sizing, 4Dh unchanged, also after a program left EMS, shadow RAM and write protection on, or 40000h-9FFFFh off: all off again;
+   after a program opened A20 through port 92h (p. 78): closed again, addresses at 1 MB wrap, no A20 fault reported, bit 0 (CPU reset) never written as 1
    S4 resume (CMOS 0Fh = 0Ah): no sizing, 4Dh and all RAM unchanged
-S5 another chip family in 40h bits 7-4, or no chip (FFh): no configuration register is written, 4Dh or any other, and none of 208h-20Ah
+S5 another chip family in 40h bits 7-4, or no chip (FFh): no configuration register is written, 4Dh or any other, and none of 208h-20Ah and 92h
 S6 no bank at all: POST halts at F3h (RAM-NO)
 RED (planted in scratch copies): R1 no CS_SIZE; R2 sizing inside chipset_init (runs on resumes, a program's RAM is written); R3 the part-size test reduced to
 neighbouring pages (every part looks big); R4 the family test removed;
-R5 no CS_QUIET; R6 the EMS page registers left enabled; R7 chipset_init without the family test."""
+R5 no CS_QUIET; R6 the EMS page registers left enabled; R7 chipset_init without the family test; R8 port 92h left alone."""
 import sys, os, re, json, mmap, ctypes, shutil, tempfile, subprocess, pathlib, collections
 from concurrent.futures import ThreadPoolExecutor
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
@@ -63,7 +65,8 @@ def check(name, ok, msg='', cnr=False):
 
 
 class Scat(Machine):
-    def __init__(self, b, fitted, version=1, cfg=0x11, code=0, sysflag=False, volatile=False, regs=(), pages=None):
+    def __init__(self, b, fitted, version=1, cfg=0x11, code=0, sysflag=False, volatile=False, regs=(), pages=None, p92=0, gate='or'):
+        self.p92, self.gate, self.w92, self.posts, self.a20 = p92, gate, [], [], False
         self.regs = {0x40: version, 0x48: 0xC0, 0x4D: cfg}
         self.regs.update(regs)
         self.idx, self.fitted, self.volatile = 0, fitted, volatile
@@ -85,6 +88,8 @@ class Scat(Machine):
 
     def _ini(self, *a): self.inits += 1
     def _siz(self, *a): self.sized.append(self.resets)
+
+    def a20on(self): return self.a20 or bool(self.p92 & 2) if self.gate == 'or' else self.a20 and bool(self.p92 & 2)
 
     def cell(self, a):          # local-bus address -> host pointer, 0 for an empty bank, or None when no bank of the layout covers it (the cycle goes to the I/O channel)
         base = 0
@@ -108,6 +113,9 @@ class Scat(Machine):
             t = self.cell(a - 0x60000 if a < 0x160000 else 1 << 30) if cfg == 3 else None if cfg == 4 else self.cell(a)
             if t is not None:
                 new[a] = t
+        new.setdefault(0x100000, None)
+        if not self.a20on():
+            new[0x100000] = new[0]          # 0-FFFFh is one piece of bank 0: EMS windows start at 40000h
         for a in set(self.map) | set(new):
             n = PAGE if a < 0x100000 else 0x10000
             p = new.setdefault(a, 0) or 0          # 0: nothing answers there
@@ -130,13 +138,19 @@ class Scat(Machine):
             self.remap()
 
     def _in(self, uc, port, size, ud):
+        if port == 0x92:
+            return self.p92
         if port == 0x23:
             return self.regs.get(self.idx, 0xFF if self.regs[0x40] == 0xFF else 0)
         return super()._in(uc, port, size, ud)
 
     def _out(self, uc, port, size, val, ud):
         val &= 255
-        if port == 0x22:
+        was = self.a20on()
+        if port == 0x92:
+            self.w92.append(val)
+            self.p92 = val
+        elif port == 0x22:
             self.idx = val
         elif port == 0x23:
             self.wcfg.append((self.idx, val))
@@ -155,7 +169,11 @@ class Scat(Machine):
                 self.pages[self.pidx][port - 0x208] = val
                 self.remap()
         else:
+            if port == 0x80:
+                self.posts.append(val)
             super()._out(uc, port, size, val, ud)
+        if self.a20on() != was:
+            self.remap()
 
 
 def run(b, fitted, until=None, ram=(), **k):
@@ -170,6 +188,8 @@ def run(b, fitted, until=None, ram=(), **k):
     m.base = int.from_bytes(m.mem(0x413, 2), 'little')
     m.ext = m.cmos[0x30] | m.cmos[0x31] << 8
     m.quiet = m.regs.get(0x4F) == 0 and not any(m.regs.get(r) for r in (0x49, 0x4A, 0x4B, 0x4C, 0x4E)) and m.regs[0x48] == 0xC0 and not any(h & 0x80 for _, h in m.pages)
+    m.uc.mem_write(0x7000, b'\x5A\xA5')
+    m.wrap = m.mem(0x107000, 2) == b'\x5A\xA5'
     spots = [a + 0x800 for a in range(0x10000, 0xA0000, PAGE)]          # is 64 KB to 640 KB after POST one cell per address?
     m.real = False
     if m.done and m.base == 639:
@@ -182,22 +202,23 @@ def run(b, fitted, until=None, ram=(), **k):
     return m
 
 
-def say(m): return 'done=%s post=%02X 4Dh=%02X writes=%s base=%d ext=%d sized=%s chipset_init=%d resets=%d quiet=%s same=%s real=%s' % (
-    m.done, getattr(m, 'last_post', 0), m.regs[0x4D], ['%02X@%d' % w for w in m.w4d], m.base, m.ext, m.sized, m.inits, m.resets, m.quiet, m.same, m.real)
+def say(m): return 'done=%s post=%02X 4Dh=%02X writes=%s base=%d ext=%d sized=%s chipset_init=%d resets=%d quiet=%s same=%s real=%s a20=%d wrap=%s 92h=%02X writes=%s a20fault=%s' % (
+    m.done, getattr(m, 'last_post', 0), m.regs[0x4D], ['%02X@%d' % w for w in m.w4d], m.base, m.ext, m.sized, m.inits, m.resets, m.quiet, m.same, m.real, m.a20on(), m.wrap, m.p92, m.w92, ['%02X' % p for p in m.posts if p in (0xFE, 0xE1, 0xE2)])
 
 
 def good(m, layout, base, ext):
     return m.done and m.regs[0x4D] == 0x10 | layout and (m.base, m.ext) == (base, ext) and m.quiet and m.sized == [1]
 
 
-def resume(b):
+def resume(b, **k):
     pat = bytes((i * 7 + (i >> 8)) & 255 for i in range(0x90000 - 0x6000))
-    return run(b, (512, 512), until=TRAP, cfg=0x13, code=0x0A, sysflag=True, ram=[(0x6000, pat), (0x467, TRAP.to_bytes(2, 'little') + b'\0\0'), (TRAP, b'\xEB\xFE')])
+    return run(b, (512, 512), until=TRAP, cfg=0x13, code=0x0A, sysflag=True, ram=[(0x6000, pat), (0x467, TRAP.to_bytes(2, 'little') + b'\0\0'), (TRAP, b'\xEB\xFE')], **k)
 
 
 # what a program may leave on: every EMS window on one page of the memory above 640 KB, shadow RAM over the ROM area, write protected, no ROM select
 LEFT = {0x48: 0x00, 0x49: 0xF0, 0x4A: 0x01, 0x4B: 0x0F, 0x4C: 0xFF, 0x4F: 0xC0}
-def warm(b, regs=LEFT, ram=((0x472, b'\x34\x12'),)): return run(b, (512, 512), cfg=0x13, sysflag=True, regs=regs, pages=[(0x28, 0x80)] * 32, ram=ram)
+def warm(b, regs=LEFT, ram=((0x472, b'\x34\x12'),), **k): return run(b, (512, 512), cfg=0x13, sysflag=True, regs=regs, pages=[(0x28, 0x80)] * 32, ram=ram, **k)
+def shut(m): return not m.a20on() and m.wrap and not set(m.posts) & {0xFE, 0xE1, 0xE2} and not any(v & 1 for v in m.w92)          # FEh, E1h, E2h: A20-NO, A20-ST, A20-TO
 def clean(m): return m.done and m.quiet and not m.sized and not m.w4d and m.base == 639 and m.real
 
 
@@ -210,7 +231,7 @@ def main():
         jobs = dict(shipped=(), r1=('src/core/post.asm', (r'^        CS_SIZE\b[^\n]*\n', '')), r2=(body, (r'^chipset_init:\n', 'chipset_init:\n        call scat_size\n')),
                     r3=(body, (r'mov cx, 0x20$', 'mov cx, 1')), r4=(body, (r'^        jnz \.x\n', '')),
                     r5=('src/core/post.asm', (r'^        CS_QUIET\b[^\n]*\n', '')), r6=(body, (r'^        loop scat_quiet\.p\n', '')),
-                    r7=(body, (r'^        jnz \.no\n', '')))
+                    r7=(body, (r'^        jnz \.no\n', '')), r8=(body, (r'^        out 0x92, al\n', '')))
         with ThreadPoolExecutor(3) as ex:
             fut = {k: ex.submit(build, bd, *v) for k, v in jobs.items()}
             B = {}
@@ -237,13 +258,22 @@ def main():
         check('S3 %s: the same with the EMS ports at 218h' % bd, clean(m), say(m))
         m = warm(s, regs={0x4E: 0x20})
         check('S3 %s: warm start after 40000h-9FFFFh was switched off: on again' % bd, clean(m), say(m))
+        for p92 in (2, 3):          # 3: the program also reset the CPU that way; the chip keeps bit 0 (p. 78)
+            m = warm(s, p92=p92)
+            check('S3 %s: warm start after a program opened A20 through port 92h (%02Xh): closed again' % (bd, p92), clean(m) and shut(m), say(m))
+        m = warm(s, regs={})
+        check('S3 %s: control, port 92h not used: A20 closed, 92h not written' % bd, clean(m) and shut(m) and not m.w92, say(m))
+        m = run(s, (512, 512), p92=2, gate='and')
+        check('S3 %s: if the chip took A20 = 8042 AND 92h bit 1: 92h not written, A20 still opens and closes' % bd, good(m, 3, 639, 384) and shut(m) and not m.w92, say(m))
         m = warm(s, ram=())
         check('S3 %s: control, EMS and shadow RAM left on and no 40:72 sizes' % bd, good(m, 3, 639, 384), say(m))
         m = resume(s)
         check('S4 %s: resume 0Ah reaches the program, no sizing, 4Dh and all RAM unchanged' % bd, m.done and m.same and not m.w4d and not m.sized, say(m))
+        m = resume(s, p92=2)
+        check('S4 %s: the same with A20 open through port 92h: left open, 92h not written' % bd, m.done and m.same and m.a20on() and not m.w92, say(m))
         for v in (0x13, 0xFF):
-            m = run(s, (512, 512), version=v)
-            check('S5 %s: 40h = %02Xh: no configuration register written, POST completes on the power-on layout' % (bd, v), m.done and not m.wcfg and m.inits > 1 and m.base == 511, '%s wcfg=%s' % (say(m), m.wcfg[:4]))
+            m = run(s, (512, 512), version=v, p92=2)
+            check('S5 %s: 40h = %02Xh: no configuration register written, POST completes on the power-on layout' % (bd, v), m.done and not m.wcfg and not m.w92 and m.inits > 1 and m.base == 511, '%s wcfg=%s' % (say(m), m.wcfg[:4]))
             m = run(B['r7'], (512, 512), version=v)
             check('RED R7 %s: 40h = %02Xh: without its family test chipset_init programs another chip' % (bd, v), bool(m.wcfg) and not m.w4d, '%s wcfg=%s' % (say(m), m.wcfg[:4]))
         m = run(s, ())
@@ -260,6 +290,8 @@ def main():
         check('RED R5 %s: no CS_QUIET, a warm start sees the wrong RAM' % bd, m.done and not m.quiet and not m.real, say(m))
         m = warm(B['r6'])
         check('RED R6 %s: EMS page registers left enabled' % bd, not clean(m), say(m))
+        m = warm(B['r8'], p92=2)
+        check('RED R8 %s: port 92h left alone, A20 stays open and POST reports it (E1h)' % bd, m.done and m.a20on() and not m.wrap and 0xE1 in m.posts, say(m))
         m = run(s, (512, 512), volatile=True)
         print('INFO %s: if a CPU reset put 4Dh back to its power-on value (the data book does not say):' % bd, say(m))
     print('PASS %d FAIL %d COULD-NOT-RUN %d' % (tally['PASS'], tally['FAIL'], tally['COULD-NOT-RUN']))
