@@ -142,6 +142,16 @@
    "reason": "the other seven rows of the same table and its end mark (22 bytes up to fe_report): as fe_qt (2026-12-24)"
   },
   {
+   "board": "ht22-untested",
+   "match": "pc_rtclp",
+   "reason": "as for ibm5170: the rest of the POST code table; the low byte 66h of a string pointer was read as a 386 prefix (2026-12-24)"
+  },
+  {
+   "board": "ht22-untested",
+   "match": "ht22_size.tab",
+   "reason": "the memory layout table of the HT22 sizing (src/chipset/ht22/ht22.asm, 20 rows of db, 60 bytes up to ht22_report): read through CS, never executed; a parts byte 0Fh and the end byte FEh after it were read as an opcode (2026-12-24)"
+  },
+  {
    "board": "*",
    "match": "c1_font",
    "reason": "the 8x8 font, codes 00h-7Fh, 1024 bytes at F000:FA6E (src/core/entries.asm TABLE; glyph rows generated from src/core/font/font8x8.txt into build/font8x8.inc)"

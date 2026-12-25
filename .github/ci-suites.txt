@@ -105,3 +105,5 @@ test_topcat
 test_ht12
 # the FE3600 chipset body on a model of its manual (NASM and Unicorn only)
 test_fe3600
+# the HT22 chipset body on a model of its data sheet (NASM and Unicorn only)
+test_ht22
