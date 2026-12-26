@@ -140,7 +140,7 @@ def run_all(clone):
     rc, out = build(clone, B, release=True)
     ck('D1 dirty src: release exits non-zero, says why, writes no release file or manifest',
        rc != 0 and 'uncommitted' in out and not files(clone, B, '*RELEASE*'), out[-200:])
-    rc, out = build(clone, B, release=True, MKBUILD_BUG='dirty,consistency')
+    rc, out = build(clone, B, release=True, MKBUILD_BUG='dirty,manifestmark,consistency')
     rm = man(clone, B, 'release')
     ck('D1-RED MKBUILD_BUG=dirty: the dirty release IS produced (so D1 is that guard), stamp shows the +, manifest says clean=false', rc == 0 and rm is not None and '+' in json.loads(rm.read_text())['commit'] + json.loads(rm.read_text())['stamp'] and json.loads(rm.read_text())['clean'] is False, out[-300:])
     rcv, outv = verify(clone, rm) if rm else (0, 'no manifest')
@@ -154,7 +154,7 @@ def run_all(clone):
     (clone / 'tests' / 'untracked_probe.py').write_text('# probe\n')
     rc, out = build(clone, B, release=True)
     ck('D4 an untracked file under tests/ also refuses a release', rc != 0 and 'uncommitted' in out and not files(clone, B, '*RELEASE*'), out[-200:])
-    rc, out = build(clone, B, release=True, MKBUILD_BUG='dirty,consistency')
+    rc, out = build(clone, B, release=True, MKBUILD_BUG='dirty,manifestmark,consistency')
     ck('D4-RED MKBUILD_BUG=dirty: that release is built', rc == 0 and files(clone, B, '*RELEASE*.BIN') != [], out[-200:])
     (clone / 'tests' / 'untracked_probe.py').unlink()
     clean_release(clone, B)
@@ -168,7 +168,7 @@ def run_all(clone):
                             ('MKHELP_BUG set (test-only)', {'MKHELP_BUG': 'maxlen'}, 'MKHELP_BUG')):
         rc, out = build(clone, B, release=True, **env)
         ck('F %s: release refused, nothing written' % nm, rc != 0 and expect in out and not files(clone, B, '*RELEASE*'), out[-250:])
-    rc, out = build(clone, B, release=True, MKBUILD_BUG='defs,consistency', ATLAS_NASM_DEFS='-DNO_G_SPIN')
+    rc, out = build(clone, B, release=True, MKBUILD_BUG='defs,manifestmark,consistency', ATLAS_NASM_DEFS='-DNO_G_SPIN')
     rm = man(clone, B, 'release')
     ck('F-RED MKBUILD_BUG=defs: a release with -DNO_G_SPIN IS produced (so F is that guard), stamp names NO_G_SPIN', rc == 0 and rm is not None and 'NO_G_SPIN' in json.loads(rm.read_text())['stamp'], out[-300:])
     rcv, outv = verify(clone, rm) if rm else (0, 'no manifest')
@@ -330,7 +330,7 @@ def date_group(clone):
         rc, out, mp = rel(MKBUILD_BUG=bug + ',consistency')
         ck('G7-RED %s,consistency: that release IS written (so G7 is that guard)' % bug, rc == 0 and mp is not None, out[-200:])
         rcv, outv = verify(clone, mp) if mp else (0, 'no manifest')
-        ck('G7-RED2 %s: the verifier refuses it' % bug, rcv != 0 and expect.split()[0] in outv, outv)
+        ck('G7-RED2 %s: the verifier refuses it' % bug, rcv != 0 and ('manifest date' if bug == 'datelit' else expect.split()[0]) in outv, outv)      # D426: the image's one date is FFF5; the verifier sets it against the manifest
     # verifier: FFF5 altered in an otherwise consistent set (numbers recomputed), and manifest date edited
     rc, out, mp = rel()
     t = tmp_copy(clone, B)
