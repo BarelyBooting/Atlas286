@@ -203,7 +203,7 @@ try:
     red('R5 fixture ref-missing-image: exit 2, refused before any build', code == 2 and not rows and 'reference set damaged' in out, 'exit %d %s' % (code, tail(out)))
 
     # R6
-    drop_odd = "\nimport atexit as _fx_atexit, glob as _fx_glob, os as _fx_os\n_fx_atexit.register(lambda: [_fx_os.remove(p) for p in _fx_glob.glob('build/*/*ODD*.BIN')])\n"
+    drop_odd = "\nimport atexit as _fx_atexit, glob as _fx_glob, os as _fx_os\n_fx_atexit.register(lambda: [_fx_os.remove(p) for p in _fx_glob.glob('build/**/*ODD*.BIN', recursive=True)])\n"
     split = [b for b in tree_boards if json.loads((ROOT / 'boards' / b / 'board.json').read_text()).get('split_even_odd')]
     code, rows, out = tool(*CMP, '--src', fixture('build-drops-odd', append('tools/build.py', drop_odd), 'the build loses its odd ROM file'), '--ref', ref0)
     red('R6 fixture build-drops-odd: exit 2; every split board (%s) COULD-NOT-BUILD, the new board included; no NO BASELINE row for it' % ' '.join(split),
