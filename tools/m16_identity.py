@@ -14,7 +14,7 @@ release = --release, fallback = ATLAS_NASM_DEFS=-D<switch> (the way tools/matrix
 Each built image is compared with the reference image of the same variant on every byte outside the PERMITTED STAMP MASK and nowhere else.
 The mask is derived from the build's own listing and version.inc (tests/stampmap.py: no typed offsets) and is narrower than that module's stamp map:
   commit   the short commit text of ATLAS_BUILD (not the '+' of a dirty tree: that changes the length and shows as a difference)
-  date     the YYYY-MM-DD of ATLAS_BUILD
+  date     the YYYY-MM-DD of ATLAS_BUILD (banners from before 0.91; later ones carry no date, and a release no commit either)
   bios     ATLAS_BIOS_DATE (MM/DD/YY at F000:FFF5, derived from the date)
   balance  the checksum byte(s) the build patched after the assembler (1 byte; the 4 lane pads on a "lanes" board), which compensate for the stamp
   version  (D159, 2026-10-25) the ATLAS_VERSION text at each place the build's listing reports it (stampmap), and only under all of these conditions:
@@ -180,15 +180,15 @@ def mask_ranges(img, listing_text, version_text, lanes):
             version.append([s, e])
         elif name == "ATLAS_BUILD":
             v = vals[name].decode("latin-1")
-            m = re.fullmatch(r"(\d{4}-\d\d-\d\d) ([0-9a-f]{4,40})(\+?)( .*)?", v)
+            m = re.fullmatch(r"(?:(\d{4}-\d\d-\d\d) )?([0-9a-f]{4,40})(\+?)( .*)?", v)      # no date in the banner since 0.91 (D426): it is at FFF5 alone
             if not m:
-                raise Refused("ATLAS_BUILD %r is not '<date> <commit>[+] [tokens]'" % v)
-            ranges.append([s, s + 10, "date"])
-            ranges.append([s + 11, s + 11 + len(m.group(2)), "commit"])
+                raise Refused("ATLAS_BUILD %r is not '[<date> ]<commit>[+] [tokens]'" % v)
+            if m.group(1): ranges.append([s, s + 10, "date"])
+            ranges.append([s + m.start(2), s + m.end(2), "commit"])
         elif name == "ATLAS_BIOS_DATE":
             ranges.append([s, e, "bios"])
-    if not any(r[2] == "date" for r in ranges) or not any(r[2] == "commit" for r in ranges):
-        raise Refused("the build's listing places no ATLAS_BUILD date and commit text (an empty stamp mask is a refusal)")
+    if not any(r[2] == "bios" for r in ranges) or ("ATLAS_BUILD" in vals and not any(r[2] == "commit" for r in ranges)):      # a release from 0.91 on has no ATLAS_BUILD: its banner is the version alone
+        raise Refused("the build's listing places no BIOS date, or no ATLAS_BUILD commit text (an empty stamp mask is a refusal)")
     vv = vals.get("ATLAS_VERSION")
     return dict(ranges=sorted(ranges), balance=list(sm["balance"]), version=sorted(version), version_value=None if vv is None else vv.decode("latin-1"))
 
@@ -288,6 +288,8 @@ def build_variant(base, v, work, idx):
         if r.returncode:
             return dict(status="could-not-build", why="build.py exit %d: %s" % (r.returncode, (r.stdout + r.stderr).strip()[-300:]))
         bdir = vroot / "build" / cfg["name"]
+        if v["mode"] == "release" and (bdir / "release").is_dir():      # since v0.91 a release has a folder of its own; an older tree keeps it in build/<board>/
+            bdir = bdir / "release"
         mans = sorted(bdir.glob("*.manifest.json"))
         if len(mans) != 1:
             return dict(status="could-not-build", why="%d manifests in %s, exactly 1 expected" % (len(mans), bdir))
@@ -299,7 +301,7 @@ def build_variant(base, v, work, idx):
         if bad:
             return dict(status="could-not-build", why="artifact: " + "; ".join(bad[:4]))
         img = (bdir / comb[0]["name"]).read_bytes()
-        lst = bdir / ("listing-release.txt" if v["mode"] == "release" else "listing.txt")
+        lst = vroot / "build" / cfg["name"] / ("listing-release.txt" if v["mode"] == "release" else "listing.txt")
         mask = mask_ranges(img, lst.read_text(errors="replace"), (vroot / "build" / "version.inc").read_text(errors="replace"), cfg.get("balance") == "lanes")
         st = relcheck.stamp_of(img)
         return dict(status="built", img=img, mask=mask, banner=st["text"], file=comb[0]["name"], commit=man.get("commit"))

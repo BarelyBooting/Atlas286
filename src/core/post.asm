@@ -638,7 +638,7 @@ entry:                          ; the POST body, reached from F000:E05B (reset_e
         call lpt_init           ; M9b: LPT1-3 at 3BCh / 378h / 278h
         call fpu_init           ; M9b: 80287 probe
         MARK 5, 'B'
-        POST 0x09               ; M4: option ROM scan C0000-DFFFF, 2 KB steps, checksum verified, watchdog'd
+        POST 0x09               ; option ROM scan C0000-DFFFF, 2 KB steps, checksum verified, watchdog'd
                                 ; (M12 D59: this is phase 1, C0000-C7FFF video ROMs; phase 2, C8000-DFFFF, runs later under checkpoint 0Ah, the last one emitted)
         xor ax, ax
         mov ds, ax
@@ -913,7 +913,7 @@ entry:                          ; the POST body, reached from F000:E05B (reset_e
 %ifndef M15_NO_UXP
 .mok:
 %endif
-        POST 0x0A               ; video mode set (unless a ROM's text screen is kept: M15 UXP), banner, base memory line
+        POST 0x0A               ; video mode set (unless a ROM's text screen is kept), banner, base memory line
 %ifdef CAL_SCREEN
         jmp cal_screen          ; M18 AR-32 (D202): TEST-ONLY build, never a release (tools/build.py refuses it); does not return
 %endif
@@ -1852,7 +1852,13 @@ s_nokbd: db 'Keyboard: no answer (not connected, or not responding): continuing'
 %else
 s_nokbd: db 'Keyboard: no answer (not connected, or not responding): carrying on', 13, 10, 0
 %endif
+%ifdef ATLAS_OLD_BANNER            ; tests only: a byte compare with an image from before 0.91 (tools/build.py)
 s_banner: db 'Atlas 286 (universal) ', ATLAS_VERSION, ' (', ATLAS_BUILD, ')', 13, 10, 0
+%elifdef ATLAS_BUILD               ; a test build names its commit and switches; a release has no ATLAS_BUILD (D426)
+s_banner: db 'Atlas 286 BIOS v', ATLAS_VERSION, ' test ', ATLAS_BUILD, 13, 10, 0
+%else
+s_banner: db 'Atlas 286 BIOS v', ATLAS_VERSION, 13, 10, 0
+%endif
 %ifdef M18_NO_RELABEL           ; M18.1 relabel (AR-79 D262, wording AR-85 D266): the M18 text
 s_base:   db 'Base memory: ', 0
 %else
@@ -1860,7 +1866,11 @@ s_base:   db 'Conventional memory: ', 0
 %endif
 s_kb:     db ' KB', 13, 10, 0
 %ifdef M15_NO_UXP
+%ifndef M18_NO_RELABEL          ; D426 item 11 (2026-12-26): no internal codes on the screen; the identity builds (every M18_NO_* defined) keep the old bytes
+s_small:  db 'Atlas needs 640 KB of base memory. System halted.', 13, 10, 0
+%else
 s_small:  db 'Atlas needs 640 KB of base memory for its private block (D18): halted', 13, 10, 0
+%endif
 %else
 %ifdef M15_NO_UXP2             ; M15 UXP2 UX-P-05: the halt first, then the remedy, as the other fatal RAM lines (memtest.asm, the parity NMI)
 s_small:  db 'Base memory is not 640 KB: check the RAM. System halted.', 13, 10, 0

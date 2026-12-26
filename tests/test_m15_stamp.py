@@ -109,7 +109,7 @@ clean_fallbacks()
 g_fix = build(['-DBUG_M15_B3_NOARM'], env={'ATLAS_BUILD_DATE': D0}, bug='datelit')
 good('ST3c control: a non-fallback fixture (-DBUG_M15_B3_NOARM, not a fallback) is still not put under the guard (unchanged behaviour, so the guard was extended to fallbacks only)', g_fix['rc'] == 0, g_fix['out'][-200:])
 # ---- ST4: the 79-column banner check in every mode
-LONG = ['-DM15_NO_A1', '-DM15_NO_B3', '-DBUG_M15_B3_NOARM', '-DBUG_M15_B3_SWAP']
+LONG = ['-DNO_G_SPIN', '-DM15_NO_A1', '-DM15_NO_B3', '-DBUG_M15_B3_NOARM', '-DBUG_M15_B3_SWAP']
 b_long = build(LONG, env={'ATLAS_BUILD_DATE': D0})
 good('ST4a a fixture build whose banner would be over 79 characters is refused (exit %d: %s)' % (b_long['rc'], b_long['out'].strip()[:90]), b_long['rc'] != 0 and 'allows 79' in b_long['out'] and not b_long['files'], b_long['out'][-250:])
 b_long2 = build(LONG, env={'ATLAS_BUILD_DATE': D0}, bug='banner79')

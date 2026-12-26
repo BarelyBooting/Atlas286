@@ -197,7 +197,7 @@ else:
     check('C8 RED only one board given: the other board is REFUSED', rc == 3 and rows['s1/build/ami286']['status'] == 'REFUSED' and rows['s1/build/pb286']['status'] == 'PASS', (rc, rows.get('s1/build/ami286', {}).get('detail', '')[:160]))
 
 # ---------------------------------------------------------------------------------------------------- D: the banner a boot row expects
-FB_B = 'Atlas 286 (universal) M15 (2026-10-15 c8c96c1 NO_UXP)'; FULL_B = 'Atlas 286 (universal) M15 (2026-10-15 c8c96c1)'
+FB_B = 'Atlas 286 BIOS v0.91 test c8c96c1 NO_UXP'; FULL_B = 'Atlas 286 BIOS v0.91 test c8c96c1'
 scr = lambda b: [b, '', 'Starting MS-DOS...', '', 'C:\\>']
 check('D1 RED the FULL banner on screen while the fallback is expected -> FAIL (banner missing)', any('banner' in x for x in smoke.boot_misses(scr(FULL_B), FB_B, 'dos')), smoke.boot_misses(scr(FULL_B), FB_B, 'dos'))
 check('D2 RED a fallback banner on screen while FULL is expected -> FAIL', any('banner' in x for x in smoke.boot_misses(scr(FB_B), FULL_B, 'dos')), '')

@@ -31,6 +31,12 @@
      "date": "2026-12-22",
      "reason": "lost clock power keeps settings that pass every check and resets the clock; blank CMOS (one repeated value) is refused even when its sum fits",
      "by": "accepted by the owner, 2026-12-23"
+    },
+    {
+     "commit": "2928407",
+     "date": "2026-12-26",
+     "reason": "the boot screen and monitor show the short version (\"Atlas 286 BIOS v0.91\"); no other change in this ROM",
+     "by": "the owner's version-name ruling, 2026-12-26 (D426)"
     }
    ]
   },
@@ -63,6 +69,12 @@
      "date": "2026-12-25",
      "reason": "a warm start also closes A20 that a program opened through port 92h; before this POST reported E1h and addresses at 1 MB did not wrap",
      "by": "asked for by the owner 2026-12-25 (D420 item 13)"
+    },
+    {
+     "commit": "2928407",
+     "date": "2026-12-26",
+     "reason": "the boot screen and monitor show the short version (\"Atlas 286 BIOS v0.91\"); no other change in this ROM",
+     "by": "the owner's version-name ruling, 2026-12-26 (D426)"
     }
    ]
   },
@@ -71,70 +83,140 @@
    "pin": "bd0d857",
    "verified": "2026-12-23: release build of boards/86box-scamp at bd0d857, run in 86Box v6.0 (machine pc7286); emulator only",
    "decision": "existing boards stay byte-identical; 86box-scamp has its own baseline",
-   "declared": []
+   "declared": [
+    {
+     "commit": "2928407",
+     "date": "2026-12-26",
+     "reason": "the boot screen and monitor show the short version (\"Atlas 286 BIOS v0.91\"); no other change in this ROM",
+     "by": "the owner's version-name ruling, 2026-12-26 (D426)"
+    }
+   ]
   },
   {
    "board": "topcat-untested",
    "pin": "2aa6caa",
    "verified": "2026-12-24: built at 2aa6caa and run on the CPU model of tests/test_topcat.py only; no emulator has this chipset with a 286 and no physical board has run it",
    "decision": "existing boards stay byte-identical; topcat-untested has its own baseline",
-   "declared": []
+   "declared": [
+    {
+     "commit": "2928407",
+     "date": "2026-12-26",
+     "reason": "the boot screen and monitor show the short version (\"Atlas 286 BIOS v0.91\"); no other change in this ROM",
+     "by": "the owner's version-name ruling, 2026-12-26 (D426)"
+    }
+   ]
   },
   {
    "board": "ht12-untested",
    "pin": "cc27abb",
    "verified": "2026-12-24: built at cc27abb and run on the CPU model of tests/test_ht12.py only; no emulator has this chipset and no physical board has run it",
    "decision": "existing boards stay byte-identical; ht12-untested has its own baseline",
-   "declared": []
+   "declared": [
+    {
+     "commit": "2928407",
+     "date": "2026-12-26",
+     "reason": "the boot screen and monitor show the short version (\"Atlas 286 BIOS v0.91\"); no other change in this ROM",
+     "by": "the owner's version-name ruling, 2026-12-26 (D426)"
+    }
+   ]
   },
   {
    "board": "fe3600-untested",
    "pin": "ab180c8",
    "verified": "2026-12-24: built at ab180c8 and run on the CPU model of tests/test_fe3600.py only; no emulator has this chipset and no physical board has run it",
    "decision": "existing boards stay byte-identical; fe3600-untested has its own baseline",
-   "declared": []
+   "declared": [
+    {
+     "commit": "2928407",
+     "date": "2026-12-26",
+     "reason": "the boot screen and monitor show the short version (\"Atlas 286 BIOS v0.91\"); no other change in this ROM",
+     "by": "the owner's version-name ruling, 2026-12-26 (D426)"
+    }
+   ]
   },
   {
    "board": "cs8220-untested",
    "pin": "fe24788",
    "verified": "2026-12-24: built at fe24788 and run on the CPU model of tests/test_strapped.py; no physical board has run it",
    "decision": "existing boards stay byte-identical; cs8220-untested has its own baseline",
-   "declared": []
+   "declared": [
+    {
+     "commit": "2928407",
+     "date": "2026-12-26",
+     "reason": "the boot screen and monitor show the short version (\"Atlas 286 BIOS v0.91\"); no other change in this ROM",
+     "by": "the owner's version-name ruling, 2026-12-26 (D426)"
+    }
+   ]
   },
   {
    "board": "gc10x-untested",
    "pin": "fe24788",
    "verified": "2026-12-24: built at fe24788 and run on the CPU model of tests/test_strapped.py; no physical board has run it",
    "decision": "existing boards stay byte-identical; gc10x-untested has its own baseline",
-   "declared": []
+   "declared": [
+    {
+     "commit": "2928407",
+     "date": "2026-12-26",
+     "reason": "the boot screen and monitor show the short version (\"Atlas 286 BIOS v0.91\"); no other change in this ROM",
+     "by": "the owner's version-name ruling, 2026-12-26 (D426)"
+    }
+   ]
   },
   {
    "board": "gc103-untested",
    "pin": "fe24788",
    "verified": "2026-12-24: built at fe24788 and run on the CPU model of tests/test_strapped.py; no physical board has run it",
    "decision": "existing boards stay byte-identical; gc103-untested has its own baseline",
-   "declared": []
+   "declared": [
+    {
+     "commit": "2928407",
+     "date": "2026-12-26",
+     "reason": "the boot screen and monitor show the short version (\"Atlas 286 BIOS v0.91\"); no other change in this ROM",
+     "by": "the owner's version-name ruling, 2026-12-26 (D426)"
+    }
+   ]
   },
   {
    "board": "um82c230-untested",
    "pin": "fe24788",
    "verified": "2026-12-24: built at fe24788 and run on the CPU model of tests/test_strapped.py; no physical board has run it",
    "decision": "existing boards stay byte-identical; um82c230-untested has its own baseline",
-   "declared": []
+   "declared": [
+    {
+     "commit": "2928407",
+     "date": "2026-12-26",
+     "reason": "the boot screen and monitor show the short version (\"Atlas 286 BIOS v0.91\"); no other change in this ROM",
+     "by": "the owner's version-name ruling, 2026-12-26 (D426)"
+    }
+   ]
   },
   {
    "board": "vlsi-100-untested",
    "pin": "fe24788",
    "verified": "2026-12-24: built at fe24788 and run on the CPU model of tests/test_strapped.py; no physical board has run it",
    "decision": "existing boards stay byte-identical; vlsi-100-untested has its own baseline",
-   "declared": []
+   "declared": [
+    {
+     "commit": "2928407",
+     "date": "2026-12-26",
+     "reason": "the boot screen and monitor show the short version (\"Atlas 286 BIOS v0.91\"); no other change in this ROM",
+     "by": "the owner's version-name ruling, 2026-12-26 (D426)"
+    }
+   ]
   },
   {
    "board": "vlsi-200-untested",
    "pin": "fe24788",
    "verified": "2026-12-24: built at fe24788 and run on the CPU model of tests/test_vl82c200.py; no physical board has run it",
    "decision": "existing boards stay byte-identical; vlsi-200-untested has its own baseline",
-   "declared": []
+   "declared": [
+    {
+     "commit": "2928407",
+     "date": "2026-12-26",
+     "reason": "the boot screen and monitor show the short version (\"Atlas 286 BIOS v0.91\"); no other change in this ROM",
+     "by": "the owner's version-name ruling, 2026-12-26 (D426)"
+    }
+   ]
   },
   {
    "board": "ht22-untested",
@@ -153,6 +235,12 @@
      "date": "2026-12-24",
      "reason": "53 bytes less again: floor margin +70 in the release build; the POST line gives the layout code only; no function dropped",
      "by": "asked for by the coordinating session, 2026-12-24, before any release of this board; accepted by the owner 2026-12-25 (D418)"
+    },
+    {
+     "commit": "2928407",
+     "date": "2026-12-26",
+     "reason": "the boot screen and monitor show the short version (\"Atlas 286 BIOS v0.91\"); no other change in this ROM",
+     "by": "the owner's version-name ruling, 2026-12-26 (D426)"
     }
    ]
   },
@@ -161,28 +249,56 @@
    "pin": "6ea4df8",
    "verified": "2026-12-24: built at 6ea4df8 and run on the CPU model of tests/test_suntac.py; no physical board has run it",
    "decision": "existing boards stay byte-identical; suntac-e8-untested has its own baseline",
-   "declared": []
+   "declared": [
+    {
+     "commit": "2928407",
+     "date": "2026-12-26",
+     "reason": "the boot screen and monitor show the short version (\"Atlas 286 BIOS v0.91\"); no other change in this ROM",
+     "by": "the owner's version-name ruling, 2026-12-26 (D426)"
+    }
+   ]
   },
   {
    "board": "suntac-98-untested",
    "pin": "6ea4df8",
    "verified": "2026-12-24: built at 6ea4df8 and run on the CPU model of tests/test_suntac.py; no physical board has run it",
    "decision": "existing boards stay byte-identical; suntac-98-untested has its own baseline",
-   "declared": []
+   "declared": [
+    {
+     "commit": "2928407",
+     "date": "2026-12-26",
+     "reason": "the boot screen and monitor show the short version (\"Atlas 286 BIOS v0.91\"); no other change in this ROM",
+     "by": "the owner's version-name ruling, 2026-12-26 (D426)"
+    }
+   ]
   },
   {
    "board": "poach-untested",
    "pin": "be26683",
    "verified": "2026-12-25: built at be26683, VERIFIED by tools/verify-build.py, and run on the CPU model of tests/test_strapped.py; no physical board has run it",
    "decision": "existing boards stay byte-identical; poach-untested has its own baseline",
-   "declared": []
+   "declared": [
+    {
+     "commit": "2928407",
+     "date": "2026-12-26",
+     "reason": "the boot screen and monitor show the short version (\"Atlas 286 BIOS v0.91\"); no other change in this ROM",
+     "by": "the owner's version-name ruling, 2026-12-26 (D426)"
+    }
+   ]
   },
   {
    "board": "fe3400-untested",
    "pin": "d10e953",
    "verified": "2026-12-25: built at d10e953, VERIFIED by tools/verify-build.py, and run on the CPU model of tests/test_strapped.py; no physical board has run it",
    "decision": "existing boards stay byte-identical; fe3400-untested has its own baseline",
-   "declared": []
+   "declared": [
+    {
+     "commit": "2928407",
+     "date": "2026-12-26",
+     "reason": "the boot screen and monitor show the short version (\"Atlas 286 BIOS v0.91\"); no other change in this ROM",
+     "by": "the owner's version-name ruling, 2026-12-26 (D426)"
+    }
+   ]
   }
  ]
 }

@@ -117,10 +117,11 @@ for bd in BOARDS:
     check("R5 %s: first vec_table vector number changed to 7Fh -> set comparison disagrees (baseline agrees)" % bd, base["vcmp"]["agree"] and not f5["vcmp"]["agree"], "only image %s" % f5["vcmp"]["only_image"])
     # R6
     try:
-        im.rom_id(bytes(img) + im.relcheck.BANNER.search(img).group(0))
+        b6 = im.relcheck.BANNER.search(img).group(0) + b"\r\n\0"; m = bytearray(img); o6 = bytes(m).index(b"\xff" * (len(b6) + 2)); m[o6:o6 + len(b6)] = b6      # into free space: the size and the date at FFF5 stay
+        im.rom_id(bytes(m))
         check("R6 %s: a second banner string is refused" % bd, False, "accepted")
     except Exception as e:
-        check("R6 %s: a second banner string is refused (%s)" % (bd, type(e).__name__), type(e).__name__ == "Refused" or "banner" in str(e), str(e)[:80])
+        check("R6 %s: a second banner string is refused (%s)" % (bd, type(e).__name__), type(e).__name__ == "Refused" and "holds 2" in str(e), str(e)[:80])
     # R7
     c2 = copy.deepcopy(contract)
     for e in c2["entry_points"]:
@@ -135,7 +136,7 @@ for bd in BOARDS:
         check("R8 %s: empty entry_points is a refusal, not a pass" % bd, True)
     # M15Q-46 / M15Q-45: the baseline is all-AGREE (the maintained rows match the bytes), then each fact class is mutated on a COPY of the image and must turn its row DISAGREE
     check("G6 %s: every one of the %d maintained entry rows AGREEs with the bytes (%d shape classes)" % (bd, len(base["cmp"]), len(set(x.split(":")[0] for x in shape_of.values()))), all(x["verdict"] == "AGREE" for x in base["cmp"]), "not AGREE: %s" % [(x["addr"], x["image"]) for x in base["cmp"] if x["verdict"] != "AGREE"])
-    check("G7 %s: ROM id: one banner dated %s (the pinned build date), FFF5 reads %s, model byte FC, size/sum from the bytes; INT 1Dh/1Eh default stores equal the table symbols' map addresses %s" % (bd, im.MATRIX_DATE, im.bios_date_of(im.MATRIX_DATE), {k: v["immediates"] for k, v in base["stores"].items()}),
+    check("G7 %s: ROM id: one banner, dated %s (the pinned build date), FFF5 reads %s, model byte FC, size/sum from the bytes; INT 1Dh/1Eh default stores equal the table symbols' map addresses %s" % (bd, im.MATRIX_DATE, im.bios_date_of(im.MATRIX_DATE), {k: v["immediates"] for k, v in base["stores"].items()}),
           base["rom"]["date"] == im.MATRIX_DATE and base["rom"]["bios_date"] == im.bios_date_of(im.MATRIX_DATE) and base["rom"]["model_byte"] == "FC" and all(v["ok"] for v in base["stores"].values()))
 
     def first_of(shape_prefix, claimed="present"):
@@ -152,7 +153,7 @@ for bd in BOARDS:
 
     def flip(m2, o2): m2[o2] = m2[o2] ^ 0x5A
     def fill(m2, o2): m2[o2:o2 + 8] = bytes([255]) * 8
-    mutate_row("R9", "date", "present", flip, "BIOS date byte changed")
+    mutate_row("R9", "date", "present", lambda m2, o2: m2.__setitem__(o2, ord("9")), "BIOS date byte changed")
     mutate_row("R10", "table", "present", fill, "a table overwritten with FFh")
     mutate_row("R11", "iret", "present", lambda m2, o2: m2.__setitem__(o2, 0x90), "IRET byte replaced")
     mutate_row("R12", "model", "present", flip, "model byte changed")
@@ -172,7 +173,7 @@ for bd in BOARDS:
     k = bytes(m).find(pat); m[k + 5] ^= 0x10
     check("R16 %s: the INT 1Eh default store immediate changed -> store check fails (baseline ok)" % bd, base["stores"]["1Eh"]["ok"] and not im.store_facts(bytes(m), syms)["1Eh"]["ok"])
     m = bytearray(img); m[0xFFF5 + 3] = ord("9")
-    check("R17 %s: BIOS date edited in place (10/12/26 -> 10/92/26 style) is caught against the banner date" % bd, verdict(facts(bytes(m), syms), "F000:FFF5") == "DISAGREE")
+    check("R17 %s: BIOS date edited in place (10/12/26 -> 10/92/26 style) is caught against the pinned build date" % bd, verdict(facts(bytes(m), syms), "F000:FFF5") == "DISAGREE")
     # M15 tools10 (F-MATRIX-1 open item): moved() separates a FIXED ENTRY that moved off its address (L0 contract, must be 0) from a JMP target or vec_table handler
     # address that differs (informational: non-fixed handler code legitimately sits elsewhere in a fallback image).  Each mutation is on a COPY of the live FULL image.
     def mv(i2, s2=None, defs=None):

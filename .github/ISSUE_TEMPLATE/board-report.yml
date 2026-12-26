@@ -25,13 +25,23 @@ body:
     validations:
       required: true
   - type: input
-    id: rom
+    id: version
     attributes:
-      label: Which ROM file or set
-      description: The file name is best, because it carries the version.
-      placeholder: "RELEASE-0.9r7-09721f3-ATLAS286-VLSI-200-UNTESTED"
+      label: Version shown on the screen, or "no banner"
+      placeholder: "Atlas 286 BIOS v0.91"
     validations:
       required: true
+  - type: input
+    id: rom
+    attributes:
+      label: ROM file name
+      placeholder: "ATLAS286-VLSI-200-UNTESTED-LOW-EVEN.BIN"
+    validations:
+      required: true
+  - type: input
+    id: sha256
+    attributes:
+      label: SHA-256 of the ROM file (optional)
   - type: dropdown
     id: result
     attributes:

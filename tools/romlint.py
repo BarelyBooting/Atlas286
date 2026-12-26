@@ -36,6 +36,8 @@ Bytes below the first mapped symbol are an unmapped gap: WARN with the byte coun
 Refusals (COULD-NOT-RUN, exit 2): no boards / no images, a build that fails, a map that is missing or has no .text symbol, a symbol outside the image, Capstone
 missing, zero code bytes scanned.  Exit 0 PASS, 1 FAIL, 2 COULD-NOT-RUN (the codes of the other suites)."""
 import argparse, concurrent.futures, json, os, pathlib, re, shutil, subprocess, sys, tempfile, time
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+import relcheck
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 ALLOW = ROOT / 'tools' / 'romlint-allow.json'
@@ -143,7 +145,7 @@ def read_listing(text, size):
 
 def listing_mismatch(img, vals):
     """offsets where the listing's byte differs from the image, outside the stamp text (a -DSYMMAP fixture's listing beside the release image)"""
-    m = re.search(rb'Atlas 286 \(universal\) [^)\x00]*\)', bytes(img))
+    m = relcheck.BANNER_ANY.search(bytes(img))
     span = range(m.start(), m.end()) if m else range(0)
     return [o for o, v in vals.items() if img[o] != v and o not in span]
 
@@ -262,15 +264,13 @@ def _env(defs, plain=False):
 
 
 def candidate_date(img):
-    """-> 'YYYY-MM-DD', the date the image itself carries: the stamp's date, which must agree with the BIOS date at F000:FFF5 (MM/DD/YY) of its last 64 KiB.
+    """-> 'YYYY-MM-DD', the date the image itself carries at F000:FFF5 of its last 64 KiB; a banner from before 0.91 also names a date, and the two must agree.
     2026-10-23 (the owner): the comparison build takes the candidate's own date, never the wall clock; whether that date is right is the release checks' job."""
-    m = re.search(rb'Atlas 286 \(universal\) \S+ +\((\d{4})-(\d\d)-(\d\d) ', bytes(img))      # D228 item 5: the 5-character VERSION field pads with spaces ("M18  ")
-    base = len(img) - 0x10000
-    bios = bytes(img[base + 0xFFF5:base + 0xFFFD]) if base >= 0 else b''
-    if not m: raise Refused('the candidate image has no stamp date')
-    y, mo, d = (g.decode() for g in m.groups())
-    if bios != ('%s/%s/%s' % (mo, d, y[2:])).encode(): raise Refused('the candidate image stamp date %s-%s-%s and its BIOS date %r disagree' % (y, mo, d, bios))
-    return '%s-%s-%s' % (y, mo, d)
+    try: st = relcheck.stamp_of(bytes(img))
+    except relcheck.Refused as e: raise Refused('the candidate image has no stamp date (%s)' % e)
+    bios = bytes(img[-11:-3]); y, mo, d = st['date'].split('-')
+    if bios != ('%s/%s/%s' % (mo, d, y[2:])).encode(): raise Refused('the candidate image stamp date %s and its BIOS date %r disagree' % (st['date'], bios))
+    return st['date']
 
 
 def _build(tree, board, defs=(), release=False, plain=False, date=None):
@@ -285,13 +285,14 @@ def _build(tree, board, defs=(), release=False, plain=False, date=None):
     if r.returncode:
         raise Refused('%s: build %s failed (exit %d):\n%s' % (board, ' '.join(cmd[2:] + list(defs)), r.returncode, (r.stdout + r.stderr).strip()[-1500:]))
     cfg = json.loads((pathlib.Path(tree) / 'boards' / board / 'board.json').read_text())
-    bdir = pathlib.Path(tree) / 'build' / cfg['name']
+    gdir = pathlib.Path(tree) / 'build' / cfg['name']
+    bdir = gdir / 'release' if release else gdir
     mans = sorted(bdir.glob('*.manifest.json'), key=lambda p: p.stat().st_mtime)
     if not mans: raise Refused('%s: the build wrote no manifest' % board)
     man = json.loads(mans[-1].read_text())
     comb = [f['name'] for f in man.get('files', []) if f.get('role') == 'combined']
     if len(comb) != 1: raise Refused('%s: the manifest lists %d combined images' % (board, len(comb)))
-    mp, lst = bdir / 'symbols.map', bdir / ('listing-release.txt' if release else 'listing.txt')
+    mp, lst = gdir / 'symbols.map', gdir / ('listing-release.txt' if release else 'listing.txt')
     if not lst.is_file(): raise Refused('%s: the build wrote no %s' % (board, lst.name))
     return (bdir / comb[0]).read_bytes(), (mp.read_text(errors='replace') if mp.is_file() else None), lst.read_text(errors='replace'), comb[0]
 
@@ -300,7 +301,7 @@ def same_layout(rel, fix):
     """None if the -DSYMMAP fixture `fix` has the release image's layout (same length; differences only inside the release stamp text and in at most
     4 other bytes, the balance), else the reason"""
     if len(rel) != len(fix): return 'the images are %d and %d bytes' % (len(rel), len(fix))
-    m = re.search(rb'Atlas 286 \(universal\) [^)\x00]*\)', bytes(rel))
+    m = relcheck.BANNER_ANY.search(bytes(rel))
     span = range(m.start(), m.end()) if m else range(0)
     other = [i for i in range(len(rel)) if rel[i] != fix[i] and i not in span]
     if len(other) > 4: return '%d bytes differ outside the stamp (first %04X): the map would not describe the release bytes' % (len(other), other[0])

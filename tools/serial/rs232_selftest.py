@@ -23,7 +23,7 @@ class FakeAtlas:
     paced = True
     name = 'fake-atlas'
 
-    def __init__(self, clk, mod, flags=(), boot_delay=2.0, stamp=('C1', '2026-10-08 fake000')):
+    def __init__(self, clk, mod, flags=(), boot_delay=2.0, stamp=('0.91', 'fake000')):
         self.clk, self.mod, self.flags = clk, mod, set(flags)
         self.PRIV = mod.PRIV
         self.mem = bytearray(0x110000)
@@ -35,7 +35,7 @@ class FakeAtlas:
         self.t_boot = clk.now() + boot_delay
         self.ticks_per_s = 10.0 if 'tick_slow' in self.flags else 18.2065
         self.match = 0
-        self.ver = stamp[0]      # the monitor banner carries the same VERSION field as the POST banner (serial.asm s_mbanner)
+        self.ver = stamp[0] if ' ' in stamp[1] else 'v%s%s' % (stamp[0], ' test ' + stamp[1] if stamp[1] else '')      # the monitor banner carries the same VERSION field as the POST banner (serial.asm s_mbanner)
         self._build_machine()
         self._schedule_post(stamp)
 
@@ -153,7 +153,8 @@ class FakeAtlas:
         if 'silent' in self.flags: self.t_post_end = self.t_boot; self.t_win0 = self.t_boot + 1e9; return
         self.last = self.t_boot
         ver, build = stamp
-        lines = ['%s Atlas 286 (universal) %s (%s)' % (' ' if 'lead_space' in self.flags else '', ver, build), 'Base memory: 639 KB', 'Chipset: none (discrete board)',
+        ban = 'Atlas 286 (universal) %s (%s)' % (ver, build) if ' ' in build else 'Atlas 286 BIOS v%s%s' % (ver, ' test ' + build if build else '')      # before 0.91 / since
+        lines = [(' ' if 'lead_space' in self.flags else '') + ban, 'Base memory: 639 KB', 'Chipset: none (discrete board)',
                  'Memory test (Quick): 0 KB\rMemory test (Quick): 64 KB\rMemory test (Quick): 2687 KB OK', 'Fixed disk 0: 488 MB', 'CMOS checksum OK', 'Extended memory (sized): 2048 KB', 'Extended memory initialised: 2048 KB',
                  'A20 gate: 8042 ok, 16 cycles verified, closed', '8042 system flag: held', 'Press DEL to enter Setup']
         lines = [l.strip() if l.startswith(' ') and 'lead_space' not in self.flags else l for l in lines]
@@ -428,7 +429,7 @@ def make_args(mod, extra=(), image=True):
     return a
 
 
-def run_fake(mod, flags=(), extra=(), stamp=('C1', '2026-10-08 fake000'), image=True):
+def run_fake(mod, flags=(), extra=(), stamp=('0.91', 'fake000'), image=True):
     clk = mod.VClock()
     ep = FakeAtlas(clk, mod, flags, stamp=stamp)
     args = make_args(mod, extra, image)
@@ -517,7 +518,7 @@ def run(mod, args, results_root=None):
             hit = all(status_of(ck, i) in (mod.FAIL, mod.CNR) for i in want_fail_ids) if want_fail_ids else True
             case(name, hit and (want_code is None or code == want_code) and code != 0, 'exit %d; %s' % (code, ' '.join('%s=%s' % (i, status_of(ck, i)) for i in want_fail_ids)))
         red_post('A6 RED capture with a garbage byte inside the memory line', lambda r: r.replace(b'Extended memory (sized)', b'Extended m\x9fmory (sized)', 1).replace(b'Base memory:', b'Base mem\x9f\x01ry:'), ('P02', 'P06'))
-        red_post('A7 RED capture with the banner removed -> refusal (exit 2)', lambda r: re.sub(rb'Atlas 286 \(universal\)', b'xxxxx', r), ('P00',), 2)
+        red_post('A7 RED capture with the banner removed -> refusal (exit 2)', lambda r: re.sub(rb'Atlas 286 (?:\(universal\)|BIOS)', b'xxxxx', r), ('P00',), 2)
         red_post('A8 RED capture with base memory 64 KB', lambda r: r.replace(b'Base memory: 640 KB', b'Base memory: 64 KB'), ('P03',))
         red_post('A9 RED empty capture -> refusal (exit 2)', lambda r: b'', ('P00',), 2)
         code, ck, recs, res = mod.analyze_file(bins[0], make_args(mod))
@@ -534,6 +535,9 @@ def run(mod, args, results_root=None):
     case('B3 POST-quick window (0.3 s) and a leading-space banner (as seen on iron): still enters and passes', code == 0, 'exit %d' % code)
     code, ck = run_fake(mod, stamp=('M18  ', '2026-10-28 fake000'))
     case('B3b the 5-character VERSION field ("M18  ", D228 item 5) in the POST and monitor banners: P01 parses the stamp, M01 reaches the monitor, exit 0',
+         code == 0 and status_of(ck, 'P01') == mod.PASS and status_of(ck, 'M01') == mod.PASS, 'exit %d P01=%s M01=%s' % (code, status_of(ck, 'P01'), status_of(ck, 'M01')))
+    code, ck = run_fake(mod, stamp=('0.91', ''))
+    case('B3c a release banner ("Atlas 286 BIOS v0.91", D426) and monitor banner ("Atlas monitor v0.91"): P01 parses the stamp, M01 reaches the monitor, exit 0',
          code == 0 and status_of(ck, 'P01') == mod.PASS and status_of(ck, 'M01') == mod.PASS, 'exit %d P01=%s M01=%s' % (code, status_of(ck, 'P01'), status_of(ck, 'M01')))
     code, ck = run_fake(mod, flags=['old_post'])
     case('B4 older stamp without "Extended memory initialised": P04 not applicable, exit 0', code == 0 and status_of(ck, 'P04') is None, 'exit %d' % code)

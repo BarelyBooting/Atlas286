@@ -1550,7 +1550,7 @@ flush_log:
         ret
 
 s_logname db 'FDTEST.LOG', 0
-m_title db 'FDTEST (Atlas bench, M9f): direct INT 13h exerciser, drive ', 0
+m_title db 'FDTEST (Atlas bench): direct INT 13h exerciser, drive ', 0
 m_type  db ': AH=08h type ', 0
 m_geo   db 'h, max cylinder ', 0
 m_geo2  db 'h, sectors/track ', 0
@@ -1632,7 +1632,7 @@ m_sum   db 'read pass: ', 0
 m_sum2  db ' track reads, errors: ', 0
 m_end   db 'RESULT: ', 0
 m_allok db 'every test call above shows AH=00 and every compare EQUAL, and the read pass was clean = this INT 13h formats (unless /N), writes, reads, verifies on this drive; any DOS FORMAT failure is then DOS-side or timing', 13, 10, 0
-m_somebad db 'at least one call failed: the AH codes above are the answers of INT 13h itself (01 bad command, 02 no address mark, 03 write protect, 04 sector not found, 08 DMA overrun, 09 64K boundary, 0C media unsupported, 10 CRC, 20 controller, 40 seek, 80 timeout; M9g BIOS: a FORMAT answers 02 or 04 by itself when ST1/ST2 are flagged or the READ ID it issues after the format finds no header, the M9f BIOS answered 00 there); the FDC lines show ST0/ST1/ST2', 13, 10, 0
+m_somebad db 'at least one call failed: the AH codes above are the answers of INT 13h itself (01 bad command, 02 no address mark, 03 write protect, 04 sector not found, 08 DMA overrun, 09 64K boundary, 0C media unsupported, 10 CRC, 20 controller, 40 seek, 80 timeout; a FORMAT answers 02 or 04 by itself when ST1/ST2 are flagged or the READ ID it issues after the format finds no header); the FDC lines show ST0/ST1/ST2', 13, 10, 0
 m_warnw db 'WARNING: /W ERASES THE WHOLE DISK in the drive (format + write every track with the pattern). Use a scratch disk of the native type of the drive.', 13, 10, 0
 m_vhdr  db '---- /V whole-disk VERIFY against the pattern (AH=02h per track, up to 3 tries, read-only) ----', 13, 10, 0
 m_whdr  db '---- /W whole-disk WRITE (AH=05h format + AH=03h write per track; one dot per good track, 20 per row) ----', 13, 10, 0

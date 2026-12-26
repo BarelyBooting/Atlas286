@@ -48,7 +48,7 @@ def combined(d):
 try:
     d1 = export()
     rc, out = build(d1, ['-DE1DIAG'], release=True)
-    wrote = (d1 / 'build' / 'pb686').is_dir() and any((d1 / 'build' / 'pb686').glob('*.BIN'))
+    wrote = (d1 / 'build' / 'pb686').is_dir() and any((d1 / 'build' / 'pb686').rglob('*.BIN'))
     check('E1 --release with -DE1DIAG is refused, nothing written', rc != 0 and 'RELEASE REFUSED' in out and not wrote, (rc, out.strip()[-160:]))
 
     d2 = export()

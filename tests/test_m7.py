@@ -82,7 +82,7 @@ m = boot([u1, u2])
 com = [int.from_bytes(m.mem(0x400 + 2 * i, 2), 'little') for i in range(4)]
 check('P1 COM1/COM2 found by scratch+LCR read-back, COM3/4 absent', com == [0x3F8, 0x2F8, 0, 0], str([hex(c) for c in com]))
 check('P2 COM1: 9600 8N1 (divisor 12, LCR 03), FIFO enabled on the 16550A, off on the 16450', u1.dll == 12 and u1.dlm == 0 and u1.r[3] == 3 and u1.fcr & 1 and not u2.fcr & 1, f'dll={u1.dll} lcr={u1.r[3]:02X} fcr={u1.fcr:02X}/{u2.fcr:02X}')
-check('P3 POST text mirrored to COM1 (banner and the "Conventional memory" line, M18.1 s_base), nothing to COM2', b'Atlas 286 (universal)' in u1.tx and b'Conventional memory' in u1.tx and not u2.tx, repr(bytes(u1.tx[:40])))
+check('P3 POST text mirrored to COM1 (banner and the "Conventional memory" line, M18.1 s_base), nothing to COM2', b'Atlas 286 BIOS v' in u1.tx and b'Conventional memory' in u1.tx and not u2.tx, repr(bytes(u1.tx[:40])))
 c = cmos_default(); c[0x3C] = 4; fix_sums(c)
 u = Uart(0x3F8); m = boot([u], c)
 check('P4 Setup rate 115200 -> divisor 1; CMOS 3C=5 (Off) -> no mirror but COM1 still configured',
@@ -171,7 +171,7 @@ run_window(m, 3_000_000)
 m.uc.hook_del(r1_hook)
 r1_set = wtrace.index(('40:72', 0x1234)) if ('40:72', 0x1234) in wtrace else None
 check('R1 reset: 40:72 = 1234h makes POST take the warm path (BDA 40:F0 = 04, as Ctrl-Alt-Del), "resetting" echoed',
-      r1_set is not None and ('warm', 4) in wtrace[r1_set:] and b'resetting' in u.tx and u.tx.count(b'Atlas 286 (universal)') == 1,
+      r1_set is not None and ('warm', 4) in wtrace[r1_set:] and b'resetting' in u.tx and u.tx.count(b'Atlas 286 BIOS v') == 1,
       f'writes={wtrace}')   # M9b: the 8042 system flag is modelled now, POST completes inside the window and rebuilds the BDA
 
 # I: INT 14h

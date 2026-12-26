@@ -5,7 +5,7 @@ tools/release_assets.py holds the files of a release to exactly the boards named
 board of the tree as a release (tools/build.py --release, tools/verify-build.py), a dist folder is collected for the released boards the way
 .github/workflows/release.yml collects it, and the checker is run on it and on named fixtures of it:
   G   dist as collected: exit 0
-  R1  leak: the release files and manifest of a board that is NOT released copied in (what one more `cp build/<board>/RELEASE-*` line would do): exit 1,
+  R1  leak: the release files and manifest of a board that is NOT released copied in (what one more `cp build/<board>/release/*` line would do): exit 1,
       the board named
   R2  leak-renamed: only that board's combined image, under another name: exit 1, the board still named (by content)
   R3  missing: one image of a released board removed: exit 1
@@ -84,11 +84,11 @@ try:
 
     def collect(d, bs):
         d.mkdir()
-        for b in bs:      # as release.yml: cp build/<b>/RELEASE-*.BIN build/<b>/RELEASE-*.manifest.json dist/
-            for p in sorted((clone / 'build' / names[b]).glob('RELEASE-*')):
+        for b in bs:      # as release.yml: cp build/<b>/release/*.BIN build/<b>/release/*.manifest.json dist/
+            for p in sorted((clone / 'build' / names[b] / 'release').glob('*')):
                 if p.name.endswith('.BIN') or p.name.endswith('.manifest.json'):
                     shutil.copy2(p, d / p.name)
-        m._git(clone, 'archive', '--format=tar', '--prefix=atlas286-src/', '-o', str(d / ('atlas286-src-%s.tar' % hsha[:7])), 'HEAD')
+        m._git(clone, 'archive', '--format=tar', '--prefix=atlas286-src/', '-o', str(d / 'ATLAS286-SOURCE.tar'), 'HEAD')
         write_sums(d)
         return d
 
@@ -101,7 +101,7 @@ try:
         print('NOT-APPLICABLE R1, R2, C: every board of this tree is released, so there is no development board to leak. Not run, not counted as a PASS.')
     else:
         U = unrel[0]
-        ufiles = sorted(p for p in (clone / 'build' / names[U]).glob('RELEASE-*') if p.name.endswith('.BIN') or p.name.endswith('.manifest.json'))
+        ufiles = sorted(p for p in (clone / 'build' / names[U] / 'release').glob('*') if p.name.endswith('.BIN') or p.name.endswith('.manifest.json'))
         d = copy_dist(dist, 'dist-leak')
         for p in ufiles:
             shutil.copy2(p, d / p.name)

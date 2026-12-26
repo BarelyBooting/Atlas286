@@ -10,7 +10,7 @@ for f in sorted(glob.glob(str(root / 'build' / 'pb686' / '*.BIN'))):
     b = open(f, 'rb').read()
     print(f'| `{pathlib.Path(f).name}` | {len(b)} | `{hashlib.sha256(b).hexdigest()[:16]}` | `{sum(b) & 0xFFFF:04X}` |')
 c = open(glob.glob(str(root / 'build' / 'pb686' / '*COMBINED.BIN'))[0], 'rb').read()
-i = c.find(b'Atlas 286 (universal)')
+i = c.find(b'Atlas 286 BIOS v')
 print('\nstamp:', c[i:i + 48].split(b'\0')[0].decode('latin1').strip())
 runs = [len(m.group()) for m in re.finditer(rb'\xff{512,}', c)]
 print('free ROM (FFh runs of 512+ bytes):', sum(runs), 'in', len(runs), 'runs', runs)

@@ -21,7 +21,7 @@ from screen import Screen, setup_any
 from atapi_model import Ide, Dev
 import test_setup as TS
 from test_setup import UP, DN, LF, RT, TAB, ENT, ESC, F10, KY, SAVE, DISCARD, setup_machine, run
-import mkhelp
+import mkhelp, relcheck
 from cmos_defaults import default_of
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
@@ -216,8 +216,9 @@ def boot_checks(img, syms, board, red=False):
 
 # ================================================================================ R. release vs development
 def stamp_of(img):
-    m = re.search(rb'Atlas 286 \(universal\) (\S+) +\(([^)]*)\)', img)      # D228 item 5: the VERSION field is padded to 5 characters ("0.9r7")
-    return (m.group(1).decode(), m.group(2).decode()) if m else (None, '')
+    try: st = relcheck.stamp_of(bytes(img))
+    except relcheck.Refused: return None, ''
+    return st['version'], ' '.join([st['commit']] + st['tokens'])
 
 
 def expected_3d(defs, release):
@@ -263,7 +264,7 @@ def release_checks(img, syms, board, release, tag='', defs=GOOD_DEFS):
         'ROM monitor' in row(9) and claimed is not None and claimed.group(1) == state and (state == 'Off') == release, f'row9={row(9)[:30]!r} row21={line2!r} produced={state}')
     name, stamp = stamp_of(img)
     res['R5 [%s] %s build: the stamp says "%s"%s' % (board, k, 'release' if release else 'no release marker', tag)] = (
-        name == '0.9r7' and (stamp.split()[-1] == 'release') == release, f'{name} ({stamp})')
+        re.fullmatch(r'\d+\.\d+', name or '') is not None and (stamp.split()[-1] == 'release') == release, f'{name} ({stamp})')
     return res
 
 

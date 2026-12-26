@@ -1,19 +1,20 @@
 # SPDX-License-Identifier: MIT
-"""M18 VERSION, a fixed-width 5-character field (D164 item 3, D228 item 5): python tests/test_m18_version.py
+"""The version number and the two banner forms (D426, 2026-12-26; before it D164 item 3 and D228 item 5): python tests/test_m18_version.py
 
-D164 item 3: "VERSION becomes a fixed-width 5-character field, padded, from M18 on ("M18  ", later "1.0rc"), so the identity guard's version allowance works at
-1.0rc."  The identity references made before it (m15ref "M15", the M17 tag "M17") have a 3-character field, so tools/m16_identity.py builds its candidates at the
-reference's width: ATLAS_IDENTITY_REFVER, honoured by tools/build.py only beside ATLAS_NASMENV_TESTMODE=1 (D132: that mode is tools/m16_identity.py's alone, and
+D426: the version is a plain number (0.91, 0.92, ... 1.0).  A release banner is "Atlas 286 BIOS v0.91" and nothing else; a test build adds "test" and its commit.
+The identity references are older ("M15", "M17") and have a 3-character field in the old banner, so tools/m16_identity.py builds its candidates in the reference's
+form and width: ATLAS_IDENTITY_REFVER, honoured by tools/build.py only beside ATLAS_NASMENV_TESTMODE=1 (D132: that mode is tools/m16_identity.py's alone, and
 tools/verify-build.py refuses any release built in it).  Every build runs in a private clone of the tree; nothing here edits this tree.
 
-  V1  tools/build.py VERSION is "0.9r7": 5 characters (rc7, 2026-12-26; was "0.9r6", before that "0.9r5", before that "0.9r4", before that "0.9r3", before that "0.9r2", before that "0.9r1", before that "M18  "), the text then spaces, the text not empty
-  V2  RED: a VERSION of 3 characters, of 6, and one with a leading space, each set in a clone, are refused by tools/build.py before anything is written
-  V3  a release build of the clone: the banner reads "Atlas 286 (universal) 0.9r7 (", tools/relcheck.py stamp_of gives the version "0.9r7", every file name
-      starts RELEASE-0.9r7-<commit>-, and tools/verify-build.py says VERIFIED (exit 0)
+  V1  tools/build.py has one VERSION and it is a plain number
+  V2  RED: "0.9r7", "v0.91", "0.91 " and "M18", each set in a clone, are refused by tools/build.py before anything is written
+  V3  a release build of the clone: the banner is "Atlas 286 BIOS v<VERSION>" and nothing more, no "test", the monitor banner says the same version, no file name
+      carries the version or the commit, and tools/verify-build.py says VERIFIED (exit 0)
+  V3b a development build of the clone: the banner is "Atlas 286 BIOS v<VERSION> test <commit>"
   V4  RED: ATLAS_IDENTITY_REFVER without ATLAS_NASMENV_TESTMODE=1 is refused (development build)
   V5  with ATLAS_NASMENV_TESTMODE=1, NASMENV and ATLAS_IDENTITY_REFVER=M15 a development build carries the 3-character "M18"; RED: a reference field of 2
       characters ("M1") is refused; RED: a release built that way is refused by tools/verify-build.py (exit 1)
-  V6  RED: the M17 configuration built WITHOUT the reference's width (refver None, so the 5-character field shifts the layout) is COULD-NOT-BUILD in
+  V6  RED: the M17 configuration built WITHOUT the reference's width (refver None, so the new banner shifts the layout) is COULD-NOT-BUILD in
       tools/m16_identity.py compare_variant, never DIFFERENT (a RED cannot pass on a shifted layout); with the width it is IDENTICAL (control)
   V7  D231 item 1: ATLAS_IDENTITY_REFVER is also honoured beside ATLAS_STAMP_PLAIN=1 (the byte-compare suites test_m15_a1, test_m15_b3 and switchmatrix
       ident): a development build with ATLAS_IDENTITY_REFVER=M15 carries the 3-character "M18"; RED: tools/verify-build.py refuses that build (exit 1,
@@ -83,8 +84,8 @@ def set_version(c, ver, commit=True):
         subprocess.run(['git', '-c', 'gc.auto=0', '-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-q', '-am', 'version %r' % ver], cwd=c, check=True, capture_output=True)
 
 
-def combined(c):
-    bdir = c / 'build' / B
+def combined(c, release=False):
+    bdir = c / 'build' / B / ('release' if release else '')
     mans = sorted(bdir.glob('*.manifest.json'))
     man = json.loads(mans[-1].read_text())
     comb = [f['name'] for f in man['files'] if f.get('role') == 'combined']
@@ -93,7 +94,7 @@ def combined(c):
 
 def verify(c):
     bdir = c / 'build' / B
-    mans = sorted(bdir.glob('RELEASE-*.manifest.json')) or sorted(bdir.glob('*.manifest.json'))
+    mans = sorted((bdir / 'release').glob('*.manifest.json')) or sorted(bdir.glob('*.manifest.json'))
     r = subprocess.run([PY, 'tools/verify-build.py', str(mans[-1])], cwd=c, capture_output=True, text=True, timeout=300)
     return r.returncode, r.stdout + r.stderr
 
@@ -103,26 +104,31 @@ try:
     snap, was_dirty = treesnap.snapshot(ROOT)
     print('INFO tree under test: %s (%s)' % (snap[:7], 'working tree snapshot' if was_dirty else 'HEAD, clean tree'))
     ver = VRX.findall((ROOT / 'tools' / 'build.py').read_text(encoding='utf-8'))
-    good('V1 tools/build.py has one VERSION, "0.9r7": 5 characters, the text then spaces', ver == ['0.9r7'] and len(ver[0]) == 5 and ver[0] == ver[0].rstrip().ljust(5) and ver[0].strip() != '', ver)
+    good('V1 tools/build.py has one VERSION, a plain number', len(ver) == 1 and re.fullmatch(r'\d+\.\d+', ver[0]) is not None, ver)
+    V = ver[0]
 
-    for bad in ('M18', '0.9r7 ', ' 0.9r'):
-        c, _ = m.make_base(ROOT, snap, WORK, 'v2_%d' % len(bad) + ('s' if bad.startswith(' ') else ''))
+    for i, bad in enumerate(('0.9r7', 'v0.91', '0.91 ', 'M18')):
+        c, _ = m.make_base(ROOT, snap, WORK, 'v2_%d' % i)
         set_version(c, bad, commit=False)
         rc, out = build(c)
-        red('V2 VERSION %r (%d characters) is refused by tools/build.py, nothing written' % (bad, len(bad)), rc != 0 and '-character' in out and not (c / 'build' / B).is_dir(), (rc, out.strip()[-200:]))
+        red('V2 VERSION %r is refused by tools/build.py, nothing written' % bad, rc != 0 and 'not a plain number' in out and not (c / 'build' / B).is_dir(), (rc, out.strip()[-200:]))
 
     c, _ = m.make_base(ROOT, snap, WORK, 'v3')
     rc, out = build(c, release=True)
     if rc:
         good('V3 the release build of the clone succeeds', False, out[-300:])
     else:
-        man, img, names = combined(c)
+        man, img, names = combined(c, release=True)
         st = relcheck.stamp_of(img)
         head = relcheck.head7(c)
-        good('V3 the release banner reads "Atlas 286 (universal) 0.9r7 (" and stamp_of gives "0.9r7"', b'Atlas 286 (universal) 0.9r7 (' in img and st['version'] == '0.9r7' and man.get('version') == '0.9r7', (st['version'], man.get('version')))
-        good('V3 every release file name starts RELEASE-0.9r7-%s-' % head, names and all(n.startswith('RELEASE-0.9r7-%s-' % head) for n in names), names)
+        good('V3 the release banner is "Atlas 286 BIOS v%s" and nothing more; the monitor banner has the same version' % V,
+             b'Atlas 286 BIOS v%s\r\n\0' % V.encode() in img and b'Atlas monitor v%s (help for commands)' % V.encode() in img and st['version'] == V and st['commit'] == '' and man.get('version') == V, (st, man.get('version')))
+        good('V3 no release file name carries the version or the commit', names and not any(V in n or head in n or 'RELEASE' in n for n in names), names)
         vr, vo = verify(c)
         good('V3 tools/verify-build.py says VERIFIED for that release (exit 0)', vr == 0 and 'VERIFIED' in vo, (vr, vo.strip()[-200:]))
+
+    rc, out = build(c)
+    good('V3b the development banner is "Atlas 286 BIOS v%s test <commit>"' % V, rc == 0 and b'Atlas 286 BIOS v%s test %s\r\n\0' % (V.encode(), relcheck.head7(c).encode()) in combined(c)[1], out[-200:])
 
     c, _ = m.make_base(ROOT, snap, WORK, 'v4')
     rc, out = build(c, ATLAS_IDENTITY_REFVER='M15')
@@ -209,7 +215,7 @@ try:
         # manifest it must refuse, the clone's verify-build (which the build's final verify loads) has the width check removed; it then judges the set with it restored.
         vp = c / 'tools' / 'verify-build.py'
         vt = vp.read_text(encoding='utf-8')
-        WCHK = "if sc != 'nogit' and not re.fullmatch(r'[0-9a-f]{%d}' % relcheck.STAMP_WIDTH, sc):"
+        WCHK = "if (sc or mode != 'release') and sc != 'nogit' and not re.fullmatch(r'[0-9a-f]{%d}' % relcheck.STAMP_WIDTH, sc):"
         nv = vt.count(WCHK)
         vp.write_text(vt.replace(WCHK, 'if False:'), encoding='utf-8', newline='')
         rc, st, mc, vr, vo = v8_build() if n == nv == 1 else (None, None, None, None, 'the width check was not found once in tools/verify-build.py (%d times)' % nv)

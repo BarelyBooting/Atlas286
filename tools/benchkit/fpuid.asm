@@ -295,7 +295,7 @@ mask2   db 0
 old02   dd 0
 lp      dw logbuf
 s_logname db 'FPUID.LOG', 0
-s_banner db 13, 10, 'FPUID - Atlas 286 coprocessor test (own code)', 13, 10, 0
+s_banner db 13, 10, 'FPUID - Atlas 286 coprocessor test', 13, 10, 0
 s_present db 'Coprocessor: present (FNINIT/FNSTSW/FNSTCW)', 13, 10, 0
 s_none  db 'Coprocessor: NONE found.', 13, 10, 0
 s_287   db 'Infinity test: projective (+inf = -inf) -> original 80287 (or 8087-class)', 13, 10, 0

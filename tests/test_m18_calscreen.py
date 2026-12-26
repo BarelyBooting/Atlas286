@@ -83,7 +83,7 @@ except S.CalibrationRefused as e:
     cal, ok, msg = None, False, e
 check('K1 a synthetic calibration screen in the exact layout is accepted (253 shapes)', ok, msg)
 
-text = 'Atlas 286 (universal) C:\\> dir /w ~!@#'
+text = 'Atlas 286 BIOS v0.91 C:\\> dir /w ~!@#'
 t = screen({(5, i): ord(ch) for i, ch in enumerate(text) if ch != ' '}); tmp.append(t)
 rows, unk, origin, exact = S.read_text(t, cal=cal, origin=S.DEFAULT_ORIGIN)
 check('K2 a screen drawn with the calibrated shapes decodes exactly', rows is not None and rows[5] == text and unk == 0, (rows[5] if rows else None, unk))

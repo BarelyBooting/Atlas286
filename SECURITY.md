@@ -16,7 +16,7 @@ If the "Report a vulnerability" button is missing, open a public issue titled "s
 
 Please do not post vulnerabilities, credentials or private logs in public issues.
 
-Please include the Atlas version and the SHA-256 of the ROM, the machine, what you did, and what was damaged or lost.
+Please include the Atlas version shown on the screen, the ROM file name (and its SHA-256 if you can), the machine, what you did, and what was damaged or lost.
 
 ## What to expect
 

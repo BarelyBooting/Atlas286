@@ -187,7 +187,7 @@ def u3(board, defs):
         m = post_with_vrom(board, defs, mode, page)
         if m is None: return None
         s = Screen.read(m)
-        res[tag] = (s.where('UXPVROM', 0x07), s.where('Atlas 286 (universal)', 0x07), m.mem(0x410, 1)[0] & 0x30)
+        res[tag] = (s.where('UXPVROM', 0x07), s.where('Atlas 286 BIOS v', 0x07), m.mem(0x410, 1)[0] & 0x30)
     a, b, c = res['a'], res['b'], res['c']
     ok_a = a[0] == (0, 0) and a[1] is not None and a[1][0] >= 1
     ok_b = b[0] is None and b[1] is not None

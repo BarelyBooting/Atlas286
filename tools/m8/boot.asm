@@ -249,7 +249,7 @@ hexn:   and al, 15
 .p:     jmp putc
 bad     equ 0x8900
 drv     equ 0x8901
-s_hd:   db 'M8 boot code, DL=', 0
+s_hd:   db 'Boot code, DL=', 0
 s_pk:   db ' 4B01 media/drive/lba: ', 0
 s_g:    db 'AH=08 spt/cyl/head: ', 0
 s_r:    db 'read own sector: ', 0

@@ -3,7 +3,8 @@
 and tools/verify-build.py (the independent verifier).  Nothing here trusts a manifest, a file name or the build environment.
 
 derive(image_bytes, board, root) -> dict:
-    stamp       the one 'Atlas 286 (universal) ...' banner string in the image and its parts (version, date, commit, tokens)
+    stamp       the one banner string in the image and its parts (version, commit, tokens) and the BIOS date at F000:FFF5.  D426: a release reads
+                'Atlas 286 BIOS v0.91', a test build 'Atlas 286 BIOS v0.91 test b322c5d' and its switches; releases before 0.91 'Atlas 286 (universal) ...'
     cmos_rel    the def_rel table found in the image (after def_tab + def_drv, both taken from src/core/cmos.asm)
     rel_sites   how many `mov si, def_rel` instructions (BE lo hi, then `call def_apply`) in the image point at that table (0 = the release defaults are never applied)
     monitor     'On' / 'Off': 3Dh bit 0 after def_tab (+ def_rel when it is applied) -- what Load defaults / POST defaults produce
@@ -15,8 +16,10 @@ ROOT = pathlib.Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / 'tools'))
 import mkhelp
 
-BANNER = re.compile(rb'Atlas 286 \(universal\) (\S+ *) \((\d{4}-\d\d-\d\d) ([0-9a-z]{4,}\+?)((?: [A-Za-z0-9_]+)*)\)')      # D228 item 5: the version is the whole VERSION field, padding included ("M18  ")
-RELEASE_MARK = 'RELEASE'          # the stamp token of a release build made by `build.py --release`
+BANNER = re.compile(rb'Atlas 286 BIOS v(\d+\.\d+)(?: test ([0-9a-z]{4,}\+?)((?: [A-Za-z0-9_]+)*))?(?=\r\n\0)')      # D426
+BANNER_OLD = re.compile(rb'Atlas 286 \(universal\) (\S+ *) \((\d{4}-\d\d-\d\d) ([0-9a-z]{4,}\+?)((?: [A-Za-z0-9_]+)*)\)')      # D228 item 5: the version is the whole VERSION field, padding included ("M18  ")
+BANNER_ANY = re.compile(rb'Atlas 286 (?:BIOS v\d[^\r\0]*|\(universal\) [^)\0]*\))')      # the bytes of either form, for tools that only have to find or mask the banner
+RELEASE_MARK = 'RELEASE'          # what stamp_of reports for a release build made by `build.py --release` (before 0.91 it was a word in the banner)
 FIXTURE_REL_MARK = 'release'       # the legacy token of a fixture build made with ATLAS_NASM_DEFS=-DRELEASE_BUILD (tests); NOT a release
 SUM_MOD = 256
 STAMP_PREFIXES = ('NO_', 'BUG_', 'M15_', 'E1DIAG')   # D232: -DE1DIAG, the E1 diagnostic test build, is named in the banner too.  M15 STAMP (review M-5, m-10): a define with one of these prefixes is NAMED in the banner (M9g/A3: NO_ and BUG_; M15: every M15_ define, so M15_NO_* fallbacks and M15_* fixtures too)
@@ -110,22 +113,23 @@ def map_paths(root, cfg, src_root=None):
     return [root / m for m in re.findall(r'\[map\s+\w+\s+(\S+?)\]', top.read_text(encoding='utf-8', errors='replace'))]
 
 
-def build_paths(root, cfg, names, listing, src_root=None, stage=None):
+def build_paths(root, cfg, names, listing, src_root=None, stage=None, release=False):
     """every path tools/build.py opens or creates for board `cfg` with output file names `names` ([combined] or [combined, even, odd]) and listing name `listing`,
     rooted at `root` (the tree being built; may be a PureWindowsPath that does not exist).  The sources are the files under src/ and boards/ of `src_root` (default `root`),
     re-rooted at `root`.  Returns (dirs, files)."""
     src_root = pathlib.Path(src_root or root)
-    out_dir = root / 'build' / cfg['name']
+    gen_dir = root / 'build' / cfg['name']
+    out_dir = gen_dir / 'release' if release else gen_dir
     st = out_dir / (stage or STAGE_FMT % 0)
     man = pathlib.PurePath(names[0]).stem + '.manifest.json'
-    files = [d / n for d in (st, out_dir) for n in list(names) + [man, listing]]
-    files += [out_dir / 'help.inc', root / 'build' / 'version.inc', root / 'build' / 'font8x8.inc']
+    files = [d / n for d in (st, out_dir) for n in list(names) + [man]] + [st / listing, gen_dir / listing]
+    files += [gen_dir / 'help.inc', root / 'build' / 'version.inc', root / 'build' / 'font8x8.inc']
     files += map_paths(root, cfg, src_root)
     for sub in ('src', 'boards'):
         for p in (src_root / sub).rglob('*'):
             if p.is_file():
                 files.append(root / p.relative_to(src_root))
-    return [root / 'build', out_dir, st], files
+    return [root / 'build', gen_dir, out_dir, st], files
 
 
 def path_problems(dirs, files):
@@ -196,10 +200,18 @@ def sum16(b):
 
 
 def stamp_of(img):
-    ms = list(BANNER.finditer(img))
-    if len(ms) != 1:
-        raise Refused('the image holds %d "Atlas 286 (universal) ..." banner strings, exactly 1 is required' % len(ms))
-    m = ms[0]
+    new, old = list(BANNER.finditer(img)), list(BANNER_OLD.finditer(img))
+    if len(new) + len(old) != 1:
+        raise Refused('the image holds %d "Atlas 286 ..." banner strings, exactly 1 is required' % (len(new) + len(old)))
+    if new:
+        m = new[0]
+        bd = re.fullmatch(rb'(\d\d)/(\d\d)/(\d\d)', bytes(img[-11:-3]))
+        if not bd: raise Refused('no MM/DD/YY BIOS date at F000:FFF5: %r' % bytes(img[-11:-3]))
+        mm, dd, yy = (x.decode() for x in bd.groups())
+        c = (m.group(2) or b'').decode()
+        return dict(text=m.group(0).decode()[len('Atlas 286 BIOS '):], version=m.group(1).decode(), date='%s%s-%s-%s' % ('19' if yy >= '80' else '20', yy, mm, dd),
+                    commit=c, dirty=c.endswith('+'), tokens=(m.group(3) or b'').decode().split() if c else [RELEASE_MARK], banner_len=len(m.group(0)))
+    m = old[0]
     toks = m.group(4).decode().split()
     return dict(text=m.group(0).decode()[len('Atlas 286 (universal) '):], version=m.group(1).decode(), date=m.group(2).decode(),
                 commit=m.group(3).decode(), dirty=m.group(3).decode().endswith('+'), tokens=toks, banner_len=len(m.group(0)))
@@ -333,7 +345,7 @@ def image_problems(d, expect_mode):
             p.append('release image ROM monitor default is %s, D37 requires Off' % d['monitor'])
         if st['dirty']:
             p.append('stamp marks a dirty tree (%s)' % st['commit'])
-        if not re.fullmatch(r'[0-9a-f]{7,}', st['commit']):
+        if st['commit'] and not re.fullmatch(r'[0-9a-f]{7,}', st['commit']):
             p.append('release stamp commit %r is not a git commit (a release names the commit it was built from; `nogit` is a development-build string only)' % st['commit'])
         if any(x.startswith(STAMP_PREFIXES) for x in st['tokens']) or len(st['tokens']) != 1:
             p.append('stamp has switches/extra tokens: %s' % st['tokens'])
@@ -354,8 +366,7 @@ def image_problems(d, expect_mode):
     return p
 
 
-NAME_RE = re.compile(r'^RELEASE-([^-]+)-([0-9a-f]{7,})-')     # F4: `nogit` is a dev-build commit string only; a release names a real commit
-TEST_PREFIX = 'TESTONLY'      # D52: a test-mode build (MKBUILD_TESTMODE=1, a fixture) names its files TESTONLY-<version>-<commit>-...; RELEASE- belongs to --release alone
+TEST_PREFIX = 'TESTONLY'      # D52: a test-mode build (MKBUILD_TESTMODE=1, a fixture) names its files TESTONLY-<version>-<commit>-...
 
 
 def test_knobs(tools_dir=None):
@@ -370,25 +381,27 @@ def test_knobs(tools_dir=None):
     return sorted(names - {'ATLAS_BUILD_DATE', 'ATLAS_NASM_DEFS', 'ATLAS_NASMENV_TESTMODE', 'ATLAS_IDENTITY_REFVER'})      # ATLAS_IDENTITY_REFVER (D228 item 5): refused by name in tools/build.py outside ATLAS_NASMENV_TESTMODE, whose releases tools/verify-build.py refuses      # ATLAS_NASMENV_TESTMODE (D132): handled by name in tools/build.py; as a generic knob it would turn every development build under mutscore into a fixture
 
 
-def name_problems(names, mode, stamp, manifest_commit, prefix='RELEASE'):
-    """D52: the three identities. Release (prefix RELEASE): every file name starts RELEASE-<version>-<commit>- and that version/commit equal the stamp's and the manifest's.
-    A test-mode artefact (prefix TESTONLY, still judged by the release rules, but it is a fixture): names start TESTONLY-<version>-<commit>- and NEVER RELEASE-.
-    Anything else (development, fixture): no name may begin RELEASE- or TESTONLY- (the namespaces belong to --release and test mode)."""
+def release_name(n):
+    """D426: the file name of a release: the board or role name without CANDIDATE-NOT-BURNED.  No version, no commit: it is the same in every release"""
+    return n.replace('CANDIDATE-NOT-BURNED-', '').replace('CANDIDATE-NOT-BURNED', '')
+
+
+def name_problems(names, mode, stamp, manifest_commit, prefix=None):
+    """D426: a release file name carries no version, commit or RELEASE word (the manifest does), and no CANDIDATE/NOT-BURNED.
+    A test-mode artefact (prefix TESTONLY, still judged by the release rules, but it is a fixture): names start TESTONLY-<version>-<commit>-.
+    Anything else: no name may begin RELEASE- (the form before 0.91) or TESTONLY-."""
     p = []
-    rx = NAME_RE if prefix == 'RELEASE' else re.compile(r'^' + prefix + r'-([^-]+)-([0-9a-f]{7,})-')
     for n in names:
-        if mode == 'release':
-            if prefix != 'RELEASE' and n.startswith('RELEASE-'):
-                p.append('%s: test-mode artefact file name begins RELEASE-, a namespace reserved for --release' % n)
-            m = rx.match(n)
+        if mode == 'release' and prefix:
+            m = re.match(r'^' + prefix + r'-([^-]+)-([0-9a-f]{7,})-', n)
             if not m:
-                p.append('release file name %s does not start %s-<version>-<commit>-' % (n, prefix)); continue
-            if m.group(1) != stamp['version'].rstrip(): p.append('%s: version in the name %s != stamp %s' % (n, m.group(1), stamp['version']))      # D228 item 5: a name carries the text without the field's padding
-            if m.group(2) != stamp['commit'].rstrip('+'): p.append('%s: commit in the name %s != stamp %s' % (n, m.group(2), stamp['commit']))
+                p.append('test-mode file name %s does not start %s-<version>-<commit>-' % (n, prefix)); continue
+            if m.group(1) != stamp['version'].rstrip(): p.append('%s: version in the name %s != stamp %s' % (n, m.group(1), stamp['version']))
             if m.group(2) != manifest_commit: p.append('%s: commit in the name %s != manifest commit %s' % (n, m.group(2), manifest_commit))
+            n = n[m.end():]      # the rest is judged as a release name
+        if n.startswith('RELEASE-'): p.append('%s file name %s begins RELEASE-, the form from before 0.91' % (mode, n))
+        if n.startswith(TEST_PREFIX + '-'): p.append('%s file name %s begins %s-, a namespace reserved for test-mode builds' % (mode, n, TEST_PREFIX))
+        if mode == 'release':
             if re.search(r'CANDIDATE|NOT-BURNED', n): p.append('release file name %s says CANDIDATE/NOT-BURNED' % n)
-        elif n.startswith('RELEASE-'):
-            p.append('%s file name %s begins RELEASE-, a namespace reserved for --release' % (mode, n))
-        elif n.startswith(TEST_PREFIX + '-'):
-            p.append('%s file name %s begins %s-, a namespace reserved for test-mode builds' % (mode, n, TEST_PREFIX))
+            if stamp['version'].rstrip() in n or manifest_commit in n: p.append('release file name %s carries the version or the commit' % n)
     return p

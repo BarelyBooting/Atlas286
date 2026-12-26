@@ -194,7 +194,7 @@ def load_ibm_maps():
 # M18.1 relabel (AR-79 D262, AR-85 D266): the base, disk, CMOS and option-ROM lines accept the M18.1 text and the M18 text (an image before M18.1,
 # or a -DM18_NO_RELABEL build), so one suite reads both; each alternative is the exact ruled text.
 POST_PATTERNS = [
-    ('banner', re.compile(r'Atlas 286 \(universal\) (?P<ver>\S+) +\((?P<build>[^)]*)\)')),      # D228 item 5: the VERSION field pads with spaces ("M18  ")
+    ('banner', re.compile(r'Atlas 286 (?:BIOS v(?P<v>\d+\.\d+)(?: test (?P<t>\S+(?: \w+)*))?|\(universal\) (?P<ver>\S+) +\((?P<build>[^)]*)\))')),      # D228 item 5: the VERSION field pads with spaces ("M18  ")
     ('base', re.compile(r'^(?:Conventional|Base) memory: (?P<kb>\d+) KB\s*$')),
     ('chipset', re.compile(r'^Chipset: (?P<text>.*)$')),
     ('neat', re.compile(r'^NEAT ')),
@@ -207,7 +207,7 @@ POST_PATTERNS = [
     ('sysflag', re.compile(r'^8042 system flag: (?P<text>.*)$')),
     ('del', re.compile(r'^Press DEL to enter Setup')),
     ('mon_hs', re.compile(r'^Serial monitor: handshake received')),
-    ('mon_banner', re.compile(r'^Atlas monitor (?P<ver>\S+) +\(help for commands\)')),      # D228 item 5, as the banner above
+    ('mon_banner', re.compile(r'^Atlas monitor (?P<ver>\S+)(?: test \S+(?: \w+)*)? +\(help for commands\)')),      # D228 item 5, as the banner above
     ('optwd', re.compile(r'^(?:Add-in card|Option) ROM at (?P<seg>\S+)h did not finish')),
     ('nokbd', re.compile(r'^Keyboard: no answer')),
     ('boot', re.compile(r'^No bootable disk')),
@@ -226,7 +226,8 @@ def parse_post(lines):
             m = rx.search(text)
             if m: kind = k; break
         if kind == 'banner':
-            cur = {'t_banner': t, 'stamp': '%s (%s)' % (m.group('ver'), m.group('build')), 'version': m.group('ver'), 'build': m.group('build'), 'lines': [], 'errors': [],
+            ver, bld = (m.group('v'), m.group('t') or 'release') if m.group('v') else (m.group('ver'), m.group('build'))
+            cur = {'t_banner': t, 'stamp': '%s (%s)' % (ver, bld), 'version': ver, 'build': bld, 'lines': [], 'errors': [],
                    'checkpoints': [], 'other': [], 'base_kb': None, 'ext_kb': None, 'extinit_kb': None, 'disk_mb': None, 'disk_none': False, 'cmos': None, 'a20': None,
                    'sysflag': None, 'chipset': None, 't_del': None, 't_last': t, 'optwd': False, 'garbage_bytes': 0, 'lead_nuls': len(text) - len(text.lstrip(chr(0)))}
             recs.append(cur)
@@ -1065,7 +1066,7 @@ def run_suite(args, ep, clk, out_root, quiet=False, announce=True):
                     while clk.now() - t_b < args.after_boot: link.pump(0.05)
     # ---- checks
     if recs: checks_post(ck, recs, args, args.link_paced, timings)
-    else: ck.cnr('P00', 'a POST record was captured', 'no "Atlas 286 (universal)" banner line in %d captured line(s)' % len(link.lines))
+    else: ck.cnr('P00', 'a POST record was captured', 'no "Atlas 286" banner line in %d captured line(s)' % len(link.lines))
     if mon_ok:
         extra = {'port_tests': args._port_tests}
         checks_monitor(ck, results, recs, args, ibm_bda, ibm_cmos, extra)

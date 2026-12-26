@@ -34,7 +34,7 @@ def rel_build(clone, env):
     return R.run([PY, 'tools/build.py', 'boards/' + B, '--release'], clone, env, drop=DROP)
 
 def release_files(clone):
-    return sorted(p for p in (clone / 'build' / B).glob('RELEASE-*') if p.is_file())
+    return sorted(p for p in (clone / 'build' / B / 'release').glob('*') if p.is_file())
 
 def manifest(clone):
     m = R.man(clone, B, 'release')

@@ -152,7 +152,7 @@ hexn:   and al, 15
         jbe .p
         add al, 7
 .p:     jmp putc
-s_dl:   db 'M8 Zip DL=', 0
+s_dl:   db 'Zip DL=', 0
 s_g:    db 13, 10, '08 ', 0
 s_c:    db 13, 10, 'CHS ', 0
 s_l:    db 13, 10, 'LBA ', 0

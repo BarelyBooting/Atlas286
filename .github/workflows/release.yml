@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: MIT
-# Builds the release images from the commit you pick and attaches them, with checksums, to a DRAFT PRERELEASE. Started by hand only.
+# Builds the release images from the commit you pick and attaches them, with checksums, to a DRAFT RELEASE. Started by hand only.
 # Nothing is published: a draft is visible to repository writers only, and the owner publishes it (or deletes it) from the Releases page.
 name: Release draft (manual)
 
@@ -7,7 +7,7 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: "Tag name for the draft, for example v0.9.0-rc.1 (the tag is not created by this workflow)"
+        description: "Tag name for the draft, v and the VERSION in tools/build.py, for example v0.91 (the tag is not created by this workflow)"
         required: true
         type: string
 
@@ -24,7 +24,7 @@ env:
 
 jobs:
   draft:
-    name: Build and attach to a draft prerelease
+    name: Build and attach to a draft release
     # Only the repository owner, and only from main or a tag, can run this job.
     if: github.actor == github.repository_owner && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/'))
     runs-on: windows-latest
@@ -95,20 +95,20 @@ jobs:
           python tools/verify-build.py build/suntac-98-untested
           python tools/verify-build.py build/poach-untested
           python tools/verify-build.py build/fe3400-untested
-          python tools/floorcheck.py "$(ls -S build/cs8220-untested/RELEASE-*.BIN | head -n 1)"
-          python tools/floorcheck.py "$(ls -S build/gc10x-untested/RELEASE-*.BIN | head -n 1)"
-          python tools/floorcheck.py "$(ls -S build/gc103-untested/RELEASE-*.BIN | head -n 1)"
-          python tools/floorcheck.py "$(ls -S build/um82c230-untested/RELEASE-*.BIN | head -n 1)"
-          python tools/floorcheck.py "$(ls -S build/vlsi-100-untested/RELEASE-*.BIN | head -n 1)"
-          python tools/floorcheck.py "$(ls -S build/vlsi-200-untested/RELEASE-*.BIN | head -n 1)"
-          python tools/floorcheck.py "$(ls -S build/ht12-untested/RELEASE-*.BIN | head -n 1)"
-          python tools/floorcheck.py "$(ls -S build/ht22-untested/RELEASE-*.BIN | head -n 1)"
-          python tools/floorcheck.py "$(ls -S build/topcat-untested/RELEASE-*.BIN | head -n 1)"
-          python tools/floorcheck.py "$(ls -S build/fe3600-untested/RELEASE-*.BIN | head -n 1)"
-          python tools/floorcheck.py "$(ls -S build/suntac-e8-untested/RELEASE-*.BIN | head -n 1)"
-          python tools/floorcheck.py "$(ls -S build/suntac-98-untested/RELEASE-*.BIN | head -n 1)"
-          python tools/floorcheck.py "$(ls -S build/poach-untested/RELEASE-*.BIN | head -n 1)"
-          python tools/floorcheck.py "$(ls -S build/fe3400-untested/RELEASE-*.BIN | head -n 1)"
+          python tools/floorcheck.py "$(ls -S build/cs8220-untested/release/*.BIN | head -n 1)"
+          python tools/floorcheck.py "$(ls -S build/gc10x-untested/release/*.BIN | head -n 1)"
+          python tools/floorcheck.py "$(ls -S build/gc103-untested/release/*.BIN | head -n 1)"
+          python tools/floorcheck.py "$(ls -S build/um82c230-untested/release/*.BIN | head -n 1)"
+          python tools/floorcheck.py "$(ls -S build/vlsi-100-untested/release/*.BIN | head -n 1)"
+          python tools/floorcheck.py "$(ls -S build/vlsi-200-untested/release/*.BIN | head -n 1)"
+          python tools/floorcheck.py "$(ls -S build/ht12-untested/release/*.BIN | head -n 1)"
+          python tools/floorcheck.py "$(ls -S build/ht22-untested/release/*.BIN | head -n 1)"
+          python tools/floorcheck.py "$(ls -S build/topcat-untested/release/*.BIN | head -n 1)"
+          python tools/floorcheck.py "$(ls -S build/fe3600-untested/release/*.BIN | head -n 1)"
+          python tools/floorcheck.py "$(ls -S build/suntac-e8-untested/release/*.BIN | head -n 1)"
+          python tools/floorcheck.py "$(ls -S build/suntac-98-untested/release/*.BIN | head -n 1)"
+          python tools/floorcheck.py "$(ls -S build/poach-untested/release/*.BIN | head -n 1)"
+          python tools/floorcheck.py "$(ls -S build/fe3400-untested/release/*.BIN | head -n 1)"
 
       - name: Collect files and checksums
         env:
@@ -116,30 +116,30 @@ jobs:
         run: |
           set -euo pipefail
           case "$TAG_NAME" in
-            v[0-9]*) ;;
-            *) echo "Tag name must start with v and a digit, for example v0.9.0-rc.1" >&2; exit 1 ;;
+            "v$(sed -n 's/^VERSION = "\([0-9.]*\)".*/\1/p' tools/build.py)") ;;
+            *) echo "Tag name must be v and the VERSION in tools/build.py" >&2; exit 1 ;;
           esac
           if printf '%s' "$TAG_NAME" | grep -q '[^0-9A-Za-z._-]'; then echo "Tag name has characters outside 0-9 A-Z a-z . _ -" >&2; exit 1; fi
           mkdir -p dist
-          cp build/pb686/RELEASE-*.BIN build/pb686/RELEASE-*.manifest.json dist/
-          cp build/ibm5170/RELEASE-*.BIN build/ibm5170/RELEASE-*.manifest.json dist/
-          cp build/86box-scat/RELEASE-*.BIN build/86box-scat/RELEASE-*.manifest.json dist/
-          cp build/86box-scamp/RELEASE-*.BIN build/86box-scamp/RELEASE-*.manifest.json dist/
-          cp build/cs8220-untested/RELEASE-*.BIN build/cs8220-untested/RELEASE-*.manifest.json dist/
-          cp build/gc10x-untested/RELEASE-*.BIN build/gc10x-untested/RELEASE-*.manifest.json dist/
-          cp build/gc103-untested/RELEASE-*.BIN build/gc103-untested/RELEASE-*.manifest.json dist/
-          cp build/um82c230-untested/RELEASE-*.BIN build/um82c230-untested/RELEASE-*.manifest.json dist/
-          cp build/vlsi-100-untested/RELEASE-*.BIN build/vlsi-100-untested/RELEASE-*.manifest.json dist/
-          cp build/vlsi-200-untested/RELEASE-*.BIN build/vlsi-200-untested/RELEASE-*.manifest.json dist/
-          cp build/ht12-untested/RELEASE-*.BIN build/ht12-untested/RELEASE-*.manifest.json dist/
-          cp build/ht22-untested/RELEASE-*.BIN build/ht22-untested/RELEASE-*.manifest.json dist/
-          cp build/topcat-untested/RELEASE-*.BIN build/topcat-untested/RELEASE-*.manifest.json dist/
-          cp build/fe3600-untested/RELEASE-*.BIN build/fe3600-untested/RELEASE-*.manifest.json dist/
-          cp build/suntac-e8-untested/RELEASE-*.BIN build/suntac-e8-untested/RELEASE-*.manifest.json dist/
-          cp build/suntac-98-untested/RELEASE-*.BIN build/suntac-98-untested/RELEASE-*.manifest.json dist/
-          cp build/poach-untested/RELEASE-*.BIN build/poach-untested/RELEASE-*.manifest.json dist/
-          cp build/fe3400-untested/RELEASE-*.BIN build/fe3400-untested/RELEASE-*.manifest.json dist/
-          git archive --format=tar --prefix=atlas286-src/ -o "dist/atlas286-src-$(git rev-parse --short=7 HEAD).tar" HEAD
+          cp build/pb686/release/*.BIN build/pb686/release/*.manifest.json dist/
+          cp build/ibm5170/release/*.BIN build/ibm5170/release/*.manifest.json dist/
+          cp build/86box-scat/release/*.BIN build/86box-scat/release/*.manifest.json dist/
+          cp build/86box-scamp/release/*.BIN build/86box-scamp/release/*.manifest.json dist/
+          cp build/cs8220-untested/release/*.BIN build/cs8220-untested/release/*.manifest.json dist/
+          cp build/gc10x-untested/release/*.BIN build/gc10x-untested/release/*.manifest.json dist/
+          cp build/gc103-untested/release/*.BIN build/gc103-untested/release/*.manifest.json dist/
+          cp build/um82c230-untested/release/*.BIN build/um82c230-untested/release/*.manifest.json dist/
+          cp build/vlsi-100-untested/release/*.BIN build/vlsi-100-untested/release/*.manifest.json dist/
+          cp build/vlsi-200-untested/release/*.BIN build/vlsi-200-untested/release/*.manifest.json dist/
+          cp build/ht12-untested/release/*.BIN build/ht12-untested/release/*.manifest.json dist/
+          cp build/ht22-untested/release/*.BIN build/ht22-untested/release/*.manifest.json dist/
+          cp build/topcat-untested/release/*.BIN build/topcat-untested/release/*.manifest.json dist/
+          cp build/fe3600-untested/release/*.BIN build/fe3600-untested/release/*.manifest.json dist/
+          cp build/suntac-e8-untested/release/*.BIN build/suntac-e8-untested/release/*.manifest.json dist/
+          cp build/suntac-98-untested/release/*.BIN build/suntac-98-untested/release/*.manifest.json dist/
+          cp build/poach-untested/release/*.BIN build/poach-untested/release/*.manifest.json dist/
+          cp build/fe3400-untested/release/*.BIN build/fe3400-untested/release/*.manifest.json dist/
+          git archive --format=tar --prefix=atlas286-src/ -o dist/ATLAS286-SOURCE.tar HEAD
           ( cd dist && sha256sum * > SHA256SUMS && cat SHA256SUMS )
           echo "Tag requested: ${TAG_NAME}. Commit: $(git rev-parse HEAD)"
 
@@ -148,12 +148,12 @@ jobs:
       - name: The file set is exactly the released boards
         run: python tools/release_assets.py --dist dist
 
-      - name: Create the draft prerelease
+      - name: Create the draft release
         env:
           GH_TOKEN: ${{ github.token }}
           TAG_NAME: ${{ inputs.tag }}
         run: |
           set -euo pipefail
-          gh release create "$TAG_NAME" dist/* --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --draft --prerelease \
-            --title "$TAG_NAME (draft)" \
-            --notes "Draft built from commit $GITHUB_SHA. Release candidate: read docs/KNOWN-LIMITATIONS.md and docs/INSTALL-AND-RECOVERY.md before fitting anything. Checksums are in SHA256SUMS."
+          gh release create "$TAG_NAME" dist/* --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --draft \
+            --title "Atlas 286 $TAG_NAME" \
+            --notes "Draft built from commit $GITHUB_SHA. Preview: read docs/KNOWN-LIMITATIONS.md and docs/INSTALL-AND-RECOVERY.md before fitting anything. Checksums are in SHA256SUMS."

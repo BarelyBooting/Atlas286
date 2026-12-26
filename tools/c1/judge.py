@@ -61,7 +61,7 @@ for n in sorted(p.stem for p in R.glob('vga-*-boot.png')):
     r1, u1, o1, e1 = ss.read_text(R / f'{n}-post.png', search=False)       # the early shot (6 s): the POST banner is still on screen
     r2, u2, o2, e2 = ss.read_text(R / f'{n}.png', search=False)            # the final shot: DOS has run VER and DIR
     j1, j2 = '\n'.join(r1 or []), '\n'.join(r2 or [])
-    ok = r1 is not None and r2 is not None and 'Atlas 286 (universal) C1' in j1 and 'Starting MS-DOS' in j1 and 'MS-DOS Version 6.22' in j2 and ('C:' + chr(92) + '>') in j2
+    ok = r1 is not None and r2 is not None and 'Atlas 286 BIOS v' in j1 and 'Starting MS-DOS' in j1 and 'MS-DOS Version 6.22' in j2 and ('C:' + chr(92) + '>') in j2
     rows.append((n, 'PASS' if ok else 'FAIL', 'POST banner with the C1 stamp and "Starting MS-DOS" (early shot), DOS version line and the C: prompt (final shot)' if ok else 'missing on screen'))
 w = max(len(r[0]) for r in rows) if rows else 10
 for n, st, info in rows:

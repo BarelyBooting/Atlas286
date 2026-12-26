@@ -202,7 +202,7 @@ if mk:
     bsrc = (ROOT / 'tools' / 'build.py').read_text(encoding='utf-8'); vsrc = (ROOT / 'tools' / 'verify-build.py').read_text(encoding='utf-8')
     check('the markers are the live refusal texts of tools/build.py and tools/verify-build.py (no drift)', all(x in bsrc or x in vsrc for x in M.NASMENV_MARKERS) and any(x in bsrc for x in M.NASMENV_MARKERS) and any(x in vsrc for x in M.NASMENV_MARKERS), M.NASMENV_MARKERS)
     check('contaminated: build.py refusal text -> True', mk('BUILD REFUSED (release):\n  - Release build refused: NASMENV is set (\'-MD x\'): NASM reads it'), '')
-    check("contaminated: verify-build's refusal -> True", mk("REFUSED RELEASE-M15-x.manifest.json (claims release):\n  - built with NASMENV '-MD x' under ATLAS_NASMENV_TESTMODE"), '')
+    check("contaminated: verify-build's refusal -> True", mk("REFUSED x.manifest.json (claims release):\n  - built with NASMENV '-MD x' under ATLAS_NASMENV_TESTMODE"), '')
     check('contaminated RED: an ordinary FAIL is not contamination', not mk('PASS a\nFAIL b | wrong\n'), '')
 inj, rst, tops = getattr(M, 'inject_mutant', None), getattr(M, 'restore_mutant', None), getattr(M, 'board_tops', None)
 check('inject_mutant / restore_mutant / board_tops exist (the source mechanism)', inj is not None and rst is not None and tops is not None)
@@ -272,7 +272,7 @@ if True:
         def rel(e):
             e = dict(e, ATLAS_BUILD_DATE='2026-10-23')
             r = subprocess.run([sys.executable, 'tools/build.py', '--release', 'boards/86box-neat'], cwd=cl, env=e, capture_output=True, text=True, encoding='utf-8', errors='replace')
-            mans = sorted((cl / 'build').rglob('RELEASE-*.manifest.json')) if (cl / 'build').is_dir() else []
+            mans = sorted((cl / 'build').glob('*/release/*.manifest.json')) if (cl / 'build').is_dir() else []
             return r.returncode, r.stdout + r.stderr, mans
         rc1, o1, m1 = rel(renv(R, None, False))
         check('D132 under mutscore RED: the ordinary-suite environment (NASMENV set) makes a real --release refuse, no manifest written', rc1 != 0 and 'NASMENV is set' in o1 and not m1, o1[-200:])

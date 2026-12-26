@@ -10,9 +10,9 @@ release: never a silent skip; a refusal outranks a could-not-run).  Importable: 
 Nothing is trusted: the stamp, the CMOS default byte (def_tab + def_rel tables and the `mov si, def_rel` sites) and the help text are RE-DERIVED from the image
 bytes (tools/relcheck.py) and compared with the mode the manifest claims, with the file names, and with the manifest's own numbers.  The stamp's commit must be exactly 7 hex
 characters (D249), or `nogit` in a build that is not a release.
-A release must have: stamp marker RELEASE, clean tree, no switches, release CMOS defaults applied (ROM monitor Off), help text stating Off, and (D52) three agreeing
-identities: every file name STARTS with RELEASE-<version>-<commit>-, the stamp says RELEASE, the manifest says release; the commit is the same in all three.
-No development or fixture file name may begin RELEASE-.  A development build must have none of these.  A fixture build (ATLAS_NASM_DEFS) is
+A release must have: a banner with the version and nothing else, clean tree, no switches, release CMOS defaults applied (ROM monitor Off), help text stating Off,
+file names without version or commit (D426), and a manifest that says release and names the full commit, which must exist here.  The banner of a release does not
+name its commit, so the manifest is the only record of it: rebuild from that commit to prove it.  A development build must have none of these.  A fixture build (ATLAS_NASM_DEFS) is
 only checked for self-consistency of the files and is reported as FIXTURE, never as a deliverable.
 This verifies; it does not authorise burning or releasing anything."""
 import json, pathlib, re, sys
@@ -103,7 +103,7 @@ def verify(mpath, root, cnr=None):
             p.append('release manifest commit %r is not a git commit (`nogit` marks a build made outside git: never a release)' % m['commit'])
         else:
             try:
-                g = subprocess.run(['git', 'show', '-s', '--format=%cs', m['commit'] + '^{commit}'], cwd=root, capture_output=True, text=True)
+                g = subprocess.run(['git', 'show', '-s', '--format=%cs', (m.get('commit_full') or m['commit']) + '^{commit}'], cwd=root, capture_output=True, text=True)
                 top = subprocess.run(['git', 'rev-parse', '--git-dir'], cwd=root, capture_output=True, text=True)
             except (OSError, subprocess.SubprocessError) as e:
                 g = top = None; cnr.append('git is unavailable (%s): the release commit/date re-check could not run' % e)
@@ -114,9 +114,11 @@ def verify(mpath, root, cnr=None):
             elif g is not None and m.get('date_source') == 'commit' and g.stdout.strip() != m.get('date'):
                 p.append('manifest says the date comes from the commit but commit %s is dated %s, not %s' % (m['commit'], g.stdout.strip(), m.get('date')))
     if mode == 'release' and m.get('date_source') not in ('commit', 'ATLAS_BUILD_DATE'): p.append('release date source is %r: a release takes its date from the commit or ATLAS_BUILD_DATE, never the clock' % m.get('date_source'))
-    if st['commit'].rstrip('+') != m['commit']: p.append('commit in the stamp %s != manifest %s' % (st['commit'], m['commit']))
+    full = str(m.get('commit_full') or '')
+    if mode == 'release' and (not re.fullmatch(r'[0-9a-f]{40}|[0-9a-f]{64}', full) or full[:relcheck.STAMP_WIDTH] != m['commit']): p.append('release manifest: the full commit %r does not go with %r' % (full, m['commit']))
+    if (st['commit'] or mode != 'release') and st['commit'].rstrip('+') != m['commit']: p.append('commit in the stamp %s != manifest %s' % (st['commit'], m['commit']))
     sc = st['commit'].rstrip('+')      # D249 (the owner's AR-67, 2026-10-30): the stamp's commit is exactly the first 7 characters of the full hash (D248), so any other width is refused here too; `nogit` is the development marker, refused for a release above
-    if sc != 'nogit' and not re.fullmatch(r'[0-9a-f]{%d}' % relcheck.STAMP_WIDTH, sc):
+    if (sc or mode != 'release') and sc != 'nogit' and not re.fullmatch(r'[0-9a-f]{%d}' % relcheck.STAMP_WIDTH, sc):
         p.append('stamp %r: its commit %r is %d characters, not exactly %d hex characters (the first %d of the full hash, D248)' % (st['text'], st['commit'], len(sc), relcheck.STAMP_WIDTH, relcheck.STAMP_WIDTH))
     if st['version'] != m['version']: p.append('version in the stamp %s != manifest %s' % (st['version'], m['version']))
     if dd['monitor'] != m['monitor_default']: p.append('ROM monitor default from the image CMOS tables is %s, manifest says %s' % (dd['monitor'], m['monitor_default']))
@@ -136,7 +138,7 @@ def verify(mpath, root, cnr=None):
         p.append(NASMENV_REFUSAL + ' %r under ATLAS_NASMENV_TESTMODE (manifest nasmenv): NASM read options outside the pinned build inputs: never a release (D124-F1)' % m.get('nasmenv'))
     testart = bool(m.get('test_knobs'))
     if testart: p.append('test-only artefact: the manifest records test-only knobs %s (MKBUILD_TESTMODE build, a fixture): never a release' % m['test_knobs'])      # a test-mode build (fixture): judged by the release rules under its own TESTONLY- names, and refused as a deliverable
-    p += relcheck.name_problems(names + [pathlib.Path(mpath).name], mode, st, m['commit'], prefix=relcheck.TEST_PREFIX if testart else 'RELEASE')      # D52: name / stamp / manifest identities, both directions
+    p += relcheck.name_problems(names + [pathlib.Path(mpath).name], mode, st, m['commit'], prefix=relcheck.TEST_PREFIX if testart else None)      # D52: name / stamp / manifest identities, both directions
     if mode == 'release':
         if m['clean'] is not True: p.append('release manifest says the tree was not clean')
         if m['defs']: p.append('release manifest lists defines %s' % m['defs'])
@@ -194,7 +196,7 @@ def verify_target(target, root=None):
     t = pathlib.Path(target)
     if not t.exists():
         return 1, out + ['REFUSED: %s does not exist' % t, 'RESULT: REFUSED (nothing was verified)']
-    ms = sorted(t.glob('*.manifest.json')) if t.is_dir() else [t]
+    ms = sorted(t.glob('*.manifest.json')) + sorted((t / 'release').glob('*.manifest.json')) if t.is_dir() else [t]
     if not ms:
         return 1, out + ['REFUSED: no *.manifest.json in %s (an empty population is a refusal, not a pass)' % t, 'RESULT: REFUSED (no manifest found)']
     bad = cnr_any = 0

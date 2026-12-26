@@ -15,7 +15,7 @@ ROOT = mkfont.ROOT
 SHEET = ROOT / 'docs' / 'FONT-SHEET-8x8.png'
 SAMPLE = ROOT / 'docs' / 'FONT-SAMPLE-8x8.png'
 BG, GRID, INK, LABEL, TEXT = (12, 12, 16), (45, 45, 55), (120, 230, 140), (150, 150, 165), (200, 200, 200)
-SAMPLE_LINES = ['Atlas 286 (universal) 8x8 font, 00h-7Fh',
+SAMPLE_LINES = ['Atlas 286 BIOS 8x8 font, 00h-7Fh',
                 'The quick brown fox jumps over the lazy dog.',
                 'THE QUICK BROWN FOX: 0123456789 !?@#$%&*()[]{}<>']
 

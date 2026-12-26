@@ -21,7 +21,9 @@ Read the markings on the biggest chips on the board, then find them here.
 | VL82C100 to VL82C104 | VLSI-100 |
 | VL82C201 to VL82C204 | VLSI-200 |
 | VL82C320, VL82C331 | TOPCAT |
+| FE3000A, FE3010 or FE3010B, FE3020, FE3030 | FE3400 |
 | FE3001, FE3010B, FE3021, FE3031 | FE3600 |
+| 82230, 82231 | POACH |
 
 The files are in the [README table](../README.md#looking-for-their-first-real-board). **The SCAT and SCAMP files are for 86Box only.** Chipset not here, or not sure? Send a photo with the [Identify my 286](https://github.com/BarelyBooting/Atlas286/issues/new?template=identify-my-286.yml) form, and please don't try another board's ROM.
 

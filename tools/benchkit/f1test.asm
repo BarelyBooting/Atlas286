@@ -1198,7 +1198,7 @@ keys:   mov si, s_kbanner
         int 0x21
 
 ; ----------------------------------------------------------------------------------------------------- data
-s_banner: db 'F1TEST: Atlas 286 F1 keyboard / interrupt plumbing, keys injected through the 8042 (D2h) into the real INT 09h', 13, 10, 0
+s_banner: db 'F1TEST: Atlas 286 keyboard / interrupt plumbing, keys injected through the 8042 (D2h) into the real INT 09h', 13, 10, 0
 s_nod2: db 'SKIP: the 8042 did not pass an injected scan code (no D2h): every injected test below is could-not-run, not a pass', 13, 10, 0
 s_skip_nod2: db ' (8042 takes no D2h: could-not-run)', 0
 s_pass: db 'PASS ', 0

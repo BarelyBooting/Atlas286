@@ -2517,7 +2517,7 @@ e1d_sum: mov si, E1CNT + 12             ; T2 onwards (T1 once, at the start: its
 
 e1s_hdr:   db 'E1D ', 0
 e1s_cyc:   db ' c=', 0
-e1s_start: db 'E1DIAG TEST BUILD (D232), not a release: Atlas POST done, no boot. Regions B 020000-', 0
+e1s_start: db 'E1DIAG TEST BUILD, not a release: Atlas POST done, no boot. Regions B 020000-', 0
 e1s_start2: db ' X 100000-(INT 15h 88h ', 0
 e1s_start3: db ' KB). Parity and IOCHK on.', 0
 e1s_ctt:   db ' T=', 0
