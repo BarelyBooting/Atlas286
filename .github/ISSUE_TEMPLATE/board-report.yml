@@ -29,7 +29,7 @@ body:
     attributes:
       label: Which ROM file or set
       description: The file name is best, because it carries the version.
-      placeholder: "RELEASE-0.9r5-b322c5d-ATLAS286-VLSI-200-UNTESTED"
+      placeholder: "RELEASE-0.9r6-ee1b8b3-ATLAS286-VLSI-200-UNTESTED"
     validations:
       required: true
   - type: dropdown
