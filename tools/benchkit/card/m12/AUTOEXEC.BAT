@@ -11,7 +11,7 @@ REM Every boot: BOOT.BAT picks the boot number, makes \RESULTS\BOOTnn and record
 CALL \TOOLS\BOOT.BAT
 ECHO.
 ECHO ====================================================
-ECHO  ATLAS 286 BENCH CARD 6   M12 run   config %CONFIG%   boot %BN%
+ECHO  ATLAS 286 BENCH CARD 6   unattended run   config %CONFIG%   boot %BN%
 ECHO ====================================================
 ECHO  RUNALL [SHOW] [FD]   unattended run of everything, see \BENCH.TXT
 ECHO  CLEAN                move \RESULTS aside to start a new run

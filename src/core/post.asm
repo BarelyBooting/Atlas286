@@ -1866,7 +1866,11 @@ s_base:   db 'Conventional memory: ', 0
 %endif
 s_kb:     db ' KB', 13, 10, 0
 %ifdef M15_NO_UXP
+%ifndef M18_NO_RELABEL          ; D426 item 11 (2026-12-26): no internal codes on the screen; the identity builds (every M18_NO_* defined) keep the old bytes
+s_small:  db 'Atlas needs 640 KB of base memory. System halted.', 13, 10, 0
+%else
 s_small:  db 'Atlas needs 640 KB of base memory for its private block (D18): halted', 13, 10, 0
+%endif
 %else
 %ifdef M15_NO_UXP2             ; M15 UXP2 UX-P-05: the halt first, then the remedy, as the other fatal RAM lines (memtest.asm, the parity NMI)
 s_small:  db 'Base memory is not 640 KB: check the RAM. System halted.', 13, 10, 0

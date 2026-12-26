@@ -1485,7 +1485,7 @@ e_cmds  db 0xE8, 0xE5                                   ; indexed by the target 
 
 s_confirm   db 'CONFIRM'
 s_usage db 'KBCPROBE <tier 0-5> <step> [CONFIRM]   exit 0 PASS 1 FINDING 2 ERROR 3 REFUSED 9 usage', 13, 10
-        db 'tier 0: REST CHORD WATCH [secs]   tier 1: 20 AB   tier 2 (needs CONFIRM): A B C D   tiers 3-5: defined, not enabled (see docs\M15-KBCPROBE.md)', 13, 10
+        db 'tier 0: REST CHORD WATCH [secs]   tier 1: 20 AB   tier 2 (needs CONFIRM): A B C D   tiers 3-5: defined, not enabled', 13, 10
         db 'no port was touched', 13, 10, '$'
 s_r_nf  db 'KBCPROBE: REFUSED: step not on the allowlist. No port was touched.', 13, 10, '$'
 s_r_fb  db 'KBCPROBE: REFUSED: this step is never allowed (AAh, C&T 04h/05h). No port was touched.', 13, 10, '$'
