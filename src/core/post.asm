@@ -1852,7 +1852,13 @@ s_nokbd: db 'Keyboard: no answer (not connected, or not responding): continuing'
 %else
 s_nokbd: db 'Keyboard: no answer (not connected, or not responding): carrying on', 13, 10, 0
 %endif
+%ifdef ATLAS_OLD_BANNER            ; tests only: a byte compare with an image from before 0.91 (tools/build.py)
 s_banner: db 'Atlas 286 (universal) ', ATLAS_VERSION, ' (', ATLAS_BUILD, ')', 13, 10, 0
+%elifdef ATLAS_BUILD               ; a test build names its commit and switches; a release has no ATLAS_BUILD (D426)
+s_banner: db 'Atlas 286 BIOS v', ATLAS_VERSION, ' test ', ATLAS_BUILD, 13, 10, 0
+%else
+s_banner: db 'Atlas 286 BIOS v', ATLAS_VERSION, 13, 10, 0
+%endif
 %ifdef M18_NO_RELABEL           ; M18.1 relabel (AR-79 D262, wording AR-85 D266): the M18 text
 s_base:   db 'Base memory: ', 0
 %else

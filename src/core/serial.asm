@@ -1457,7 +1457,13 @@ bda_tab:
         BD 0x81, CON_RED, 'console redirect (private block) = '
         db 0
 s_mvid:  db 'Serial monitor: handshake received on COM1', 13, 10, 0
+%ifdef ATLAS_OLD_BANNER
 s_mbanner: db 13, 10, 'Atlas monitor ', ATLAS_VERSION, ' (help for commands)', 13, 10, 0
+%elifdef ATLAS_BUILD
+s_mbanner: db 13, 10, 'Atlas monitor v', ATLAS_VERSION, ' test ', ATLAS_BUILD, ' (help for commands)', 13, 10, 0
+%else
+s_mbanner: db 13, 10, 'Atlas monitor v', ATLAS_VERSION, ' (help for commands)', 13, 10, 0
+%endif
 s_prompt: db '> ', 0
 s_unk:   db '? (help)', 13, 10, 0
 s_err:   db 'ERR usage (help)', 13, 10, 0

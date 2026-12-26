@@ -214,19 +214,24 @@ summary:
         ret
 
 ; ----------------------------------------------------------------------------------------- helpers
-find_atlas:                             ; sets atlas = 1 if "Atlas 286 (" is in the F000 segment; prints the banner line
+find_atlas:                             ; sets atlas = 1 if "Atlas 286 B" (or "Atlas 286 (", before 0.91) is in the F000 segment; prints the banner line
         push es
         mov ax, 0xF000
         mov es, ax
         xor di, di
         mov byte [atlas], 0
 .s:     mov si, s_atlasid
-        mov cx, 11
+        mov cx, 10
         push di
         repe cmpsb
+        mov al, [es:di]
         pop di
+        jne .n
+        cmp al, 'B'
         je .f
-        inc di
+        cmp al, '('
+        je .f
+.n:     inc di
         cmp di, 0xFF00
         jb .s
         pop es
@@ -1970,14 +1975,14 @@ resume:                                 ; far jump through 40:67 lands here: CS 
 
 ; ----------------------------------------------------------------------------------------- data
 s_logname db 'ATLTEST.LOG', 0
-s_banner db 'ATLTEST - Atlas 286 bench test (own code). PASS / FAIL / SKIP per test; log in ATLTEST.LOG', 13, 10, 0
+s_banner db 'ATLTEST - Atlas 286 bench test. PASS / FAIL / SKIP per test; log in ATLTEST.LOG', 13, 10, 0
 %ifdef M18_NO_RELABEL           ; M18.1 relabel (AR-79 D262, wording AR-85 D266): the M18 text
 s_dos db 'DOS version ', 0
 %else
 s_dos db 'DOS release ', 0
 %endif
 s_himem db 'HIMEM.SYS (XMS) is loaded: tests that would fight it are skipped', 13, 10, 0
-s_atlasid db 'Atlas 286 ('
+s_atlasid db 'Atlas 286 '
 s_atlasbios db 'BIOS: ', 0
 s_noatlas db 'BIOS: not an Atlas 286 image (no banner string in F000)', 13, 10, 0
 s_pass db 'PASS  ', 0

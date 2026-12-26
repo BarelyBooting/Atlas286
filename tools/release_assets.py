@@ -5,10 +5,10 @@
     python tools/release_assets.py --dist DIR [--build build] [--list .github/release-boards.txt]
     python tools/release_assets.py --released | --unreleased        (print the board names, one per line; for a workflow loop)
 
-The released boards are the names in .github/release-boards.txt. For each of them build/<board>/ must hold exactly one RELEASE-*.manifest.json (made by
+The released boards are the names in .github/release-boards.txt. For each of them build/<board>/release/ must hold exactly one *.manifest.json (made by
 `tools/build.py boards/<board> --release`), whose board is that board and whose mode is release. DIR must then hold, and hold only:
   - that manifest and every file it lists, each with the size and SHA-256 the manifest records;
-  - at most one source archive atlas286-src-<7 hex>.tar and at most one SHA256SUMS.
+  - at most one source archive ATLAS286-SOURCE.tar and at most one SHA256SUMS.
 Anything else in DIR is a FAIL, and it is named for what it is when that can be told: a manifest whose board is not released, or a file whose SHA-256 is a
 file of an unreleased board's build under build/. A missing or altered file of a released board is a FAIL. SHA256SUMS, when present, must list every other
 file of DIR and nothing else, with the right hashes.
@@ -18,7 +18,7 @@ import argparse, hashlib, json, pathlib, re, sys
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 LIST = '.github/release-boards.txt'
-SRC_TAR = re.compile(r'atlas286-src-[0-9a-f]{7}\.tar')
+SRC_TAR = re.compile(r'ATLAS286-SOURCE\.tar', re.I)
 
 
 class Refused(Exception):
@@ -54,10 +54,10 @@ def sha(p):
 
 def release_manifest(build, root, board):
     cfg = json.loads((pathlib.Path(root) / 'boards' / board / 'board.json').read_text())
-    bdir = pathlib.Path(build) / cfg['name']
-    mans = sorted(bdir.glob('RELEASE-*.manifest.json'))
+    bdir = pathlib.Path(build) / cfg['name'] / 'release'
+    mans = sorted(bdir.glob('*.manifest.json'))
     if len(mans) != 1:
-        raise Refused('%d RELEASE-*.manifest.json in %s, exactly 1 expected (run tools/build.py boards/%s --release)' % (len(mans), bdir, board))
+        raise Refused('%d *.manifest.json in %s, exactly 1 expected (run tools/build.py boards/%s --release)' % (len(mans), bdir, board))
     man = json.loads(mans[0].read_text())
     if man.get('board') != board or man.get('mode') != 'release':
         raise Refused('%s is board %r mode %r, not a release manifest of %s' % (mans[0], man.get('board'), man.get('mode'), board))
@@ -84,7 +84,7 @@ def check(dist, build, root=ROOT, list_path=None, log=print):
         cfg = json.loads((root / 'boards' / b / 'board.json').read_text())
         bdir = build / cfg['name']
         if bdir.is_dir():
-            for p in bdir.iterdir():
+            for p in sorted(bdir.iterdir()) + (sorted((bdir / 'release').iterdir()) if (bdir / 'release').is_dir() else []):
                 if p.is_file() and p.suffix.upper() in ('.BIN', '.JSON'):
                     foreign[sha(p)] = (b, p.name)
     for name, (b, role, h) in sorted(want.items()):

@@ -111,14 +111,13 @@ def body(clone, tmp):
     ck('F4 a DEVELOPMENT build without git still works and says nogit (dev builds may)', rc == 0 and dm is not None and json.loads(dm.read_text())['commit'] == 'nogit', out[-200:])
     rc, out = R.run([PY, 'tools/build.py', 'boards/' + B, '--release'], nog, {'MKBUILD_BUG': 'dirty,consistency,manifestmark', 'MKBUILD_TESTMODE': '1', 'ATLAS_BUILD_DATE': '2026-10-09'})
     nm = R.man(nog, B, 'release')
-    ck('F4-RED the builder with the guards off writes RELEASE-<ver>-nogit-... (the F3 artefact exists)', rc == 0 and nm is not None and 'nogit' in nm.name, out[-300:])
+    ck('F4-RED the builder with the guards off writes TESTONLY-<ver>-nogit-... (the F3 artefact exists)', rc == 0 and nm is not None and 'nogit' in nm.name, out[-300:])
     if nm:
         rcv, outv = vraw(clone, [nm])
         ck('F4-RED2 ... and the verifier refuses it for `nogit` (name, commit)', rcv == 1 and 'nogit' in outv and 'not a git commit' in outv and 'VERIFIED' not in outv, outv)
         wk = tmp / 'weak_f4'
-        weaken(clone, wk, {'relcheck.py': [("NAME_RE = re.compile(r'^RELEASE-([^-]+)-([0-9a-f]{7,})-')", "NAME_RE = re.compile(r'^RELEASE-([^-]+)-([0-9a-f]{7,}|nogit)-')"),
-                                            ("if not re.fullmatch(r'[0-9a-f]{7,}', st['commit']):", "if False:"), ("re.compile(r'^' + prefix + r'-([^-]+)-([0-9a-f]{7,})-')", "re.compile(r'^' + prefix + r'-([^-]+)-([0-9a-f]{7,}|nogit)-')")],
-                           'verify-build.py': [("if testart: p.append(", "if False: p.append("), ("if not re.fullmatch(r'[0-9a-f]{7,}', str(m['commit'])):", "if False:"), ("elif g is not None and g.returncode != 0:", "elif False:")]})
+        weaken(clone, wk, {'relcheck.py': [("if st['commit'] and not re.fullmatch(r'[0-9a-f]{7,}', st['commit']):", "if False:"), ("re.match(r'^' + prefix + r'-([^-]+)-([0-9a-f]{7,})-', n)", "re.match(r'^' + prefix + r'-([^-]+)-([0-9a-f]{7,}|nogit)-', n)")],
+                           'verify-build.py': [("if testart: p.append(", "if False: p.append("), ("if not re.fullmatch(r'[0-9a-f]{7,}', str(m['commit'])):", "if False:"), ("elif g is not None and g.returncode != 0:", "elif False:"), ("if mode == 'release' and (not re.fullmatch(r'[0-9a-f]{40}|[0-9a-f]{64}', full)", "if False and (not re.fullmatch(r'[0-9a-f]{40}|[0-9a-f]{64}', full)")]})
         rw = vraw(clone, [nm, '--root', clone], script=str(wk / 'tools/verify-build.py'))
         ck('F4-RED3 weakened verifier (nogit accepted, absent commit ignored, as before the fix) says VERIFIED for the nogit release: the new checks are what refuses', rw[0] == 0 and 'VERIFIED' in rw[1], rw)
     # commit absent from the repo verified against
@@ -215,25 +214,26 @@ print(json.dumps({"status": row.status, "detail": row.detail, "vb": row.info.get
     ck('F6b the importable verify_target(path) returns (0, lines) for the good set (the benchkit call)', r.stdout.strip() == '0', r.stdout + r.stderr)
 
 def namespace_group(clone, tmp, B, good):
-    """D52 (signed): RELEASE- belongs to --release alone.  Test-mode artefacts are TESTONLY-<version>-<commit>-...; every knob combination, derived from the sources, is built and none may leave a RELEASE- file."""
+    """D426: a test-mode build (a fixture) goes to build/<board>/release/ as TESTONLY-<version>-<commit>-..., never under the release names; every knob combination, derived from the sources, is built and none may leave a release name."""
     ver = re.search(r'VERSION = "([^"]+)"', (clone / 'tools/build.py').read_text()).group(1).rstrip()      # D228 item 5: file names take the text without the field's padding
     sys.path.insert(0, str(ROOT / 'tools')); import relcheck; sh = relcheck.head7(clone)      # D248: the one stamp-width helper
     src = lambda f, rx: sorted(set(re.findall(rx, (clone / 'tools' / f).read_text(encoding='utf-8'))))
     bugs = src('build.py', r'_bug\("([a-z]+)"\)'); hbugs = src('mkhelp.py', r"active\('([a-z_]+)'\)")
     ck('T0 knob populations derived from the sources are non-empty (MKBUILD_BUG %d names, MKHELP_BUG %d names)' % (len(bugs), len(hbugs)), len(bugs) > 10 and len(hbugs) > 5 and 'testname' in bugs, (bugs, hbugs))
-    def release_named(): return sorted(p.name for p in (clone / 'build' / B).iterdir() if p.name.startswith('RELEASE-'))
-    def wipe(): R.clean_release(clone, B)      # RELEASE*, TESTONLY* and listing-release.txt
+    rdir = clone / 'build' / B / 'release'
+    def release_named(): return [n for n in R.files(clone, B, '*RELEASE*') if not n.startswith('TESTONLY-')]
+    def wipe(): R.clean_release(clone, B)
     rc, out = R.run([PY, 'tools/build.py', 'boards/' + B, '--release'], clone, {'MKBUILD_BUG': 'noop', 'MKBUILD_TESTMODE': '1'})
-    names = sorted(p.name for p in (clone / 'build' / B).glob('TESTONLY-*'))
+    names = sorted(p.name for p in rdir.glob('TESTONLY-*'))
     pre = 'TESTONLY-%s-%s-' % (ver, sh)
-    ck('T1 a test-mode build writes exactly TESTONLY-<version>-<commit>-ATLAS286-PB686-{COMBINED,U41-LOW-EVEN,U40-HIGH-ODD}.BIN + manifest, and no RELEASE- file',
+    ck('T1 a test-mode build writes exactly TESTONLY-<version>-<commit>-ATLAS286-PB686-{COMBINED,U41-LOW-EVEN,U40-HIGH-ODD}.BIN + manifest, and no release name',
        rc == 0 and names == sorted(pre + x for x in ('ATLAS286-PB686-COMBINED.BIN', 'ATLAS286-PB686-COMBINED.manifest.json', 'ATLAS286-PB686-U40-HIGH-ODD.BIN', 'ATLAS286-PB686-U41-LOW-EVEN.BIN')) and not release_named(), (names, out[-200:]))
-    tm = [x for x in (clone / 'build' / B).glob('TESTONLY-*.manifest.json')][0]
+    tm = [x for x in rdir.glob('TESTONLY-*.manifest.json')][0]
     rcv, outv = vraw(clone, [tm])
     ck('T2 the verifier takes the manifest (not the name) and refuses a test-mode artefact as a test-only fixture, never a deliverable', rcv == 1 and 'test-only artefact' in outv and 'VERIFIED' not in outv, outv)
     tdir = tmp / 'tdir'; tdir.mkdir()
-    for q in (clone / 'build' / B).glob('TESTONLY-*'): shutil.copy2(q, tdir / q.name)
-    # every knob combination: no RELEASE- file may ever result
+    for q in rdir.glob('TESTONLY-*'): shutil.copy2(q, tdir / q.name)
+    # every knob combination: no release name may ever result
     wipe(); bad = []
     combos = [('MKBUILD_BUG', b) for b in bugs] + [('MKHELP_BUG', b) for b in hbugs] + [('ATLAS_HELP_FILE', str(clone / 'src/setup/help.txt'))] + [('ATLAS_NASM_DEFS', d) for d in ('-DSYMMAP', '-DBUG_REL_NODEF', '-DNO_G_SPIN', '-DRELEASE_BUILD', '-DSYMMAP -DATLAS_EXT_PROBE')]
     n = 0
@@ -249,19 +249,17 @@ def namespace_group(clone, tmp, B, good):
             rn = release_named()
             if rn: bad.append((k, v, label, rn))
             wipe()
-    ck('T3 %d knob/mode combinations (every MKBUILD_BUG and MKHELP_BUG name, ATLAS_HELP_FILE, ATLAS_NASM_DEFS values incl. hand-supplied -DRELEASE_BUILD; dev, release, release in test mode with the define/consistency guards off) leave NO RELEASE- file' % n, n > 60 and not bad, bad)
-    # namespace RED: a test-mode build whose naming path is broken (testname) is caught, layer by layer
+    ck('T3 %d knob/mode combinations (every MKBUILD_BUG and MKHELP_BUG name, ATLAS_HELP_FILE, ATLAS_NASM_DEFS values incl. hand-supplied -DRELEASE_BUILD; dev, release, release in test mode with the define/consistency guards off) leave NO release name' % n, n > 60 and not bad, bad)
+    # RED: a test-mode build whose naming path is broken (testname takes the release names) is caught by the builder and by the verifier
     rc, out = R.run([PY, 'tools/build.py', 'boards/' + B, '--release'], clone, {'MKBUILD_BUG': 'testname', 'MKBUILD_TESTMODE': '1'})
-    ck('T4 broken builder path testname (a test-mode build named RELEASE-): refused by the namespace guard, nothing written', rc != 0 and 'reserved' in out and not R.files(clone, B, '*RELEASE*'), out[-250:])
-    rc, out = R.run([PY, 'tools/build.py', 'boards/' + B, '--release'], clone, {'MKBUILD_BUG': 'testname,namespace', 'MKBUILD_TESTMODE': '1'})
-    ck('T4b testname,namespace (namespace guard off): the post-build name check (relcheck.name_problems) still refuses it, nothing left', rc != 0 and 'REFUSED' in out and 'test-mode artefact file name begins RELEASE-' in out and not R.files(clone, B, '*RELEASE*'), out[-300:])
-    rc, out = R.run([PY, 'tools/build.py', 'boards/' + B, '--release'], clone, {'MKBUILD_BUG': 'testname,namespace,consistency', 'MKBUILD_TESTMODE': '1'})
-    ms = sorted((clone / 'build' / B).glob('RELEASE-*.manifest.json'))
-    ck('T4-RED testname,namespace,consistency: the test-mode build IS written under RELEASE- names (so T4/T4b are those guards)', rc == 0 and ms, out[-250:])
+    ck('T4 broken builder path testname (a test-mode build under the release names): refused by the name check, nothing left', rc != 0 and 'does not start TESTONLY-' in out and not R.files(clone, B, '*RELEASE*'), out[-300:])
+    rc, out = R.run([PY, 'tools/build.py', 'boards/' + B, '--release'], clone, {'MKBUILD_BUG': 'testname,consistency', 'MKBUILD_TESTMODE': '1'})
+    ms = sorted(rdir.glob('*.manifest.json'))
+    ck('T4-RED testname,consistency: the test-mode build IS written under the release names (so T4 is that guard)', rc == 0 and ms and release_named(), out[-250:])
     rcv, outv = vraw(clone, [ms[0]]) if ms else (0, 'no manifest')
-    ck('T4-RED2 ... and the verifier refuses it (test-only artefact AND RELEASE- on a test-mode artefact)', rcv == 1 and 'test-only artefact' in outv and 'test-mode artefact file name begins RELEASE-' in outv, outv)
+    ck('T4-RED2 ... and the verifier refuses it (test-only artefact AND the name)', rcv == 1 and 'test-only artefact' in outv and 'does not start TESTONLY-' in outv, outv)
     wipe()
-    # the other direction: TESTONLY- passed as a release / on a non-test manifest; RELEASE- hand-applied to a test artefact
+    # the other direction: TESTONLY- on a genuine release or a development manifest; the release names hand-applied to a test artefact
     def renamed_set(src_dir, fn, edit):
         t = R.tmp_copy(src_dir, None)
         mp_ = [q for q in t.iterdir() if q.name.endswith('.manifest.json')][0]
@@ -273,17 +271,17 @@ def namespace_group(clone, tmp, B, good):
         if fn(mp_.name) != mp_.name: mp_.unlink()
         return t / fn(mp_.name)
     mgood = [q for q in good.iterdir() if q.name.endswith('.manifest.json')][0]
-    mk = renamed_set(good, lambda n: n.replace('RELEASE-', 'TESTONLY-', 1), lambda m: None)
+    mk = renamed_set(good, lambda n: pre + n, lambda m: None)
     rc, o = vraw(clone, [mk])
     ck('T5 a genuine release set renamed TESTONLY- by hand (manifest says release, no test_knobs): refused', rc == 1 and 'TESTONLY' in o, o)
-    mt = renamed_set(tdir, lambda n: n.replace('TESTONLY-', 'RELEASE-', 1), lambda m: None)
+    mt = renamed_set(tdir, lambda n: n.replace(pre, ''), lambda m: None)
     rc, o = vraw(clone, [mt])
-    ck('T6 a test-mode artefact renamed RELEASE- by hand (test_knobs kept): refused (test-only AND RELEASE- on a test artefact)', rc == 1 and 'test-only artefact' in o and 'begins RELEASE-' in o, o)
+    ck('T6 a test-mode artefact given the release names by hand (test_knobs kept): refused (test-only AND the name)', rc == 1 and 'test-only artefact' in o and 'does not start TESTONLY-' in o, o)
     md = renamed_set(tdir, lambda n: n, lambda m: m.update(mode='development', test_knobs=[]))
     rc, o = vraw(clone, [md])
     ck('T7 TESTONLY- names on a development manifest: refused (namespace reserved for test mode)', rc == 1 and 'reserved for test-mode' in o, o)
     rc, o = vraw(clone, [mgood])
-    ck('T8 control: the genuine RELEASE- set still verifies', rc == 0, o)
+    ck('T8 control: the genuine release set still verifies', rc == 0, o)
 
 if __name__ == '__main__':
     sys.exit(main())

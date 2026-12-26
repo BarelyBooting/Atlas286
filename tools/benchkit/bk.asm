@@ -506,11 +506,15 @@ cmd_r:  call skipsp
 .sp:    mov si, bx
         push di
         mov di, s_atlas
-        mov cx, 21
+        mov cx, 10
         repe cmpsb
         pop di
+        jne .sn
+        cmp byte [si], 'B'              ; "Atlas 286 BIOS v0.91 ..."
         je .fs
-        inc bx
+        cmp byte [si], '('              ; "Atlas 286 (universal) ...", the form before 0.91
+        je .fs
+.sn:    inc bx
         cmp bx, 0xFFE0
         jb .sp
         pop ds
@@ -571,7 +575,7 @@ k_model db ' model=', 0
 k_date  db ' date=', 0
 k_stamp db ' stamp=', 0
 k_none  db '(not found)', 0
-s_atlas db 'Atlas 286 (universal)'
+s_atlas db 'Atlas 286 '
 flen    dw 0
 expp    dw 0
 cbase   dw 0

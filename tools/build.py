@@ -4,14 +4,13 @@
 Assembles with NASM 3.02 (explicit path, not PATH; ATLAS_NASM can name another full path), checks size, patches the last byte so the byte sum is 0 mod 256."""
 import json, subprocess, sys, pathlib, datetime
 
-VERSION = "0.9r7"     # the one version constant: banner text comes from here.  D164 item 3 (set by D228 item 5): a fixed-width 5-character field, the text then spaces ("M18  ", then "0.9r1" = 0.9.0 release candidate 1, git tag v0.9.0-rc.1, 2026-12-13, then "0.9r2" = v0.9.0-rc.2, then "0.9r3" = v0.9.0-rc.3, then "0.9r4" = v0.9.0-rc.4, then "0.9r5" = v0.9.0-rc.5, then "0.9r6" = v0.9.0-rc.6, then "0.9r7" = v0.9.0-rc.7; later "1.0rc").  Kept at 5 characters on purpose: a wider field moves every byte after the banner, and the image then stays byte-comparable with the qualified e6d124b image only at the stamp, date and checksum bytes.  No hyphen, because file names split on it
-FIELD = 5
+VERSION = "0.91"     # the one version number (D426): 0.91, 0.92 and so on to 1.0. One number is one release; never reuse one. The boot screen shows "Atlas 286 BIOS v0.91"; a test build adds "test" and its commit
 IDENT_TEXT = "M18"     # the text a build carries in identity test mode (ATLAS_IDENTITY_REFVER, tools/m16_identity.py) when VERSION is longer than the reference's 3-character "M15"/"M17" field
 root = pathlib.Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(root / "tools"))
 import os, re, hashlib, shutil, relcheck, toolpaths
-if len(VERSION) != FIELD or VERSION != VERSION.rstrip().ljust(FIELD) or not VERSION.strip() or VERSION != VERSION.lstrip():
-    sys.exit("BUILD REFUSED: VERSION %r is not a %d-character field (D164 item 3: the text, then spaces to %d characters)" % (VERSION, FIELD, FIELD))
+if not re.fullmatch(r"\d+\.\d+", VERSION):
+    sys.exit("BUILD REFUSED: VERSION %r is not a plain number such as 0.91 (D426)" % VERSION)
 _refver = os.environ.get("ATLAS_IDENTITY_REFVER")      # D228 item 5: tools/m16_identity.py builds at its reference's VERSION width (m15ref "M15", the M17 tag "M17"), so the D159 allowance compares the version locations
 if _refver is not None:
     if os.environ.get("ATLAS_NASMENV_TESTMODE") != "1" and os.environ.get("ATLAS_STAMP_PLAIN") != "1":      # D231 item 1: also beside ATLAS_STAMP_PLAIN (test_m15_a1, test_m15_b3, switchmatrix ident), a test knob verify-build refuses
@@ -20,10 +19,11 @@ if _refver is not None:
     if not _refver or len(_t) > len(_refver):
         sys.exit("BUILD REFUSED: VERSION %r does not fit the reference's %d-character field %r (ATLAS_IDENTITY_REFVER)" % (_t, len(_refver), _refver))
     VERSION = _t.ljust(len(_refver))
-_VNAME = VERSION.rstrip()      # D228 item 5: file names and tags take the text without the field's padding
+_oldbanner = not re.fullmatch(r"\d+\.\d+", VERSION)      # only an identity build against a reference from before 0.91: it carries that reference's banner form, so the bytes can be compared
+_VNAME = VERSION.rstrip()
 NASM = toolpaths.nasm()      # M14 T8: ATLAS_NASM overrides the default C:\Program Files\NASM\nasm.exe (tools/toolpaths.py)
 # M12 (D46): `python tools/build.py boards/<name> [--release]`.  No flag = DEVELOPMENT build (monitor default On).  --release = RELEASE build (monitor default Off, D37):
-# it refuses (exit 1, nothing written) on a dirty tree or any define/test switch, stamps ... RELEASE), names its files ...-RELEASE-<version>-<commit>-..., and re-derives
+# it refuses (exit 1, nothing written) on a dirty tree or any define/test switch, stamps ... RELEASE), writes its files to build/<name>/release/ under fixed names (D426), and re-derives
 # mode / stamp / CMOS default / help text from the finished image before it writes the manifest.  ATLAS_NASM_DEFS=... (tests, RED/A-B builds) = FIXTURE mode, unchanged.
 # MKBUILD_BUG=<name[,name]> (tests only) switches one guard or one correct step off so the tests can show each guard can fail:
 #   walldate (release takes today instead of the commit date), datelit (BIOS date keeps the old typed literal), dirty (tree check), defs (define/env check), consistency (post-build re-derivation), manifestmark (manifest step's marker check),
@@ -52,7 +52,8 @@ BUGS = set(filter(None, os.environ.get("MKBUILD_BUG", "").split(",")))
 def _bug(n): return n in BUGS
 board = root / _args[0]
 cfg = json.loads((board / "board.json").read_text())
-out_dir = root / "build" / cfg["name"]
+gen_dir = root / "build" / cfg["name"]
+out_dir = gen_dir / "release" if RELEASE else gen_dir      # D426: a release file has the same name in every release, so it gets a folder of its own beside the development files
 _defs = os.environ.get("ATLAS_NASM_DEFS", "").split()
 _knobs = relcheck.test_knobs()      # F3: derived from the sources, never typed
 _testenv = [k for k in _knobs if os.environ.get(k) and k != "MKBUILD_BUG"]
@@ -63,6 +64,7 @@ MODE = "release" if RELEASE else ("fixture" if (_defs or _testenv) else "develop
 def _git(*a):
     r = subprocess.run(["git", *a], cwd=root, capture_output=True, text=True)
     return r.stdout.strip() if r.returncode == 0 else ""
+_headfull = _git("rev-parse", "--verify", "--quiet", "HEAD^{commit}")
 _head = relcheck.head7(root) or "nogit"      # D248 (the owner's AR-66, 2026-10-30): the first 7 characters of the full hash, whatever git's abbreviation would say.  D246 pinned
                                              # `--short=7` (the automatic width grew to 8 at 16,384 objects and moved every string after the banner); D247 refused a build when
                                              # `--short=7` answered longer; D248 removed that refusal on the owner's word: it tested the repository, not the commit (test_m18_version V8')
@@ -103,7 +105,7 @@ _commit += (' ' + _var) if _var else ''
 _rel = (not RELEASE) and '-DRELEASE_BUILD' in _defs   # M11b (D37), fixtures only: ATLAS_NASM_DEFS=-DRELEASE_BUILD gives release DEFAULTS and the lowercase stamp token `release`; it is a FIXTURE, never a release
 _commit += ' release' if _rel else ''
 if RELEASE and not _bug("stampmark"):
-    _commit += ' ' + relcheck.RELEASE_MARK     # M12: the unmistakable marker, uppercase; only `--release` writes it
+    _commit = (_commit + ' ' + relcheck.RELEASE_MARK) if _oldbanner else ''     # D426: a release banner is the version and nothing else; only `--release` leaves out "test <commit>"
 # M9c: ATLAS_BUILD_DATE pins the stamp date.  D53: a RELEASE never reads the wall clock: its date is ATLAS_BUILD_DATE if given, else the COMMIT date (git show -s --format=%cs HEAD);
 # development/fixture builds default to today as before.  The same date goes into the stamp, the BIOS date at F000:FFF5 (MM/DD/YY) and the manifest.
 _pin = os.environ.get('ATLAS_BUILD_DATE')
@@ -111,7 +113,7 @@ _cdate = _git("show", "-s", "--format=%cs", "HEAD")
 _fb_date, _fb_src = None, None
 if _fbtag and not _pin and not _bug("fbdate"):     # M15 STAMP (M-5): a fallback takes the date of the FULL build of the same commit (its manifest), else the commit date; never the wall clock, so a fallback rebuilt on another day keeps its package hashes
     try:
-        _fj = json.loads((out_dir / (pathlib.Path(cfg["output"]).stem + ".manifest.json")).read_text())
+        _fj = json.loads((gen_dir / (pathlib.Path(cfg["output"]).stem + ".manifest.json")).read_text())
         if _fj.get("commit") == _head and re.fullmatch(r"\d{4}-\d\d-\d\d", str(_fj.get("date"))): _fb_date, _fb_src = _fj["date"], "full-manifest"
     except (OSError, ValueError): pass
     if not _fb_date: _fb_date, _fb_src = (_git("show", "-s", "--format=%cs", "HEAD") or None), "commit"
@@ -126,16 +128,16 @@ if not re.fullmatch(r"(19[89]\d|20[0-7]\d)-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])
 _bdate = "10/04/26" if _bug("datelit") else "%s/%s/%s" % (_date[5:7], _date[8:10], _date[2:4])
 if _bdate == "01/10/84" and not _bug("ibmdate"):      # M18 SV-19 (D176): 01/10/84 is the original IBM AT BIOS date, and MS-DOS installs an INT 13h patch when it sees it
     sys.exit("BUILD REFUSED: build date %s gives the BIOS date 01/10/84 at F000:FFF5, the original IBM AT date (MS-DOS patches INT 13h for it)" % _date)
-_stamp = f"{VERSION} ({_date} {_commit})"
-if len("Atlas 286 (universal) " + _stamp) > relcheck.BANNER_MAX and not _bug("banner79"):     # M15 STAMP (m-10): the POST screen is 80 wide; checked in EVERY mode, before anything is written (release also re-checks it from the image below)
-    sys.exit("BUILD REFUSED: the banner 'Atlas 286 (universal) %s' is %d characters, the POST screen allows %d (too many switches in the stamp: %s)" % (_stamp, len("Atlas 286 (universal) " + _stamp), relcheck.BANNER_MAX, _var))
-_NS = "TESTONLY" if (RELEASE and _testmode and not _bug("testname")) else "RELEASE"     # D52 (signed): the RELEASE- namespace is --release's alone; a test-mode build (a fixture) writes TESTONLY-<version>-<commit>-...  (testname = RED: the broken builder path that names it RELEASE-)
-_tag = f"{_NS}-{_VNAME}-{_head}"
-_ptag = "%s-%s-%s" % (_NS, _VNAME, "0000000" if _bug("namecommit") else _head)
-def _rname(n):     # D52: a release file name STARTS with RELEASE-<version>-<commit>-, then the board/role name without CANDIDATE-NOT-BURNED (AMIC206.BIN -> RELEASE-<v>-<c>-AMIC206.BIN)
-    if _bug("oldname"): return n.replace("CANDIDATE-NOT-BURNED", _tag) if "CANDIDATE-NOT-BURNED" in n else (pathlib.Path(n).stem + "-" + _tag + pathlib.Path(n).suffix)   # RED: the superseded middle-of-the-name form
-    return _ptag + "-" + n.replace("CANDIDATE-NOT-BURNED-", "").replace("CANDIDATE-NOT-BURNED", "")
-_use_rname = RELEASE or _bug("relname")      # relname (RED): a non-release build takes the RELEASE- namespace
+_stamp = f"{VERSION} ({_date} {_commit})" if _oldbanner else f"v{VERSION}" + (f" test {_commit}" if _commit else "")
+_btext = ("Atlas 286 (universal) " if _oldbanner else "Atlas 286 BIOS ") + _stamp
+if len(_btext) > relcheck.BANNER_MAX and not _bug("banner79"):     # M15 STAMP (m-10): the POST screen is 80 wide; checked in EVERY mode, before anything is written (release also re-checks it from the image below)
+    sys.exit("BUILD REFUSED: the banner %r is %d characters, the POST screen allows %d (too many switches in the stamp: %s)" % (_btext, len(_btext), relcheck.BANNER_MAX, _var))
+_NS = "TESTONLY" if (RELEASE and _testmode and not _bug("testname")) else ""     # a test-mode build (a fixture) writes TESTONLY-<version>-<commit>-... (testname = RED: it takes the release names)
+def _rname(n):     # D426: a release file has the board or role name, the same in every release (ATLAS286-PB686-U41-LOW-EVEN.BIN)
+    n = n if _bug("oldname") else relcheck.release_name(n)      # oldname (RED): CANDIDATE-NOT-BURNED stays in a release name
+    if _bug("namecommit"): n = "RELEASE-%s-%s-%s" % (_VNAME, _head, n)      # RED: the form before 0.91
+    return "%s-%s-%s-%s" % (_NS, _VNAME, _head, n) if _NS else n
+_use_rname = RELEASE
 def _fbn(n):      # M15 STAMP (M-5): a fallback build writes `<stem>-FALLBACK-M15-NO-<groups><suffix>`, never the FULL names (fbname = RED: it does)
     return relcheck.output_name(n, _defs) if _fbtag and not _bug("fbname") else n
 _outname = _rname(cfg["output"]) if _use_rname else _fbn(cfg["output"])
@@ -149,28 +151,26 @@ _stage = out_dir / (relcheck.STAGE_FMT % os.getpid())
 # M15 tools11 (TOOL-PATH-1): PATH PREFLIGHT, before any tool runs and before anything is written or removed.  Every path this build opens or creates (sources, generated
 # includes, stage, images, manifest, listing, map: relcheck.build_paths) must fit Windows MAX_PATH: Python here is long-path aware, NASM and the image consumers are not, and a
 # deep folder made NASM fail half way ('unable to open output file').  pathlen (RED, tests only) switches the preflight off.
-_pp = relcheck.path_problems(*relcheck.build_paths(root, cfg, [_outname] + ([_evn, _odn] if _split else []), _lstn, stage=_stage.name))
+_pp = relcheck.path_problems(*relcheck.build_paths(root, cfg, [_outname] + ([_evn, _odn] if _split else []), _lstn, stage=_stage.name, release=RELEASE))
 if _pp and not _bug("pathlen"):
     sys.exit("BUILD REFUSED: path too long for this build (Windows MAX_PATH; NASM and the image tools are not long-path aware); nothing was written. "
              "Build from a shorter directory.\n  " + "\n  ".join(_pp[:5]) + ("\n  ... %d more" % (len(_pp) - 5) if len(_pp) > 5 else ""))
 out_dir.mkdir(parents=True, exist_ok=True)
 out = out_dir / _outname
 _manifest = out_dir / (pathlib.Path(_outname).stem + ".manifest.json")
-if (not RELEASE or _testmode) and _outname.startswith("RELEASE-") and not _bug("namespace"):     # D52: the RELEASE- namespace belongs to --release alone (a test-mode build is not a release build)
-    sys.exit("BUILD REFUSED: %s build would write %s; names beginning RELEASE- are reserved for --release" % ("test-mode" if _testmode else MODE, _outname))
 _manifest.unlink(missing_ok=True)      # a manifest never outlives the images it describes
 # M15 tools11 (stale generated artefacts): the listing and the symbol map are removed at the START of every build, in every mode, before any generator or the assembler runs.
 # The listing used to be removed only before a release, and the map only after a SUCCESSFUL non-SYMMAP build, so a failed build left the previous build's listing.txt /
 # symbols.map beside no image, looking current.  The map is written by NASM straight to the path the board's `[map]` directive names (boards/, not ours to change), so it
 # cannot be staged; a failed build also removes the map its own NASM run may have written (end of this file).  stalegen (RED, tests only) switches both off.
-_gen = [] if _bug("stalegen") else [out_dir / _lstn] + relcheck.map_paths(root, cfg)
+_gen = [] if _bug("stalegen") else [gen_dir / _lstn] + relcheck.map_paths(root, cfg)
 for _f in _gen: _f.unlink(missing_ok=True)
-(root / "build" / "version.inc").write_text(f"%define ATLAS_VERSION '{VERSION}'" + "\n" + f"%define ATLAS_BUILD '{_date} {_commit}'" + "\n" + f"%define ATLAS_BIOS_DATE '{_bdate}'" + "\n")
+(root / "build" / "version.inc").write_text(f"%define ATLAS_VERSION '{VERSION}'" + "\n" + (("%define ATLAS_OLD_BANNER\n" + f"%define ATLAS_BUILD '{_date} {_commit}'\n") if _oldbanner else f"%define ATLAS_BUILD '{_commit}'\n" if _commit else "") + f"%define ATLAS_BIOS_DATE '{_bdate}'" + "\n")
 _f = subprocess.run([sys.executable, str(root / "tools" / "c1" / "mkfont.py"), str(root / "src" / "core" / "font" / "font8x8.txt"), str(root / "build" / "font8x8.inc")], capture_output=True, text=True)   # C1: the generated font table, regenerated from its source on EVERY build (never committed)
 if _f.returncode:
     sys.exit(_f.stdout + _f.stderr)
 _hf = __import__('os').environ.get('ATLAS_HELP_FILE')    # M11b: tests only, a RED build whose help text differs from src/setup/help.txt
-_h = subprocess.run([sys.executable, str(root / "tools" / "mkhelp.py"), "--board", cfg["name"], "--out", str(out_dir / "help.inc"), *(["--help-file", _hf] if _hf else [])], capture_output=True, text=True,
+_h = subprocess.run([sys.executable, str(root / "tools" / "mkhelp.py"), "--board", cfg["name"], "--out", str(gen_dir / "help.inc"), *(["--help-file", _hf] if _hf else [])], capture_output=True, text=True,
                    env=dict(os.environ, ATLAS_NASM_DEFS=" ".join(_help_defs)))   # M11/D31: Setup help tables, regenerated from src/setup/help.txt on EVERY build; a missing/over-long/non-ASCII/duplicate record stops the build
 sys.stdout.write(_h.stdout + _h.stderr)
 if _h.returncode:
@@ -182,7 +182,7 @@ if _h.returncode:
 ev = out_dir / _evn if _split else None
 od = out_dir / _odn if _split else None
 _files = [out] + ([ev, od] if _split else [])
-for _f in _files + [_manifest] + ([out_dir / _lstn] if RELEASE else []) + _gen:
+for _f in _files + [_manifest] + ([gen_dir / _lstn] if RELEASE else []) + _gen:
     _f.unlink(missing_ok=True)       # no stale final-named file can survive a failed build
 def _inject(stage):
     if _bug("inject_" + stage):
@@ -266,18 +266,19 @@ def _build():
             _refuse("cannot derive the image's identity: " + _derr)
         _pr = relcheck.image_problems(_d, MODE)
         if _d["stamp"]["text"] != _stamp: _pr.append("stamp in the image %r differs from the stamp this build meant to write %r" % (_d["stamp"]["text"], _stamp))
-        _pr += relcheck.name_problems([f.name for f in _files] + [_manifest.name], MODE, _d["stamp"], _head, prefix="TESTONLY" if _testmode else "RELEASE")
+        _pr += relcheck.name_problems([f.name for f in _files] + [_manifest.name], MODE, _d["stamp"], _head, prefix="TESTONLY" if _testmode else None)
+        if _d["bios_date"] != _bdate: _pr.append("BIOS date at F000:FFF5 is %r, this build meant to write %r" % (_d["bios_date"], _bdate))
         if MODE == "release" and _date_source == "commit" and _date != _cdate: _pr.append("release date %s is not the commit date %s" % (_date, _cdate))
         if _d["stamp"]["banner_len"] > relcheck.BANNER_MAX and not _bug("banner79"): _pr.append("banner is %d characters, the POST screen is 80 wide" % _d["stamp"]["banner_len"])
         if _pr:
             _refuse("\n  ".join(_pr))
-    if RELEASE and not _bug("manifestmark") and relcheck.RELEASE_MARK not in _commit.split():     # the release manifest step itself: no marker, no manifest
-        _refuse("release manifest: the stamp %r lacks the %s marker" % (_stamp, relcheck.RELEASE_MARK))
+    if RELEASE and not _bug("manifestmark") and not _oldbanner and _commit:     # the release manifest step itself: a test banner, no manifest
+        _refuse("release manifest: the stamp %r is a test build's" % _stamp)
     _roles = {str(out): "combined"}
     if _split:
         _roles[str(ev)] = "even"; _roles[str(od)] = "odd"
     _byfinal = {f.name: s for f, s in zip(_files, s_files)}
-    _man = dict(schema=1, mode=("development" if _bug("manifestmode") else MODE), board=cfg["name"], version=VERSION, stamp=_stamp, commit=("0000000" if _bug("manifestcommit") else _head),
+    _man = dict(schema=1, mode=("development" if _bug("manifestmode") else MODE), board=cfg["name"], version=VERSION, stamp=_stamp, commit=("0000000" if _bug("manifestcommit") else _head), commit_full=_headfull,
                 clean=not _dirty_rel, date=_date, date_source=_date_source, bios_date=_bdate, defs=list(_defs), test_knobs=(sorted(BUGS) if _testmode else []), tool="tools/build.py" + (" --release" if RELEASE else ""),
                 **({"test_env": {k: os.environ[k] for k in _knobs if os.environ.get(k)}} if any(os.environ.get(k) for k in _knobs) else {}),   # M15 tooling (D80): every test-only knob that is SET is recorded (MKBUILD_BUG, ATLAS_STAMP_PLAIN, ...); the key is absent when none is, so a clean build's manifest stays byte-identical to the M13 one (test_m14_t6r I)
                 **({"nasmenv": _nasmenv, "nasmenv_testmode": True} if RELEASE and _nasmenv else {}),   # D132: an exempted release names its NASMENV; the keys are absent otherwise (test_m14_t6r I)
@@ -285,8 +286,8 @@ def _build():
                 files=[dict(name=f.name, role=_roles[str(f)], size=len(_byfinal[f.name].read_bytes()), sum16="%04X" % relcheck.sum16(_byfinal[f.name].read_bytes()),
                             sha256=relcheck.sha256(_byfinal[f.name].read_bytes())) for f in _files])
     if _guard and not _bug("consistency"):     # D52: the manifest is the third identity: same commit as the stamp and the names
-        _pr = relcheck.name_problems([f.name for f in _files] + [_manifest.name], MODE, _d["stamp"], _man["commit"], prefix="TESTONLY" if _testmode else "RELEASE")
-        if _man["commit"] != _d["stamp"]["commit"].rstrip("+"): _pr.append("manifest commit %s != stamp commit %s" % (_man["commit"], _d["stamp"]["commit"]))
+        _pr = relcheck.name_problems([f.name for f in _files] + [_manifest.name], MODE, _d["stamp"], _man["commit"], prefix="TESTONLY" if _testmode else None)
+        if (_d["stamp"]["commit"] or MODE != "release") and _man["commit"] != _d["stamp"]["commit"].rstrip("+"): _pr.append("manifest commit %s != stamp commit %s" % (_man["commit"], _d["stamp"]["commit"]))
         if _pr: _refuse("\n  ".join(_pr))
     _inject("manifest")
     s_man = _stage / _manifest.name
@@ -308,11 +309,12 @@ def _build():
     _moved = []
     try:
         for s in s_files + ([s_lst] if s_lst.is_file() else []) + [s_man]:
-            os.replace(s, out_dir / s.name); _moved.append(out_dir / s.name)
+            _to = (gen_dir if s == s_lst else out_dir) / s.name
+            os.replace(s, _to); _moved.append(_to)
         # M15 tools11: the post-move check: every file the manifest lists is in out_dir with its size and sha256 (relcheck.manifest_missing), and so is the listing.
         # inject_present (RED, tests only) removes the last image after the move.
         if _bug("inject_present"): (out_dir / s_files[-1].name).unlink()
-        _miss = relcheck.manifest_missing(_manifest) + ([] if (out_dir / _lstn).is_file() else ["%s: not present" % _lstn])
+        _miss = relcheck.manifest_missing(_manifest) + ([] if (gen_dir / _lstn).is_file() else ["%s: not present" % _lstn])
         if _miss:
             sys.exit("BUILD REFUSED (%s): after the final rename the artefact set is incomplete, every final-named file removed:\n  %s" % (MODE, "\n  ".join(_miss)))
     except BaseException:
@@ -320,7 +322,7 @@ def _build():
         raise
     # M15 tooling (D80, tests/test_m15_symmap.py): symbols.map is written by the assembler only in a -DSYMMAP build, at a fixed path.  A build without -DSYMMAP used to leave the previous build's map beside its own
     # (different) listing and image: the M14 smoke tree's map described a RED variant, not the burned image.  A map on disk now always belongs to the last build, and that build was a -DSYMMAP one.
-    if "-DSYMMAP" not in _nasm_defs: (out_dir / "symbols.map").unlink(missing_ok=True)
+    if "-DSYMMAP" not in _nasm_defs: (gen_dir / "symbols.map").unlink(missing_ok=True)
     print(f"manifest {_manifest.name}: mode {_man['mode']}, monitor default {_man['monitor_default']}")
     _okmode = ("fixture, " + (("defines " + " ".join(_defs)) if _defs else "test knobs " + " ".join(_testenv)) + ": not a candidate") if MODE == "fixture" else MODE      # UX-T-21: the mode is on the success line itself
     print(f"OK ({_okmode}) {out} {len(img)} bytes, last byte {img[-1]:02X}")

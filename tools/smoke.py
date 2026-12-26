@@ -243,12 +243,14 @@ def screen(png, t0, row):
 
 
 # ---------------------------------------------------------------------------------------------------- S1: builds, candidate hygiene
-BANNER = re.compile(rb'Atlas 286 \(universal\) (\S+ *) \((\d{4}-\d\d-\d\d) ([0-9a-f]{7,}\+?)((?: [A-Za-z0-9_]+)*)\)')      # D228 item 5: the version is the whole VERSION field, padding included ("M18  "), as tools/relcheck.py BANNER
+from relcheck import BANNER_ANY as BANNER      # both forms: 'Atlas 286 BIOS v0.91 ...' and, before 0.91, 'Atlas 286 (universal) ...'
 
 def release_name(n, rel):
-    """M15 final (D105): the file name tools/build.py --release writes for board/role name n (build.py _rname: RELEASE-<version>-<commit>-, then the name without CANDIDATE-NOT-BURNED).
-    rel = (version, commit) from a release manifest; None = the development/fixture name unchanged."""
+    """The file name tools/build.py --release writes for board/role name n (relcheck.release_name).  rel = (version, commit) from a release manifest; None = the
+    development/fixture name unchanged.  A set made before 0.91 has the version and commit in its names."""
     if not rel: return n
+    import relcheck
+    if re.fullmatch(r'\d+\.\d+', rel[0]): return relcheck.release_name(n)
     return 'RELEASE-%s-%s-' % rel + n.replace('CANDIDATE-NOT-BURNED-', '').replace('CANDIDATE-NOT-BURNED', '')
 
 def select_images(cfg, out_dir, defs, rel=None):

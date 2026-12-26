@@ -6,7 +6,9 @@ Every build here runs in a throw-away CLONE of this worktree AS IT IS ON DISK (a
 being edited).  D120 (2), 2026-10-21: the clone is checked out at tools/treesnap.py's snapshot of the working tree (HEAD itself when clean), so uncommitted edits
 are built and tested; before, it built HEAD and only printed a NOTE.  Nothing in the real build/ is touched.
 
-Groups (D52 adds N: the RELEASE- namespace and the name/stamp/manifest identities; each guard has a RED partner: MKBUILD_BUG=<name> in tools/build.py switches that one guard/step off, and the broken artifact must then exist AND be refused by
+D426 (2026-12-26): a release goes to build/<board>/release/ under names without RELEASE, version or commit, and its banner is "Atlas 286 BIOS v0.91" alone.
+
+Groups (D52 adds N: the file names and the name/stamp/manifest identities; each guard has a RED partner: MKBUILD_BUG=<name> in tools/build.py switches that one guard/step off, and the broken artifact must then exist AND be refused by
 the NEXT layer -- the independent verifier -- or the guard's refusal disappears):
   P  positive: development and release builds both verify; release names/stamp/CMOS/help/manifest are what D46 says; dev names and stamp are unchanged
   D  dirty tree (src, tests/untracked)  RED MKBUILD_BUG=dirty (+consistency: the post-build guard would also catch the + in the stamp)
@@ -45,20 +47,16 @@ def verify(clone, target):
     return rc, out
 
 def files(clone, board, pat):
-    """files matching pat; a pattern naming RELEASE also matches the test-mode TESTONLY- twin (D52: both are release-shaped artefacts and "nothing written" must cover both)"""
+    """names matching pat in build/<board>; a pattern naming RELEASE means the release folder build/<board>/release (test-mode TESTONLY- files go there too)"""
     b = clone / 'build' / board
-    return sorted({p.name for p in b.glob(pat)} | ({p.name for p in b.glob(pat.replace('RELEASE', 'TESTONLY'))} if 'RELEASE' in pat else set()))
-
-def isrel(name):
-    return 'RELEASE' in name or 'TESTONLY' in name
+    if 'RELEASE' in pat: b, pat = b / 'release', re.sub(r'\*?RELEASE-?', '', pat)
+    return sorted(p.name for p in b.glob(pat) if p.is_file())
 
 def clean_release(clone, board):
-    for p in list((clone / 'build' / board).glob('*RELEASE*')) + list((clone / 'build' / board).glob('*TESTONLY*')):
-        p.unlink()
+    shutil.rmtree(clone / 'build' / board / 'release', ignore_errors=True)
 
 def man(clone, board, mode):
-    ms = sorted((clone / 'build' / board).glob('*.manifest.json'))
-    ms = [m for m in ms if (isrel(m.name) == (mode == 'release'))]
+    ms = sorted((clone / 'build' / board / ('release' if mode == 'release' else '')).glob('*.manifest.json'))
     return ms[0] if ms else None
 
 
@@ -97,8 +95,7 @@ def main():
 
 def run_all(clone):
     B = 'pb686'
-    vraw = re.search(r'VERSION = "([^"]+)"', (clone / 'tools/build.py').read_text()).group(1)      # the field as the stamp carries it ("M18  ", D228 item 5)
-    ver = vraw.rstrip()      # D228 item 5: file names take the text without the field's padding
+    ver = re.search(r'VERSION = "([^"]+)"', (clone / 'tools/build.py').read_text()).group(1)
     sys.path.insert(0, str(ROOT / 'tools')); import relcheck; sh = relcheck.head7(clone)      # D248: the one stamp-width helper
     # ---------------------------------------------------------------- P positive
     rc, out = build(clone, B)
@@ -108,8 +105,8 @@ def run_all(clone):
     ck('P2 development build verifies', verify(clone, dm)[0] == 0 if dm else False, verify(clone, dm)[1] if dm else '')
     ck('P3 development file names are the unchanged CANDIDATE-NOT-BURNED names',
        files(clone, B, '*.BIN') == ['ATLAS286-PB686-CANDIDATE-NOT-BURNED-COMBINED.BIN', 'ATLAS286-PB686-CANDIDATE-NOT-BURNED-U40-HIGH-ODD.BIN', 'ATLAS286-PB686-CANDIDATE-NOT-BURNED-U41-LOW-EVEN.BIN'], files(clone, B, '*.BIN'))
-    ck('P4 development stamp is "VERSION (date commit)" with no release marker; monitor default On, help On',
-       d.get('stamp') == '%s (%s %s)' % (vraw, d.get('stamp', '  ')[len(vraw) + 2:len(vraw) + 12], sh) and d.get('mode') == 'development' and d.get('monitor_default') == 'On' and d.get('help_default') == 'On', d.get('stamp'))
+    ck('P4 development stamp is "v<version> test <commit>"; monitor default On, help On',
+       d.get('stamp') == 'v%s test %s' % (ver, sh) and d.get('mode') == 'development' and d.get('monitor_default') == 'On' and d.get('help_default') == 'On', d.get('stamp'))
     ck('P5 manifest numbers are re-computed here from the files (sizes, plain 16-bit sum, sha256) and the clean flag, defs, board are right',
        d and all(f['size'] == (clone / 'build' / B / f['name']).stat().st_size and f['sum16'] == '%04X' % (sum((clone / 'build' / B / f['name']).read_bytes()) & 0xFFFF)
                  and f['sha256'] == hashlib.sha256((clone / 'build' / B / f['name']).read_bytes()).hexdigest() for f in d['files']) and d['clean'] is True and d['defs'] == [] and d['board'] == B and len(d['files']) == 3,
@@ -120,19 +117,18 @@ def run_all(clone):
     r = json.loads(rm.read_text()) if rm else {}
     ck('P6 release build (clean tree) exits 0 and writes a release manifest', rc == 0 and rm is not None, out[-300:])
     ck('P7 release build verifies', verify(clone, rm)[0] == 0 if rm else False, verify(clone, rm)[1] if rm else '')
-    pre = 'RELEASE-%s-%s-' % (ver, sh)
-    ck('P8 release file names START with RELEASE-<version>-<commit>- (D52): exactly RELEASE-..-ATLAS286-PB686-{COMBINED,U41-LOW-EVEN,U40-HIGH-ODD}.BIN + manifest, no CANDIDATE/NOT-BURNED',
-       rm is not None and sorted(f['name'] for f in r['files']) == sorted(pre + x for x in ('ATLAS286-PB686-COMBINED.BIN', 'ATLAS286-PB686-U41-LOW-EVEN.BIN', 'ATLAS286-PB686-U40-HIGH-ODD.BIN')) and rm.name == pre + 'ATLAS286-PB686-COMBINED.manifest.json',
+    ck('P8 release file names (D426): exactly ATLAS286-PB686-{COMBINED,U41-LOW-EVEN,U40-HIGH-ODD}.BIN + manifest, no version, commit, RELEASE or CANDIDATE/NOT-BURNED',
+       rm is not None and sorted(f['name'] for f in r['files']) == sorted(('ATLAS286-PB686-COMBINED.BIN', 'ATLAS286-PB686-U41-LOW-EVEN.BIN', 'ATLAS286-PB686-U40-HIGH-ODD.BIN')) and rm.name == 'ATLAS286-PB686-COMBINED.manifest.json',
        [f['name'] for f in r.get('files', [])])
-    ck('P9 release stamp ends with the uppercase RELEASE marker, mode release, monitor Off, help Off, clean',
-       r.get('stamp', '').endswith(' RELEASE)') and r.get('mode') == 'release' and r.get('monitor_default') == 'Off' and r.get('help_default') == 'Off' and r.get('clean') is True and r.get('defs') == [], r.get('stamp'))
+    ck('P9 release stamp is the version alone, the image says so, the manifest has the full commit, mode release, monitor Off, help Off, clean',
+       r.get('stamp') == 'v' + ver and b'Atlas 286 BIOS v%s\r\n' % ver.encode() in (rm.parent / 'ATLAS286-PB686-COMBINED.BIN').read_bytes() and r.get('commit') == sh and str(r.get('commit_full')).startswith(sh) and len(str(r.get('commit_full'))) == 40 and r.get('mode') == 'release' and r.get('monitor_default') == 'Off' and r.get('help_default') == 'Off' and r.get('clean') is True and r.get('defs') == [], r.get('stamp'))
     ck('P10 the development images are untouched by a release build (same bytes) and still verify',
        (clone / 'build' / B / 'ATLAS286-PB686-CANDIDATE-NOT-BURNED-COMBINED.BIN').read_bytes() == dev_bytes and verify(clone, dm)[0] == 0)
     ck('P11 the directory form verifies both manifests', verify(clone, clone / 'build' / B)[0] == 0, verify(clone, clone / 'build' / B)[1])
-    ck('P12 a release banner is at most 79 characters (the POST screen is 80 wide)', rm is not None and len('Atlas 286 (universal) ' + r['stamp']) <= 79, len('Atlas 286 (universal) ' + r.get('stamp', '')))
+    ck('P12 a release banner is at most 79 characters (the POST screen is 80 wide)', rm is not None and len('Atlas 286 BIOS ' + r['stamp']) <= 79, len('Atlas 286 BIOS ' + r.get('stamp', '')))
     rc, out = build(clone, '86box-neat', release=True)
     m2 = man(clone, '86box-neat', 'release')
-    ck('P13 the other board (86box-neat) builds and verifies as release, file RELEASE-<v>-<c>-AMIC206.BIN', rc == 0 and m2 is not None and verify(clone, m2)[0] == 0 and files(clone, '86box-neat', 'RELEASE-*.BIN') == ['%sAMIC206.BIN' % pre], out[-300:])
+    ck('P13 the other board (86box-neat) builds and verifies as release, file AMIC206.BIN', rc == 0 and m2 is not None and verify(clone, m2)[0] == 0 and files(clone, '86box-neat', 'RELEASE-*.BIN') == ['AMIC206.BIN'], out[-300:])
     clean_release(clone, '86box-neat')
     good = tmp_copy(clone, B)       # a pristine release set for the V group
     clean_release(clone, B)
@@ -181,7 +177,7 @@ def run_all(clone):
 
     # ---------------------------------------------------------------- C consistency / manifest
     cases = [('devdefs', 'release stamp but development defaults (the footgun itself)'), ('nasmdev', 'assembler without RELEASE_BUILD, help says Off'),
-             ('helpdev', 'help generator without RELEASE, CMOS Off, help says On'), ('stampmark', 'release build whose stamp lost the marker')]
+             ('helpdev', 'help generator without RELEASE, CMOS Off, help says On'), ('stampmark', 'release build with a test stamp')]
     for bug, what in cases:
         rc, out = build(clone, B, release=True, MKBUILD_BUG=bug)
         ck('C %s (%s): release build refused by the consistency guard, no release file left' % (bug, what), rc != 0 and 'REFUSED' in out and not files(clone, B, '*RELEASE*'), out[-300:])
@@ -192,7 +188,7 @@ def run_all(clone):
         ck('C-RED2 %s: the verifier refuses that artifact (second layer)' % bug, rcv != 0, outv)
         clean_release(clone, B)
     rc, out = build(clone, B, release=True, MKBUILD_BUG='stampmark,consistency')
-    ck('C-M the release MANIFEST step alone refuses a stamp without the marker (consistency guard off)', rc != 0 and 'lacks the RELEASE marker' in out and not files(clone, B, '*RELEASE*'), out[-300:])
+    ck('C-M the release MANIFEST step alone refuses a test stamp (consistency guard off)', rc != 0 and "is a test build's" in out and not files(clone, B, '*RELEASE*'), out[-300:])
     rc, out = build(clone, B, release=True, MKBUILD_BUG='stampmark,consistency,manifestmark')
     ck('C-M-RED manifestmark too: the manifest is written (so C-M is that check)', rc == 0 and man(clone, B, 'release') is not None, out[-200:])
     clean_release(clone, B)
@@ -202,29 +198,20 @@ def run_all(clone):
     ck('C-L a manifest that lies about the mode (says development for a RELEASE image): verifier refuses', rc == 0 and rm is not None and rcv != 0, outv)
     clean_release(clone, B)
 
-    # ---------------------------------------------------------------- N the RELEASE- namespace belongs to --release alone (D52)
+    # ---------------------------------------------------------------- N names (D426)
     for nm, env in (('development build', {}), ('fixture build (-DSYMMAP)', {'ATLAS_NASM_DEFS': '-DSYMMAP'}),
                     ('fixture build with a hand-supplied -DRELEASE_BUILD', {'ATLAS_NASM_DEFS': '-DRELEASE_BUILD'}),
                     ('fixture build with ATLAS_HELP_FILE', {'ATLAS_HELP_FILE': str(clone / 'src/setup/help.txt')})):
         for bd in ('pb686', '86box-neat'):
             rc, out = build(clone, bd, **env)
-            allf = [p.name for p in (clone / 'build' / bd).iterdir()]
-            ck('N1 %s [%s]: builds, and no file in build/%s begins RELEASE- or TESTONLY-' % (nm, bd, bd), rc == 0 and not [n for n in allf if n.startswith(('RELEASE-', 'TESTONLY-'))], allf)
-    rc, out = build(clone, B, MKBUILD_BUG='relname')
-    ck('N2 builder bug relname (a development build tries to take the RELEASE- name): refused by the namespace guard, nothing written', rc != 0 and 'reserved' in out and not files(clone, B, 'RELEASE-*'), out[-250:])
-    rc, out = build(clone, B, MKBUILD_BUG='relname,namespace', ATLAS_NASM_DEFS='-DRELEASE_BUILD')
-    fx = sorted((clone / 'build' / B).glob('RELEASE-*.manifest.json'))
-    ck('N2-RED relname,namespace: the fixture IS written under RELEASE- names (so N2 is that guard)', rc == 0 and fx and files(clone, B, 'RELEASE-*.BIN'), out[-250:])
-    rcv, outv = verify(clone, fx[0]) if fx else (0, 'no manifest')
-    ck('N2-RED2 ... and the verifier refuses it (fixture file names begin RELEASE-)', rcv != 0 and 'reserved' in outv, outv)
-    clean_release(clone, B)
-    for bug, what, expect in (('oldname', 'stamp and manifest release, files in the superseded ATLAS286-PB686-RELEASE-... form', '-<version>-<commit>-'),
-                              ('namecommit', 'commit in the file names differs from stamp and manifest', 'commit in the name'),
-                              ('manifestcommit', 'manifest commit differs from file names and stamp', 'manifest commit')):
+            ck('N1 %s [%s]: builds, and writes nothing to build/%s/release' % (nm, bd, bd), rc == 0 and not files(clone, bd, '*RELEASE*'), files(clone, bd, '*RELEASE*'))
+    for bug, what, expect in (('oldname', 'release files still named CANDIDATE-NOT-BURNED', 'CANDIDATE/NOT-BURNED'),
+                              ('namecommit', 'file names in the RELEASE-<version>-<commit>- form from before 0.91', 'begins RELEASE-'),
+                              ('manifestcommit', 'manifest short commit differs from its full commit', 'full commit')):
         rc, out = build(clone, B, release=True, MKBUILD_BUG=bug)
         ck('N3 %s (%s): release build refused, nothing left' % (bug, what), rc != 0 and 'REFUSED' in out and expect in out and not files(clone, B, '*RELEASE*'), out[-300:])
         rc, out = build(clone, B, release=True, MKBUILD_BUG=bug + ',consistency')
-        ms = [x for x in sorted((clone / 'build' / B).glob('*.manifest.json')) if isrel(x.name)]
+        ms = [man(clone, B, 'release')] if man(clone, B, 'release') else []
         ck('N3-RED %s,consistency: the mismatched release IS written (so N3 is that guard)' % bug, rc == 0 and ms, out[-300:])
         rcv, outv = verify(clone, ms[0]) if ms else (0, 'no manifest')
         ck('N3-RED2 %s: the verifier refuses it' % bug, rcv != 0 and expect in outv, outv)
@@ -250,7 +237,7 @@ def run_all(clone):
         (t / mp.name).write_text(json.dumps(m))
         rc, out = verify(clone, t / mp.name)
         ck('V %s: verifier refuses (numbers kept consistent so only the derived check can catch it)' % label, rc != 0 and expect in out, out[-300:])
-    def no_marker(b, m): i = bytes(b).index(b' RELEASE)'); b[i + 1:i + 8] = b'RELEASX'
+    def no_marker(b, m): i = bytes(b).index(b'Atlas 286 BIOS v'); b[i:i + 5] = b'Atlaz'
     def lose_rel(b, m):
         # 2026-10-24 (M17 FPS-1, D154 I2): def_rel became 3Dh = 41h (monitor Off + step test On), so the typed needle ... 3D 01 FF no longer exists.  The needle is now
         # def_drv + def_rel exactly as cmos.asm assembles them for a release (the clone builds with RELEASE_BUILD and no other define), and the tamper clears only the
@@ -265,7 +252,7 @@ def run_all(clone):
     def help_on(b, m):
         i = bytes(b).index(b'Needs COM1. Default: Off.'); b[i:i + 25] = b'Needs COM1. Default: On. '
     def set_dev_mode(b, m): m['mode'] = 'development'
-    tamper('stamp marker removed', no_marker, 'RELEASE')
+    tamper('banner damaged', no_marker, 'banner')
     tamper('def_rel entry zeroed (release stamp, development CMOS default)', lose_rel, 'ROM monitor')
     tamper('help text changed to On', help_on, 'help')
     t = tmp_copy(good, None, good)
@@ -283,20 +270,19 @@ def run_all(clone):
         if newname(mp.name) != mp.name: (t / mp.name).unlink()
         rc, out = verify(clone, t / newname(mp.name))
         ck('V D52 %s: verifier refuses' % label, rc != 0 and expect in out, out[-300:])
-    renamed('stamp+manifest say release but the files are named CANDIDATE-NOT-BURNED', lambda n: n.replace(pre, '') .replace('PB686-', 'PB686-CANDIDATE-NOT-BURNED-'), 'RELEASE-<version>')
-    renamed('files named in the superseded middle form ATLAS286-PB686-RELEASE-...', lambda n: n.replace(pre + 'ATLAS286-PB686-', 'ATLAS286-PB686-RELEASE-%s-%s-' % (ver, sh)), 'RELEASE-<version>')
-    renamed('commit in the file names differs from the stamp and the manifest', lambda n: n.replace('-' + sh + '-', '-0000000-'), 'commit in the name')
-    renamed('manifest commit differs from the name and the stamp', lambda n: n, 'manifest commit', edit_commit='0000000')
-    renamed('version in the file names differs from the stamp', lambda n: n.replace('RELEASE-' + ver, 'RELEASE-X9z'), 'version in the name')
+    renamed('stamp+manifest say release but the files are named CANDIDATE-NOT-BURNED', lambda n: n.replace('PB686-', 'PB686-CANDIDATE-NOT-BURNED-'), 'CANDIDATE/NOT-BURNED')
+    renamed('files named in the form from before 0.91', lambda n: 'RELEASE-%s-%s-' % (ver, sh) + n, 'begins RELEASE-')
+    renamed('the version in the file names', lambda n: n.replace('PB686-', 'PB686-' + ver + '-'), 'carries the version')
+    renamed('manifest commit differs from the full commit', lambda n: n, 'full commit', edit_commit='0000000')
     t = tmp_copy(good, None, good)
     b = bytearray((t / comb).read_bytes()); b[0x1234] ^= 0xFF; (t / comb).write_bytes(bytes(b))
     rc, out = verify(clone, t / mp.name)
     ck('V one image byte changed, manifest untouched: verifier refuses (sha256)', rc != 0 and 'sha256' in out, out[-200:])
     t = tmp_copy(clone / 'build' / B, None, clone / 'build' / B)      # the DEVELOPMENT set, manifest edited to claim release
-    dmn = [p for p in os.listdir(t) if p.endswith('.manifest.json') and 'RELEASE' not in p][0]
+    dmn = [p for p in os.listdir(t) if p.endswith('.manifest.json')][0]
     m = json.loads((t / dmn).read_text()); m['mode'] = 'release'; (t / dmn).write_text(json.dumps(m))
     rc, out = verify(clone, t / dmn)
-    ck('V a development image packaged as release (manifest edited to mode=release): verifier refuses', rc != 0 and 'RELEASE' in out, out[-300:])
+    ck('V a development image packaged as release (manifest edited to mode=release): verifier refuses', rc != 0 and 'CANDIDATE/NOT-BURNED' in out, out[-300:])
     empty = tmp_copy(good, None, good) / 'none'; empty.mkdir()
     rc, out = verify(clone, empty)
     ck('V a directory with no manifest is a refusal, not a pass', rc != 0 and 'no *.manifest.json' in out, out)
@@ -304,13 +290,13 @@ def run_all(clone):
 def date_group(clone):
     B = 'pb686'
     def bios(path): return path.read_bytes()[0xFFF5:0xFFFD].decode()
-    def stampd(path):
-        m = re.search(rb'\(universal\) \S+ +\((\d{4})-(\d\d)-(\d\d) ', path.read_bytes()); return '%s/%s/%s' % (m.group(2).decode(), m.group(3).decode(), m.group(1).decode()[2:])
+    def mdate(path):
+        y, mo, d_ = json.loads(path.with_suffix('.manifest.json').read_text())['date'].split('-'); return '%s/%s/%s' % (mo, d_, y[2:])
     for bd, f in ((B, 'ATLAS286-PB686-CANDIDATE-NOT-BURNED-COMBINED.BIN'), ('86box-neat', 'AMIC206.BIN')):
         rc, out = build(clone, bd)
         p = clone / 'build' / bd / f
-        ck('G1 development build [%s]: the BIOS date at F000:FFF5 equals the stamp date as MM/DD/YY, is not the old literal, and the image byte sum is 0' % bd,
-           rc == 0 and bios(p) == stampd(p) and (bios(p) != '10/04/26' or stampd(p) == '10/04/26') and sum(p.read_bytes()) % 256 == 0 and verify(clone, clone / 'build' / bd)[0] == 0, (bios(p), stampd(p), out[-200:]))
+        ck('G1 development build [%s]: the BIOS date at F000:FFF5 equals the manifest date as MM/DD/YY, is not the old literal, and the image byte sum is 0' % bd,
+           rc == 0 and bios(p) == mdate(p) and sum(p.read_bytes()) % 256 == 0 and verify(clone, clone / 'build' / bd)[0] == 0, (bios(p), out[-200:]))
     rc, out = build(clone, B, ATLAS_BUILD_DATE='2025-12-31')
     ck('G2 development build with ATLAS_BUILD_DATE=2025-12-31: stamp, F000:FFF5 and manifest say 12/31/25 / 2025-12-31', rc == 0 and bios(clone / 'build' / B / 'ATLAS286-PB686-CANDIDATE-NOT-BURNED-COMBINED.BIN') == '12/31/25'
        and json.loads(man(clone, B, 'development').read_text())['date'] == '2025-12-31', out[-200:])
@@ -322,13 +308,12 @@ def date_group(clone):
     def rel(**e):
         clean_release(clone, B)
         rc, out = build(clone, B, release=True, **e)
-        ms = [x for x in sorted((clone / 'build' / B).glob('*.manifest.json')) if isrel(x.name)]
-        return rc, out, (ms[0] if ms else None)
+        return rc, out, man(clone, B, 'release')
     def snapshot():
-        return {p.name: hashlib.sha256(p.read_bytes()).hexdigest() for p in sorted((clone / 'build' / B).glob('RELEASE-*'))}
+        return {p.name: hashlib.sha256(p.read_bytes()).hexdigest() for p in sorted((clone / 'build' / B / 'release').glob('*')) if p.is_file()}
     rc, out, mp = rel()
     m = json.loads(mp.read_text()) if mp else {}
-    comb = [p for p in (clone / 'build' / B).glob('RELEASE-*COMBINED.BIN')]
+    comb = [p for p in (clone / 'build' / B / 'release').glob('*COMBINED.BIN')]
     ck('G4 release takes the COMMIT date (2024-03-05, not today): stamp, F000:FFF5 = 03/05/24, manifest date/bios_date/date_source, verifies',
        rc == 0 and m.get('date') == '2024-03-05' and m.get('bios_date') == '03/05/24' and m.get('date_source') == 'commit' and comb and bios(comb[0]) == '03/05/24' and verify(clone, mp)[0] == 0, (m.get('date'), out[-200:]))
     s1 = snapshot()
@@ -367,10 +352,10 @@ def date_group(clone):
 
 def tmp_copy(src, board, base=None):
     """copy the release set of build/<board> (or the directory src when board is None) into a fresh directory; the dev set when asked for the whole directory"""
-    s = (src / 'build' / board) if board else pathlib.Path(src)
+    s = (src / 'build' / board / 'release') if board else pathlib.Path(src)
     dst = pathlib.Path(tempfile.mkdtemp(prefix='m12set-', dir=str(pathlib.Path(tempfile.gettempdir()))))
     for p in s.iterdir():
-        if p.is_file() and (p.suffix in ('.BIN', '.json')) and (board is None or isrel(p.name)):
+        if p.is_file() and (p.suffix in ('.BIN', '.json')):
             shutil.copy2(p, dst / p.name)
     return dst
 

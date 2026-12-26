@@ -73,11 +73,11 @@ jobs:
           python tools/verify-build.py build/pb686 2>&1 | tee ci-logs/verify-pb686.log
           python tools/verify-build.py build/86box-neat 2>&1 | tee ci-logs/verify-86box-neat.log
           python tools/verify-build.py build/ibm5170 2>&1 | tee ci-logs/verify-ibm5170.log
-          python tools/floorcheck.py build/ibm5170/RELEASE-*-COMBINED.BIN 2>&1 | tee ci-logs/floorcheck-ibm5170.log
+          python tools/floorcheck.py build/ibm5170/release/*-COMBINED.BIN 2>&1 | tee ci-logs/floorcheck-ibm5170.log
           python tools/verify-build.py build/86box-scat 2>&1 | tee ci-logs/verify-86box-scat.log
-          python tools/floorcheck.py build/86box-scat/RELEASE-*.BIN 2>&1 | tee ci-logs/floorcheck-86box-scat.log
+          python tools/floorcheck.py build/86box-scat/release/*.BIN 2>&1 | tee ci-logs/floorcheck-86box-scat.log
           python tools/verify-build.py build/86box-scamp 2>&1 | tee ci-logs/verify-86box-scamp.log
-          python tools/floorcheck.py build/86box-scamp/RELEASE-*.BIN 2>&1 | tee ci-logs/floorcheck-86box-scamp.log
+          python tools/floorcheck.py build/86box-scamp/release/*.BIN 2>&1 | tee ci-logs/floorcheck-86box-scamp.log
 
       - name: Build, verify and floor-check the released boards that are untested on their own chipsets
         run: |
@@ -98,7 +98,7 @@ jobs:
           python tools/build.py boards/fe3400-untested --release 2>&1 | tee ci-logs/build-fe3400-untested.log
           for b in cs8220-untested gc10x-untested gc103-untested um82c230-untested vlsi-100-untested vlsi-200-untested ht12-untested ht22-untested topcat-untested fe3600-untested suntac-e8-untested suntac-98-untested poach-untested fe3400-untested; do
             python tools/verify-build.py "build/$b" 2>&1 | tee "ci-logs/verify-$b.log"
-            python tools/floorcheck.py "$(ls -S build/"$b"/RELEASE-*.BIN | head -n 1)" 2>&1 | tee "ci-logs/floorcheck-$b.log"
+            python tools/floorcheck.py "$(ls -S build/"$b"/release/*.BIN | head -n 1)" 2>&1 | tee "ci-logs/floorcheck-$b.log"
           done
 
       # A board that is in the tree but not in .github/release-boards.txt is a development board. It is built, verified and scanned here so that it
@@ -111,7 +111,7 @@ jobs:
           for b in $boards; do
             python tools/build.py "boards/$b" --release 2>&1 | tee "ci-logs/build-$b.log"
             python tools/verify-build.py "build/$b" 2>&1 | tee "ci-logs/verify-$b.log"
-            python tools/floorcheck.py "$(ls -S build/"$b"/RELEASE-*.BIN | head -n 1)" 2>&1 | tee "ci-logs/floorcheck-$b.log"
+            python tools/floorcheck.py "$(ls -S build/"$b"/release/*.BIN | head -n 1)" 2>&1 | tee "ci-logs/floorcheck-$b.log"
           done
 
       - name: Same commit builds the same image (second checkout)
@@ -119,8 +119,8 @@ jobs:
           set -euo pipefail
           git clone --quiet --no-hardlinks . "$RUNNER_TEMP/second"
           ( cd "$RUNNER_TEMP/second" && git checkout --quiet "$(git -C "$GITHUB_WORKSPACE" rev-parse HEAD)" && python tools/build.py boards/pb686 --release > "$GITHUB_WORKSPACE/ci-logs/build-second.log" 2>&1 )
-          ( cd build/pb686 && sha256sum RELEASE-*.BIN ) | tee ci-logs/sha256-first.txt
-          ( cd "$RUNNER_TEMP/second/build/pb686" && sha256sum RELEASE-*.BIN ) > ci-logs/sha256-second.txt
+          ( cd build/pb686/release && sha256sum *.BIN ) | tee ci-logs/sha256-first.txt
+          ( cd "$RUNNER_TEMP/second/build/pb686/release" && sha256sum *.BIN ) > ci-logs/sha256-second.txt
           diff ci-logs/sha256-first.txt ci-logs/sha256-second.txt
           echo "reproducible: the two builds match"
 
