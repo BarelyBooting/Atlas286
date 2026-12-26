@@ -288,6 +288,8 @@ def build_variant(base, v, work, idx):
         if r.returncode:
             return dict(status="could-not-build", why="build.py exit %d: %s" % (r.returncode, (r.stdout + r.stderr).strip()[-300:]))
         bdir = vroot / "build" / cfg["name"]
+        if v["mode"] == "release" and (bdir / "release").is_dir():      # since v0.91 a release has a folder of its own; an older tree keeps it in build/<board>/
+            bdir = bdir / "release"
         mans = sorted(bdir.glob("*.manifest.json"))
         if len(mans) != 1:
             return dict(status="could-not-build", why="%d manifests in %s, exactly 1 expected" % (len(mans), bdir))
@@ -299,7 +301,7 @@ def build_variant(base, v, work, idx):
         if bad:
             return dict(status="could-not-build", why="artifact: " + "; ".join(bad[:4]))
         img = (bdir / comb[0]["name"]).read_bytes()
-        lst = bdir / ("listing-release.txt" if v["mode"] == "release" else "listing.txt")
+        lst = vroot / "build" / cfg["name"] / ("listing-release.txt" if v["mode"] == "release" else "listing.txt")
         mask = mask_ranges(img, lst.read_text(errors="replace"), (vroot / "build" / "version.inc").read_text(errors="replace"), cfg.get("balance") == "lanes")
         st = relcheck.stamp_of(img)
         return dict(status="built", img=img, mask=mask, banner=st["text"], file=comb[0]["name"], commit=man.get("commit"))
