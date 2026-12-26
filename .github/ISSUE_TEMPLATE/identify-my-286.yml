@@ -36,7 +36,7 @@ body:
     id: memory
     attributes:
       label: Memory
-      description: How much base (conventional) memory the machine counts at power-on, and any extended memory. Atlas v0.9.0-rc.1 needs 640 KiB of base memory.
+      description: How much base (conventional) memory the machine counts at power-on, and any extended memory. Most Atlas ROMs need 640 KiB of base memory.
       placeholder: "for example 512 KB base, 640 KB base plus 384 KB extended"
   - type: input
     id: rom_count

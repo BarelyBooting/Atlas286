@@ -3,7 +3,7 @@
 
 You change a BIOS at your own risk. A wrong image, a wrong chip order or a bad write leaves the machine unable to start until you refit its old chips. Atlas has no rollback of its own. This page is about not being stuck. The programming steps for the PB686 itself are in [Programming and recovery](PROGRAMMING-AND-RECOVERY.md); the supported and tested machines are in [Compatibility](COMPATIBILITY.md).
 
-v0.9.0-rc.7 has a pair for the PB686, an experimental pair for the IBM 5170 ([Trying Atlas on an IBM 5170](IBM-5170.md)), and ROMs for 13 more chipsets that are [looking for their first real board](../README.md#looking-for-their-first-real-board). If your board isn't among them, stop here and use the [Identify my 286](https://github.com/BarelyBooting/Atlas286/issues/new?template=identify-my-286.yml) form instead of programming anything.
+The [latest release](https://github.com/BarelyBooting/Atlas286/releases/latest) has a pair for the PB686, an experimental pair for the IBM 5170 ([Trying Atlas on an IBM 5170](IBM-5170.md)), and ROMs for more chipsets that are [looking for their first real board](../README.md#looking-for-their-first-real-board). If your board isn't among them, stop here and use the [Identify my 286](https://github.com/BarelyBooting/Atlas286/issues/new?template=identify-my-286.yml) form instead of programming anything.
 
 ## 1. Preserve your original BIOS first
 
@@ -45,15 +45,15 @@ Plan this before the first power-on.
 2. Check the chip order (U41 even, U40 odd), orientation, folded pins, and that the files were the right ones. Swapped chips or the combined file in one chip give a machine that does not start. Swapping back or burning the right file fixes it.
 3. If you have a POST card or serial capture, note the last code and message. Then refit your original chips. If the old BIOS starts, you are back. It may ask you to run its own Setup again, because the CMOS settings are not restored with the chips.
 4. If the old BIOS does not start either, suspect the socket, a bent pin or the board, not Atlas.
-5. Report it with the [hardware compatibility form](https://github.com/BarelyBooting/Atlas286/issues/new?template=hardware-compatibility.yml): the banner or "no banner", the last POST code if you have one, the SHA-256 of each file you programmed and the machine. If the fault damaged hardware or lost data, follow [SECURITY.md](../SECURITY.md) instead.
+5. Report it with the [hardware compatibility form](https://github.com/BarelyBooting/Atlas286/issues/new?template=hardware-compatibility.yml): the version shown on the screen or "no banner", the last POST code if you have one, the ROM file names and the machine. SHA-256 values are welcome but optional. If the fault damaged hardware or lost data, follow [SECURITY.md](../SECURITY.md) instead.
 
 If your PB686 stops with `I/O channel check (IOCHK) - system halted`, see [our test machine](KNOWN-LIMITATIONS.md#our-test-machine-e1-p1) and say whether your original BIOS shows it too.
 
-If it stops with `Base memory is not 640 KB: system halted. Check the RAM.` (POST code F7h, one long and four short beeps), the machine has less than 640 KiB of conventional memory or some of it is not being found. The halt is deliberate: this release does not run on that configuration. That is what the source specifies for 256 and 512 KiB. A board nobody has tried can stop earlier, or differently, for reasons of its own.
+If it stops with `Base memory is not 640 KB: system halted. Check the RAM.` (POST code F7h, one long and four short beeps), the machine has less than 640 KiB of conventional memory or some of it is not being found. The halt is deliberate: Atlas does not run on that configuration. That is what the source specifies for 256 and 512 KiB. A board nobody has tried can stop earlier, or differently, for reasons of its own.
 
 ## Checking files against SHA256SUMS
 
-[SHA256SUMS](https://github.com/BarelyBooting/Atlas286/releases/download/v0.9.0-rc.7/SHA256SUMS) lists the SHA-256 of every file in the release. Download it into the same folder as the files you chose.
+[SHA256SUMS](https://github.com/BarelyBooting/Atlas286/releases/latest/download/SHA256SUMS) lists the SHA-256 of every file in the release. Download it into the same folder as the files you chose.
 
 For the PB686 you are checking a pair. The IBM 5170 is the same, with `IBM5170-U27-LOW-EVEN.BIN` and `IBM5170-U47-HIGH-ODD.BIN` in place of the PB686 names below. The check passes only when all of this is true:
 
@@ -71,15 +71,15 @@ With `sha256sum` (Linux, Git Bash on Windows, and other systems with GNU coreuti
 
 You need two lines of output, one naming each file, both ending in `OK`:
 
-    RELEASE-0.9r7-09721f3-ATLAS286-PB686-U40-HIGH-ODD.BIN: OK
-    RELEASE-0.9r7-09721f3-ATLAS286-PB686-U41-LOW-EVEN.BIN: OK
+    ATLAS286-PB686-U40-HIGH-ODD.BIN: OK
+    ATLAS286-PB686-U41-LOW-EVEN.BIN: OK
 
 A missing file shows as `FAILED open or read` and a wrong or swapped one as `FAILED`. Fewer than two lines means `SHA256SUMS` is incomplete: download it again.
 
 In Windows PowerShell:
 
-    $pair = 'RELEASE-0.9r7-09721f3-ATLAS286-PB686-U41-LOW-EVEN.BIN',
-            'RELEASE-0.9r7-09721f3-ATLAS286-PB686-U40-HIGH-ODD.BIN'
+    $pair = 'ATLAS286-PB686-U41-LOW-EVEN.BIN',
+            'ATLAS286-PB686-U40-HIGH-ODD.BIN'
     foreach ($file in $pair) {
         $line = Select-String -Path SHA256SUMS -SimpleMatch "*$file"
         if (-not $line) { "$file : NOT LISTED IN SHA256SUMS" }

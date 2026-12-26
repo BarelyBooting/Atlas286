@@ -1,11 +1,11 @@
 <!-- SPDX-License-Identifier: CC-BY-4.0 -->
-# Atlas 286 original 8x8 font: provenance record (C1, D18 V2)
+# Atlas 286 original 8x8 font: provenance record
 
 **What.** 128 glyphs, character codes 00h-7Fh, 8x8 pixels each (1,024 bytes in the ROM), used by the built-in INT 10h when text is drawn in the CGA graphics modes (4, 5, 6). Characters 80h-FFh come from the table INT 1Fh points at (empty after POST, or what GRAFTABL / a program installs), exactly as on a 1984 AT.
 
 **Source of truth.** `src/core/font/font8x8.txt`: one readable ASCII-art block per glyph (`#` pixel, `.` clear, 8 rows of 8, the first column is the leftmost pixel). `tools/c1/mkfont.py` validates it (exactly 00h-7Fh once each, in order; 8 rows; 8 columns; only `.` and `#`; anything else is an error and stops the build) and generates `build/font8x8.inc`, which `tools/build.py` regenerates on **every** build and which is never committed. There is no other font anywhere in the repository and no font bytes in any script.
 
-## Policy (the owner, 2026-10-12, decision D74)
+## Policy (the owner, 2026-10-12)
 
 This is Atlas's font, kept as drawn. The owner, in chat, 2026-10-12: "Keep the custom Atlas 8x8 font. Don't replace it with Dominus. Don't expand it to CP437 just because you can. Don't add 8x14/8x16 fonts unless an actual BIOS hardware/compatibility requirement appears that needs them. The elegance here is that Atlas contains only the 1 KB it actually needs, and uses the historical mechanism for everything else." If Atlas later supports a video setup where the BIOS truly must supply an 8x14 or 8x16 character generator because the adapter doesn't, that question is revisited, and the preference recorded now is Atlas 8x14/8x16 siblings drawn in this same style, not a font imported from anyone else.
 
@@ -43,21 +43,21 @@ The two blank glyphs (00h NUL and 20h space) are excluded: an empty cell is an e
 - `src/core/font/font8x8.txt` is the only font input; it is hand-edited. Any change goes through the same two gates: `python tests/test_c1_font.py` and the full `tests/test_c1.py`.
 - No font file from any vendor, emulator or open-source project is to be added; "converted" fonts count as copies (SYNTHESIS.md already rejected the font8x8 / VileR / GPL-recreation / Modern DOS families for provenance reasons).
 - The ROM bytes are checked against the source in the harness (`C1-20a`), every glyph is drawn through the ROM in all three graphics modes and compared with the source pixel for pixel (`C1-14a`), and read back through AH=08h (`C1-14b`).
-- **Now (the owner, 2026-10-12, D74):** the look is settled: this font is kept as Atlas's 8x8 font (see Policy above). *Superseded 2026-10-12:* "the owner may want a say in the look (roadmap C1 item 6): this is the first drawing, not a final design."
+- **Now (the owner, 2026-10-12):** the look is settled: this font is kept as Atlas's 8x8 font (see Policy above). *Superseded 2026-10-12:* "the owner may want a say in the look (roadmap item): this is the first drawing, not a final design."
 
-## M18.1 redraw (2026-10-31, D266, D267)
+## Redraw of ten glyphs (2026-10-31)
 
-Ten glyphs were redrawn on 2026-10-31 from the code point and the CP437 character only, before the current entries for those codes were looked at (AR-85 item 1, D266): 04h, 0Ch, 15h, 16h, 1Eh, 1Fh, 2Ch, 2Dh, 2Eh and 5Fh. The comma (2Ch) was drawn a third time so that it differs from the M18 shape by more than one bit; it differs by 7 (AR-88, D267). Four kept their shapes: 2Bh, 54h, 55h and 5Eh. Their shapes are forced by the 5-wide grid, they were reviewed to B, and they have no RED (AR-88).
+Ten glyphs were redrawn on 2026-10-31 from the code point and the CP437 character only, before the current entries for those codes were looked at: 04h, 0Ch, 15h, 16h, 1Eh, 1Fh, 2Ch, 2Dh, 2Eh and 5Fh. The comma (2Ch) was drawn a third time so that it differs from the earlier shape by more than one bit; it differs by 7. Four kept their shapes: 2Bh, 54h, 55h and 5Eh. Their shapes are forced by the 5-wide grid, they were reviewed to B, and they have no RED.
 
-The new shapes are the main glyphs of `src/core/font/font8x8.txt`. The M18 shapes of the ten sit in its `%alt M18_NO_RELABEL` section, which only a build with `-DM18_NO_RELABEL` assembles (`tools/c1/mkfont.py`). `tests/test_m18_relabel.py` checks the font bytes of both builds, and `tests/test_c1_font.py` F5a checks the generated include. The non-copying comparison was run outside the public tree (D195, D197), as for the rest of the font.
+The new shapes are the main glyphs of `src/core/font/font8x8.txt`. The earlier shapes of the ten sit in its `%alt M18_NO_RELABEL` section, which only a build with `-DM18_NO_RELABEL` assembles (`tools/c1/mkfont.py`). `tests/test_m18_relabel.py` checks the font bytes of both builds, and `tests/test_c1_font.py` F5a checks the generated include. The non-copying comparison was run outside the public tree, as for the rest of the font.
 
-## RC1 vendor comparison (2026-12-14, D384)
+## RC1 vendor comparison (2026-12-14)
 
-The RC1 release gate compared the release images with a corpus of vendor BIOS images (gate 8, run in a separate session that never writes Atlas code). Its font measurements, for the font as released:
+The RC1 release gate compared the release images with a corpus of vendor BIOS images (run in a separate session that never writes Atlas code). Its font measurements, for the font as released:
 
 - 4,155 8x8 character tables were located in 1,676 corpus files.
 - 8 glyphs are identical at the same code to a glyph in at least one of those tables: 00h and 20h (blank), and 04h, 16h, 1Eh, 1Fh, 2Ch and 5Fh. No single table shares more than 7. One glyph (5Fh) is identical to a glyph at another code.
 - The closest whole table still differs from the Atlas font in 1,932 of its 8,192 pixels.
 - The comparison's value rule (8 or more equal bytes in a row) found 28 runs in the font region, each in low-detail glyphs and their neighbours (blank cells, simple symbols, punctuation, a few letters). The font is never cleared automatically, so these runs were left for the owner.
 
-**Ruling (the owner, 2026-12-14, D384):** the similarities are incidental for RC1 and the font is kept as drawn, with no redraw. The basis is the creation history above, these measurements, the small 8 x 8 cell (a comma or an underscore has very few sensible shapes in it) and the absence of any close whole-font match. As with the rest of this record, this is technical evidence about one comparison, not a legal determination.
+**Ruling (the owner, 2026-12-14):** the similarities are incidental for RC1 and the font is kept as drawn, with no redraw. The basis is the creation history above, these measurements, the small 8 x 8 cell (a comma or an underscore has very few sensible shapes in it) and the absence of any close whole-font match. As with the rest of this record, this is technical evidence about one comparison, not a legal determination.

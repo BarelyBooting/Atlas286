@@ -31,4 +31,4 @@ The project was developed with substantial AI assistance. The stated licenses ap
 
 ## Before you fit it
 
-If you are going to fit it, treat it as a preview of a hobby project: keep your original chips, follow `docs/INSTALL-AND-RECOVERY.md`, and prefer a machine you can afford to have down. If you read code, reports of anything you find are welcome (`CONTRIBUTING.md`).
+If you are going to fit it, treat it as a hobby project: keep your original chips, follow `docs/INSTALL-AND-RECOVERY.md`, and prefer a machine you can afford to have down. If you read code, reports of anything you find are welcome (`CONTRIBUTING.md`).

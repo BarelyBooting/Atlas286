@@ -11,11 +11,22 @@ body:
   - type: input
     id: version
     attributes:
-      label: Atlas version and ROM identity
-      description: The banner text at power-on (version and commit), and the SHA-256 of the ROM file you used.
-      placeholder: "Atlas 286 ... commit ...; SHA-256 ..."
+      label: Version shown on the screen
+      description: The first Atlas line at power-on. If nothing appeared, write "no banner".
+      placeholder: "Atlas 286 BIOS v0.91"
     validations:
       required: true
+  - type: input
+    id: rom_file
+    attributes:
+      label: ROM file name
+      placeholder: "ATLAS286-PB686-U41-LOW-EVEN.BIN"
+    validations:
+      required: true
+  - type: input
+    id: sha256
+    attributes:
+      label: SHA-256 of the ROM file (optional)
   - type: dropdown
     id: where
     attributes:

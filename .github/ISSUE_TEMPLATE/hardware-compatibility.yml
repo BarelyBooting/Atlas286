@@ -13,13 +13,13 @@ body:
 
         **Do not post passwords, credentials, private data, ROM dumps of other vendors' BIOS, or any other proprietary ROM contents.** Post what you saw, not copies of someone else's firmware. Redact serial numbers, hostnames and paths that identify you.
 
-        A report moves an untested board forward only when it carries the banner text, the SHA-256 of each file you used and the board details. One report does not prove a board compatible, and I can't promise to read or answer every one. For a failure, "no banner" is a fine answer in the first box. I still need the hash of the file you used, so I know which bytes were in the socket.
+        A report moves an untested board forward only when it carries the version shown on the screen, the ROM file name and the board details. One report does not prove a board compatible, and I can't promise to read or answer every one. For a failure, "no banner" is a fine answer in the first box. I still need the ROM file name, so I know what was in the socket. A SHA-256 is optional.
   - type: input
     id: banner
     attributes:
-      label: Banner text at power-on, or "no banner"
-      description: The first Atlas line on the screen, which names the version and commit. If nothing appeared, write "no banner".
-      placeholder: "Atlas 286 (universal) 0.9r1 (2026-12-15 42ad5d5 RELEASE), or: no banner"
+      label: Version shown on the screen, or "no banner"
+      description: The first Atlas line on the screen. If nothing appeared, write "no banner".
+      placeholder: "Atlas 286 BIOS v0.91, or: no banner"
     validations:
       required: true
   - type: dropdown
@@ -37,21 +37,27 @@ body:
     validations:
       required: true
   - type: input
-    id: release
+    id: rom_file
     attributes:
-      label: Release or commit the files came from
-      placeholder: "v0.9.0-rc.1, or a commit hash"
-  - type: input
-    id: sha256_first
-    attributes:
-      label: SHA-256 of the file you used (the LOW / EVEN half, for a pair)
-      description: The hash of the file as you programmed or loaded it. For a single image such as AMIC206.BIN, put its hash here.
+      label: ROM file name
+      description: For a pair, the LOW / EVEN file name is enough.
+      placeholder: "ATLAS286-PB686-U41-LOW-EVEN.BIN"
     validations:
       required: true
   - type: input
+    id: release
+    attributes:
+      label: Release or commit the files came from
+      placeholder: "v0.91, or a commit hash"
+  - type: input
+    id: sha256_first
+    attributes:
+      label: SHA-256 of the file you used (optional; the LOW / EVEN half, for a pair)
+      description: The hash of the file as you programmed or loaded it.
+  - type: input
     id: sha256_second
     attributes:
-      label: SHA-256 of the HIGH / ODD half, when you used a pair
+      label: SHA-256 of the HIGH / ODD half (optional)
       description: Leave empty for a single image.
   - type: input
     id: post_code

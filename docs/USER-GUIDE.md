@@ -1,36 +1,34 @@
 <!-- SPDX-License-Identifier: CC-BY-4.0 -->
-# Atlas 286 0.9 user guide
+# Atlas 286 user guide
 
-**Status: preview text for release candidate 0.9 (v0.9.0-rc.7).** Adapted on 2026-12-12 from the 1.0 draft of 2026-11-02. The only qualified machine is the Packard Bell PB686. The two points the 2026-12-12 text left open (the One ROM command line and the 86Box folder name) were settled on 2026-12-19: see "With One ROM" and "In 86Box" below.
+The only qualified machine is the Packard Bell PB686.
 
 ## What Atlas 286 is
 
-Atlas 286 is an open-source PC/AT-compatible BIOS, written from scratch. The 0.9 preview is qualified for one machine and can be tried on a second in an emulator:
+Atlas 286 is an open-source PC/AT-compatible BIOS, written from scratch. It is qualified on one machine and can be tried in an emulator:
 
 - Packard Bell PB686, the board it is tested on.
 - 86Box's `ami286` machine (a NEAT board) and its `pb286` machine, for trying it without hardware.
 
-Release candidate 2 adds experimental files for the IBM 5170, tested in an emulator only ([Trying Atlas on an IBM 5170](IBM-5170.md)). Release candidate 3 adds images for 86Box's C&T SCAT and VLSI SCAMP machines. Other boards are not supported in 0.9.
+There are also experimental files for the IBM 5170, which no real 5170 has run ([Trying Atlas on an IBM 5170](IBM-5170.md)), images for 86Box's C&T SCAT and VLSI SCAMP machines, and untested ROMs for more chipsets ([Compatibility](COMPATIBILITY.md)). Other boards are not supported yet.
 
-On the PB686 and on those two 86Box machines, Atlas 0.9 needs 640 KiB of conventional memory. With less it stops during POST before Setup; see "First start" below.
+On the PB686 and on 86Box's `ami286` and `pb286` machines, Atlas needs 640 KiB of conventional memory. With less it stops during POST before Setup; see "First start" below.
 
 ## The download
 
-To pick files by machine, use [Choose your ROMs](../README.md#choose-your-roms) in the README. The release is one flat list of files, with no folders. These are the files of v0.9.0-rc.7:
+To pick files by machine, use [Choose your ROMs](../README.md#choose-your-roms) in the README. The [latest release](https://github.com/BarelyBooting/Atlas286/releases/latest) is one flat list of files, with no folders. The names stay the same from one release to the next:
 
 | File | What it's for |
 |---|---|
-| `RELEASE-0.9r7-09721f3-ATLAS286-PB686-U41-LOW-EVEN.BIN` | the chip for PB686 socket U41 (low, even bytes); in 86Box, the `pb286` machine's `LB_V332P.BIN` |
-| `RELEASE-0.9r7-09721f3-ATLAS286-PB686-U40-HIGH-ODD.BIN` | the chip for PB686 socket U40 (high, odd bytes); in 86Box, the `pb286` machine's `HB_V332P.BIN` |
-| `RELEASE-0.9r7-09721f3-ATLAS286-PB686-COMBINED.BIN` | the two PB686 files interleaved into one 64 KB image, for checking the pair. Not for a chip, and not for a board with one ROM socket. |
-| `RELEASE-0.9r7-09721f3-ATLAS286-IBM5170-U27-LOW-EVEN.BIN`, `RELEASE-0.9r7-09721f3-ATLAS286-IBM5170-U47-HIGH-ODD.BIN` | the experimental pair for an IBM 5170, with a COMBINED file for checking it. Read [Trying Atlas on an IBM 5170](IBM-5170.md) first. |
-| `RELEASE-0.9r7-09721f3-ATLAS286-SCAT-86BOX.BIN`, `RELEASE-0.9r7-09721f3-ATLAS286-SCAMP-86BOX.BIN` | C&T SCAT and VLSI SCAMP images for 86Box only, each with a `.manifest.json`. Not for a chip. See [In 86Box](#in-86box). |
-| `RELEASE-0.9r7-09721f3-ATLAS286-PB686-COMBINED.manifest.json`, `RELEASE-0.9r7-09721f3-ATLAS286-IBM5170-COMBINED.manifest.json` | what the build says about each image: version, commit, mode and hashes |
-| files with `UNTESTED` in the name | ROMs for 11 more chipsets, each looking for its first real board: [which file, and what to do first](../README.md#looking-for-their-first-real-board) |
-| `atlas286-src-09721f3.tar` | the source |
+| `ATLAS286-PB686-U41-LOW-EVEN.BIN` | the chip for PB686 socket U41 (low, even bytes); in 86Box, the `pb286` machine's `LB_V332P.BIN` |
+| `ATLAS286-PB686-U40-HIGH-ODD.BIN` | the chip for PB686 socket U40 (high, odd bytes); in 86Box, the `pb286` machine's `HB_V332P.BIN` |
+| `ATLAS286-PB686-COMBINED.BIN` | the two PB686 files interleaved into one 64 KB image, for checking the pair. Not for a chip, and not for a board with one ROM socket. |
+| `ATLAS286-IBM5170-U27-LOW-EVEN.BIN`, `ATLAS286-IBM5170-U47-HIGH-ODD.BIN` | the experimental pair for an IBM 5170, with a COMBINED file for checking it. Read [Trying Atlas on an IBM 5170](IBM-5170.md) first. |
+| `ATLAS286-SCAT-86BOX.BIN`, `ATLAS286-SCAMP-86BOX.BIN` | C&T SCAT and VLSI SCAMP images for 86Box only, each with a `.manifest.json`. Not for a chip. See [In 86Box](#in-86box). |
+| `ATLAS286-PB686-COMBINED.manifest.json`, `ATLAS286-IBM5170-COMBINED.manifest.json` | what the build says about each image: version, commit, mode and hashes |
+| files with `UNTESTED` in the name | ROMs for more chipsets, each looking for its first real board: [which file, and what to do first](../README.md#looking-for-their-first-real-board) |
+| `ATLAS286-SOURCE.tar` | the source |
 | `SHA256SUMS` | a hash for every other file |
-
-Corrected 2026-12-19: this table used to show the names with `pb686/` and `86box-neat/` in front. Those are folders of a local build, not of the release.
 
 Check the files before you use them. For the PB686 pair, both files have to be present and both have to match their lines in `SHA256SUMS`: [Checking files against SHA256SUMS](INSTALL-AND-RECOVERY.md#checking-files-against-sha256sums) has the commands for `sha256sum` and for Windows PowerShell. If a file doesn't match, download it again.
 
@@ -42,8 +40,8 @@ The PB686 BIOS is two 32 KB chips of the 27256 type, in 28-pin sockets: U41 hold
 
 ### With EPROMs or EEPROMs
 
-1. Use spare 27C256 EPROMs or W27E257-class EEPROMs, and a programmer that supports them. Burned chips have not been qualified for 0.9; the test board ran on One ROMs.
-2. Burn the `...-U41-LOW-EVEN.BIN` file into one chip and the `...-U40-HIGH-ODD.BIN` file into the other. Label them.
+1. Use spare 27C256 EPROMs or W27E257-class EEPROMs, and a programmer that supports them. Burned chips have not been qualified yet; the test board ran on One ROMs.
+2. Burn `ATLAS286-PB686-U41-LOW-EVEN.BIN` into one chip and `ATLAS286-PB686-U40-HIGH-ODD.BIN` into the other. Label them.
 3. Read each chip back and compare it with its file. Use the programmer's verify, or read it to a file and compare the hash with `SHA256SUMS`.
 4. With the machine off and unplugged, fit the even chip in U41 and the odd chip in U40. Check pin 1 and that no pin is folded under.
 
@@ -63,11 +61,11 @@ These names were checked against the 86Box 6.0 source ([`src/machine/m_at_286.c`
 
 | 86Box machine | Atlas file | Copy it to |
 |---|---|---|
-| `ami286` | `RELEASE-<version>-<commit>-AMIC206.BIN` | `roms/machines/ami286/AMIC206.BIN` |
-| `pb286` | `...-ATLAS286-PB686-U41-LOW-EVEN.BIN` | `roms/machines/pb286/LB_V332P.BIN` |
-| `pb286` | `...-ATLAS286-PB686-U40-HIGH-ODD.BIN` | `roms/machines/pb286/HB_V332P.BIN` |
-| `senorscat286` (C&T SCAT) | `...-ATLAS286-SCAT-86BOX.BIN` | `roms/machines/senor286/AMI-DSC2-1115-061390-K8.rom` |
-| `pc7286` (VLSI SCAMP) | `...-ATLAS286-SCAMP-86BOX.BIN`, joined to itself (see below) | `roms/machines/pc7286/PC7286 BIOS (AM27C010@DIP32).BIN` |
+| `ami286` | `RELEASE-0.9r1-42ad5d5-AMIC206.BIN`, from v0.9.0-rc.1 | `roms/machines/ami286/AMIC206.BIN` |
+| `pb286` | `ATLAS286-PB686-U41-LOW-EVEN.BIN` | `roms/machines/pb286/LB_V332P.BIN` |
+| `pb286` | `ATLAS286-PB686-U40-HIGH-ODD.BIN` | `roms/machines/pb286/HB_V332P.BIN` |
+| `senorscat286` (C&T SCAT) | `ATLAS286-SCAT-86BOX.BIN` | `roms/machines/senor286/AMI-DSC2-1115-061390-K8.rom` |
+| `pc7286` (VLSI SCAMP) | `ATLAS286-SCAMP-86BOX.BIN`, joined to itself (see below) | `roms/machines/pc7286/PC7286 BIOS (AM27C010@DIP32).BIN` |
 
 86Box loads the `pb286` pair as two interleaved halves, so that machine takes the two PB686 files and not the `COMBINED` file. The `ami286` machine loads one 64 KB file. Those names already hold other files in a normal ROM set, so move the existing files somewhere safe first and put them back when you are done. Give the machine at least 640 KiB of memory.
 
@@ -75,7 +73,7 @@ The SCAT and SCAMP files are for 86Box only. **Don't program them into a chip.**
 
 The `pc7286` machine loads one 128 KB file, so join the 64 KB SCAMP file to itself. In a Windows Command Prompt, in the folder with the download:
 
-    copy /b RELEASE-<version>-<commit>-ATLAS286-SCAMP-86BOX.BIN + RELEASE-<version>-<commit>-ATLAS286-SCAMP-86BOX.BIN "PC7286 BIOS (AM27C010@DIP32).BIN"
+    copy /b ATLAS286-SCAMP-86BOX.BIN + ATLAS286-SCAMP-86BOX.BIN "PC7286 BIOS (AM27C010@DIP32).BIN"
 
 On Linux, `cat` the file twice into that name. The result must be 131072 bytes. Boot this machine from a floppy: its built-in hard disk controller starts switched off, and Atlas doesn't turn it on yet.
 
@@ -89,7 +87,7 @@ When the machine starts, POST runs a few quick checks and counts memory, then sh
 
 You have about 1.5 seconds. Press Del for Setup, or F10 (or F12 on a 101-key keyboard) for the boot menu.
 
-If the machine instead stops with `Base memory is not 640 KB: system halted. Check the RAM.` (POST code F7h, one long and four short beeps), the memory check found less than 640 KiB of conventional memory. That is what the 0.9 source does with a 256 or 512 KiB configuration, and the halt comes before the Setup prompt. Extended memory does not help; only RAM that brings base memory up to 640 KiB does.
+If the machine instead stops with `Base memory is not 640 KB: system halted. Check the RAM.` (POST code F7h, one long and four short beeps), the memory check found less than 640 KiB of conventional memory. That is what the source does with a 256 or 512 KiB configuration, and the halt comes before the Setup prompt. Extended memory does not help; only RAM that brings base memory up to 640 KiB does.
 
 On the very first start, or after the CMOS battery has been flat, Atlas loads its defaults and says so. Go into Setup, check the date, time, drives and boot order, and save with F10.
 
@@ -110,7 +108,7 @@ Standard page:
 
 - Date and time. If you change them, F10 sets the clock to what is shown. The time on screen doesn't tick.
 - Floppy drives A: and B:. Choose the drive types. Default: A: 1.44 MB, B: None. A wrong type makes disks fail.
-- Fixed disks. Read-only. Atlas finds IDE and CF disks itself and shows the model, size and geometry. There is no way to type a geometry in 0.9.
+- Fixed disks. Read-only. Atlas finds IDE and CF disks itself and shows the model, size and geometry. There is no way to type a geometry.
 - Base and extended memory. Read-only and measured. 639 KB base memory is right on a 640 KB machine, because Atlas keeps the top 1 KB for itself. The POST memory line shows the same 639. That reserved kilobyte is also why 640 KiB has to be fitted: see [Known limitations](KNOWN-LIMITATIONS.md#memory-640-kib-of-conventional-memory-is-required).
 
 Advanced page:
@@ -142,9 +140,9 @@ Press F10 (or F12) while `Press DEL...` is showing. The menu lists what POST fou
 
 Inside Setup, F10 means save and reboot. During POST it opens this menu.
 
-## Known issues and limits in 0.9
+## Known issues and limits
 
-- 640 KiB of conventional memory is required. The memory check in this release stops a 256 or 512 KiB configuration at POST code F7h, before Setup.
+- 640 KiB of conventional memory is required. The memory check stops a 256 or 512 KiB configuration at POST code F7h, before Setup.
 - A fixed disk must be an IDE drive or CompactFlash card with LBA. Setup itself needs no hard disk.
 - First boot after power-on on the test PB686 can stop with `I/O channel check (IOCHK) - system halted`. The next cold start is normally fine. It looks like that machine's own hardware, and the cause is not tracked down ([issue #6](https://github.com/BarelyBooting/Atlas286/issues/6)). The same board has a separate RAM parity fault ([issue #7](https://github.com/BarelyBooting/Atlas286/issues/7)). Details are in [Known limitations](KNOWN-LIMITATIONS.md).
 - Keys typed during POST are thrown away. Only Del, F10 and F12 are read. Type commands once the DOS prompt is up. Planned for 1.x.
@@ -154,4 +152,4 @@ Inside Setup, F10 means save and reboot. During POST it opens this menu.
 - Programs that clear memory up to 640 KB without asking the BIOS how much there is (some 1986-87 Xenix releases, for example) can overwrite Atlas's working area, and BIOS services may then misbehave until a restart.
 - CD-ROM booting and the secondary IDE channel are tested in 86Box only.
 - An XT-IDE card with XUB in an IBM 5170 hasn't been tried.
-- Not in 0.9: chipset settings, a password, a logo screen, low-level format tools, ST-506/MFM disks, and BIOS Boot Specification boot entries.
+- Not included: chipset settings, a password, a logo screen, low-level format tools, ST-506/MFM disks, and BIOS Boot Specification boot entries.
