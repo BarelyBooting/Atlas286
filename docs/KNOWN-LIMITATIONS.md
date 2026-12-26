@@ -32,7 +32,7 @@ Corrected 2026-12-22: this section used to say "CHS-only disks are refused on pu
 
 Current summary (2026-12-24). The one test PB686 is old, and it has two separate faults that are suspected hardware. Neither has been tracked down, so both issues stay open.
 
-- E1, IOCHK ([issue #6](https://github.com/BarelyBooting/Atlas286/issues/6)): the board has halted with `I/O channel check (IOCHK) - system halted`. It happened 15 times in 44 cold boots on 2026-12-24, all with the PB686's own ROM: 12 of those were in a row, on restarts about 45 seconds apart, and none came after at least 7 minutes off. No record shows an IOCHK halt under the original BIOS.
+- E1, IOCHK ([issue #6](https://github.com/BarelyBooting/Atlas286/issues/6)): the test PB686 sometimes stops while DOS is starting, with `I/O channel check (IOCHK) - system halted`. On 2026-12-25 it did so in 19 of 84 cold starts with the PB686's own ROM and its memory card's parity check on, in three short bursts with long quiet spells between. With that check off, there were no halts in 10 starts. The add-in memory card or its contacts are the leading suspect, not proven. No record shows an IOCHK halt under the original BIOS.
 - P1, RAM parity ([issue #7](https://github.com/BarelyBooting/Atlas286/issues/7)): a parity fault repeats at the same offset in each 512-byte block of one 256 KB bank, though the data reads back correct. The event of 2026-09-07 under the original BIOS was recorded as a memory parity interrupt, so it belongs here and not under E1.
 
 Neither cause has been measured. If your PB686 does the same, please say so on the issue: a second machine would settle a lot.
