@@ -78,7 +78,6 @@ test_m17_basealias
 test_m4
 test_m8
 test_floppyx
-test_identity_nobaseline
 test_early_hook
 # the SCAMP chipset body on a model of its data book (NASM and Unicorn only; about 120 s)
 test_scamp
@@ -104,7 +103,6 @@ test_rc1_fix
 test_ht22
 
 [shard 8]
-test_rc1_fix_noatapi_b
 test_m14_verify_noa15
 test_m15_stamp
 test_m17_ff53
@@ -122,3 +120,7 @@ test_scat
 test_topcat
 # the FE3600 chipset body on a model of its manual (NASM and Unicorn only)
 test_fe3600
+
+[shard 9]
+test_rc1_fix_noatapi_b
+test_identity_nobaseline
