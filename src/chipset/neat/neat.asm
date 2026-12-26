@@ -88,8 +88,9 @@ neat_det:
         clc
         ret
 
-; chipset_init: also CS_QUIET. Puts the memory map of A0000h-FFFFFh and the A20 gate in the state POST needs. No RAM is moved or written, so it can be
-; repeated at any point of POST. Every register is preserved. On a power-on start it writes back power-on values, apart from the A20 bit on R2 silicon.
+; chipset_init: also CS_QUIET. Puts the memory map of A0000h-FFFFFh and the A20 gate in the state POST needs. No RAM is moved, so it can be
+; repeated at any point of POST. Every register is preserved. It writes back power-on values, and
+; changes the A20 bit only when the 8042 does not control A20 with the value found. The words at 0 and 2 are used for a moment and put back.
 chipset_init:
         push ax
         call neat_det
@@ -113,15 +114,90 @@ chipset_init:
         call neat_wr
         mov ax, NEAT_SHE
         call neat_wr
-        ; Bit 1 = 0: the CPU's A20 goes through and the 8042 gate alone decides (p. 15, 52). R0 says 0 is the power-on value. R2 says it is 1, which
-        ; holds A20 low whatever the 8042 does. Writing 0 is right for both.
+        call neat_a20
+.x:     pop ax
+        ret
+
+; neat_a20: leaves index 6Fh bit 1 at the value with which the 8042 alone both opens and closes A20, and leaves A20 closed. Every register is kept.
+; The books allow two readings (both editions p. 15, 41, 52):
+;   1 holds A20 low whatever the 8042 does, 0 leaves it to the 8042:     the right value is 0, R0's power-on value.
+;   0 passes the CPU's A20 whatever the 8042 does, 1 leaves it to the 8042: the right value is 1, R2's power-on value. 86Box 6.0 acts like this for 0.
+; So it is measured. The value found is tried first and kept if it works, then the other one. If neither works the bit ends as 0: memory above 1 MB
+; stays usable, and POST's own A20 test reports the fault.
+; Afterwards the bit itself holds the answer. BIOS services and programs that drive the 8042 directly need nothing else, so CS_A20_PRE is empty.
+neat_a20:
+        pusha
+        push ds
+        push es
+        call neat_gate
+        jnc .x
+        mov al, NEAT_MISC
+        call neat_rd
+        mov ah, al
+        xor ah, 2
+        mov al, NEAT_MISC
+        call neat_wr
+        call neat_gate
+        jnc .x
         mov al, NEAT_MISC
         call neat_rd
         mov ah, al
         and ah, 0xFD
         mov al, NEAT_MISC
         call neat_wr
-.x:     pop ax
+.x:     pop es
+        pop ds
+        popa
+        ret
+
+; neat_gate: CF = 0 when the 8042 opens A20 and then closes it. The 8042 gate is left closed. AX, CX, DS, ES are used.
+neat_gate:
+        mov al, 2
+        call kbc_a20
+        mov cx, 0x100
+.o:     call neat_shut
+        jnc .open
+        loop .o
+        xor al, al
+        call kbc_a20
+.bad:   stc
+        ret
+.open:  xor al, al
+        call kbc_a20
+        mov cx, 0x100
+.c:     call neat_shut
+        jc .ok
+        loop .c
+        jmp short .bad
+.ok:    clc
+        ret
+
+; neat_shut: CF = 1 when A20 is closed: 100000h shows what is at 0, for two patterns. The words at 0 and 2 are put back. Word 2 takes the complement just
+; before the look at 100000h, so an empty 100000h that shows the last value on the bus is not taken for a copy.
+neat_shut:
+        xor ax, ax
+        mov ds, ax
+        dec ax
+        mov es, ax
+        push word [0]
+        push word [2]
+        mov ax, 0x5AA5
+        call .look
+        jne .no
+        not ax
+        call .look
+        jne .no
+        stc
+        jmp short .x
+.no:    clc
+.x:     pop word [2]
+        pop word [0]
+        ret
+.look:  mov [0], ax
+        not ax
+        mov [2], ax
+        not ax
+        cmp [es:0x10], ax
         ret
 
 ; neat_size: the CS_SIZE op. Cold start only. Finds out what is in banks 0 and 1 and sets them up. The data book leaves this to settings in CMOS (p. 49),
@@ -213,7 +289,10 @@ neat_size:
         call a20_wopen
         jmp short .a
 
-.kept:  ; Only make sure that 80000h-9FFFFh has RAM: leave it if it is on the system board, else try it there.
+.kept:  ; Relocation off again: neat_ext switches it on after its checks, as on the first start. This is a cold start, so RAM above 1 MB holds nothing.
+        xor ah, ah
+        call neat_rel
+        ; Then only make sure that 80000h-9FFFFh has RAM: leave it if it is on the system board, else try it there.
         mov al, NEAT_MID
         call neat_rd
         test al, 0x80
@@ -383,11 +462,9 @@ neat_size:
         jne .s1
         xor ah, ah              ; one bank of 256K: 80000h-9FFFFh back to the I/O channel, the power-on value (p. 48). A memory card may be there
         call neat_mid
-.s1:    cmp cl, NB_256K2
-        je .s2                  ; 1 MB: neat_ext decides on relocation, after it has looked for banks 2 and 3
-        mov ah, 0x40            ; the relocation bit back to its power-on value, 1; it acts only with 1 MB of RAM (p. 50)
-        call neat_rel
-.s2:    cmp cl, NB_1M2
+.s1:    ; Relocation stays off. It is meant for a 1 MB system only (p. 50), and with more RAM the part behind 640 KB-1 MB has no address (p. 44, Figure 2.7).
+        ; With the bit left on, 86Box 6.0 showed 384 KB more than the book gives. neat_ext switches it on when nothing answers at 1 MB, and checks it.
+        cmp cl, NB_1M2
         jne .s3
         test bl, 2
         jz .s3
@@ -473,12 +550,13 @@ neat_ext:
         call neat_rd
         and al, 0xC0
         jz .no                  ; banks 0 and 1 off: RAM is not ours
-        cmp al, 0xC0
-        je .no                  ; 1M parts: RAM at 1 MB would have answered
+        mov ah, al
         mov al, NEAT_B23
         call neat_rd
         test al, 0xE0
         jnz .no                 ; already set up, and nothing there
+        cmp ah, 0xC0
+        je .rel                 ; set as 1M parts, and still nothing at 1 MB: 1 MB in all, on a machine that does not act on the DRAM type
         ; Banks 2 and 3 start at 1 MB (Table 2.1 rows 7, 8, 10-13, p. 46). The same reasoning as neat_size: BL bit 0 = bank 3 is there, then 1M or 256K.
         xor bl, bl
         mov ah, NB_256K2
@@ -506,13 +584,13 @@ neat_ext:
         jnc .yes
         xor ah, ah              ; nothing in banks 2 and 3: "none", the power-on value (p. 50)
         call neat_b23
-        ; Relocation works only when the board has 1 MB, 256K parts in banks 0 and 1 (p. 43, Figure 2.6; p. 50).
+        ; Relocation is for a board that has 1 MB: 256K parts in both banks (p. 43, Figure 2.6; p. 50).
         mov al, NEAT_B01
         call neat_rd
         and al, 0xE0
         cmp al, NB_256K2
         jne .no
-        mov ah, 0x40
+.rel:   mov ah, 0x40
         call neat_rel
         ; R2 p. 50 and p. 43 of both editions move A0000h-FFFFFh to 100000h. R0 p. 50 says 80000h-9FFFFh is moved. So 100000h must not be the RAM at
         ; 80000h (it is also the same cell when bank 1 holds 64K parts).
