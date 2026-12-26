@@ -17,7 +17,7 @@ The [latest release](https://github.com/BarelyBooting/Atlas286/releases/latest) 
 ## 2. Check the replacement before you fit it
 
 - Compatibility. The PB686 BIOS is two 28-pin ROMs of the 27256 type (32 KB each). 27C256 EPROMs, W27E257-class EEPROMs and a pair of One ROMs are the known choices. Check the part's datasheet against your socket: size, pinout, voltage, and for an EEPROM or One ROM whether it matches the 27256 pin layout.
-- Memory. The PB686 pair needs 640 KiB of conventional memory (the IBM 5170 pair works from 256 KiB). The memory check in the PB686 pair stops a 256 or 512 KiB configuration at POST code F7h, before Setup, with `Atlas needs 640 KB of base memory. System halted.` Extended memory does not make up for it. Check what your board has fitted before you program a chip. The reason is in [Known limitations](KNOWN-LIMITATIONS.md#memory-640-kib-of-conventional-memory-is-required).
+- Memory. The PB686 pair needs 640 KiB of conventional memory (the IBM 5170 pair works from 256 KiB). The memory check in the PB686 pair stops a 256 or 512 KiB configuration at POST code F7h, before Setup, with `Base memory is not 640 KB: system halted. Check the RAM.` Extended memory does not make up for it. Check what your board has fitted before you program a chip. The reason is in [Known limitations](KNOWN-LIMITATIONS.md#memory-640-kib-of-conventional-memory-is-required).
 - Files. Check both downloaded files against `SHA256SUMS`. Both must be present and both must match: see [Checking files against SHA256SUMS](#checking-files-against-sha256sums) below. Use the `U41-LOW-EVEN` file for the chip in U41 and the `U40-HIGH-ODD` file for the chip in U40. The `COMBINED` file is the whole 64 KB image and is not for one chip.
 - Program, then read back. Write each chip, then read it back to a file and compare the SHA-256 with the file you wrote, or use the programmer's verify. A chip that does not read back exactly is not fitted.
 - Orientation. Pin 1 matches the socket's notch. Check that no pin is folded under.
@@ -49,7 +49,7 @@ Plan this before the first power-on.
 
 If your PB686 stops with `I/O channel check (IOCHK) - system halted`, see [our test machine](KNOWN-LIMITATIONS.md#our-test-machine-e1-p1) and say whether your original BIOS shows it too.
 
-If it stops with `Atlas needs 640 KB of base memory. System halted.` (POST code F7h, one long and four short beeps), the machine has less than 640 KiB of conventional memory or some of it is not being found. The halt is deliberate: Atlas does not run on that configuration. That is what the source specifies for 256 and 512 KiB. A board nobody has tried can stop earlier, or differently, for reasons of its own.
+If it stops with `Base memory is not 640 KB: system halted. Check the RAM.` (POST code F7h, one long and four short beeps), the machine has less than 640 KiB of conventional memory or some of it is not being found. The halt is deliberate: Atlas does not run on that configuration. That is what the source specifies for 256 and 512 KiB. A board nobody has tried can stop earlier, or differently, for reasons of its own.
 
 ## Checking files against SHA256SUMS
 

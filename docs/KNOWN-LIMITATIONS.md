@@ -9,7 +9,7 @@ This section is about the PB686 pair and the 86Box image. The IBM 5170 pair, add
 
 The PB686 pair and the 86Box image start only on a machine with a full 640 KiB of conventional (base) memory.
 
-- What the source specifies for a 256 or 512 KiB configuration: POST shows the banner and the memory count, then stops with `Atlas needs 640 KB of base memory. System halted.`, POST code F7h, one long and four short beeps. That halt comes before the Setup prompt, so Setup is not reached. See [POST codes](POST-CODES.md). This describes the memory check, not every board: a machine nobody has tried can stop earlier for reasons of its own.
+- What the source specifies for a 256 or 512 KiB configuration: POST shows the banner and the memory count, then stops with `Base memory is not 640 KB: system halted. Check the RAM.`, POST code F7h, one long and four short beeps. That halt comes before the Setup prompt, so Setup is not reached. See [POST codes](POST-CODES.md). This describes the memory check, not every board: a machine nobody has tried can stop earlier for reasons of its own.
 - Extended memory does not fill the gap. Memory above 1 MB is counted separately, and only RAM that brings the base up to 640 KiB helps.
 - Why: Atlas keeps its own working data in the top 1 KiB of conventional memory, at a fixed place just under 640 KiB. If that kilobyte is not there, Atlas has nowhere to put it.
 - This is also why a full machine reports 639 KB, on the POST memory line and in Setup. 640 KiB is fitted, Atlas holds 1 KiB, and 639 KiB is what DOS and programs get. That reading is correct.
