@@ -215,7 +215,7 @@ try:
         # manifest it must refuse, the clone's verify-build (which the build's final verify loads) has the width check removed; it then judges the set with it restored.
         vp = c / 'tools' / 'verify-build.py'
         vt = vp.read_text(encoding='utf-8')
-        WCHK = "if sc != 'nogit' and not re.fullmatch(r'[0-9a-f]{%d}' % relcheck.STAMP_WIDTH, sc):"
+        WCHK = "if (sc or mode != 'release') and sc != 'nogit' and not re.fullmatch(r'[0-9a-f]{%d}' % relcheck.STAMP_WIDTH, sc):"
         nv = vt.count(WCHK)
         vp.write_text(vt.replace(WCHK, 'if False:'), encoding='utf-8', newline='')
         rc, st, mc, vr, vo = v8_build() if n == nv == 1 else (None, None, None, None, 'the width check was not found once in tools/verify-build.py (%d times)' % nv)
