@@ -88,10 +88,14 @@ neat_det:
         clc
         ret
 
-; chipset_init: also CS_QUIET. Puts the memory map of A0000h-FFFFFh and the A20 gate in the state POST needs. No RAM is moved, so it can be
+; chipset_init: cold starts and resumes. A label of its own: a warm start runs neat_quiet (CS_QUIET) and never this one.
+chipset_init:
+        jmp short neat_quiet
+
+; neat_quiet: the work of both. Puts the memory map of A0000h-FFFFFh and the A20 gate in the state POST needs. No RAM is moved, so it can be
 ; repeated at any point of POST. Every register is preserved. It writes back power-on values, and
 ; changes the A20 bit only when the 8042 does not control A20 with the value found. The words at 0 and 2 are used for a moment and put back.
-chipset_init:
+neat_quiet:
         push ax
         call neat_det
         jc .x
@@ -152,12 +156,8 @@ neat_a20:
 
 ; neat_gate: CF = 0 when the 8042 opens A20 and then closes it. The 8042 gate is left closed. AX, CX, DS, ES are used.
 neat_gate:
-        mov al, 2
-        call kbc_a20
-        mov cx, 0x100
-.o:     call neat_shut
+        call neat_open
         jnc .open
-        loop .o
         xor al, al
         call kbc_a20
 .bad:   stc
@@ -171,6 +171,17 @@ neat_gate:
         jmp short .bad
 .ok:    clc
         ret
+
+; neat_open: opens A20 through the 8042 and waits for it, 256 looks at most. CF = 1 when it stays closed. AX, CX, DS, ES are used.
+neat_open:
+        mov al, 2
+        call kbc_a20
+        mov cx, 0x100
+.o:     call neat_shut
+        jnc .x
+        loop .o
+        stc
+.x:     ret
 
 ; neat_shut: CF = 1 when A20 is closed: 100000h shows what is at 0, for two patterns. The words at 0 and 2 are put back. Word 2 takes the complement just
 ; before the look at 100000h, so an empty 100000h that shows the last value on the bus is not taken for a copy.
@@ -284,9 +295,7 @@ neat_size:
         ; Bit 6 = 0: no relocation of RAM to 1 MB while measuring (p. 50; R0 and R2 disagree on what is moved). Bit 7, page mode, is 0 already.
         xor ah, ah
         call neat_rel
-        mov al, 2
-        call kbc_a20            ; for the look at 1 MB. If it fails, 1 MB reads as 0 and bank 2 counts as absent
-        call a20_wopen
+        call neat_open          ; for the look at 1 MB. If it fails, 1 MB reads as 0 and bank 2 counts as absent
         jmp short .a
 
 .kept:  ; Relocation off again: neat_ext switches it on after its checks, as on the first start. This is a cold start, so RAM above 1 MB holds nothing.
@@ -672,10 +681,10 @@ neat_pg:
 ; neat_report: the CS_REPORT line. SI, AX, BX, CX, DX are used.
 neat_report:
         call neat_det
-        mov si, neat_s_no
+        mov si, s_neat_no
         jc .p
         push ax
-        mov si, neat_s_yes
+        mov si, s_neat_yes
         call puts
         pop ax
         shr al, 5               ; revision, bits 6-5; bit 7 is 0 (R0/R2 p. 47)
@@ -683,5 +692,5 @@ neat_report:
         call print_dec
         mov si, s_crlf
 .p:     jmp puts
-neat_s_yes: db 'Chipset: C&T NEAT, 82C212 revision ', 0
-neat_s_no:  db 'Chipset: no NEAT found, chipset registers left alone', 13, 10, 0
+s_neat_yes: db 'Chipset: C&T NEAT, 82C212 revision ', 0
+s_neat_no:  db 'Chipset: no NEAT found, chipset registers left alone', 13, 10, 0

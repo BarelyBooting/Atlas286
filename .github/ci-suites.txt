@@ -116,6 +116,8 @@ test_m6
 test_newboard_identity
 # the SCAT chipset body on a model of its data book (NASM and Unicorn only; about 100 s)
 test_scat
+# the NEAT chipset body on a model of its data books (NASM and Unicorn only; about 4 minutes)
+test_neat
 # the TOPCAT chipset body on a model of its data book (NASM and Unicorn only)
 test_topcat
 # the FE3600 chipset body on a model of its manual (NASM and Unicorn only)

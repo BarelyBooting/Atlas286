@@ -6,9 +6,9 @@
 %macro CS_EARLY 0
 %endmacro
 
-; CS_QUIET: shadow RAM, EMS off, the 8042 in charge of A20, on a warm start too, where chipset_init does not run. A CPU reset leaves them on (p. 18-19).
+; CS_QUIET: shadow RAM, EMS off, the 8042 in charge of A20, on a warm start too, where chipset_init does not run and must not. A CPU reset leaves them on (p. 18-19).
 %macro CS_QUIET 0
-        call chipset_init
+        call neat_quiet
 %endmacro
 
 ; CS_SIZE: cold start only. Measures banks 0 and 1 and gives 80000h-9FFFFh to the system board. Keeps every register.
@@ -39,20 +39,12 @@
 %endmacro
 
 ; CS_RESET_PRE: opens A20 through the 8042, so that the CPU's first fetch at FFFFF0h reaches the ROM. With A20 low it would go to EFFFF0h, and ROM at E0000h is
-; off (p. 47). The books do not mention it: this is inferred from the decode. It writes no chipset register and uses AX and CX, no stack.
+; off (p. 47). The books do not mention it: this is inferred from the decode. It writes no chipset register and uses AX and CX.
+; Every caller of cpu_reset_post has a stack: ext_probe (protected mode, SS still the real-mode 0030h), mt_pm_code (SS = 20h, set over POST's stack) and
+; Setup's do_save (real mode).
 %macro CS_RESET_PRE 0
-        xor cx, cx
-%%a:    in al, 0x64
-        test al, 2
-        loopnz %%a
-        mov al, 0xD1
-        out 0x64, al
-        xor cx, cx
-%%b:    in al, 0x64
-        test al, 2
-        loopnz %%b
-        mov al, 0xDF            ; the value kbc_a20 sends for "open"
-        out 0x60, al
+        mov al, 2
+        call kbc_a20
 %endmacro
 
 %define ATLAS_CHIPSET_OPS             ; src/core/rom.asm refuses to build without a chipset ops file
