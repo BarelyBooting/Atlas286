@@ -25,7 +25,7 @@ Both pictures are generated from `src/core/font/font8x8.txt` by `python tools/c1
 
 ## The non-copying check (the evidence)
 
-The comparison recorded below was run outside this public tree. The comparison tool (`fontcheck.py`) and vendor BIOS corpus are not included here; the public test file `tests/test_c1_font.py` records the comparison checks in rows F7-F9. The recorded run compared the font with every 128 x 8 character table found in the private corpus. **It printed counts and glyph codes only; no corpus byte was stored, printed or kept, and no 8-byte search key from any vendor font was embedded** (tables are found by structure: blank glyphs 00h and 20h, every capital and digit non-blank with an empty bottom row). It is a *negative* check ("is not identical"), never a source.
+The comparison recorded below was run outside this public tree. The comparison tool (`fontcheck.py`) and vendor BIOS corpus are not included here; so the public test file `tests/test_c1_font.py` has no comparison rows (they were F7-F9). The recorded run compared the font with every 128 x 8 character table found in the private corpus. **It printed counts and glyph codes only; no corpus byte was stored, printed or kept, and no 8-byte search key from any vendor font was embedded** (tables are found by structure: blank glyphs 00h and 20h, every capital and digit non-blank with an empty bottom row). It is a *negative* check ("is not identical"), never a source.
 
 | run | reference tables | result |
 |---|---|---|
@@ -34,7 +34,7 @@ The comparison recorded below was run outside this public tree. The comparison t
 | run 3 | 22 | 0 identical at the same code, 0 identical at another code, smallest distance 3 pixels |
 | structural search, the final font | **224** distinct tables found in 6,952 corpus files | the 5Fh underscore (full row 6) and the 2 x 2 bullet / thick bar coincided with glyphs of some tables; redrawn (5Fh two thick rows, 07h a 3 x 3 square, 16h a bar of 6 pixels, 27h and 08h adjusted). **Final: 0 glyphs identical to any reference glyph at the same code (non-blank), 0 identical to a glyph at a different code, every glyph at least 3 pixels away from the reference glyph of its own code** (recorded external comparison; see `tests/test_c1_font.py`) |
 
-The two blank glyphs (00h NUL and 20h space) are excluded: an empty cell is an empty cell in every font. The gate in `tests/test_c1_font.py` demonstrates that it **can fail**: an exact copy of a reference table is flagged (126 identical glyphs) and a copy with one pixel changed per glyph is flagged by the distance rule (rows F9); malformed sources are refused by the parser (row F6). If the corpus is absent the rows print COULD-NOT-RUN, never PASS.
+The two blank glyphs (00h NUL and 20h space) are excluded: an empty cell is an empty cell in every font. The private comparison was shown to be able to fail: an exact copy of a reference table is flagged (126 identical glyphs) and a copy with one pixel changed per glyph is flagged by the distance rule (rows F9); malformed sources are refused by the parser (row F6 of the public test).
 
 **What the check does not prove.** That nobody has ever drawn a similar glyph (single letters of a plain 5 x 7 matrix coincide with many fonts by construction; the 95 printable ASCII glyphs here are close to the ordinary dot-matrix shapes of those letters in places, which is unavoidable and is not a copy of any table), or that the corpus holds every font. A reviewer who wants the look changed can edit the source file; nothing else needs to change.
 
