@@ -1010,7 +1010,7 @@ hook:   cmp ah, 0x4F
 .c:     jmp far [cs:old15]
 
 ; ------------------------------------------------------------------ data
-s_title: db 'Atlas286 M9a AT reset contract, 86Box test', 13, 10, 0
+s_title: db 'Atlas286 AT reset contract, 86Box test', 13, 10, 0
 s_fail:  db 'FAIL', 0
 s_t1:    db '88h ext = ', 0
 s_kb:    db ' KB', 13, 10, 0

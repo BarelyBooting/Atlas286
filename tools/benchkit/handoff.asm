@@ -881,7 +881,7 @@ w_str:  mov dx, si              ; writes the zero-terminated string at SI to STD
         ret
 
 ; =============================================================================================================== data
-s_banner:   db 'HANDOFF 1.0  Atlas 286 hand-off state auditor (M17 B3-11). Ports and memory only; expected values: docs/M17-B3-11-AUDITOR.md', 13, 10, 0
+s_banner:   db 'HANDOFF 1.0  Atlas 286 hand-off state auditor. Ports and memory only.', 13, 10, 0
 s_result:   db 'RESULT ', 0
 s_rfail:    db 'FAIL ', 0
 s_rnofail:  db 'NOFAIL, ', 0
@@ -901,10 +901,10 @@ s_slv:      db ' slave=', 0
 id_msw:     db 'CPU-MSW', 0
 n_msw:      db ' (PE clear: real mode)', 0
 id_picm:    db 'PIC-M-IMR', 0
-n_picm:     db ' (IRQ0,1,2,6 open: D143 T-04, D145)', 0
+n_picm:     db ' (IRQ0,1,2,6 open)', 0
 id_pics:    db 'PIC-S-IMR', 0
-n_pics0:    db ' (no 287 per 40:10 bit 1: IRQ9 open, D145)', 0
-n_pics1:    db ' (287 per 40:10 bit 1: IRQ9 and IRQ13 open, D145)', 0
+n_pics0:    db ' (no 287 per 40:10 bit 1: IRQ9 open)', 0
+n_pics1:    db ' (287 per 40:10 bit 1: IRQ9 and IRQ13 open)', 0
 id_misr:    db 'PIC-M-ISR', 0
 id_sisr:    db 'PIC-S-ISR', 0
 n_isr:      db ' (nothing in service)', 0
@@ -919,7 +919,7 @@ id_dma1:    db 'DMA-1-REQ', 0
 id_dma2:    db 'DMA-2-REQ', 0
 n_dmareq:   db ' (status 08h/D0h: no request pending)', 0
 id_dmam:    db 'DMA-MASK', 0
-n_dmam:     db 'mask registers are write-only on the 8237A (contract: ch0,1,3 masked, ch2 per the floppy driver; D143 T-08 B2-1, D145 item 2)', 0
+n_dmam:     db 'mask registers are write-only on the 8237A (contract: ch0,1,3 masked, ch2 per the floppy driver)', 0
 id_dmap:    db 'DMA-PAGE', 0
 s_pages:    db '81 82 83 87 89 8A 8B 8F = ', 0
 pg_ports:   db 0x81, 0x82, 0x83, 0x87, 0x89, 0x8A, 0x8B, 0x8F, 0
@@ -983,7 +983,7 @@ id_ivts:    db 'IVT-SLAVE', 0
 s_bad:      db 'into RAM: ', 0
 n_ivts:     db '(INT 70h-77h, none expected)', 0
 id_iv71:    db 'IVT-71', 0
-n_iv71:     db ' (IRQ9 redirect to INT 0Ah, D145)', 0
+n_iv71:     db ' (IRQ9 redirect to INT 0Ah)', 0
 id_iv75:    db 'IVT-75', 0
 n_iv75:     db ' (IRQ13 coprocessor path)', 0
 id_ivtd:    db 'IVT-DPT', 0

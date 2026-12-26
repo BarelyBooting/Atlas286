@@ -1970,7 +1970,7 @@ resume:                                 ; far jump through 40:67 lands here: CS 
 
 ; ----------------------------------------------------------------------------------------- data
 s_logname db 'ATLTEST.LOG', 0
-s_banner db 'ATLTEST - Atlas 286 bench test (own code). PASS / FAIL / SKIP per test; log in ATLTEST.LOG', 13, 10, 0
+s_banner db 'ATLTEST - Atlas 286 bench test. PASS / FAIL / SKIP per test; log in ATLTEST.LOG', 13, 10, 0
 %ifdef M18_NO_RELABEL           ; M18.1 relabel (AR-79 D262, wording AR-85 D266): the M18 text
 s_dos db 'DOS version ', 0
 %else
@@ -2028,7 +2028,7 @@ s_64 db 'port 64h = ', 0
 s_bit2 db 'h, bit 2 (system flag) ', 0
 s_set db 'SET', 0
 s_clear db 'CLEAR', 0
-s_rec db '; BIOS record (Atlas private block offset 50h, M9d2): ', 0
+s_rec db '; BIOS record (Atlas private block offset 50h): ', 0
 s_rec1 db '"8042 system flag: held" across the probe reset', 0
 s_rec2 db '"NOT held" - the 8042 dropped its system flag across the CPU reset (warm resumes cold-boot)', 0
 s_rec0 db 'none (no probe record)', 0
@@ -2082,7 +2082,7 @@ s_rmask2 db ' (master/slave), own masks restored', 0
 s_r09ok db 'five INT 15h 87h moves (low to low) returned with the data intact', 0
 s_r09bad db ' of 5 87h moves failed', 0
 n_vid db 'T13 video BIOS identity (INT 10h AX=1A00h, 40:A8)', 0
-n_blk db 'T17 private block intact after the shutdown resumes (D18)', 0
+n_blk db 'T17 private block intact after the shutdown resumes', 0
 n_led db 'T18 keyboard LED update (EDh + mask, 40:97)', 0
 s_led_ok db 'the BIOS completed the EDh update and 40:97 bits 0-2 match the lock state', 0
 s_led_bad db 'no completed update (40:97 bit 6 still set, or bit 7 error) or bits 0-2 differ from 40:17', 0
@@ -2096,7 +2096,7 @@ s_blkok db 'signature, length and the T14 sentinel are still in place after T9-T
 s_blkbad db 'the private block or its sentinel is gone: something wrote over the top KB of conventional memory or a resume re-created it', 0
 s_blksk db 'not an Atlas BIOS: no private block expected', 0
 s_sentinel db 'ATLTEST1'
-n_bda db 'T14 no private data in BDA 40:A1-FF, no EBDA, private block (D18)', 0
+n_bda db 'T14 no private data in BDA 40:A1-FF, no EBDA, private block', 0
 n_clk db 'T15 DOS clock: RTC vs DOS time, INT 1Ah 03h/05h round trip', 0
 n_ei db 'T16 extended memory initialised (87h reads, no I/O channel check)', 0
 r_himemEI db 'HIMEM is loaded and owns extended memory (run without HIMEM)', 0

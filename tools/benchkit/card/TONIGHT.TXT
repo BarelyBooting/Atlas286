@@ -1,4 +1,4 @@
-ATLAS 286 BENCH SESSION: new ROM (M9g/M10/F1 and later) - keyboard, Setup, floppy, cross-check
+ATLAS 286 BENCH SESSION: new ROM - keyboard, Setup, floppy, cross-check
 ROM: whichever candidate you burned; the POST banner shows its stamp (write it down). Photo each result.
 Everything also goes to \RESULTS and the *.LOG files. After any failed floppy test press Ctrl-Alt-Del.
 Disks: a KNOWN-GOOD 1.44 MB HD floppy (cylinder 79 may be overwritten) and a blank 1.44 MB HD floppy.

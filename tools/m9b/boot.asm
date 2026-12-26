@@ -590,7 +590,7 @@ tp:     mov dx, 0
 .c:     call result
         ret
 
-s_title: db 'M9b 86Box test', 13, 10, 0
+s_title: db 'Atlas286 86Box test', 13, 10, 0
 s_res:   db 'RESULT PASS ', 0
 s_res2:  db ' FAIL ', 0
 s_res3:  db ' CNR ', 0

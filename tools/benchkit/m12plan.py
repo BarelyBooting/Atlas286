@@ -69,13 +69,13 @@ def win_key(scale):
     prompt afterwards (RUNALL.BAT carries on by itself when WIN returns)."""
     sys.path.insert(0, str(ROOT / 'tools' / 'e1'))
     import scripts as e1
-    s = ['; M12 benchkit: Windows 3.x Standard Mode ladder (from tools/e1/scripts.py); M13: KEYFEED MODE BUF (the PB686 8042 takes no D2h: iron 2026-10-10 finding K1)', 'MODE BUF', 'TIMEOUT 1100', 'LOG M12 win-std: waiting for Windows to load', 'WAIT 1000']
+    s = ['; M12 benchkit: Windows 3.x Standard Mode ladder (from tools/e1/scripts.py); M13: KEYFEED MODE BUF (the PB686 8042 takes no D2h: iron 2026-10-10 finding K1)', 'MODE BUF', 'TIMEOUT 1100', 'LOG win-std: waiting for Windows to load', 'WAIT 1000']
     s += e1._about()
     for i in (1, 2, 3):
         s += e1._dosbox(i, False)
     s += e1._notepad()
     s += e1._winfile(False)
-    s += ['KEY Alt+F', 'WAIT 18', 'TEXT x', 'WAIT 90', 'LOG SHOT:exit-dialog', 'KEY Enter', 'WAIT 900', 'LOG M12 win-std: exit sent', 'LOG E1-DONE', 'END']
+    s += ['KEY Alt+F', 'WAIT 18', 'TEXT x', 'WAIT 90', 'LOG SHOT:exit-dialog', 'KEY Enter', 'WAIT 900', 'LOG win-std: exit sent', 'LOG E1-DONE', 'END']
     return scale_script(s, scale)
 
 
@@ -157,7 +157,7 @@ def scale_refusals(steps, scale):
             for s in steps if s.wd_need_s is not None and host_limit(s, scale) < s.wd_need_s]
 
 
-DEFER_HYP = 'deferred: no reproducible NASM build of DEMO4D (D61)'
+DEFER_HYP = 'deferred: no reproducible NASM build of DEMO4D'
 OPTFILE = {'SHOW': 'OSHOW', 'FD': 'OFD', 'SELFTEST': 'OSELFT'}
 
 
@@ -179,18 +179,18 @@ def steps(scale=1.5):
     add(Step('03', 'ATLP', 'ATLTEST, plain DOS (3 real CPU resets; resumes by itself)', 'P', 900, needs=[K(r'\ATLTEST.COM')]))
     add(Step('04', 'F1T', 'F1TEST automatic (keys injected through the 8042 into the real INT 09h)', 'P', 300, needs=[K(r'\F1TEST.COM')]))
     add(Step('05', 'FPU', 'FPUID: 287 identity, 387-class instructions, speed, IRQ13 path', 'P', 300, needs=[K(r'\FPUID.COM')],
-             note='a hang at ATTEMPT IRQ13 is the known iron failure mode (M9g/M12 D44); the log is flushed before the attempt'))
+             note='a hang at ATTEMPT IRQ13 is the known iron failure mode; the log is flushed before the attempt'))
     add(Step('18', 'MSQ', 'MEMSOAK v2 QUICK: one March C- pass over extended memory, 4 s retention holds', 'P', MEMSOAK_QUICK_LIMIT_S, needs=[K(r'\MEMSOAK2.COM')], wd_need_s=MEMSOAK_QUICK_NEED_S,
              note='plain DOS phase (no XMS driver, proven by PREFLT); the SOAK line is its own session, never run here'))
-    add(Step('06', 'HYP', 'DEMO4D: DEFERRED (D61), no reproducible NASM build; records COULD-NOT-RUN', 'P', 60, deferred=DEFER_HYP, expect=CNR,
-             note='the owner D61: DEMO4D is pulled from the M12 card; the step stays visible and is never a pass'))
+    add(Step('06', 'HYP', 'DEMO4D: DEFERRED, no reproducible NASM build; records COULD-NOT-RUN', 'P', 60, deferred=DEFER_HYP, expect=CNR,
+             note='DEMO4D is not on the card; the step stays visible and is never a pass'))
     add(Step('07', 'EDITK', 'EDIT typing: HUMAN item H5 (KEYFEED BUF hung in the card rehearsal)', 'P', 60, needs=[C(r'\DOS\EDIT.COM')]))
     add(Step('08', 'FDV', 'FDTEST A /V: read-only verify of the pattern disk left in A:', 'P', 600, needs=[K(r'\FDTEST.COM')], optional='FD',
              note='only with RUNALL FD and the PC-written pattern disk in A:; otherwise a HUMAN item (H8)'))
     add(Step('09', 'CAD', 'Reboot into the HIMEM phase by the 8042 pulse (64h FEh); the Ctrl-Alt-Del path is HUMAN item H11', 'P', 180,
              needs=[K(r'\TOOLS\R8042.SCR'), C(r'\DOS\DEBUG.EXE'), K(r'\TOOLS\CFG-HIM.SYS')],
-             note='expects a reboot; the next boot completes this step with COULD-NOT-RUN (the BIOS Ctrl-Alt-Del path is a human item since M13: the PB686 8042 takes no injected keys, K1)',
-             cnr_only='the BIOS Ctrl-Alt-Del path is HUMAN item H11 (the PB686 8042 takes no injected keys, iron 2026-10-10 K1)'))
+             note='expects a reboot; the next boot completes this step with COULD-NOT-RUN (the BIOS Ctrl-Alt-Del path is a human item: the PB686 8042 takes no injected keys)',
+             cnr_only='the BIOS Ctrl-Alt-Del path is HUMAN item H11 (the PB686 8042 takes no injected keys)'))
     add(Step('10', 'CFGH', 'HIMEM phase: XMS driver present', 'H', 90, needs=[K(r'\TOOLS\XMS.SCR'), C(r'\DOS\DEBUG.EXE')]))
     add(Step('11', 'ATLH', 'ATLTEST under HIMEM (reset/A20/88h tests skip by design)', 'H', 600, needs=[K(r'\ATLTEST.COM')], skips_ok=True))
     add(Step('12', 'WINS', 'Windows 3.x Standard Mode: HUMAN item H9 (Windows does not see BIOS-buffer keys)', 'H', 60,
@@ -200,7 +200,7 @@ def steps(scale=1.5):
                  needs=[C('\\BENCH\\%s\\%s.*' % (folder, prog)), K(r'\KEYFEED.COM'), K('\\TOOLS\\%s.KEY' % sid)],
                  note='numbers are for a human to read (verdict HUMAN when it returns to DOS)'))
     add(Step('16', 'BTOP', 'Benchmark TOPBENCH: HUMAN item H12 (waits at its main menu, no known unattended path)', 'H', 60,
-             needs=[C(r'\BENCH\TOPBENCH\TOPBENCH.*')], note='M13 (iron 2026-10-10): the card records HUMAN and does not start TOPBENCH'))
+             needs=[C(r'\BENCH\TOPBENCH\TOPBENCH.*')], note='the card records HUMAN and does not start TOPBENCH'))
     add(Step('17', 'SHOW', 'SHOWCASE Q: Fractint 800x600 images (many minutes)', 'H', 14400, optional='SHOW', needs=[C(r'\FRACTINT\FRACTINT.EXE')]))
     add(Step('91', 'XINT', 'FIXTURE: reboot in the middle of the step on the first attempt, complete on the second', 'H', 240, fixture=True, optional='SELFTEST', expect=PASS,
              needs=[K(r'\KEYFEED.COM'), K(r'\TOOLS\XREB.KEY')], note='proves a power loss mid-step reruns the step and keeps both attempts'))
@@ -230,11 +230,11 @@ STOP_NOTES = [
 HUMAN_ITEMS = [
     ('H1', 'Setup keyboard and screen', 'Del at POST. Up from the top row, Left/Right wrap, Down, Esc. Look: tab bar highlight, no stray rows.', 'photo + sheet'),
     ('H2', 'F10 reset through the real 8042', 'Setup: F10 (save and exit). Look: the machine restarts cleanly to the POST banner.', 'sheet; bench-host sees the new POST banner'),
-    ('H3', 'DEMO4D picture (DEFERRED, D61)', 'Nothing to look at in this run: DEMO4D has no reproducible NASM build and is not on the card. The old DEMO4D.COM on the physical card is not evidence.', 'none until a NASM build exists'),
+    ('H3', 'DEMO4D picture (DEFERRED)', 'Nothing to look at in this run: DEMO4D has no reproducible NASM build and is not on the card. The old DEMO4D.COM on the physical card is not evidence.', 'none until a NASM build exists'),
     ('H4', 'F1TEST /K, physical keyboard', 'F1TEST /K: keypad with Num Lock on/off, F11/F12, Ctrl-Break, Print Screen, Pause, Alt+6 5. Esc leaves.', 'sheet + F1TEST.LOG'),
     ('H5', 'EDIT menu from the physical keyboard', 'EDIT, then Alt+F. The card records HUMAN and never types into EDIT (KEYFEED BUF hung it in 86Box, and the PB686 8042 takes no injected keys). Look: the File menu opens.', 'sheet'),
     ('H6', 'Battery-out CMOS notice', 'Power off, remove the CMOS battery by your usual procedure, power on. Look: the POST message about CMOS/checksum. Restore Setup values afterwards.', 'photo + sheet'),
-    ('H7', '287 removal', 'Power off, remove the 287XL, boot, then run the host with --expect-fpu absent (D50: CMOS 14h bit 1 and INT 11h bit 1 both clear). Put it back.', 'host report + sheet'),
+    ('H7', '287 removal', 'Power off, remove the 287XL, boot, then run the host with --expect-fpu absent (CMOS 14h bit 1 and INT 11h bit 1 both clear). Put it back.', 'host report + sheet'),
     ('H8', 'Floppy tests', 'FDTEST A /N /I, /V, /W, /I, /M with the disks named in TONIGHT.TXT (these WRITE; RUNALL never does). FDTEST A /V alone is read-only: RUNALL FD does it.', 'FDTEST.LOG + sheet'),
     ('H9', 'Windows picture', 'The card records HUMAN and never drives Windows (Windows reads the 8042 itself, so BIOS-buffer keys never reach it). Run WINS once by hand: look at the video, the DOS boxes, Exit.', 'photo + sheet'),
     ('H11', 'Ctrl-Alt-Del from the physical keyboard', 'At the DOS prompt press Ctrl-Alt-Del. Look: the machine restarts to the POST banner without a power cycle (a warm start: no memory count from zero if Atlas shows it).', 'sheet; bench-host sees the new POST banner'),
@@ -404,7 +404,7 @@ def body(step, scale):
         return L + end
     if sid == 'HYP':
         # D61: deferred. Never run, never a pass, never silently omitted: the reason goes to SUMMARY.TXT and COM1 as a NOTE, then the verdict COULD-NOT-RUN.
-        return L + sb(nn, sid) + ['BK M %BN% %ATT% HYP NOTE - ' + step.deferred + ' >> \\RESULTS\\SUMMARY.TXT', se(nn, sid, CNR, 'deferred no reproducible NASM build D61'), 'GOTO N' + nn, ':N' + nn]
+        return L + sb(nn, sid) + ['BK M %BN% %ATT% HYP NOTE - ' + step.deferred + ' >> \\RESULTS\\SUMMARY.TXT', se(nn, sid, CNR, 'deferred no reproducible NASM build'), 'GOTO N' + nn, ':N' + nn]
     if sid == 'EDITK':
         klog = '%s\\%s\\KEYFEED.LOG' % (BOOTDIR, sid)
         L += start + [dirline(sid), 'KEYFEED \\TOOLS\\EDITK.KEY', 'EDIT EDITK.TXT', dirline(sid), 'CALL \\TOOLS\\KFWAIT.BAT %s' % klog, 'CD \\',
