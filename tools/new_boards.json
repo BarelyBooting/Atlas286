@@ -176,6 +176,13 @@
    "verified": "2026-12-25: built at be26683, VERIFIED by tools/verify-build.py, and run on the CPU model of tests/test_strapped.py; no physical board has run it",
    "decision": "existing boards stay byte-identical; poach-untested has its own baseline",
    "declared": []
+  },
+  {
+   "board": "fe3400-untested",
+   "pin": "d10e953",
+   "verified": "2026-12-25: built at d10e953, VERIFIED by tools/verify-build.py, and run on the CPU model of tests/test_strapped.py; no physical board has run it",
+   "decision": "existing boards stay byte-identical; fe3400-untested has its own baseline",
+   "declared": []
   }
  ]
 }

@@ -76,6 +76,7 @@ jobs:
           python tools/build.py boards/suntac-e8-untested --release
           python tools/build.py boards/suntac-98-untested --release
           python tools/build.py boards/poach-untested --release
+          python tools/build.py boards/fe3400-untested --release
           python tools/verify-build.py build/pb686
           python tools/verify-build.py build/ibm5170
           python tools/verify-build.py build/86box-scat
@@ -93,6 +94,7 @@ jobs:
           python tools/verify-build.py build/suntac-e8-untested
           python tools/verify-build.py build/suntac-98-untested
           python tools/verify-build.py build/poach-untested
+          python tools/verify-build.py build/fe3400-untested
           python tools/floorcheck.py "$(ls -S build/cs8220-untested/RELEASE-*.BIN | head -n 1)"
           python tools/floorcheck.py "$(ls -S build/gc10x-untested/RELEASE-*.BIN | head -n 1)"
           python tools/floorcheck.py "$(ls -S build/gc103-untested/RELEASE-*.BIN | head -n 1)"
@@ -106,6 +108,7 @@ jobs:
           python tools/floorcheck.py "$(ls -S build/suntac-e8-untested/RELEASE-*.BIN | head -n 1)"
           python tools/floorcheck.py "$(ls -S build/suntac-98-untested/RELEASE-*.BIN | head -n 1)"
           python tools/floorcheck.py "$(ls -S build/poach-untested/RELEASE-*.BIN | head -n 1)"
+          python tools/floorcheck.py "$(ls -S build/fe3400-untested/RELEASE-*.BIN | head -n 1)"
 
       - name: Collect files and checksums
         env:
@@ -135,6 +138,7 @@ jobs:
           cp build/suntac-e8-untested/RELEASE-*.BIN build/suntac-e8-untested/RELEASE-*.manifest.json dist/
           cp build/suntac-98-untested/RELEASE-*.BIN build/suntac-98-untested/RELEASE-*.manifest.json dist/
           cp build/poach-untested/RELEASE-*.BIN build/poach-untested/RELEASE-*.manifest.json dist/
+          cp build/fe3400-untested/RELEASE-*.BIN build/fe3400-untested/RELEASE-*.manifest.json dist/
           git archive --format=tar --prefix=atlas286-src/ -o "dist/atlas286-src-$(git rev-parse --short=7 HEAD).tar" HEAD
           ( cd dist && sha256sum * > SHA256SUMS && cat SHA256SUMS )
           echo "Tag requested: ${TAG_NAME}. Commit: $(git rev-parse HEAD)"

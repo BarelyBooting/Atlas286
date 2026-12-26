@@ -95,7 +95,8 @@ jobs:
           python tools/build.py boards/suntac-e8-untested --release 2>&1 | tee ci-logs/build-suntac-e8-untested.log
           python tools/build.py boards/suntac-98-untested --release 2>&1 | tee ci-logs/build-suntac-98-untested.log
           python tools/build.py boards/poach-untested --release 2>&1 | tee ci-logs/build-poach-untested.log
-          for b in cs8220-untested gc10x-untested gc103-untested um82c230-untested vlsi-100-untested vlsi-200-untested ht12-untested ht22-untested topcat-untested fe3600-untested suntac-e8-untested suntac-98-untested poach-untested; do
+          python tools/build.py boards/fe3400-untested --release 2>&1 | tee ci-logs/build-fe3400-untested.log
+          for b in cs8220-untested gc10x-untested gc103-untested um82c230-untested vlsi-100-untested vlsi-200-untested ht12-untested ht22-untested topcat-untested fe3600-untested suntac-e8-untested suntac-98-untested poach-untested fe3400-untested; do
             python tools/verify-build.py "build/$b" 2>&1 | tee "ci-logs/verify-$b.log"
             python tools/floorcheck.py "$(ls -S build/"$b"/RELEASE-*.BIN | head -n 1)" 2>&1 | tee "ci-logs/floorcheck-$b.log"
           done

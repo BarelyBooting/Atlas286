@@ -8,6 +8,7 @@ On such a board the CD, Zip and emulated-floppy rows are the NON-EXPOSURE rows d
 RC1-I15, RC1-F4 and RC1-R2 rows are the ordinary ones.
 A board is refused, never passed, when its run shows no RC1-BASE line for the size asked or no NOT EXPOSED line (the run was not the one this file is for).
 No board without ATLAS_ATAPI, or none with the base-memory locator for a size below 640 KB: COULD-NOT-RUN, exit 2 (an empty population is not a pass).
+CI runs this file in two halves on two machines, test_rc1_fix_noatapi_a.py and _b.py (every other board each), because the time grows with each board.
 Lines PASS / FAIL / COULD-NOT-RUN; exit 1 on any FAIL, else 2 on any COULD-NOT-RUN."""
 import sys, os, re, pathlib, subprocess
 ROOT = pathlib.Path(__file__).resolve().parent.parent
@@ -23,13 +24,18 @@ def boards_without(cap):
     return out
 
 
-def main(base_kb=640):
+def main(base_kb=640, part=0, parts=1):
     from priv import m19_basemem
     boards = boards_without('ATLAS_ATAPI')
     if base_kb != 640:
         boards = [b for b in boards if m19_basemem(b, ())]
     if not boards:
         print('COULD-NOT-RUN no board without ATLAS_ATAPI%s under boards/ (an empty population is not a pass)' % ('' if base_kb == 640 else ' that has the base-memory locator'))
+        return 2
+    every, boards = boards, boards[part::parts]
+    print('INFO part %d of %d at %d KB: %d of %d boards: %s' % (part + 1, parts, base_kb, len(boards), len(every), ' '.join(boards)), flush=True)
+    if not boards:
+        print('COULD-NOT-RUN no board in this part (an empty population is not a pass)')
         return 2
     fail = cnr = 0
     for b in boards:

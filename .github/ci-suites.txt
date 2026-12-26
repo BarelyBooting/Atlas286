@@ -5,7 +5,8 @@
 [shard 1]
 test_m14_cpu286
 test_m17_century
-test_rc1_fix_noatapi
+test_rc1_fix_noatapi_a
+test_rc1_fix_noatapi_512_b
 test_floppy_m6b
 test_m9g_fpu
 
@@ -15,7 +16,7 @@ test_floppy
 test_m17_int15_8x
 test_m17_handoff
 test_m9a
-test_rc1_fix_noatapi_512
+test_rc1_fix_noatapi_512_a
 
 [shard 3]
 test_m14_g3
@@ -103,6 +104,7 @@ test_rc1_fix
 test_ht22
 
 [shard 8]
+test_rc1_fix_noatapi_b
 test_m14_verify_noa15
 test_m15_stamp
 test_m17_ff53
