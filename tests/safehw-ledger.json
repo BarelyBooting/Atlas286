@@ -144,7 +144,7 @@
       "extra_speed_symbol_hints": ["spd_", "speed", "SPD_"]
     },
     "86box-neat": {
-      "routine_ports": {"chipset_init": ["0x22", "0x23"], "ext_probe": ["0x22", "0x23"], "kbc_a20": ["0x22", "0x23"]}
+      "routine_ports": {"neat_rd": ["0x22"], "neat_size": ["0x22", "0x23"], "neat_wr": ["0x22", "0x23"]}
     },
     "ibm5170": {
       "routine_ports": {"cmos_post": ["0x80"], "top_put": ["0x70"]},
