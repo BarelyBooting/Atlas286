@@ -106,7 +106,7 @@ _rel = (not RELEASE) and '-DRELEASE_BUILD' in _defs   # M11b (D37), fixtures onl
 _commit += ' release' if _rel else ''
 if _plain and _rel and not _oldbanner: _commit = ''      # the release layout with a map (tools/romlint.py): a release banner names no commit, and one here would shift every byte after it
 if RELEASE and not _bug("stampmark"):
-    _commit = (_commit + ' ' + relcheck.RELEASE_MARK) if _oldbanner else ''     # D426: a release banner is the version and nothing else; only `--release` leaves out "test <commit>"
+    _commit = (_commit + ' ' + relcheck.RELEASE_MARK) if _oldbanner else '' if _commit == _head else _commit     # D426: a release banner is the version and nothing else; only `--release` leaves out "test <commit>". A '+' or a switch (possible only with a guard off) keeps it a test banner
 # M9c: ATLAS_BUILD_DATE pins the stamp date.  D53: a RELEASE never reads the wall clock: its date is ATLAS_BUILD_DATE if given, else the COMMIT date (git show -s --format=%cs HEAD);
 # development/fixture builds default to today as before.  The same date goes into the stamp, the BIOS date at F000:FFF5 (MM/DD/YY) and the manifest.
 _pin = os.environ.get('ATLAS_BUILD_DATE')
@@ -268,7 +268,8 @@ def _build():
         _pr = relcheck.image_problems(_d, MODE)
         if _d["stamp"]["text"] != _stamp: _pr.append("stamp in the image %r differs from the stamp this build meant to write %r" % (_d["stamp"]["text"], _stamp))
         _pr += relcheck.name_problems([f.name for f in _files] + [_manifest.name], MODE, _d["stamp"], _head, prefix="TESTONLY" if _testmode else None)
-        if _d["bios_date"] != _bdate: _pr.append("BIOS date at F000:FFF5 is %r, this build meant to write %r" % (_d["bios_date"], _bdate))
+        _bwant = "%s/%s/%s" % (_date[5:7], _date[8:10], _date[2:4])
+        if _d["bios_date"] != _bwant: _pr.append("BIOS date at F000:FFF5 is %r, the build date %s gives %r" % (_d["bios_date"], _date, _bwant))
         if MODE == "release" and _date_source == "commit" and _date != _cdate: _pr.append("release date %s is not the commit date %s" % (_date, _cdate))
         if _d["stamp"]["banner_len"] > relcheck.BANNER_MAX and not _bug("banner79"): _pr.append("banner is %d characters, the POST screen is 80 wide" % _d["stamp"]["banner_len"])
         if _pr:

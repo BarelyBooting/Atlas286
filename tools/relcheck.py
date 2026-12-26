@@ -398,7 +398,7 @@ def name_problems(names, mode, stamp, manifest_commit, prefix=None):
                 p.append('test-mode file name %s does not start %s-<version>-<commit>-' % (n, prefix)); continue
             if m.group(1) != stamp['version'].rstrip(): p.append('%s: version in the name %s != stamp %s' % (n, m.group(1), stamp['version']))
             if m.group(2) != manifest_commit: p.append('%s: commit in the name %s != manifest commit %s' % (n, m.group(2), manifest_commit))
-            continue
+            n = n[m.end():]      # the rest is judged as a release name
         if n.startswith('RELEASE-'): p.append('%s file name %s begins RELEASE-, the form from before 0.91' % (mode, n))
         if n.startswith(TEST_PREFIX + '-'): p.append('%s file name %s begins %s-, a namespace reserved for test-mode builds' % (mode, n, TEST_PREFIX))
         if mode == 'release':

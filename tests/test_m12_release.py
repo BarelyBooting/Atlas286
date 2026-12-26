@@ -207,7 +207,7 @@ def run_all(clone):
             ck('N1 %s [%s]: builds, and writes nothing to build/%s/release' % (nm, bd, bd), rc == 0 and not files(clone, bd, '*RELEASE*'), files(clone, bd, '*RELEASE*'))
     for bug, what, expect in (('oldname', 'release files still named CANDIDATE-NOT-BURNED', 'CANDIDATE/NOT-BURNED'),
                               ('namecommit', 'file names in the RELEASE-<version>-<commit>- form from before 0.91', 'begins RELEASE-'),
-                              ('manifestcommit', 'manifest short commit differs from its full commit', 'full commit')):
+                              ('manifestcommit', 'manifest commit differs from the build', 'manifest commit')):
         rc, out = build(clone, B, release=True, MKBUILD_BUG=bug)
         ck('N3 %s (%s): release build refused, nothing left' % (bug, what), rc != 0 and 'REFUSED' in out and expect in out and not files(clone, B, '*RELEASE*'), out[-300:])
         rc, out = build(clone, B, release=True, MKBUILD_BUG=bug + ',consistency')
