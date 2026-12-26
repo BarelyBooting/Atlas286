@@ -505,6 +505,25 @@ def esc(s):
     return str(s).replace("|", "\\|").replace("\n", " ")
 
 
+CODE = r"(?:(?:D[1-9][0-9]{1,2}|AR-[0-9]+|IS-[0-9]+|UX-[0-9]+|M15Q-[0-9]+(?:/-[0-9]+)*|SV-[0-9]+|T-[0-9]{2}|T1-[0-9]+|B[0-9]-[0-9]{2}|FPS-[0-9]|M(?:[4-9]|1[0-9])[a-z]?(?:\.[0-9]+)?)(?: (?:V[0-9]|item [0-9]+|Tier [0-9]|[A-Z][A-Z0-9]{2,}[0-9-]*|[ABG][0-9]{1,2}(?:-[0-9]+)?|IS-[0-9]+|T-[0-9]{2}|T1-[0-9]+|FPS-[0-9]))*)"
+
+
+def plain(text):
+    """D426 item 11: the generated page carries no ruling, milestone or review numbers.  Code spans, file names and switch names are left alone"""
+    lst = CODE + r"(?:(?:, | / | and |; )" + CODE + r")*"
+    def prose(s):
+        s = re.sub(r" ?\((?:since |from |new in )?" + lst + r"\)", "", s)             # (M18, D238)
+        s = re.sub(r"\((?:" + lst + r")[:;,] ", "(", s)                                  # (M18, D176; text) -> (text)
+        s = re.sub(r"(?:, |; )" + lst + r"\)", ")", s)                                   # (text, D18) -> (text)
+        s = re.sub(r",? (?:since|by|in|per|of|under) " + lst + r"(?![\w./-])", "", s)
+        s = re.sub(r"(?<![\w./-])" + lst + r":? ", "", s)
+        s = re.sub(r"(?<![\w./-])" + lst + r"(?![\w./-])", "", s)
+        s = re.sub(r"\(A[0-9]{2}(?:, A[0-9]{2})*\):? |\bIN M12: ", "", s)
+        s = re.sub(r"\((?:[,;] )+", "(", re.sub(r"(?:, ){2,}", ", ", s)).replace("wording ;", ";").replace(" ()", "")
+        return s
+    return "".join(x if i % 2 else prose(x) for i, x in enumerate(re.split(r"(`[^`]*`|[-\w./]*(?:tests|tools|docs|src|boards|results)/[^ |)\]]*|-D[A-Z0-9_]+)", text)))
+
+
 def tree_ids(root=ROOT):
     rc, a = git("rev-parse", "HEAD:src", root=root)
     rc, b = git("rev-parse", "HEAD:boards", root=root)
@@ -719,7 +738,7 @@ def render(data, root=ROOT):
         A("")
     A("RED partners of this generator: `tests/test_m12_matrix.py` (each validation rule is driven to fail on a mutated copy of the data).")
     A("")
-    return "\n".join(L)
+    return plain("\n".join(L))
 
 
 def dumps_canonical(data):

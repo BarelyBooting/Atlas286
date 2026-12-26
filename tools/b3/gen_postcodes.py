@@ -72,7 +72,7 @@ def fatal_cell(r, exc):
     """the Class cell: how the row ends (class N: POST goes on)"""
     if r['cls'] != 'F': return 'non-fatal (continues)'
     if r['label'] in exc['labels']:
-        return 'fatal: the pattern %d times, then NMI masked, CLI, HLT for ever (exc_halt; M17 D129)' % exc['beeps']
+        return 'fatal: the pattern %d times, then NMI masked, CLI, HLT for ever (exc_halt)' % exc['beeps']
     return 'fatal: halts silent, interrupts off (post_fatal)' if r['beeps'] == 0 else 'fatal: the pattern for ever, interrupts off (post_fatal)'
 
 def beeps(b):

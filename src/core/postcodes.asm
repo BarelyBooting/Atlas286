@@ -24,16 +24,16 @@ POSTCOND_LEN equ 12
 %endmacro
 
 postcond_tab:
-        COND 0xF2, 'F', 0x12, 1, 0,        'KBC-ST'    ; when: 8042 self-test (command AAh) gave no answer within the wait, twice (M18 IS-17, D210: an answer other than 55h is a warning line, not F2, with M18_NO_IS17 any answer other than 55h); before any RAM or video use
+        COND 0xF2, 'F', 0x12, 1, 0,        'KBC-ST'    ; when: 8042 self-test (command AAh) gave no answer within the wait, twice (an answer other than 55h is a warning line, not F2); before any RAM or video use
         COND 0xF3, 'F', 0x03, 1, 0,        'RAM-NO'    ; when: the very first KB of base memory failed its write / read-back (no RAM, or a dead bank 0)
         COND 0xF4, 'F', 0x13, 0, s_mtfat,  'RAM-BS'    ; when: the RAM test (B1) found a fault below 640 KB
         COND 0xF5, 'N', 0x00, 0, s_mtred,  'RAM-EX'    ; when: the RAM test (B1) found a fault in extended memory; CMOS 30h/31h is shortened to the blocks below it
 %ifdef M19_BASEMEM
         COND 0xF6, 'F', 0x24, 1, 0,        'RAM-LO'    ; when: base-locate boards only (ibm5170): fewer than 256 KB of base memory answered the probe (absent, faulty, or the same RAM decoded again); checked before the chipset body, the extended-memory probe and any CMOS write, and again after sizing
 %endif
-        COND 0xF7, 'F', 0x14, 0, s_small,  'RAM-SM'    ; when: base memory is not 640 KB (the private block needs the top KB, D18); on a base-locate board (ibm5170, 256 to 640 KB legal): the private block was not found in the last KB of the sized memory
+        COND 0xF7, 'F', 0x14, 0, s_small,  'RAM-SM'    ; when: base memory is not 640 KB (Atlas keeps private data in the top KB); on a base-locate board (ibm5170, 256 to 640 KB legal): the private block was not found in the last KB of the sized memory
         COND 0xF8, 'N', 0x00, 0, s_nokbd,  'KBD-NA'    ; when: the keyboard did not take the LED command in three tries
-        COND 0xF9, 'N', 0x00, 0, s_optwd2, 'OPT-WD'    ; when: the POST watchdog gave up on an option ROM after about 60 s (M18 IS-04, D176; 30 s with M18_NO_IS04) and put the IVT back as it was before that ROM (the text follows "Option ROM at <segment>")
+        COND 0xF9, 'N', 0x00, 0, s_optwd2, 'OPT-WD'    ; when: the POST watchdog gave up on an option ROM after about 60 s and put the IVT back as it was before that ROM (the text follows "Option ROM at <segment>")
         COND 0xFA, 'F', 0x15, 0, s_nmipar, 'NMI-PA'    ; when: NMI with the RAM parity latch (port 61h bit 7) set
         COND 0xFB, 'F', 0x16, 0, s_nmiio,  'NMI-IO'    ; when: NMI with the I/O channel check latch (port 61h bit 6) set
         COND 0xFC, 'N', 0x00, 0, s_cmos_bad, 'CMOS-B'  ; when: the CMOS checksum is wrong; defaults are loaded
@@ -43,14 +43,14 @@ pc_rtclp:                       ; cmos_post also reports this row itself when th
         COND 0xFD, 'N', 0x00, 0, s_rtc_bad, 'RTC-LP'   ; when: the RTC lost power (CMOS 0Dh bit 7 clear); defaults loaded and the clock reset
         COND 0xFE, 'N', 0x00, 0, s_a20no,  'A20-NO'    ; when: the A20 gate would not open through the 8042
         COND 0xE1, 'N', 0x00, 0, s_a20st,  'A20-ST'    ; when: the A20 gate stayed open after the close command
-        COND 0xE2, 'N', 0x00, 0, s_a20to,  'A20-TO'    ; when: the 8042 timed out during the A20 test, or during the end-of-POST close (a20_final, M15 PMCLN)
+        COND 0xE2, 'N', 0x00, 0, s_a20to,  'A20-TO'    ; when: the 8042 timed out during the A20 test, or during the end-of-POST close (a20_final)
 %ifdef M17_NO_FPS1              ; M16 configuration (tools/m17_changes.json): rows E3h-E6h, the M16 boot-time seek; FPS-1 replaces them with D1h-D7h
         COND 0xE3, 'N', 0x00, 0, s_fstmo,  'FD-TMO'    ; when: M16 configuration only (-DM17_NO_FPS1): boot-time floppy seek (Setup option): the controller never raised its interrupt (text follows "Floppy X: ")
         COND 0xE4, 'N', 0x00, 0, s_fsnd,   'FD-NRD'    ; when: M16 configuration only (-DM17_NO_FPS1): boot-time floppy seek: the drive answered NOT READY
         COND 0xE5, 'N', 0x00, 0, s_fst0,   'FD-TK0'    ; when: M16 configuration only (-DM17_NO_FPS1): boot-time floppy seek: track 0 not found
         COND 0xE6, 'N', 0x00, 0, s_fssk,   'FD-SEK'    ; when: M16 configuration only (-DM17_NO_FPS1): boot-time floppy seek: a seek ended in error
 %else
-        COND 0xD1, 'N', 0x00, 0, s_fptmo,  'FD-CTL'    ; when: cold-boot floppy step test (Setup option, M17 FPS-1): the controller did not answer, or a step command did not complete within 3 s (text follows "Floppy ")
+        COND 0xD1, 'N', 0x00, 0, s_fptmo,  'FD-CTL'    ; when: cold-boot floppy step test (Setup option): the controller did not answer, or a step command did not complete within 3 s (text follows "Floppy ")
         COND 0xD2, 'N', 0x00, 0, s_fpn0,   'FD-NT0'    ; when: floppy step test: both recalibrates ended without track 0 (drive absent, unpowered, cable or select fault; text follows "Floppy X: ")
         COND 0xD3, 'N', 0x00, 0, s_fps1,   'FD-ST1'    ; when: floppy step test: TRK0 still set at cylinder N (sensor stuck on, or the head does not step)
         COND 0xD4, 'N', 0x00, 0, s_fps0,   'FD-ST0'    ; when: floppy step test: the recalibrate ended, but the drive does not show TRK0 at cylinder 0
@@ -61,33 +61,33 @@ pc_rtclp:                       ; cmos_post also reports this row itself when th
         COND 0xE7, 'N', 0x00, 0, s_cdnr,   'CD-NRD'    ; when: INT 19h: the CD-ROM is not ready or has no disc; the next boot device is tried
         COND 0xE8, 'N', 0x00, 0, s_cdnb,   'CD-NBT'    ; when: INT 19h: the CD is not bootable (no El Torito); the next boot device is tried
         COND 0xE9, 'N', 0x00, 0, s_zipnb,  'ZIP-NB'    ; when: INT 19h: the Zip disk is not ready or not bootable; the next boot device is tried
-        COND 0xEA, 'N', 0x00, 0, s_nobootdev, 'NOBOOT' ; when: INT 18h: no boot device; the machine waits for a key and runs the boot list again through INT 19h (M18 IS-01; -DM18_NO_IS01: it waits for Ctrl-Alt-Del) (interrupts stay on, so class N: it is not halted by POST)
+        COND 0xEA, 'N', 0x00, 0, s_nobootdev, 'NOBOOT' ; when: INT 18h: no boot device; the machine waits for a key and runs the boot list again through INT 19h (interrupts stay on, so class N: it is not halted by POST)
 %ifndef NO_EXC_HANDLERS
 %ifndef M17_NO_EXC              ; M16 configuration (tools/m17_changes.json): no rows EBh / ECh
-        COND 0xEB, 'F', 0x21, 0, s_exc00,  'EXC-00'    ; when: CPU exception: INT 00h, divide error (DIV / IDIV by zero or quotient too large); the line before it names the faulting CS:IP (M17 T1-1, src/core/exc.asm)
-        COND 0xEC, 'F', 0x22, 0, s_exc06,  'EXC-06'    ; when: CPU exception: INT 06h, invalid opcode (not a 286 instruction, for example a 386 one); the line before it names the faulting CS:IP (M17 T1-1)
+        COND 0xEB, 'F', 0x21, 0, s_exc00,  'EXC-00'    ; when: CPU exception: INT 00h, divide error (DIV / IDIV by zero or quotient too large); the line before it names the faulting CS:IP (src/core/exc.asm)
+        COND 0xEC, 'F', 0x22, 0, s_exc06,  'EXC-06'    ; when: CPU exception: INT 06h, invalid opcode (not a 286 instruction, for example a 386 one); the line before it names the faulting CS:IP
 %endif
 %endif
 %ifndef M17_NO_A20CHK           ; M16 configuration (tools/m17_changes.json): no row EDh
-        COND 0xED, 'N', 0x00, 0, s_mta20,  'A20-MT'    ; when: the RAM test (B1) found the A20 gate shut before its protected-mode session (it had opened for the probe); CMOS 30h/31h = 0 KB, extended memory not used (M17 B1-01, D143)
+        COND 0xED, 'N', 0x00, 0, s_mta20,  'A20-MT'    ; when: the RAM test (B1) found the A20 gate shut before its protected-mode session (it had opened for the probe); CMOS 30h/31h = 0 KB, extended memory not used
 %endif
 %ifndef M18_NO_RFCHK
-        COND 0xD8, 'N', 0x00, 0, s_rfno,   'RFS-NO'    ; when: cold POST: port 61h bit 4 (the refresh request toggle) did not change in 512 reads, about 1 ms (M18, D238, D243; src/core/hwchk.asm)
+        COND 0xD8, 'N', 0x00, 0, s_rfno,   'RFS-NO'    ; when: cold POST: port 61h bit 4 (the refresh request toggle) did not change in 512 reads, about 1 ms (src/core/hwchk.asm)
 %endif
 %ifndef M18_NO_TICKCHK
-        COND 0xD9, 'N', 0x00, 0, s_tickno, 'TICKNO'    ; when: cold POST: the BDA tick (IRQ 0) did not move in about a quarter of a second after the masks opened (M18, D238)
+        COND 0xD9, 'N', 0x00, 0, s_tickno, 'TICKNO'    ; when: cold POST: the BDA tick (IRQ 0) did not move in about a quarter of a second after the masks opened
 %endif
 %ifndef M18_NO_PITCHK
-        COND 0xDA, 'N', 0x00, 0, s_pit0no, 'PIT-C0'    ; when: cold POST: two latched counts of timer counter 0 about 64 us apart were equal (M18, D238)
+        COND 0xDA, 'N', 0x00, 0, s_pit0no, 'PIT-C0'    ; when: cold POST: two latched counts of timer counter 0 about 64 us apart were equal
 %endif
 %ifndef M18_NO_ROMCS
-        COND 0xDC, 'N', 0x00, 0, s_romcs,  'ROM-CS'    ; when: cold POST: the 64 KB at F000:0000 do not sum to 0 (M18, D238)
+        COND 0xDC, 'N', 0x00, 0, s_romcs,  'ROM-CS'    ; when: cold POST: the 64 KB at F000:0000 do not sum to 0
 %endif
 %ifndef M18_NO_CMSZ
-        COND 0xDD, 'N', 0x00, 0, s_cmsz,   'CMOSSZ'    ; when: POST: the extended size stored in CMOS 17h/18h differs from the size found (30h/31h); the line gives both and CMOS is updated (M18, D238)
+        COND 0xDD, 'N', 0x00, 0, s_cmsz,   'CMOSSZ'    ; when: POST: the extended size stored in CMOS 17h/18h differs from the size found (30h/31h); the line gives both and CMOS is updated
 %endif
 %ifndef M18_NO_RTCRUN
-        COND 0xDE, 'N', 0x00, 0, s_rtcst,  'RTC-ST'    ; when: cold POST: the RTC's update-in-progress flag was not seen in over a second (clock stopped) (M18, D238)
+        COND 0xDE, 'N', 0x00, 0, s_rtcst,  'RTC-ST'    ; when: cold POST: the RTC's update-in-progress flag was not seen in over a second (clock stopped)
 %endif
 %ifdef ATLAS_CMOS_VERIFY
 pc_cmosw:                       ; cmos_post reports this row itself (checkpoint, serial line, then its own text): the text is not in the table because

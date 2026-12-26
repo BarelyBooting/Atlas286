@@ -638,7 +638,7 @@ entry:                          ; the POST body, reached from F000:E05B (reset_e
         call lpt_init           ; M9b: LPT1-3 at 3BCh / 378h / 278h
         call fpu_init           ; M9b: 80287 probe
         MARK 5, 'B'
-        POST 0x09               ; M4: option ROM scan C0000-DFFFF, 2 KB steps, checksum verified, watchdog'd
+        POST 0x09               ; option ROM scan C0000-DFFFF, 2 KB steps, checksum verified, watchdog'd
                                 ; (M12 D59: this is phase 1, C0000-C7FFF video ROMs; phase 2, C8000-DFFFF, runs later under checkpoint 0Ah, the last one emitted)
         xor ax, ax
         mov ds, ax
@@ -913,7 +913,7 @@ entry:                          ; the POST body, reached from F000:E05B (reset_e
 %ifndef M15_NO_UXP
 .mok:
 %endif
-        POST 0x0A               ; video mode set (unless a ROM's text screen is kept: M15 UXP), banner, base memory line
+        POST 0x0A               ; video mode set (unless a ROM's text screen is kept), banner, base memory line
 %ifdef CAL_SCREEN
         jmp cal_screen          ; M18 AR-32 (D202): TEST-ONLY build, never a release (tools/build.py refuses it); does not return
 %endif
