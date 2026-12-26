@@ -27,7 +27,7 @@ NASM = toolpaths.nasm()      # M14 T8: ATLAS_NASM overrides the default C:\Progr
 # mode / stamp / CMOS default / help text from the finished image before it writes the manifest.  ATLAS_NASM_DEFS=... (tests, RED/A-B builds) = FIXTURE mode, unchanged.
 # MKBUILD_BUG=<name[,name]> (tests only) switches one guard or one correct step off so the tests can show each guard can fail:
 #   walldate (release takes today instead of the commit date), datelit (BIOS date keeps the old typed literal), dirty (tree check), defs (define/env check), consistency (post-build re-derivation), manifestmark (manifest step's marker check),
-#   testname (a test-mode build takes the release names instead of TESTONLY-), stampmark (a release gets a test stamp), namecommit / oldname (D426 file names: the RELEASE-<version>-<commit>- form from before 0.91, CANDIDATE-NOT-BURNED kept), manifestcommit, nasmdev / helpdev / devdefs (assembler / help generator / both get DEVELOPMENT defaults in a release build), manifestmode (manifest says development)
+#   testname (a test-mode build takes the release names instead of TESTONLY-), namespace (the check of that before anything is written is off), stampmark (a release gets a test stamp), namecommit / oldname (D426 file names: the RELEASE-<version>-<commit>- form from before 0.91, CANDIDATE-NOT-BURNED kept), manifestcommit, nasmdev / helpdev / devdefs (assembler / help generator / both get DEVELOPMENT defaults in a release build), manifestmode (manifest says development)
 #   M15 STAMP (review M-5, m-10), each a RED for tests/test_m15_stamp.py: fbtokens (the banner omits the -DM15_NO_* names), fbname (a fallback takes the FULL file names), fbdate (a fallback takes today's date, not the FULL build's),
 #   fbguard (a fixture-mode fallback skips the consistency guard again), banner79 (the 79-column banner check is off outside release)
 #   M18 SV-19, a RED for tests/test_m15_stamp.py ST7: ibmdate (a build date that gives the BIOS date 01/10/84 is accepted)
@@ -142,6 +142,8 @@ _use_rname = RELEASE
 def _fbn(n):      # M15 STAMP (M-5): a fallback build writes `<stem>-FALLBACK-M15-NO-<groups><suffix>`, never the FULL names (fbname = RED: it does)
     return relcheck.output_name(n, _defs) if _fbtag and not _bug("fbname") else n
 _outname = _rname(cfg["output"]) if _use_rname else _fbn(cfg["output"])
+if RELEASE and _testmode and not _outname.startswith(relcheck.TEST_PREFIX + "-") and not _bug("namespace"):     # the release names belong to a genuine --release alone
+    sys.exit("BUILD REFUSED: test-mode build would write %s; the release names are reserved for --release" % _outname)
 _split = bool(cfg.get("split_even_odd"))
 def _nm(key, default):
     n = cfg.get(key, default)

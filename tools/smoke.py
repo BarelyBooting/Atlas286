@@ -480,13 +480,14 @@ def row_candidate(ctx, row):
         b = ctx.built.get(m)
         if not b or not b['banner']:
             problems.append(f'{m}: no banner in the image'); continue
-        mm = BANNER.search(b['banner'].encode())
-        v, d, h, sw = mm.group(1).decode(), mm.group(2).decode(), mm.group(3).decode(), mm.group(4).decode().strip()
+        st = relcheck.stamp_of(next(iter([f for f in b['files'] if 'COMBINED' in f.name] or b['files'])).read_bytes())
+        v, h, sw = st['version'], st['commit'], ' '.join(st['tokens'])
+        release = frozen and b['manifest'].get('mode') == 'release'
         want_v, want_h, what = (b['manifest'].get('version'), str(b['manifest'].get('commit')), 'the frozen manifest commit') if frozen else (ver, head, 'HEAD')
         if v != want_v: problems.append(f'{m}: version {v} != {"the frozen manifest" if frozen else "build.py"} {want_v}')
-        if h.rstrip('+') != want_h: problems.append(f'{m}: stamp hash {h} != {what} {want_h}')
+        if h.rstrip('+') != want_h and not (release and not h): problems.append(f'{m}: stamp hash {h} != {what} {want_h}')
         if h.endswith('+'): problems.append(f'{m}: stamp marks a dirty tree ({h})')
-        if frozen and b['manifest'].get('mode') == 'release' and sw.split()[-1:] == ['RELEASE']:
+        if release and sw.split()[-1:] == ['RELEASE']:
             sw = ' '.join(sw.split()[:-1])      # M15 B.6 (iron day 2026-10-18): the release marker that build.py --release appends (relcheck.RELEASE_MARK) is the release identity, not a switch; any OTHER token still fails
         if sw: problems.append(f'{m}: switches in the stamp: {sw}')
         for f in b['files']:

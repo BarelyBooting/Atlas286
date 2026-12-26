@@ -117,10 +117,11 @@ for bd in BOARDS:
     check("R5 %s: first vec_table vector number changed to 7Fh -> set comparison disagrees (baseline agrees)" % bd, base["vcmp"]["agree"] and not f5["vcmp"]["agree"], "only image %s" % f5["vcmp"]["only_image"])
     # R6
     try:
-        im.rom_id(bytes(img) + im.relcheck.BANNER.search(img).group(0))
+        b6 = im.relcheck.BANNER.search(img).group(0) + b"\r\n\0"; m = bytearray(img); o6 = bytes(m).index(b"\xff" * (len(b6) + 2)); m[o6:o6 + len(b6)] = b6      # into free space: the size and the date at FFF5 stay
+        im.rom_id(bytes(m))
         check("R6 %s: a second banner string is refused" % bd, False, "accepted")
     except Exception as e:
-        check("R6 %s: a second banner string is refused (%s)" % (bd, type(e).__name__), type(e).__name__ == "Refused" or "banner" in str(e), str(e)[:80])
+        check("R6 %s: a second banner string is refused (%s)" % (bd, type(e).__name__), type(e).__name__ == "Refused" and "holds 2" in str(e), str(e)[:80])
     # R7
     c2 = copy.deepcopy(contract)
     for e in c2["entry_points"]:
@@ -152,7 +153,7 @@ for bd in BOARDS:
 
     def flip(m2, o2): m2[o2] = m2[o2] ^ 0x5A
     def fill(m2, o2): m2[o2:o2 + 8] = bytes([255]) * 8
-    mutate_row("R9", "date", "present", flip, "BIOS date byte changed")
+    mutate_row("R9", "date", "present", lambda m2, o2: m2.__setitem__(o2, ord("9")), "BIOS date byte changed")
     mutate_row("R10", "table", "present", fill, "a table overwritten with FFh")
     mutate_row("R11", "iret", "present", lambda m2, o2: m2.__setitem__(o2, 0x90), "IRET byte replaced")
     mutate_row("R12", "model", "present", flip, "model byte changed")
