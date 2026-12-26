@@ -100,7 +100,7 @@ def serial_tests(img, syms, board):
         m = serial_boot(img, syms, [u])
         kinds[k] = (com1(m), bytes(u.tx[:40]), u.dll, u.r[3])
     res['S1 [%s] ser_probe accepts a plain 8250 (no scratch register) as COM1, like the 16450 and 16550A: BDA 40:00 = 3F8, 9600 8N1 set, POST text mirrored' % board] = (
-        all(v[0] == 0x3F8 and b'Atlas 286 (universal)' in v[1] and v[2] == 12 and v[3] == 3 for v in kinds.values()), str({k: (hex(v[0]), v[1][:6]) for k, v in kinds.items()}))
+        all(v[0] == 0x3F8 and b'Atlas 286 BIOS v' in v[1] and v[2] == 12 and v[3] == 3 for v in kinds.values()), str({k: (hex(v[0]), v[1][:6]) for k, v in kinds.items()}))
     absent = {}
     for k in ('void00', 'voidFF', 'const1B', 'deadlcr', 'lsrff'):
         u = Uart(0x3F8, k)

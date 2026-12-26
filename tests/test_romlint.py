@@ -77,7 +77,7 @@ try:
     check('L1b the population is real: at least 2 boards, every image scanned more than 16 KiB of code in more than 500 ranges and excluded some data',
           len(res) >= 2 and all(r['scanned'] > 16384 and r['ranges'] > 500 and r['excluded'] > 0 for r in res), [(r['board'], r['scanned'], r['ranges'], r['excluded']) for r in res])
     check('L1c the image linted is named: the release image of HEAD on a clean tree, else the working tree\'s release-defaults fixture with a NOTE',
-          ('release image RELEASE-' in out) != ('NOTE the tree has uncommitted changes' in out), out.splitlines()[:2])
+          (': release image ' in out or ' release image ' in out.split('NOTE')[0]) != ('NOTE the tree has uncommitted changes' in out), out.splitlines()[:2])
 
     # ---- D0-D2 (2026-10-23, the owner): the comparison build takes the candidate's own BIOS date.  A scratch clone whose HEAD is dated OLD_DATE: its release
     # image carries OLD_DATE, while a fixture build (the map and listing) took the wall clock, so on any day after the commit L1 refused
@@ -136,7 +136,7 @@ try:
         ours = [h for h in hits if 'operand-size prefix 66h' in h['cls'] and 'data line of the listing' in h['cls']]
         check('D2 the date normalisation does not weaken the lint: the same old-dated history with `db 66h` after the cold `ret` (%s:%d), board %s: '
               'the release image is linted and FAILs (exit 1) naming the 66h prefix on a data line' % (mrel.as_posix(), ln, b),
-              rc == 1 and len(ours) == 1 and 'release image RELEASE-' in out, 'exit %d, hits %s' % (rc, [(h['off'], h['sym'], h['cls'][:40]) for h in hits][:4] or out[-400:]))
+              rc == 1 and len(ours) == 1 and ' release image ' in out, 'exit %d, hits %s' % (rc, [(h['off'], h['sym'], h['cls'][:40]) for h in hits][:4] or out[-400:]))
 
     # ---- V1: --variants follows the tree's own identity population (derived, not built here: the full run is `romlint.py --variants`)
     try:

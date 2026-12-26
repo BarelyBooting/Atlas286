@@ -135,7 +135,7 @@ for bd in BOARDS:
         check("R8 %s: empty entry_points is a refusal, not a pass" % bd, True)
     # M15Q-46 / M15Q-45: the baseline is all-AGREE (the maintained rows match the bytes), then each fact class is mutated on a COPY of the image and must turn its row DISAGREE
     check("G6 %s: every one of the %d maintained entry rows AGREEs with the bytes (%d shape classes)" % (bd, len(base["cmp"]), len(set(x.split(":")[0] for x in shape_of.values()))), all(x["verdict"] == "AGREE" for x in base["cmp"]), "not AGREE: %s" % [(x["addr"], x["image"]) for x in base["cmp"] if x["verdict"] != "AGREE"])
-    check("G7 %s: ROM id: one banner dated %s (the pinned build date), FFF5 reads %s, model byte FC, size/sum from the bytes; INT 1Dh/1Eh default stores equal the table symbols' map addresses %s" % (bd, im.MATRIX_DATE, im.bios_date_of(im.MATRIX_DATE), {k: v["immediates"] for k, v in base["stores"].items()}),
+    check("G7 %s: ROM id: one banner, dated %s (the pinned build date), FFF5 reads %s, model byte FC, size/sum from the bytes; INT 1Dh/1Eh default stores equal the table symbols' map addresses %s" % (bd, im.MATRIX_DATE, im.bios_date_of(im.MATRIX_DATE), {k: v["immediates"] for k, v in base["stores"].items()}),
           base["rom"]["date"] == im.MATRIX_DATE and base["rom"]["bios_date"] == im.bios_date_of(im.MATRIX_DATE) and base["rom"]["model_byte"] == "FC" and all(v["ok"] for v in base["stores"].values()))
 
     def first_of(shape_prefix, claimed="present"):
@@ -172,7 +172,7 @@ for bd in BOARDS:
     k = bytes(m).find(pat); m[k + 5] ^= 0x10
     check("R16 %s: the INT 1Eh default store immediate changed -> store check fails (baseline ok)" % bd, base["stores"]["1Eh"]["ok"] and not im.store_facts(bytes(m), syms)["1Eh"]["ok"])
     m = bytearray(img); m[0xFFF5 + 3] = ord("9")
-    check("R17 %s: BIOS date edited in place (10/12/26 -> 10/92/26 style) is caught against the banner date" % bd, verdict(facts(bytes(m), syms), "F000:FFF5") == "DISAGREE")
+    check("R17 %s: BIOS date edited in place (10/12/26 -> 10/92/26 style) is caught against the pinned build date" % bd, verdict(facts(bytes(m), syms), "F000:FFF5") == "DISAGREE")
     # M15 tools10 (F-MATRIX-1 open item): moved() separates a FIXED ENTRY that moved off its address (L0 contract, must be 0) from a JMP target or vec_table handler
     # address that differs (informational: non-fixed handler code legitimately sits elsewhere in a fallback image).  Each mutation is on a COPY of the live FULL image.
     def mv(i2, s2=None, defs=None):

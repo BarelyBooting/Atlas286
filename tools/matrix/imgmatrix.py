@@ -8,7 +8,7 @@
 What is read from the image bytes (tools/matrix/mkmatrix.py reads the same facts from src/core/entries.asm and svc.asm text, and stays as it is):
   entry points   for every fixed F000 address the data file docs/matrix/contract.json lists: the bytes there (E9 = near JMP, its target, FFh fill, other),
                  the target resolved to a handler NAME through the build's own symbols.map (a build output of the same assembly, not a source file).
-  ROM id         the one "Atlas 286 (universal) ..." banner string (tools/relcheck.stamp_of), BIOS date at F000:FFF5, model byte at FFFE, size, sum16, sha256.
+  ROM id         the one "Atlas 286 ..." banner string (tools/relcheck.stamp_of), BIOS date at F000:FFF5, model byte at FFFE, size, sum16, sha256.
   tables         the vector table (`vec_table`): its location from symbols.map, its length from the map constant VEC_N, its content (vector, handler) from the image words.
   switches       (--switches) one extra build per M15_NO_* name found in src/ and boards/ (the NAMES come from a grep; the IDENTITY is measured): an image that is
                  byte-identical to the FULL image means the switch changes nothing in that image; the differing byte count and span is the switch's footprint.
@@ -115,7 +115,7 @@ def bios_date_of(banner_date):
 
 def entry_facts(img, syms, claimed_addrs):
     names_at = by_addr(syms)
-    banner_date = relcheck.stamp_of(img)["date"]            # raises Refused unless exactly one banner
+    relcheck.stamp_of(img)                                  # raises Refused unless exactly one banner
     out = {}
     for a in claimed_addrs:
         off = parse_addr(a)
@@ -132,9 +132,9 @@ def entry_facts(img, syms, claimed_addrs):
         elif off == 0xE05B:                                 # the POST entry is code: check a symbol sits exactly here
             nm = names_at.get(off)
             f = dict(kind="code", handler=nm[0] if nm else None, handlers=nm or [], bytes=img[off:off + 4].hex(" ").upper())
-        elif off == 0xFFF5:                                 # M15Q-45 (a): the date is the one the build was pinned to, read back from the banner AND the bytes
+        elif off == 0xFFF5:                                 # M15Q-45 (a): the date is the one the build was pinned to (the banner has carried no date since 0.91)
             txt = img[off:off + 8].decode("latin-1")
-            f = dict(kind="ascii", text=txt, expect=bios_date_of(banner_date), ok=txt == bios_date_of(banner_date), bytes=img[off:off + 4].hex(" ").upper())
+            f = dict(kind="ascii", text=txt, expect=bios_date_of(MATRIX_DATE), ok=txt == bios_date_of(MATRIX_DATE), bytes=img[off:off + 4].hex(" ").upper())
         elif off == 0xFFFE:
             f = dict(kind="byte", ok=img[off] == 0xFC, bytes="%02X" % img[off])
         elif off == 0xFFFF:                                 # tools/build.py: every board's image sums to 0 mod 256 (86box-neat patches FFFF for it; the lane-balanced pb686 also balances its halves with pads, so the byte at FFFF need not be the patch)
@@ -436,7 +436,7 @@ def compare_entries(contract, facts_entries):
             has, txt = k != "fill", ("FFh fill (%s)" % f["bytes"]) if k == "fill" else "%s (%s)" % (k, f["bytes"])
         elif sh in ("date", "model", "checksum"):
             has = bool(f.get("ok"))
-            txt = {"date": "%r, banner date gives %r" % (f.get("text"), f.get("expect")), "model": "byte %s" % f["bytes"], "checksum": "byte %s, whole image sums to 0 mod 256: %s" % (f["bytes"], f.get("ok"))}[sh]
+            txt = {"date": "%r, the pinned date gives %r" % (f.get("text"), f.get("expect")), "model": "byte %s" % f["bytes"], "checksum": "byte %s, whole image sums to 0 mod 256: %s" % (f["bytes"], f.get("ok"))}[sh]
         else:
             has = f.get("handler") is not None and k in ("jmp", "jmp-skew", "farjmp", "code")
             desc = {"jmp": "E9 JMP -> %s (%s)", "jmp-skew": "E9 JMP -> %s (%s; the map puts the symbol %d bytes lower than the bytes do)", "farjmp": "EA FAR JMP -> %s (%s)", "code": "symbol %s at the address (%s)"}.get(k)

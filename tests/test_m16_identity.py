@@ -160,19 +160,20 @@ try:
         t = bp.read_text(encoding='utf-8')
         rx = re.compile(r'^VERSION = "([^"]*)"', re.M)
         assert len(rx.findall(t)) == 1, 'tools/build.py: exactly one VERSION line expected'
-        field = ver.ljust(5)      # D228 item 5: tools/build.py takes a 5-character VERSION field; the identity tool builds it at the reference's width (ATLAS_IDENTITY_REFVER)
+        field = ver.ljust(5)      # accepted because the identity tool builds with ATLAS_IDENTITY_REFVER
         if rx.search(t).group(1) != field:
             bp.write_text(rx.sub('VERSION = "%s"' % field, t), encoding='utf-8', newline='')
             subprocess.run(['git', '-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-q', '-am', 'version ' + ver], cwd=c, check=True, capture_output=True)
         return c
     # the expected count, derived independently of the tool: the code lines of src/ and boards/ that place ATLAS_VERSION (not comments, not %define/%include)
-    src_sites = 0
+    src_sites = set()      # by label: each banner has one line per form (test, release, before 0.91) and one of them is assembled
     for sub in ('src', 'boards'):
         for f in sorted((ROOT / sub).rglob('*')):
             if f.suffix.lower() in ('.asm', '.inc'):
                 for ln in f.read_text(encoding='utf-8', errors='replace').splitlines():
                     code = ln.split(';', 1)[0]
-                    if re.search(r'\bATLAS_VERSION\b', code) and not re.match(r'\s*%(define|include)\b', code): src_sites += 1
+                    if re.search(r'\bATLAS_VERSION\b', code) and not re.match(r'\s*%(define|include)\b', code): src_sites.add(code.split(':', 1)[0].strip())
+    src_sites = len(src_sites)
     good('(g) the tool\'s expected version-location count equals the source\'s ATLAS_VERSION placements (%d)' % src_sites, src_sites > 0 and getattr(m, 'VERSION_SITES', None) == src_sites, getattr(m, 'VERSION_SITES', None))
 
     cs = version_clone('vstamp', cand_v)

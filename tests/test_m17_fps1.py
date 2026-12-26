@@ -542,7 +542,7 @@ def v4_release():
     if r.returncode:
         out('COULD-NOT-RUN', 'V4b release image CMOS default 3Dh', (r.stdout + r.stderr).strip().splitlines()[-1][:200]); return
     name = 'COMBINED' if board == 'pb686' else 'AMIC206'
-    f = max((p for p in glob.glob(str(ROOT / 'build' / board / 'RELEASE-*.BIN')) if name in p), key=os.path.getmtime)
+    f = max((p for p in glob.glob(str(ROOT / 'build' / board / 'release' / '*.BIN')) if name in p), key=os.path.getmtime)
     base, rel, off, sites, mon = relcheck.cmos_defaults(open(f, 'rb').read(), ROOT)
     eff = dict(base); eff.update(rel if sites else {})
     check('V4b release image: 3Dh = 41h after def_tab + def_rel (the step test On, the ROM monitor Off)', eff.get(0x3D) == 0x41 and mon == 'Off', f'{pathlib.Path(f).name}: 3Dh={eff.get(0x3D)} monitor={mon} def_rel sites={sites}')

@@ -9,7 +9,7 @@ IDENT_TEXT = "M18"     # the text a build carries in identity test mode (ATLAS_I
 root = pathlib.Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(root / "tools"))
 import os, re, hashlib, shutil, relcheck, toolpaths
-if not re.fullmatch(r"\d+\.\d+", VERSION):
+if not re.fullmatch(r"\d+\.\d+", VERSION) and not os.environ.get("ATLAS_IDENTITY_REFVER"):      # the identity tests set an old-style VERSION in their clones
     sys.exit("BUILD REFUSED: VERSION %r is not a plain number such as 0.91 (D426)" % VERSION)
 _refver = os.environ.get("ATLAS_IDENTITY_REFVER")      # D228 item 5: tools/m16_identity.py builds at its reference's VERSION width (m15ref "M15", the M17 tag "M17"), so the D159 allowance compares the version locations
 if _refver is not None:
@@ -23,11 +23,11 @@ _oldbanner = not re.fullmatch(r"\d+\.\d+", VERSION)      # only an identity buil
 _VNAME = VERSION.rstrip()
 NASM = toolpaths.nasm()      # M14 T8: ATLAS_NASM overrides the default C:\Program Files\NASM\nasm.exe (tools/toolpaths.py)
 # M12 (D46): `python tools/build.py boards/<name> [--release]`.  No flag = DEVELOPMENT build (monitor default On).  --release = RELEASE build (monitor default Off, D37):
-# it refuses (exit 1, nothing written) on a dirty tree or any define/test switch, stamps ... RELEASE), writes its files to build/<name>/release/ under fixed names (D426), and re-derives
+# it refuses (exit 1, nothing written) on a dirty tree or any define/test switch, stamps the version alone, writes its files to build/<name>/release/ under fixed names (D426), and re-derives
 # mode / stamp / CMOS default / help text from the finished image before it writes the manifest.  ATLAS_NASM_DEFS=... (tests, RED/A-B builds) = FIXTURE mode, unchanged.
 # MKBUILD_BUG=<name[,name]> (tests only) switches one guard or one correct step off so the tests can show each guard can fail:
 #   walldate (release takes today instead of the commit date), datelit (BIOS date keeps the old typed literal), dirty (tree check), defs (define/env check), consistency (post-build re-derivation), manifestmark (manifest step's marker check),
-#   testname (a test-mode build names its files RELEASE- instead of TESTONLY-), stampmark (release stamp loses its marker), namecommit / oldname / relname / namespace (D52 file-name identity: wrong commit in the name, legacy middle-of-name form, a non-release build takes RELEASE-, the reserved-namespace guard off), manifestcommit, nasmdev / helpdev / devdefs (assembler / help generator / both get DEVELOPMENT defaults in a release build), manifestmode (manifest says development)
+#   testname (a test-mode build takes the release names instead of TESTONLY-), stampmark (a release gets a test stamp), namecommit / oldname (D426 file names: the RELEASE-<version>-<commit>- form from before 0.91, CANDIDATE-NOT-BURNED kept), manifestcommit, nasmdev / helpdev / devdefs (assembler / help generator / both get DEVELOPMENT defaults in a release build), manifestmode (manifest says development)
 #   M15 STAMP (review M-5, m-10), each a RED for tests/test_m15_stamp.py: fbtokens (the banner omits the -DM15_NO_* names), fbname (a fallback takes the FULL file names), fbdate (a fallback takes today's date, not the FULL build's),
 #   fbguard (a fixture-mode fallback skips the consistency guard again), banner79 (the 79-column banner check is off outside release)
 #   M18 SV-19, a RED for tests/test_m15_stamp.py ST7: ibmdate (a build date that gives the BIOS date 01/10/84 is accepted)
@@ -104,6 +104,7 @@ _fbtag = "" if RELEASE else relcheck.fallback_tag(_defs)      # M15 STAMP: non-e
 _commit += (' ' + _var) if _var else ''
 _rel = (not RELEASE) and '-DRELEASE_BUILD' in _defs   # M11b (D37), fixtures only: ATLAS_NASM_DEFS=-DRELEASE_BUILD gives release DEFAULTS and the lowercase stamp token `release`; it is a FIXTURE, never a release
 _commit += ' release' if _rel else ''
+if _plain and _rel and not _oldbanner: _commit = ''      # the release layout with a map (tools/romlint.py): a release banner names no commit, and one here would shift every byte after it
 if RELEASE and not _bug("stampmark"):
     _commit = (_commit + ' ' + relcheck.RELEASE_MARK) if _oldbanner else ''     # D426: a release banner is the version and nothing else; only `--release` leaves out "test <commit>"
 # M9c: ATLAS_BUILD_DATE pins the stamp date.  D53: a RELEASE never reads the wall clock: its date is ATLAS_BUILD_DATE if given, else the COMMIT date (git show -s --format=%cs HEAD);

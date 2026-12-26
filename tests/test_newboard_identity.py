@@ -166,11 +166,11 @@ try:
             if r.returncode:
                 return 'build.py exit %d: %s' % (r.returncode, (r.stdout + r.stderr).strip()[-200:])
             cfgb = json.loads((c / 'boards' / board / 'board.json').read_text())
-            bdir = c / 'build' / cfgb['name']
+            bdir = c / 'build' / cfgb['name'] / 'release'
             r = subprocess.run([sys.executable, str(c / 'tools' / 'verify-build.py'), str(bdir)], cwd=str(c), capture_output=True, text=True, env=m._env([]), timeout=m.BUILD_TIMEOUT)
             if r.returncode or 'RESULT: VERIFIED' not in r.stdout:
                 return 'verify-build.py exit %d: %s' % (r.returncode, (r.stdout + r.stderr).strip()[-200:])
-            mans = sorted(bdir.glob('RELEASE-*.manifest.json'))
+            mans = sorted(bdir.glob('*.manifest.json'))
             if len(mans) != 1:
                 return '%d release manifests' % len(mans)
             man = json.loads(mans[0].read_text())
