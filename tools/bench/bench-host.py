@@ -458,7 +458,7 @@ class BenchHost:
             hung = [x for x in L if x.get('hung')]
             if hung and s.id != 'CAD' and r['verdict'] != FAIL:
                 r['why'].append('HANG kept: the later attempt said %s (%s)' % (r['verdict'], r['text']))
-                r['verdict'], r['text'] = FAIL, 'HANG: attempt %s outlived the host limit of %d s (HARD HANG, then a reset; D62-4)' % (hung[0]['att'], P.host_limit(s, self.a.timeout_scale))
+                r['verdict'], r['text'] = FAIL, 'HANG: attempt %s outlived the host limit of %d s (HARD HANG, then a reset)' % (hung[0]['att'], P.host_limit(s, self.a.timeout_scale))
             # host-side corroboration
             if s.cnr_only and r['verdict'] == PASS:            # M13 (iron 2026-10-10, K1): the card can only say COULD-NOT-RUN for this step; its real test is a HUMAN item
                 r['verdict'], r['text'] = FAIL, 'the card reported PASS for a step that can only be COULD-NOT-RUN: %s' % s.cnr_only
@@ -552,11 +552,11 @@ class BenchHost:
                 out.append({'boot': n, 'id': 'suite:' + c['id'], 'status': c['status'], 'detail': c['title'] + ((' -- ' + c['detail']) if c['detail'] and c['status'] != PASS else '')})
             d = rec.get('d50')
             if d:
-                out.append({'boot': n, 'id': 'D50', 'status': d['status'], 'detail': d['detail']})
+                out.append({'boot': n, 'id': 'FPU-BITS', 'status': d['status'], 'detail': d['detail']})
                 exp_fpu = self.a.expect_fpu
                 if d.get('fpu') is not None and exp_fpu in ('present', 'absent'):
                     ok = (d['fpu'] == 1) == (exp_fpu == 'present')
-                    out.append({'boot': n, 'id': 'D50-expect', 'status': PASS if ok else FAIL, 'detail': 'INT 11h bit 1 = %d, --expect-fpu %s' % (d['fpu'], exp_fpu)})
+                    out.append({'boot': n, 'id': 'FPU-EXPECT', 'status': PASS if ok else FAIL, 'detail': 'INT 11h bit 1 = %d, --expect-fpu %s' % (d['fpu'], exp_fpu)})
             if rec.get('monitor_crc') is not None and exp_rom is not None:
                 ok = rec['monitor_crc'] == int(exp_rom, 16)
                 out.append({'boot': n, 'id': 'ROM-MON', 'status': PASS if ok else FAIL, 'detail': 'monitor crc32 %08X, expected %s (%s)' % (rec['monitor_crc'], exp_rom, rom_src)})
@@ -618,7 +618,7 @@ class BenchHost:
              'Kit `%s`  board %s  host schema %d commit %s  exit **%d** (0 all pass, 1 any FAIL, 2 could-not-run / human / refused)' % (r['kit_id'], r['board'], r['host_schema'], r['host_commit'], r['exit_code']), '',
              'Steps: %s.  Checks (card kit/ROM per boot + rs232-suite per boot): %s.  The %d human-only items are always pending.  NOT-REQUESTED is listed and never a pass.' % (r['counts']['steps'], r['counts']['checks'], len(P.HUMAN_ITEMS)), '',
              '## ROM identity', '', '**%s** %s' % (r['rom_identity']['status'], r['rom_identity']['detail']), '',
-             '## Card manifest categories (D61)', '', 'A staged reproducibly built (NASM 3.02 by full path): %d, B staged data-only: %d, C known test intentionally deferred: %d (%s).  Nasm: %s' % (r['manifest']['counts']['A'], r['manifest']['counts']['B'], r['manifest']['counts']['C'], r['manifest']['category_string'], r['manifest']['nasm']),
+             '## Card manifest categories', '', 'A staged reproducibly built (NASM 3.02 by full path): %d, B staged data-only: %d, C known test intentionally deferred: %d (%s).  Nasm: %s' % (r['manifest']['counts']['A'], r['manifest']['counts']['B'], r['manifest']['counts']['C'], r['manifest']['category_string'], r['manifest']['nasm']),
              ''] + ['- A %s  source %s commit %s  crc %s' % (k, v['source'], v['source_commit'], v['crc']) for k, v in sorted(r['manifest']['A'].items())] + ['- C %s: %s' % (k, v['reason']) for k, v in sorted(r['manifest']['C'].items())] + ['']
         if r['forced_resume']: L += ['**--force-resume was used**: the run continued from a state written by other code. Recorded here on purpose.', '']
         if r['notes']: L += ['## Notes', ''] + ['- ' + n for n in r['notes']] + ['']
@@ -727,7 +727,7 @@ def dry_run(exp, a):
     print('  port %s, %d baud 8N1, card COM1 9600 (BK.COM programs 9600)' % (a.port, a.baud))
     ep = exp.get('rom')
     print('  candidate ROM: %s' % (a.rom_image or (ep and ep['path']) or 'NONE GIVEN -> ROM identity will be COULD-NOT-RUN'))
-    print('  at every POST banner: ATLAS! break-in, READ-ONLY monitor commands (rs232-suite run_suite), crc32 + sum vs the image, CMOS checksum, IVT V05, D50 (CMOS 14h bit 1 == INT 11h bit 1), then boot.')
+    print('  at every POST banner: ATLAS! break-in, READ-ONLY monitor commands (rs232-suite run_suite), crc32 + sum vs the image, CMOS checksum, IVT V05, coprocessor bits (CMOS 14h bit 1 == INT 11h bit 1), then boot.')
     print('  writes to the machine: %s' % ('ONLY on the first boot (--allow-write: RAM scratch, A20, port 80h)' if a.allow_write else 'none (no --allow-write)'))
     print('  per-boot card checks: kit id, CRC-32 of %d executables/scripts, ROM CRC-32 read directly by the card' % len(exp['kit_files']))
     print('  %-3s %-7s %-5s %-8s %s' % ('nn', 'id', 'phase', 'timeout', 'what'))
@@ -752,7 +752,7 @@ def make_args(argv=None):
     ap.add_argument('--dry-run', action='store_true')
     ap.add_argument('--no-monitor', action='store_true', help='never break into the monitor (listen to the markers only)')
     ap.add_argument('--after-plug-on', action='store_true', help='host boot 1 follows a plug-on: rs232-suite P06 tolerates one leading 00h on that boot only')
-    ap.add_argument('--allow-write', action='store_true', help='the rs232-suite restoring write tests on the FIRST boot only; not for the main run (D58)')
+    ap.add_argument('--allow-write', action='store_true', help='the rs232-suite restoring write tests on the FIRST boot only; not for the main run')
     ap.add_argument('--fixtures', action='store_true', help='the card was started with RUNALL SELFTEST: judge the fixture steps (they are DESIGNED to FAIL/PASS as stated)')
     ap.add_argument('--expect-fpu', choices=('any', 'present', 'absent'), default='any')
     ap.add_argument('--wait-power', type=float, default=600, help='seconds to wait for the first POST banner or frame')

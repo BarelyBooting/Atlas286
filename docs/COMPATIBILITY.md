@@ -39,7 +39,6 @@ The PB686 files of `09721f3`, `ee1b8b3`, `b322c5d`, `50ed128` and `5049eff`, and
 | VLSI TOPCAT | development build `7dac590` | Booted DOS, 17 of 17 |
 | C&T CS8220, G-2 GC101/102, Headland GC103, UMC UM82C230, VLSI 100 series, VLSI 200 series, Headland HT12, WD FE3600, Suntac E8h, Suntac 98h | development build `560a69e`, ten ROMs | Each booted DOS, 17 of 17, first try, with at least 7 minutes off before each start |
 | C&T NEAT, the 86Box test image | development build `7dac590` | Stopped before the floppy check, two tries. This image is on hold pending a review, so it was not looked into |
-<!-- 0.91 results -->
 
 What it shows: the shared code (POST, the memory test, disks and the BIOS services DOS uses) runs on this real 286 whichever chipset file it is built with, as long as that file leaves an unfamiliar chipset alone. SCAT didn't, and now it does. What it doesn't show yet: any of these ROMs driving its own chipset on a real board. That needs the boards, so if you have one, [say hello](https://github.com/BarelyBooting/Atlas286/issues/new?template=identify-my-286.yml). It is not a reason to fit another board's ROM.
 
