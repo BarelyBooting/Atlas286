@@ -1,7 +1,7 @@
 <!-- SPDX-License-Identifier: CC-BY-4.0 -->
 # 0.9 physical qualification plan (2026-12-12)
 
-**Plan only. Nothing here is authorized to run.** Every step needs the owner's separate authorization and the owner at the board. The old iron-autonomy rules (D137 and successors) are suspended; their limits (plug first, live monitoring, 09:00 to 21:00, last power-on 20:15, three IOCHKs a day, AUTHORIZED back to "no" afterwards) apply as conditions of any authorization given.
+**Plan only. Nothing here is authorized to run.** Every step needs the owner's separate authorization and the owner at the board. The old rules for unattended hardware runs are suspended; their limits (plug first, live monitoring, 09:00 to 21:00, last power-on 20:15, three IOCHKs a day, AUTHORIZED back to "no" afterwards) apply as conditions of any authorization given.
 
 ## Before the session (desk, done or pending)
 
@@ -74,6 +74,6 @@ Run on the 0.9 baseline with the Unicorn models. Pass, fail and could-not-run ar
 
 One finding was fixed on the way: test_m15_safehw_static refused the CMOS write that F-RTC-2 makes (register 0Ah) because its ledger did not list it; the ledger line was added from the candidate branch.
 
-test_m11b prints 33 FAIL lines. Pristine M18.1 prints the same 146 pass and 33 fail lines, so they are not caused by the 13 fixes. They were not investigated further and are not a pass.
+test_m11b prints 33 FAIL lines. The unmodified baseline prints the same 146 pass and 33 fail lines, so they are not caused by the 13 fixes. They were not investigated further and are not a pass.
 
 Not run: the full suite, the 86Box matrix, any hardware. Two earlier failures were mine, not the firmware's: a build-date variable I had set confused test_m12_release, and test_m12_storage2 needs more than 20 minutes when the machine is busy.

@@ -1,11 +1,11 @@
 <!-- SPDX-License-Identifier: CC-BY-4.0 -->
-# Atlas 286 0.9: known limitations (2026-12-12)
+# Atlas 286: known limitations
 
 Updated 2026-12-19: the memory requirement, the fixed-disk scope and the line about the published files were added. They describe v0.9.0-rc.1 as released; nothing in the ROM changed.
 
 ## Memory: 640 KiB of conventional memory is required
 
-This section is about the PB686 pair and the 86Box image. The IBM 5170 pair, new in release candidate 2, works with 256 to 640 KiB ([IBM 5170](IBM-5170.md)).
+This section is about the PB686 pair and the 86Box image. The IBM 5170 pair, added in v0.9.0-rc.2, works with 256 to 640 KiB ([IBM 5170](IBM-5170.md)).
 
 The PB686 pair and the 86Box image start only on a machine with a full 640 KiB of conventional (base) memory.
 
@@ -56,7 +56,7 @@ The bench PB686 has stopped at power-on with `I/O channel check (IOCHK) - system
 - The published `5049eff` PB686, IBM 5170 and SCAMP files (v0.9.0-rc.3) booted MS-DOS 6.22 on the test PB686 on 2026-12-24 and passed 17 of 17 kit tests ([Compatibility](COMPATIBILITY.md#atlas-roms-on-a-real-pb686)). The SCAT file hung in the memory test there; v0.9.0-rc.4 fixes that. The PB686 and IBM 5170 pairs differ from v0.9.0-rc.2 only in the version, commit, date and checksum bytes. The SCAT and SCAMP images are for 86Box only.
 - The published `df7a027` files (v0.9.0-rc.2) have no recorded run on a real board. They differ from v0.9.0-rc.1 only in the version, commit, date and checksum bytes, apart from the new IBM 5170 pair.
 - The published `42ad5d5` files (v0.9.0-rc.1) have no recorded run on the PB686. The board ran `af60eb3`, the emulator ran `6350fda`, and the published set differs from the first in a reworded CMOS checksum warning and the identity fields (commit stamp, date and the checksum-balancing bytes), and from the second in the identity fields only ([Compatibility](COMPATIBILITY.md#which-build-ran-where)). Burned EPROMs are not qualified; the board ran on One ROMs.
-- The final image ran on the board: 2 clean cold boots and 5 clean warm resets, plus 2 IOCHK halts (E1). The planned endurance gate of 20 cold and 20 warm boots (`docs/QUALIFICATION-0.9.md`) was not completed on the final image. The owner waived it for this release candidate. Results from the earlier build e6d124b are history and do not count for the final image.
+- The final image ran on the board: 2 clean cold boots and 5 clean warm resets, plus 2 IOCHK halts (E1). The planned endurance gate of 20 cold and 20 warm boots (`docs/QUALIFICATION-0.9.md`) was not completed on the final image. The owner waived it for v0.9.0-rc.1. Results from the earlier build e6d124b are history and do not count for the final image.
 - ATAPI CD-ROM, El Torito boot and the second IDE channel are tested in the emulator only.
 - The 2.88 MB floppy type is modelled in software only.
 
@@ -69,7 +69,7 @@ The bench PB686 has stopped at power-on with `I/O channel check (IOCHK) - system
 - Disk and diskette buffers above 1 MB (the HMA, FFFF:0010 to FFFF:FFFF): with address bit 20 open (A20) a read or write to such a buffer works on the INT 13h fixed disk, CD-ROM/Zip, El Torito emulated diskette and the diskette itself. A buffer that runs past FFFF:FFFF, or that reaches 100000h while A20 is closed (where a 286 would wrap the address to low memory), is refused before any command: AH=09h, CF set, AL=0, nothing written. A verify has no buffer and is not checked. INT 15h AH=87h uses 24-bit addresses and is not affected.
 - Programs that clear memory up to 640 KB without asking the BIOS can overwrite Atlas's working area in the top 1 KB of base memory.
 
-## Not in 0.9
+## Not included yet
 
 Chipset tuning pages, a password, a logo screen, low-level format tools, ST-506/MFM disks, BIOS Boot Specification boot entries, a POST summary table, further POST checks, other boards.
 

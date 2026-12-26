@@ -47,15 +47,15 @@ Test files that run in the public tree with some rows could-not-run (full run of
 |---|---|---|---|
 | `test_m12_storage` | 1 RED control (86 checks pass) | builds an old help text from a private commit | historical comparison |
 | `test_m15_a1`, `test_m15_b3` | group N | byte identity with a private milestone build | historical comparison |
-| `test_m15_c22` | the design-document half of D1 (22 checks pass, including the image-against-model half of D1) | the design document is a private record | historical comparison |
+| `test_m15_c22` | the design-document half of one requirement (22 checks pass, including its image-against-model half) | the design document is a private record | historical comparison |
 | `test_m15_entries` | 4 rows (36 pass) | compare with old private builds | historical comparison |
 | `test_floppy_m9f` | 2 RED controls (36 pass) | build old tools from a private commit | historical comparison |
 | `test_m16_identity`, `test_m17_identity` | all | compare with a private reference set of earlier builds | historical comparison |
 | `test_m18_version` | 1 row (21 pass) | the same private reference set | historical comparison |
-| `test_m11b` | 11 of 33 RED controls (146 PASS in the private tree) | compare with a private pre-M11b image and a private record | historical comparison |
+| `test_m11b` | 11 of 33 RED controls (146 PASS in the private tree) | compare with an older private image and a private record | historical comparison |
 | `test_m17_kbrline` | 10 wording rows (18 pass) | check the text against private ruling records | historical comparison |
 | `test_m17_fps1` | W1 (74 pass) | checks the message texts against a private spec | historical comparison |
-| `test_m15_r03` | the M14 rows (14 pass) | need recorded bench logs | ongoing coverage kept private (bench records) |
+| `test_m15_r03` | the older bench-log rows (14 pass) | need recorded bench logs | ongoing coverage kept private (bench records) |
 | `test_m14_memsoak` | the 5 86Box rows (5 pass) | need DOS rig disk images built from retail media | ongoing coverage kept private (retail media) |
 | `test_m9e_ati` | all | runs a real ATI VGA Wonder option ROM, which is third-party code | ongoing coverage kept private (third-party payload) |
 
@@ -88,7 +88,7 @@ The open faults on the one test machine are E1 (IOCHK halts) and P1 (RAM parity 
 - The 86Box storage rows: the lane's own judge expected 7 file compares where the test makes 5. Rejudged by a corrected judge that was driven both ways; all 4 pass. The original verdicts are kept.
 - `test_m9d`: an earlier failure was a fault in the test's expectation, not the ROM (see section 2a).
 
-Deferred on purpose: FD55AA (POST boot-sector rule), the IBM 5170 work and all other M19 changes (`docs/RELEASE-NOTES-0.9.md`).
+Deferred on purpose: FD55AA (POST boot-sector rule), the IBM 5170 work and all other later changes (`CHANGELOG.md`).
 
 Note added 2026-12-19, outside this qualification: the IBM 5170 work is a private development build that is not published. It has since been tested in an emulator only, and no physical 5170 has run it. Those tests are not part of the v0.9.0-rc.1 qualification and nothing in this report rests on them. They are described in [Compatibility](COMPATIBILITY.md#tier-3-development-tier).
 

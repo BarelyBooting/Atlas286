@@ -12,12 +12,12 @@ This is the short form of [Install and recovery](INSTALL-AND-RECOVERY.md), which
 3. Store the originals untouched. Never erase or reprogram them. Atlas goes into spare chips or One ROMs.
 4. Write down what the original BIOS Setup shows. Its settings live in CMOS, and refitting the chips does not bring them back.
 5. Check both Atlas files against `SHA256SUMS`. Both must be present and both must match. The commands are in [Install and recovery](INSTALL-AND-RECOVERY.md#checking-files-against-sha256sums).
-6. Check the memory: this release needs 640 KiB of conventional memory. The memory check in this release stops a 256 or 512 KiB configuration at POST code F7h, before Setup ([Known limitations](KNOWN-LIMITATIONS.md#memory-640-kib-of-conventional-memory-is-required)).
+6. Check the memory: Atlas needs 640 KiB of conventional memory on a PB686. The memory check stops a 256 or 512 KiB configuration at POST code F7h, before Setup ([Known limitations](KNOWN-LIMITATIONS.md#memory-640-kib-of-conventional-memory-is-required)).
 
 ## With EPROMs or EEPROMs
 
-1. Use spare 27C256 EPROMs or W27E257-class EEPROMs and a programmer that supports them. Burned chips have not been qualified for 0.9; the test board ran on One ROMs.
-2. Program the `...-U41-LOW-EVEN.BIN` file into one chip and the `...-U40-HIGH-ODD.BIN` file into the other. Label them.
+1. Use spare 27C256 EPROMs or W27E257-class EEPROMs and a programmer that supports them. Burned chips have not been qualified yet; the test board ran on One ROMs.
+2. Program `ATLAS286-PB686-U41-LOW-EVEN.BIN` into one chip and `ATLAS286-PB686-U40-HIGH-ODD.BIN` into the other. Label them.
 3. **Read each chip back and compare** it with its file (the programmer's verify, or read to a file and compare the SHA-256 value).
 4. With the machine off and unplugged, fit the even chip in U41 and the odd chip in U40. Check pin 1 and that no pin is folded under.
 
