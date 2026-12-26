@@ -55,11 +55,24 @@ class RMM(KB.KBRM):
     (as the chip does) and the next two or three writes to the odd port are ICW2-ICW4, not masks."""
     def __init__(s, *a, neat=False, **k):
         s.icw = {0x21: 0, 0xA1: 0}
-        s.neat, s.nidx, s.n6f = neat, 0, {0x6F: 0x62}          # 86box-neat: the C&T NEAT 6Fh A20 force-low bit, as tests/test_m9b.py models it (reset value 62h)
+        s.neat, s.nidx, s.n6f = neat, 0, {0x61: 0x45, 0x62: 0x3C, 0x64: 0x20, 0x65: 0x0E, 0x6A: 0x80, 0x6B: 0x6B, 0x6C: 0x10, 0x6F: 0x62}      # power-on values as in tests/test_neat.py, except 6Fh; 86box-neat: the C&T NEAT 6Fh A20 force-low bit, as tests/test_m9b.py models it (reset value 62h)
+        s.under = {}
         super().__init__(*a, **k)
+        s.uc.hook_add(UC_HOOK_MEM_WRITE, s._put, None, 0x100000, 0x10FFEF)
     def a20_eff(s):
         """the A20 line as the bus sees it: the 8042 key gate, OR (NEAT) 6Fh bit 1 clear (86Box's semantics, test_m9b)"""
         return bool(s.a20 or (s.neat and not s.n6f.get(0x6F, 0) & 2))
+    def _alias(s, uc, access, addr, size, value, ud):
+        """memory follows the same line: the NEAT code measures the gate through RAM (2026-12-26)"""
+        if not s.a20_eff():
+            for i in range(addr, addr + size): s.under.setdefault(i, bytes(uc.mem_read(i, 1)))
+            uc.mem_write(addr, bytes(uc.mem_read(addr - 0x100000, size)))
+        else: s._put(uc)
+    def _put(s, uc, *a):
+        """a look through a closed gate changes nothing on a real board: what 100000h on really holds comes back when the gate is open"""
+        if s.under and s.a20_eff():
+            for i, v in s.under.items(): uc.mem_write(i, v)
+            s.under = {}
     def _in(s, uc, port, size, ud):
         if s.neat and port in (0x22, 0x23):
             return s.nidx if port == 0x22 else s.n6f.get(s.nidx, 0)

@@ -35,17 +35,23 @@ class M(Machine):
     def __init__(self, *a, ram_kb=4096, sysflag=False, a20=False, mode='ok', lpt=(), lpt_stat=0xDF, com=(), **k):
         self.pw, self.p61, self.mode = [], 0, mode
         self.n6f, self.nidx, self.nrd, self.key = {i: 0 for i in range(256)}, 0, [], False
-        self.n6f[0x6F] = 0x62
+        self.n6f.update({0x61: 0x45, 0x62: 0x3C, 0x64: 0x20, 0x65: 0x0E, 0x6A: 0x80, 0x6B: 0x6B, 0x6C: 0x10, 0x6F: 0x62})      # power-on values as in tests/test_neat.py, except 6Fh
         self.nif = []
         self.imr = {0x21: 0xFF, 0xA1: 0xFF}
         self.busy, self.q, self.sysflag, self.expect, self.dropped, self.outport = 0, [], sysflag, None, 0, 0x01
         self.lpt, self.lpt_stat, self.lptlatch, self.com = lpt, lpt_stat, {}, {b: [0] * 8 for b in com}
         super().__init__(*a, ram_kb=ram_kb, **k)
         self.a20 = a20
-        self.uc.hook_add(UC_HOOK_MEM_READ, self._alias, None, 0x100000, 0x10FFEF)
+        self.under = {}                           # what 100000h on really holds where a closed gate made it show low RAM
+        self.uc.hook_add(UC_HOOK_MEM_READ | UC_HOOK_MEM_WRITE, self._alias, None, 0x100000, 0x10FFEF)
     def _alias(self, uc, access, addr, size, value, ud):
         if not self.a20:
-            uc.mem_write(addr, bytes(uc.mem_read(addr - 0x100000, size)))
+            if access != UC_MEM_WRITE:
+                for i in range(addr, addr + size): self.under.setdefault(i, bytes(uc.mem_read(i, 1)))
+                uc.mem_write(addr, bytes(uc.mem_read(addr - 0x100000, size)))
+        elif self.under:                          # gate open again: a look through a closed gate changes nothing on a real board
+            for i, v in self.under.items(): uc.mem_write(i, v)
+            self.under = {}
     def kw(self, port, val):                      # 8042 write: accepted only when the input buffer is empty
         if self.mode == 'dead' or self.busy > 0:
             self.dropped += 1; return
@@ -401,20 +407,20 @@ check('E4 whole word re-derived from the BDA: bits 1 (287), 8 (DMA absent = 0), 
 # ======================================================================= G: NEAT A20 gate (6Fh bit 1) - M9c. PB686: the chipset port pair is never touched.
 def n22(m): return [(p, v) for p, v in m.pw if p in (0x22, 0x23)]
 if NEAT:
+    # 2026-12-26: the new NEAT code leaves A20 to the 8042. 6Fh bit 1 stays at the value that lets it (tests/test_neat.py a20_gate has both kinds of chip); BIOS calls do not touch the chipset.
     m = post(a20=True)
-    check('G1 POST ends closed AND the chipset agrees: 6Fh bit 1 set, EMS-size bits and bit 2 as POST wrote them (04h -> 06h), gate test result 0', m.at == fin and not m.a20 and m.n6f[0x6F] == 0x06 and rd(m, PH('A20_RES'), 1) == 0, f'6F={m.n6f[0x6F]:02X} a20={m.a20} A6={rd(m, PH('A20_RES'), 1)}')
+    check('G1 POST ends closed AND the chipset agrees: 6Fh bit 1 set, every other bit of 6Fh as POST found it (62h), gate test result 0', m.at == fin and not m.a20 and m.n6f[0x6F] == 0x62 and rd(m, PH('A20_RES'), 1) == 0, f'6F={m.n6f[0x6F]:02X} a20={m.a20} A6={rd(m, PH('A20_RES'), 1)}')
     mm = post()
-    mm.n6f[0x6F] = 0xA4
+    mm.n6f[0x6F] = 0xA6
     mm.int(0x15, ax=0x2401)
-    ok1 = mm.n6f[0x6F] == 0xA4 and mm.a20
+    ok1 = mm.n6f[0x6F] == 0xA6 and mm.a20
     mm.int(0x15, ax=0x2400)
     ok2 = mm.n6f[0x6F] == 0xA6 and not mm.a20
-    check('G2 INT 15h 2401 clears and 2400 sets only bit 1 of 6Fh (read-modify-write: 0A4h <-> 0A6h), gate follows', ok1 and ok2, f'6F={mm.n6f[0x6F]:02X} after open ok={ok1}')
+    check('G2 INT 15h 2401 opens and 2400 closes the gate through the 8042, 6Fh stays as it was (0A6h)', ok1 and ok2, f'6F={mm.n6f[0x6F]:02X} open ok={ok1} closed ok={ok2}')
     mm.nif.clear(); mm.pw.clear()
     run(mm, asm("sti\nmov ax,0x2401\nint 0x15\nmov ax,0x2400\nint 0x15\npushf\npop bx\nhlt"))
     pairs = n22(mm)
-    # per call: 22h=6Fh, (read 23h), 22h=6Fh, 23h=value : writes 22,22,23 in that order, reads one 23h
-    check('G3 index/data pairs run with interrupts masked (IF clear at every 22h/23h access), caller IF=1 comes back, index written before each data access', not any(mm.nif) and [p for p, v in pairs] == [0x22, 0x22, 0x23] * 2 and R(mm, UC_X86_REG_BX) & 0x200, f'nif={mm.nif} bx={R(mm, UC_X86_REG_BX):04X} pairs={[(hex(p), hex(v)) for p, v in pairs]}')
+    check('G3 the A20 calls make no access to ports 22h/23h, caller IF=1 comes back', not mm.nif and not pairs and R(mm, UC_X86_REG_BX) & 0x200, f'nif={mm.nif} bx={R(mm, UC_X86_REG_BX):04X} pairs={[(hex(p), hex(v)) for p, v in pairs]}')
     mm = post(a20=True)
     mm.mode = 'ok'; mm.key = False
     mm.n6f[0x6F] = 0x06
