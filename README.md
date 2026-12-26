@@ -73,7 +73,7 @@ Check each file against [SHA256SUMS](https://github.com/BarelyBooting/Atlas286/r
 
 ### What ran where
 
-- **Real hardware, the published files.** All 16 ROMs booted MS-DOS 6.22 on my PB686 and passed 17 of 17 kit tests, 25 December 2026. The [full table](docs/COMPATIBILITY.md#atlas-roms-on-a-real-pb686) has every ROM I tried.
+- **Real hardware, the published files.** All 17 ROMs booted MS-DOS 6.22 on my PB686 and passed 17 of 17 kit tests, 25 December 2026. The [full table](docs/COMPATIBILITY.md#atlas-roms-on-a-real-pb686) has every ROM I tried.
 - **Real hardware, an earlier build.** `af60eb3` booted DOS on the same PB686 on two cold starts and five warm resets. The longer run of 20 cold starts and 20 warm resets is still to do ([issue #5](https://github.com/BarelyBooting/Atlas286/issues/5)).
 - In 86Box 6.0, build `6350fda` ran DOS 6.22 and Windows 3.1 in standard mode. An emulator is a model, not a board.
 - **86Box 6.0, the published files.** The PB686, IBM 5170, SCAT and SCAMP sets of `ee1b8b3` started, opened Setup and reached the boot step, the 5170 pair passed the Setup tests at 256, 512 and 640 KiB, and the SCAT and SCAMP images booted MS-DOS 6.22. The CS8220 and GC103 ROMs boot MS-DOS 6.22 on emulated machines with those chipsets, in a build with the same code.
@@ -112,7 +112,7 @@ Status: release candidate for 0.9 (v0.9.0-rc.6). This is a hobby project and a p
 | Released and tested in an emulator | 86Box 6.0 `ami286` (a NEAT board) and `pb286` | The `pb286` files are in the release; the `ami286` image is in v0.9.0-rc.1 only. An earlier build (`6350fda`) boots and passes the emulator runs. These are emulator models, not evidence about real boards. |
 | Experimental, first tester wanted | IBM 5170 | Files from release candidate 2 on. Setup, starting from lost settings, works in 86Box 6.0's IBM AT model, and the files boot DOS on a real PB686. Next: a real 5170. |
 | Emulator only | C&T SCAT (86Box `senorscat286`) and VLSI SCAMP (86Box `pc7286`) | They boot MS-DOS 6.22 in 86Box 6.0. Real SCAT and SCAMP boards come next, so please don't program these yet. |
-| Untested on their chipset, first testers wanted | C&T CS8220, G-2 GC101/102, Headland GC103, HT12 and HT22, Suntac, UMC UM82C230, VLSI 100 and 200 series, VLSI TOPCAT, WD FE3600 | Files from release candidate 5 on. All of them have booted DOS on a real PB686, which has none of these chipsets. |
+| Untested on their chipset, first testers wanted | C&T CS8220, G-2 GC101/102, Headland GC103, HT12 and HT22, Suntac, UMC UM82C230, VLSI 100 and 200 series, VLSI TOPCAT, WD FE3600, ZyMOS POACH / Intel 82230 | Files are in the release. All of them have booted DOS on a real PB686, which has none of these chipsets. |
 | Wanted | Every other 286 board | Not tried yet. Two boards with the same chipset can still need different ROMs, so send me the markings first. |
 
 The details, with the evidence behind each line, are in [Compatibility](docs/COMPATIBILITY.md).
