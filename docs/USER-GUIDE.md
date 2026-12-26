@@ -87,7 +87,7 @@ When the machine starts, POST runs a few quick checks and counts memory, then sh
 
 You have about 1.5 seconds. Press Del for Setup, or F10 (or F12 on a 101-key keyboard) for the boot menu.
 
-If the machine instead stops with `Base memory is not 640 KB: system halted. Check the RAM.` (POST code F7h, one long and four short beeps), the memory check found less than 640 KiB of conventional memory. That is what the source does with a 256 or 512 KiB configuration, and the halt comes before the Setup prompt. Extended memory does not help; only RAM that brings base memory up to 640 KiB does.
+If the machine instead stops with `Atlas needs 640 KB of base memory. System halted.` (POST code F7h, one long and four short beeps), the memory check found less than 640 KiB of conventional memory. That is what the source does with a 256 or 512 KiB configuration, and the halt comes before the Setup prompt. Extended memory does not help; only RAM that brings base memory up to 640 KiB does.
 
 On the very first start, or after the CMOS battery has been flat, Atlas loads its defaults and says so. Go into Setup, check the date, time, drives and boot order, and save with F10.
 
