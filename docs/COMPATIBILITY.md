@@ -5,12 +5,13 @@ Every line says where it was proven. [I] real hardware, [E] the 86Box emulator, 
 
 ## Which build ran where
 
-Nine builds appear on this page. They are not the same bytes, so the results are not interchangeable.
+Ten builds appear on this page. They are not the same bytes, so the results are not interchangeable.
 
 | Build | Where it ran | What that is evidence of |
 |---|---|---|
 | `af60eb3` | The one test PB686, 2026-12-13, with a pair of One ROMs [I] | The physical results listed under Tier 1 |
 | `6350fda` | 86Box 6.0, machines `ami286` and `pb286`, 2026-12-14 and 15 [E] | The emulator results under Tier 2 |
+| `aadc41c` | Built and verified by CI. This is the published v0.91 set, 18 ROM sets. A second build on Linux gave the same 44 ROM files byte for byte. In 86Box 6.0 the PB686, IBM 5170, SCAT and SCAMP files passed the same checks as `50ed128`. Against `09721f3`, the shared ROM code differs only in the version line and message texts. | Emulator results of the exact files. The PB686 pair ran on the test PB686 on 2026-12-26 ([table](#atlas-roms-on-a-real-pb686)). The other 17 sets were not run on it again |
 | `09721f3` | Built and verified by CI. This is the published v0.9.0-rc.7 set, 18 ROM sets. A second build on Linux gave the same 44 ROM files byte for byte. In 86Box 6.0 the PB686, IBM 5170, SCAT and SCAMP files passed the same checks as `50ed128`. Against `ee1b8b3`, FE3400 is new and the other 17 sets differ only in the version, commit, date and checksum bytes. | Emulator results of the exact files. FE3400 ran on the PB686 on 2026-12-26 ([table](#atlas-roms-on-a-real-pb686)) |
 | `ee1b8b3` | Built and verified by CI. This is the published v0.9.0-rc.6 set, 17 ROM sets. A second build on Linux gave the same 41 ROM files byte for byte. In 86Box 6.0 the PB686, IBM 5170, SCAT and SCAMP files passed the same checks as `50ed128`. Against `b322c5d`, only SCAT has different code, and POACH is new. | Emulator results of the exact files. POACH and SCAT ran on the PB686 on 2026-12-25 ([table](#atlas-roms-on-a-real-pb686)) |
 | `b322c5d` | Built and verified by CI. This is the published v0.9.0-rc.5 set, 16 ROM sets. A second build on Linux gave the same 38 ROM files byte for byte. In 86Box 6.0 the PB686, IBM 5170, SCAT and SCAMP files passed the same checks as `50ed128`. | Emulator results of the exact files. All 16 sets ran on the PB686 on 2026-12-25 ([table](#atlas-roms-on-a-real-pb686)) |
@@ -23,10 +24,11 @@ The PB686 files of `09721f3`, `ee1b8b3`, `b322c5d`, `50ed128` and `5049eff`, and
 
 ## Atlas ROMs on a real PB686
 
-24 and 25 December 2026 [I]. One Packard Bell PB686 (TI TACT82000 chipset), a pair of One ROMs, MS-DOS 6.22 from a CompactFlash card, and ATLTEST, our 17-test kit.
+24 to 26 December 2026 [I]. One Packard Bell PB686 (TI TACT82000 chipset), a pair of One ROMs, MS-DOS 6.22 from a CompactFlash card, and ATLTEST, our 17-test kit.
 
 | ROM | Files | Result on the PB686 |
 |---|---|---|
+| PB686 | published v0.91, read back exact after programming | Reached DOS on 13 of 13 cold starts on 26 December |
 | **WD / Faraday FE3400** | published v0.9.0-rc.7, read back exact after programming | Booted DOS, 17 of 17, back to DOS after a warm reset, and the network copy below, on 26 December. Development build `525f84a` did the same on 25 December |
 | **ZyMOS POACH** and **C&T SCAT** | published v0.9.0-rc.6, read back exact after programming | Booted DOS, 17 of 17, back to DOS after a warm reset, and the network copy below, on 25 December |
 | **All 16 ROM sets** | published v0.9.0-rc.5, each read back exact after programming | Each booted DOS, 17 of 17, on 25 December. All 16 also came back to DOS after a warm reset, and all 16 passed the network copy: an address by DHCP through a 3Com 3C509B, then 256 KB written to the CompactFlash disk and read back, every byte the same. The Suntac 98h warm reset stopped once on the test machine's known I/O check halt ([issue #6](https://github.com/BarelyBooting/Atlas286/issues/6)) and passed on the next try |
