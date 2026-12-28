@@ -43,6 +43,12 @@
      "date": "2026-12-27",
      "reason": "CMOS is read and written with interrupts off (cmos_rd, cmos_wr, rtc_rd, nmi_enable; issue 12); no other change in this ROM",
      "by": "asked for by the coordinating session, 2026-12-27, for v0.92"
+    },
+    {
+     "commit": "5286ebf",
+     "date": "2026-12-27",
+     "reason": "flags are loaded through an IRET, not POPF, which early 80286 steppings can take an interrupt in (Intel B-2/B-3 sheet, item 4); no other change in this ROM",
+     "by": "asked for by the coordinating session, 2026-12-27, for v0.92"
     }
    ]
   },
@@ -87,6 +93,12 @@
      "date": "2026-12-27",
      "reason": "CMOS is read and written with interrupts off (cmos_rd, cmos_wr, rtc_rd, nmi_enable; issue 12); no other change in this ROM",
      "by": "asked for by the coordinating session, 2026-12-27, for v0.92"
+    },
+    {
+     "commit": "5286ebf",
+     "date": "2026-12-27",
+     "reason": "flags are loaded through an IRET, not POPF, which early 80286 steppings can take an interrupt in (Intel B-2/B-3 sheet, item 4); no other change in this ROM",
+     "by": "asked for by the coordinating session, 2026-12-27, for v0.92"
     }
    ]
   },
@@ -106,6 +118,12 @@
      "commit": "a15934e",
      "date": "2026-12-27",
      "reason": "CMOS is read and written with interrupts off (cmos_rd, cmos_wr, rtc_rd, nmi_enable; issue 12); no other change in this ROM",
+     "by": "asked for by the coordinating session, 2026-12-27, for v0.92"
+    },
+    {
+     "commit": "5286ebf",
+     "date": "2026-12-27",
+     "reason": "flags are loaded through an IRET, not POPF, which early 80286 steppings can take an interrupt in (Intel B-2/B-3 sheet, item 4); no other change in this ROM",
      "by": "asked for by the coordinating session, 2026-12-27, for v0.92"
     }
    ]
@@ -127,6 +145,12 @@
      "date": "2026-12-27",
      "reason": "CMOS is read and written with interrupts off (cmos_rd, cmos_wr, rtc_rd, nmi_enable; issue 12); no other change in this ROM",
      "by": "asked for by the coordinating session, 2026-12-27, for v0.92"
+    },
+    {
+     "commit": "5286ebf",
+     "date": "2026-12-27",
+     "reason": "flags are loaded through an IRET, not POPF, which early 80286 steppings can take an interrupt in (Intel B-2/B-3 sheet, item 4); no other change in this ROM",
+     "by": "asked for by the coordinating session, 2026-12-27, for v0.92"
     }
    ]
   },
@@ -146,6 +170,12 @@
      "commit": "a15934e",
      "date": "2026-12-27",
      "reason": "CMOS is read and written with interrupts off (cmos_rd, cmos_wr, rtc_rd, nmi_enable; issue 12); no other change in this ROM",
+     "by": "asked for by the coordinating session, 2026-12-27, for v0.92"
+    },
+    {
+     "commit": "5286ebf",
+     "date": "2026-12-27",
+     "reason": "flags are loaded through an IRET, not POPF, which early 80286 steppings can take an interrupt in (Intel B-2/B-3 sheet, item 4); no other change in this ROM",
      "by": "asked for by the coordinating session, 2026-12-27, for v0.92"
     }
    ]
@@ -167,6 +197,12 @@
      "date": "2026-12-27",
      "reason": "CMOS is read and written with interrupts off (cmos_rd, cmos_wr, rtc_rd, nmi_enable; issue 12); no other change in this ROM",
      "by": "asked for by the coordinating session, 2026-12-27, for v0.92"
+    },
+    {
+     "commit": "5286ebf",
+     "date": "2026-12-27",
+     "reason": "flags are loaded through an IRET, not POPF, which early 80286 steppings can take an interrupt in (Intel B-2/B-3 sheet, item 4); no other change in this ROM",
+     "by": "asked for by the coordinating session, 2026-12-27, for v0.92"
     }
    ]
   },
@@ -186,6 +222,12 @@
      "commit": "a15934e",
      "date": "2026-12-27",
      "reason": "CMOS is read and written with interrupts off (cmos_rd, cmos_wr, rtc_rd, nmi_enable; issue 12); no other change in this ROM",
+     "by": "asked for by the coordinating session, 2026-12-27, for v0.92"
+    },
+    {
+     "commit": "5286ebf",
+     "date": "2026-12-27",
+     "reason": "flags are loaded through an IRET, not POPF, which early 80286 steppings can take an interrupt in (Intel B-2/B-3 sheet, item 4); no other change in this ROM",
      "by": "asked for by the coordinating session, 2026-12-27, for v0.92"
     }
    ]
@@ -207,6 +249,12 @@
      "date": "2026-12-27",
      "reason": "CMOS is read and written with interrupts off (cmos_rd, cmos_wr, rtc_rd, nmi_enable; issue 12); no other change in this ROM",
      "by": "asked for by the coordinating session, 2026-12-27, for v0.92"
+    },
+    {
+     "commit": "5286ebf",
+     "date": "2026-12-27",
+     "reason": "flags are loaded through an IRET, not POPF, which early 80286 steppings can take an interrupt in (Intel B-2/B-3 sheet, item 4); no other change in this ROM",
+     "by": "asked for by the coordinating session, 2026-12-27, for v0.92"
     }
    ]
   },
@@ -226,6 +274,12 @@
      "commit": "a15934e",
      "date": "2026-12-27",
      "reason": "CMOS is read and written with interrupts off (cmos_rd, cmos_wr, rtc_rd, nmi_enable; issue 12); no other change in this ROM",
+     "by": "asked for by the coordinating session, 2026-12-27, for v0.92"
+    },
+    {
+     "commit": "5286ebf",
+     "date": "2026-12-27",
+     "reason": "flags are loaded through an IRET, not POPF, which early 80286 steppings can take an interrupt in (Intel B-2/B-3 sheet, item 4); no other change in this ROM",
      "by": "asked for by the coordinating session, 2026-12-27, for v0.92"
     }
    ]
@@ -247,6 +301,12 @@
      "date": "2026-12-27",
      "reason": "CMOS is read and written with interrupts off (cmos_rd, cmos_wr, rtc_rd, nmi_enable; issue 12); no other change in this ROM",
      "by": "asked for by the coordinating session, 2026-12-27, for v0.92"
+    },
+    {
+     "commit": "5286ebf",
+     "date": "2026-12-27",
+     "reason": "flags are loaded through an IRET, not POPF, which early 80286 steppings can take an interrupt in (Intel B-2/B-3 sheet, item 4); no other change in this ROM",
+     "by": "asked for by the coordinating session, 2026-12-27, for v0.92"
     }
    ]
   },
@@ -267,6 +327,12 @@
      "date": "2026-12-27",
      "reason": "CMOS is read and written with interrupts off (cmos_rd, cmos_wr, rtc_rd, nmi_enable; issue 12); no other change in this ROM",
      "by": "asked for by the coordinating session, 2026-12-27, for v0.92"
+    },
+    {
+     "commit": "5286ebf",
+     "date": "2026-12-27",
+     "reason": "flags are loaded through an IRET, not POPF, which early 80286 steppings can take an interrupt in (Intel B-2/B-3 sheet, item 4); no other change in this ROM",
+     "by": "asked for by the coordinating session, 2026-12-27, for v0.92"
     }
    ]
   },
@@ -286,6 +352,12 @@
      "commit": "a15934e",
      "date": "2026-12-27",
      "reason": "CMOS is read and written with interrupts off (cmos_rd, cmos_wr, rtc_rd, nmi_enable; issue 12); a normal start switches shadow RAM off through port 9Fh",
+     "by": "asked for by the coordinating session, 2026-12-27, for v0.92"
+    },
+    {
+     "commit": "5286ebf",
+     "date": "2026-12-27",
+     "reason": "flags are loaded through an IRET, not POPF, which early 80286 steppings can take an interrupt in (Intel B-2/B-3 sheet, item 4); no other change in this ROM",
      "by": "asked for by the coordinating session, 2026-12-27, for v0.92"
     }
    ]
@@ -319,6 +391,12 @@
      "date": "2026-12-27",
      "reason": "CMOS is read and written with interrupts off (cmos_rd, cmos_wr, rtc_rd, nmi_enable; issue 12); no other change in this ROM",
      "by": "asked for by the coordinating session, 2026-12-27, for v0.92"
+    },
+    {
+     "commit": "5286ebf",
+     "date": "2026-12-27",
+     "reason": "flags are loaded through an IRET, not POPF, which early 80286 steppings can take an interrupt in (Intel B-2/B-3 sheet, item 4); no other change in this ROM",
+     "by": "asked for by the coordinating session, 2026-12-27, for v0.92"
     }
    ]
   },
@@ -338,6 +416,12 @@
      "commit": "a15934e",
      "date": "2026-12-27",
      "reason": "CMOS is read and written with interrupts off (cmos_rd, cmos_wr, rtc_rd, nmi_enable; issue 12); no other change in this ROM",
+     "by": "asked for by the coordinating session, 2026-12-27, for v0.92"
+    },
+    {
+     "commit": "5286ebf",
+     "date": "2026-12-27",
+     "reason": "flags are loaded through an IRET, not POPF, which early 80286 steppings can take an interrupt in (Intel B-2/B-3 sheet, item 4); no other change in this ROM",
      "by": "asked for by the coordinating session, 2026-12-27, for v0.92"
     }
    ]
@@ -359,6 +443,12 @@
      "date": "2026-12-27",
      "reason": "CMOS is read and written with interrupts off (cmos_rd, cmos_wr, rtc_rd, nmi_enable; issue 12); no other change in this ROM",
      "by": "asked for by the coordinating session, 2026-12-27, for v0.92"
+    },
+    {
+     "commit": "5286ebf",
+     "date": "2026-12-27",
+     "reason": "flags are loaded through an IRET, not POPF, which early 80286 steppings can take an interrupt in (Intel B-2/B-3 sheet, item 4); no other change in this ROM",
+     "by": "asked for by the coordinating session, 2026-12-27, for v0.92"
     }
    ]
   },
@@ -379,6 +469,12 @@
      "date": "2026-12-27",
      "reason": "CMOS is read and written with interrupts off (cmos_rd, cmos_wr, rtc_rd, nmi_enable; issue 12); no other change in this ROM",
      "by": "asked for by the coordinating session, 2026-12-27, for v0.92"
+    },
+    {
+     "commit": "5286ebf",
+     "date": "2026-12-27",
+     "reason": "flags are loaded through an IRET, not POPF, which early 80286 steppings can take an interrupt in (Intel B-2/B-3 sheet, item 4); no other change in this ROM",
+     "by": "asked for by the coordinating session, 2026-12-27, for v0.92"
     }
    ]
   },
@@ -398,6 +494,12 @@
      "commit": "a15934e",
      "date": "2026-12-27",
      "reason": "CMOS is read and written with interrupts off (cmos_rd, cmos_wr, rtc_rd, nmi_enable; issue 12); no other change in this ROM",
+     "by": "asked for by the coordinating session, 2026-12-27, for v0.92"
+    },
+    {
+     "commit": "5286ebf",
+     "date": "2026-12-27",
+     "reason": "flags are loaded through an IRET, not POPF, which early 80286 steppings can take an interrupt in (Intel B-2/B-3 sheet, item 4); no other change in this ROM",
      "by": "asked for by the coordinating session, 2026-12-27, for v0.92"
     }
    ]
