@@ -13,7 +13,7 @@ body:
     attributes:
       label: Version shown on the screen
       description: The first Atlas line at power-on. If nothing appeared, write "no banner".
-      placeholder: "Atlas 286 BIOS v0.91"
+      placeholder: "Atlas 286 BIOS v0.92"
     validations:
       required: true
   - type: input
