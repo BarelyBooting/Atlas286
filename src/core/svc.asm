@@ -1488,10 +1488,13 @@ cmos_rd:                        ; AL = reg -> AL = value; CF = 0; IF and all els
         in al, 0x71
 %ifndef M19_NO_CMOSIF
         call nmi_rest
-        popf
+        POPF_I
         ret
 %else
         jmp nmi_rest
+%endif
+%ifndef M19_NO_POPF
+popf_i: iret                    ; the end of POPF_I (priv.inc)
 %endif
 int1a:
 %ifdef M14_NO_G5

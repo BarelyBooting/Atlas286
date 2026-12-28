@@ -28,6 +28,19 @@
 %endif
 %endif
 
+; POPF_I: load the flags on the stack, as POPF does, through an IRET (popf_i, svc.asm). Intel's 80286 B-2/B-3 information sheet (21 November 1984, item 4):
+; a POPF executed with interrupts off can let a pending interrupt in, even when the flags it loads have IF = 0. IRET does not. Real mode only: in protected
+; mode IRET loads CS as a selector, and ext_probe runs with F000h still in it (it uses cmos_wr_off). Four bytes of stack more than POPF.
+; tests/test_popf.py; -DM19_NO_POPF gives the POPF back.
+%macro POPF_I 0
+%ifndef M19_NO_POPF
+        push cs
+        call popf_i
+%else
+        popf
+%endif
+%endmacro
+
 PRIV_KB  equ 639                ; board constant: the block starts at this KB boundary (top of 640 KB). Boards with less base RAM would need the CMOS scheme (docs/M9d2.md)
 PRIV_SEG equ PRIV_KB * 64
 PRIV_PHYS equ PRIV_SEG * 16

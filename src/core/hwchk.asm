@@ -195,7 +195,7 @@ rtc_rd: mov al, 0x8A            ; register 0Ah, NMI kept masked (POST runs with 
         out 0x70, al
         in al, 0x71
 %ifndef M19_NO_CMOSIF
-        popf
+        POPF_I
 %endif
         test al, 0x80
         ret

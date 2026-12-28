@@ -693,7 +693,7 @@ nmi_enable:                     ; last act of POST: NMI on, I/O channel check on
         jmp short $+2
         in al, 0x71
 %ifndef M19_NO_CMOSIF
-        popf
+        POPF_I
 %endif
         test al, 0x80
         jz .nopar
