@@ -82,7 +82,7 @@ def main():
                                r4=(ops, (r'^        and al, 0xFE$', '        and al, 0xFC')), r5=(ops, (r'^        je %%x\n(        test al, 1)$', r'        nop\n\1')),
                                r6=(ops, (r'^        and al, 0xFC$', '        and al, 0xFC\n        or al, 1')),
                                r7=(post, gone('CS_QUIET')), r8=(ops, (r'^        mov cx, 10$', '        mov cx, 9')),
-                               r9=(ops, (r'^(%%w:    out 0x9F, al)$', r'\1\n        in al, 0x61\n        xor al, al')),
+                               r9=(ops, (r'^(        out 0x9F, al)$', r'\1\n        in al, 0x61\n        xor al, al')),
                                r10=(ops, (r'^        je %%x\n(        push cx)$', r'        nop\n\1'))))
         if not B:
             continue
