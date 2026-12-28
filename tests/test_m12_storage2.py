@@ -57,7 +57,7 @@ AUDIT_EXPECT = sorted([
     ('hd_reset', 0x05),                                         # AH=00h/0Dh: the unit did not come back
     ('hd_diag', 0x20),                                          # AH=14h: diagnostic failed
     ('atapi_cmd', 0x20), ('atapi_ready', 0xAA),                 # ATAPI: CHECK CONDITION (device-reported error) / medium not ready
-    ('atp_reset', 0x05), ('atp_diag', 0x20), ('atp13', 0x40),   # ATAPI AH=00h/0Dh, AH=14h, AH=0Ch out of range
+    ('atp_reset', 0x05), ('atp_diag', 0x20), ('atp13', 0x40), ('atp13', 0x40),   # ATAPI AH=00h/0Dh, AH=14h, AH=0Ch out of range and AH=47h past the end (DISK-3, issue 11)
 ])
 
 

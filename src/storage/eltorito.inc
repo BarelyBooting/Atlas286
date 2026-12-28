@@ -269,6 +269,17 @@ cd_load:
         ret
 
 ; INT 13h drive 00h while floppy emulation is active: entered by JMP from int13 .flop (DL = 0). Read-only image.
+%ifndef M19_NO_DISK6
+%define E13_OK    emu13.eok
+%define E13_FAIL  emu13.efail
+%define E13_BAD   emu13.ebad
+%define E13_GETST emu13.egs
+%else
+%define E13_OK    int13.ok
+%define E13_FAIL  int13.fail
+%define E13_BAD   int13.bad
+%define E13_GETST int13.getst
+%endif
 emu13:
         push ds
         push es
@@ -278,15 +289,15 @@ emu13:
         mov ds, bx
         mov al, [bp + 15]
         or al, al
-        jz int13.ok
+        jz E13_OK
         cmp al, 1
-        je int13.getst
+        je E13_GETST
         cmp al, 2
         je .rd
         cmp al, 3
         je .wp
         cmp al, 4
-        je int13.ok
+        je E13_OK
         cmp al, 5
         je .wp
         cmp al, 8
@@ -294,12 +305,12 @@ emu13:
         cmp al, 0x15
         je .typ
         cmp al, 0x16
-        je int13.ok
+        je E13_OK
         cmp al, 0x17
-        je int13.ok
-        jmp int13.bad
+        je E13_OK
+        jmp E13_BAD
 .wp:    mov ah, 0x03
-        jmp int13.fail
+        jmp E13_FAIL
 .typ:   mov byte [bp + 15], 1           ; floppy, no change line
         mov byte [bp + 6], 0
         jmp int13.out
@@ -324,7 +335,7 @@ emu13:
         mov [bp], ax                    ; DI, ES = INT 1Eh table
         mov ax, [es:0x7A]
         mov [bp + 16], ax
-        jmp int13.ok
+        jmp E13_OK
 .rd:    PV mov bl, [EM_MT]
         xor bh, bh
         mov bl, [cs:bx + emu_spt]       ; BL = spt
@@ -370,7 +381,7 @@ emu13:
         mov byte [bp + 14], 0
         mov ah, 0x09
         mov sp, bp
-        jmp int13.fail
+        jmp E13_FAIL
 %endif
 .l:     mov ax, [bp - 2]
         mov dh, al
@@ -418,12 +429,28 @@ emu13:
         dec word [bp - 4]
         jnz .l
         mov sp, bp
-        jmp int13.ok
+        jmp E13_OK
 .rf:    mov sp, bp
-        jmp int13.fail
+        jmp E13_FAIL
 .bad3:  mov sp, bp
 .bad2:  mov ah, 0x04
-        jmp int13.fail
+        jmp E13_FAIL
+%ifndef M19_NO_DISK6
+.eok:   xor ah, ah              ; DISK-6 (issue 11): drive 00h is a diskette to the caller: its status byte is 40:41, not the fixed disks' 40:74
+        jmp short .est
+.ebad:  mov ah, 0x01
+.efail: stc
+.est:   mov bx, 0x40
+        mov ds, bx
+        mov [0x41], ah
+.eah:   mov [bp + 15], ah
+        mov byte [bp + 6], 0
+        adc byte [bp + 6], 0    ; the frame's CF for int13.out
+        jmp int13.out
+.egs:   mov ah, [0x41]
+        clc
+        jmp short .eah
+%endif
 
 ; INT 13h AH=4Bh (El Torito): AL=00 terminate emulation, AL=01 status. DS:SI = 13h-byte specification packet, laid out
 ; as El Torito 1.0 Figure 9 (M17, review #9): 0Ah buffer segment, 0Ch load segment, 0Eh count, 10h-12h geometry.

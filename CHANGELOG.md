@@ -3,6 +3,20 @@
 
 Newest first. Each release's files are on the [releases page](https://github.com/BarelyBooting/Atlas286/releases).
 
+## 0.93
+
+December 2026
+
+- New in Setup: a Drives page with "Swap floppy drives". Turn it on and drive B: answers as A:, and A: as B:, so DOS can start from the drive you have as B:. It is off by default and needs both drives. Tested on a software model and in the 86Box emulator with DOS 6.22, not yet on a real machine.
+- Eighteen smaller faults fixed, all found by reading the code and then reproduced on a CPU model. Nobody has reported any of them. All ROMs have these fixes; the CD-ROM and Zip ones are only in ROMs that support those drives.
+  - Keyboard: the lights follow a program that changes Num Lock, Caps Lock or Scroll Lock itself. Holding Ctrl+Num Lock no longer ends its own pause. Ctrl+Insert and Alt+Insert no longer switch insert mode. Ctrl with a key that has no control code no longer types that key, and Ctrl+Shift with a letter now gives the control code instead of the capital letter. A key pressed while text arrives over COM1 is no longer lost.
+  - Screen: BIOS text output keeps the right colours when a program prints from an interrupt, and monochrome text goes to the right memory whatever page a program asks for.
+  - Video cards: a card whose ROM keeps some base memory for itself no longer stops the start-up with "Base memory is not 640 KB".
+  - Disks: a turning floppy that cannot be read reports a read error, not a time-out. A CD-ROM or Zip drive answers the extended seek call. Errors on a CD-ROM's emulated floppy are reported where programs look for floppy errors.
+  - Programs: the BIOS wait call no longer sleeps up to one timer tick too long. The call that enters protected mode keeps the caller's CX and DX.
+- FE3600: the ROM now handles the later production versions of the chipset's memory controller too. Before, it left them as they were. On those it switches off expanded memory and the chip's own A20 gate at a normal start. Checked on a CPU model made from the data sheet; no board has run it.
+- HT12: the ROM opens the A20 line before it restarts the CPU, at start-up and after Setup saves. The chipset's data sheet suggests that the restart could miss the ROM otherwise. This is inferred from the data sheet and checked on a CPU model only; no board has run it.
+
 ## 0.92
 
 December 2026

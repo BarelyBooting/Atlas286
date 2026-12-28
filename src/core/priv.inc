@@ -320,6 +320,14 @@ OPT_END   equ 0x124              ; M15 OROMCLN: word (124-125): the end of the p
         PV %1
 %endif
 %endmacro
+%ifdef BUG_D59_ONESCAN          ; RED fixture (D59, tests/test_m12_d59.py R1): the pre-D59 order came with the pre-D59 insistence on 40:13, so POST-1 is off in it
+%ifndef M19_NO_POST1
+%define M19_NO_POST1
+%endif
+%endif
+%ifndef M19_NO_POST1
+KB_POST   equ 0x128             ; POST-1 (issue 11): word (128-129): 40:13 as POST set it, before the first option ROM ran (post.asm: the F7h check after phase 1)
+%endif
 PS_HI     equ 0x13F
 
 ; ---- runtime state (b), M14 extension: 140h-1FFh (the 10h-FFh zone is full; same rules: zeroed by priv_create at every POST) ----------------------
@@ -352,6 +360,11 @@ BOOT_SEL  equ 0x14B             ; M18 FD-11 (D176, D223; tools/m18_changes.json)
 %endif
 OSH_OPEN  equ 0x14A             ; M15 OSH: the INT 15h 90h waits now open, one bit per device, the bit = the device type (01h diskette, 02h keyboard). Set (with IF = 0) just
                                 ; before the 90h call, cleared (with IF = 0) just before the matching 91h; owner svc.asm (osh_beg / osh_end). Zeroed by priv_create. Unused with -DM15_NO_OSH
+
+%ifndef M19_NO_ABSWAP
+FD_SWAP   equ 0x15C             ; M19 A:/B: swap (tools/m19_changes.json): 1 = INT 13h floppy drive N is the drive on select line N XOR 1, 0 = straight. Set by fd_init at every
+                                ; POST from CMOS 3Bh bit 3 (fd_swapt); read by FDPHYS (src/storage/floppy.inc). 1 only with both drives set in CMOS 10h
+%endif
 
 ; The old M9d offsets in the BDA are gone. Diagnostic counters (COUNT_SHUT) live in video RAM, never in the BDA.
 TRC_CNT   equ 0x3FF0            ; diagnostic builds only: counters live in video RAM B800:3FF0 / 3FF2, never in the BDA

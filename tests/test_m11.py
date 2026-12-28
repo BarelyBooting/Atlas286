@@ -240,7 +240,8 @@ def mkhelp_fixtures():
     fix['missing'] = ('an item of a Setup page has no record', mutate(lambda L: [L.pop(i05) for _ in range(3)]), 'has no help record', 'missing', 'pb686', None)
     fix['dup'] = ('a duplicate item record', good + '@ 0.1 | Date - day\nCopy one.\nCopy two.\n', 'duplicate record', 'dup', 'pb686', None)
     fix['dupstr'] = ('a duplicate string id', good + '$ ask\nAnother ask.\n', 'duplicate record', 'dup', 'pb686', None)
-    fix['unknown'] = ('a record for an item that does not exist', good + '@ 3.0 | Nothing\nOne.\nTwo.\n', 'unknown item', 'unknown', 'pb686', None)
+    npg = len(mkhelp.read_setup(SETUP)['pages'])     # the page past the last, derived; was a typed '@ 3.0', which the Drives page made real
+    fix['unknown'] = ('a record for an item that does not exist', good + '@ %d.0 | Nothing\nOne.\nTwo.\n' % npg, 'unknown item', 'unknown', 'pb686', None)
     fix['unknown2'] = ('a record for a row past the end of a page', good + '@ 0.14 | Nothing\nOne.\nTwo.\n', 'unknown item', 'unknown', 'pb686', None)
     fix['unkstr'] = ('a string id that setup.asm never uses', good + '$ nosuchstring\nText.\n', 'not used by setup.asm', 'unknown', 'pb686', None)
     fix['maxlen'] = ('a line of 76 characters (limit %d)' % mkhelp.HELP_LINE_MAX, mutate(lambda L: L.__setitem__(i00 + 1, longest)), 'the limit is', 'maxlen', 'pb686', None)

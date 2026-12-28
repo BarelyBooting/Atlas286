@@ -25,7 +25,11 @@ V_MSG   equ 0x90C               ; M10: status line, 0 none, 1 defaults loaded, 3
 V_OMODE equ 0x90D               ; M10: the video mode Setup found, restored at exit
 V_DSEL  equ 0x90E               ; M11 (D32): the leave dialog's highlighted choice, 0 save+reboot, 1 exit discarding, 2 return to Setup
 V_CST   equ 0x90F               ; M11: POST's CMOS notice (priv.inc CMOS_ST) taken at entry: bit0 checksum bad, bit1 RTC lost power, bit2 only the Atlas range reset
+%ifndef M19_NO_ABSWAP
+NPAGES  equ 4                   ; M19 A:/B: swap: Standard, Advanced, Exit, Drives. Drives comes last, so Exit stays page 2 and no row of the first three moves
+%else
 NPAGES  equ 3
+%endif
 
 %macro FLD 6                    ; label, type (0 enum,1 bcd,2 ro,3 action), reg, mask|min, pad, extra|max
         dw %1
@@ -136,7 +140,7 @@ u_del:  db 'Press DEL to enter Setup', 13, 10, 0
 u_del:  db 'Press DEL to enter Setup, F10 for the boot menu', 13, 10, 0
 
 ; M18 FD-11 (D176, D212, D223 items 1 and 2; tools/m18_changes.json): the boot menu. Lists what INT 19h can boot this time, numbered 1-n: A:, C: (80h,
-; a fixed disk that is not the Zip), CD-ROM, Zip. B: is not offered (D228 item 11: a DOS boot sector on B: reads drive 0; the A/B swap is post-1.0). A digit leaves the choice in BOOT_SEL for INT 19h to try once; CMOS is not written. Esc, or about 10 s
+; a fixed disk that is not the Zip), CD-ROM, Zip. B: is not offered (D228 item 11: a DOS boot sector on B: reads drive 0; Setup's "Swap floppy drives" is the way). A digit leaves the choice in BOOT_SEL for INT 19h to try once; CMOS is not written. Esc, or about 10 s
 ; (B1-11 bounded), keeps the normal order; other keys (an F10 repeat) are ignored. Shown on the COM1 mirror; with console redirection a digit or Esc
 ; typed on COM1 counts too (ser_pump). DS = 40h on entry; returns to POST.
 boot_menu:
@@ -268,8 +272,23 @@ vch:    mov ah, [V_ATTR]
 vstr:   cs lodsb
         test al, al
         jz .e
+%ifndef M19_NO_ABSWAP
+        js .p                   ; 80h and up: a phrase of the help text (tools/mkhelp.py packs them to make room for the Drives page)
+%endif
         call vch
         jmp vstr
+%ifndef M19_NO_ABSWAP
+.p:     push si                 ; AL = 80h + the phrase's number; a phrase holds plain characters only, so this nests once
+        push bx
+        mov bl, al
+        xor bh, bh
+        shl bx, 1
+        mov si, [cs:bx + hp_tab - 0x100]
+        pop bx
+        call vstr
+        pop si
+        jmp vstr
+%endif
 .e:     ret
 vdec:   push si
         push cx
@@ -1352,6 +1371,23 @@ ro_video: mov si, u_colour
         jne .p
         mov si, u_mono
 .p:     jmp vstr
+%ifndef M19_NO_ABSWAP
+ro_fea: mov cl, 4               ; M19 A:/B: swap: the type that will answer as A: (high nibble) and as B: (low), by the driver's own rule
+        jmp short ro_feb.t
+ro_feb: xor cl, cl
+.t:     mov al, [SHB + 0x10]
+        mov ah, [SHB + 0x3B]
+        call fd_swapt
+        shr al, cl
+        and ax, 0x0F
+        cmp al, 6
+        jb .k
+        xor al, al              ; an unknown type is no drive to the driver
+.k:     shl ax, 1
+        mov bx, ax
+        mov si, [cs:bx + en_flop + 1]
+        jmp vstr
+%endif
 ro_speed: mov si, u_nospeed
         jmp vstr
 
@@ -1371,6 +1407,9 @@ pages:  dw u_p0, 14, f_std
 %endif
 %endif
         dw u_p2, 3, f_exit
+%ifndef M19_NO_ABSWAP
+        dw u_p3, 3, f_drv               ; M19: a page of its own. Advanced is full: a page body is rows 4-17, 14 rows, and row 18 is the status line
+%endif
 f_std:  FLD u_mon, 1, 8, 1, 0, 12
         FLD u_day, 1, 7, 1, 0, 31
         FLD u_yr, 1, 9, 0, 1, 99
@@ -1403,6 +1442,11 @@ f_adv:  FLD u_boot, 0, 0x39, 0xFF, 0, en_boot
 %ifndef M18_NO_FD06
         FLD u_ide, 0, 0x3B, 0x04, 0, en_auto       ; M18 FD-06 (D176; tools/m18_changes.json): CMOS 3Bh bit 2, set = None (hd_init leaves the channel to an option ROM)
 %endif
+%ifndef M19_NO_ABSWAP
+f_drv:  FLD u_fswap, 0, 0x3B, 0x08, 0, en_onoff    ; M19 A:/B: swap: CMOS 3Bh bit 3, set = On (fd_swapt in src/storage/floppy.inc)
+        FLD u_fea, 2, 0, 0, 0, ro_fea
+        FLD u_feb, 2, 0, 0, 0, ro_feb
+%endif
 f_exit: FLD u_save, 3, 0, 0, 0, 0
         FLD u_disc, 3, 0, 0, 0, 1
         FLD u_defl, 3, 0, 0, 0, 2
@@ -1418,6 +1462,11 @@ en_xb:  db 3
         dw u_off, u_first, u_last
 en_post: db 2
         dw u_quick, u_thor
+%ifndef M19_NO_ABSWAP
+u_fswap: db 'Swap floppy drives', 0
+u_fea:  db 'Drive A: after the reboot', 0
+u_feb:  db 'Drive B: after the reboot', 0
+%endif
 en_onoff: db 2
         dw u_off, u_on
 %ifndef M18_NO_FD06
@@ -1436,6 +1485,9 @@ u_title: db '[ Atlas 286 Setup ]', 0
 u_p0:   db 'Standard', 0
 u_p1:   db 'Advanced', 0
 u_p2:   db 'Exit', 0
+%ifndef M19_NO_ABSWAP
+u_p3:   db 'Drives', 0
+%endif
 u_mon:  db 'Date - month', 0
 u_day:  db 'Date - day', 0
 u_yr:   db 'Date - year', 0

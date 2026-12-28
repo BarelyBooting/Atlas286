@@ -75,7 +75,7 @@ The bench PB686 has stopped at power-on with `I/O channel check (IOCHK) - system
 ## Behaviour
 
 - Keys typed during POST are discarded except Del, F10 and F12.
-- No booting from B:; no A:/B: swap.
+- No booting from B: as B:. Setup can swap the two floppy drives (from v0.93). Programs that run the floppy controller without the BIOS do not see the swap.
 - Disks partitioned under another BIOS, or under an early Atlas build, may need repartitioning; Atlas uses the disk's own geometry when it is LBA-capable and fits 1024 cylinders and 16 heads.
 - CHS calls see at most 8.4 GB of a disk; extended calls see up to 137 GB (LBA28).
 - Disk and diskette buffers above 1 MB (the HMA, FFFF:0010 to FFFF:FFFF): with address bit 20 open (A20) a read or write to such a buffer works on the INT 13h fixed disk, CD-ROM/Zip, El Torito emulated diskette and the diskette itself. A buffer that runs past FFFF:FFFF, or that reaches 100000h while A20 is closed (where a 286 would wrap the address to low memory), is refused before any command: AH=09h, CF set, AL=0, nothing written. A verify has no buffer and is not checked. INT 15h AH=87h uses 24-bit addresses and is not affected.

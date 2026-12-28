@@ -21,6 +21,8 @@ This is the short form of [Install and recovery](INSTALL-AND-RECOVERY.md), which
 3. **Read each chip back and compare** it with its file (the programmer's verify, or read to a file and compare the SHA-256 value).
 4. With the machine off and unplugged, fit the even chip in U41 and the odd chip in U40. Check pin 1 and that no pin is folded under.
 
+**Only have 27C512 chips?** They are twice the size, and the 28-pin versions can work in a 27256 socket if you program the same 32 KB file twice, once at 0000h and again at 8000h. The reason is pin 1. On a 27C256 it is VPP, which a board normally holds at +5 V for reading. On a 27C512 it is address line A15, so the chip shows its upper half there. With the file in both halves, it does not matter which half the board picks. In PowerShell, `cmd /c copy /b FILE.BIN+FILE.BIN DOUBLE.BIN` makes the 64 KB file. Pin 1 must be tied high or low, not left open. This comes from the Atmel AT27C256R and AT27C512R data sheets. I haven't tried it on a real board, so check your own chip's data sheet first.
+
 Swapped chips, or the combined file burned into one chip, give a machine that does not start. Swap them back or burn the right files.
 
 ## With One ROM

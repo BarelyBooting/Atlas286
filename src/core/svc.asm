@@ -142,6 +142,10 @@ int08:
 %ifndef NO_F1_INS
         cmp ah, 0x52
         jne %%n
+%ifndef M19_NO_KBD5
+        test byte [0x17], 0x0C  ; KBD-5 (issue 11): Ctrl+Insert and Alt+Insert are key words of their own, not the insert toggle
+        jnz %%n
+%endif
         test byte [0x18], 0x80
         jnz %%n
         or byte [0x18], 0x80
@@ -234,6 +238,10 @@ int09:  push ds
         js .nhold
         test byte [0x18], 0x08
         jz .nhold
+%ifndef M19_NO_KBD6
+        cmp ah, 0x45            ; KBD-6 (issue 11): the repeat of the Num Lock key that started the pause (Ctrl+Num Lock held) does not end it
+        je .done
+%endif
         and byte [0x18], 0xF7
         cmp ah, 0x2A
         je .nhold
@@ -690,7 +698,22 @@ int09:  push ds
 .cap:   test byte [0x17], 0x40
         jz .nl
         xor al, 0x20            ; caps flips letter case
-.nl:    nop
+.nl:
+%ifndef M19_NO_KBD4
+        test byte [0x17], 0x04  ; KBD-4 (issue 11): Ctrl with a digit or punctuation key outside kb_cw has no key word: nothing is stored. Space (3920h) and
+        jz .push                ; Esc (011Bh) keep theirs
+        cmp ah, 0x39
+        je .push
+        cmp ah, 0x01
+        je .push
+        cmp al, 'A'             ; Ctrl+Shift+letter: the control code, as Ctrl+letter
+        jb .done
+        cmp al, 'Z'
+        ja .done
+        and al, 0x1F
+%else
+        nop
+%endif
 .push:  call kb_put
 %ifndef M15_NO_OSH
         jnc .pst
@@ -876,7 +899,14 @@ kb_fdelta: db 0x00, 0x19, 0x23, 0x2D, 0x2E, 0x30, 0x32, 0x34   ; F1-F10 (none, S
 ; (FEh = resend). BDA 40:97: bits 0-2 = LED state last set, bit 3/4 unused here, bit 5 = the mask byte has been sent (waiting for its ACK), bit 6 = update in progress,
 ; bit 7 = error (no ACK in ~4 ticks, or three resend requests). A toggle in INT 09h only STARTS an update (led_kick); the ACKs arrive as INT 09h and are consumed by led_ack
 ; (never reach the key buffer); the mask is read from 40:17 when the second byte is sent, so a toggle during an update is picked up by one more update. A silent keyboard
+; KBD-3 (issue 11): "the mask byte has been sent" is bit 3 (reserved); bit 4 = an acknowledge and bit 5 = a resend request that came with no update of ours in progress,
+; for a program that sends the keyboard a command itself (IBM's meaning of the two bits). -DM19_NO_KBD3: bit 5 = the mask byte has been sent, bits 3 and 4 unused.
 ; costs at most 4 ticks of "in progress" and then the error bit: nothing waits. Private fields: LED_SNT, LED_TMO, LED_RTY (priv.inc). All routines: DS = 40h, registers preserved.
+%ifndef M19_NO_KBD3
+LED_PH  equ 0x08
+%else
+LED_PH  equ 0x20
+%endif
 led_calc:                       ; AL = LED mask from 40:17 (bits 4/5/6 are Scroll/Num/Caps = mask bits 0/1/2)
         mov al, [0x17]
         shr al, 4
@@ -945,10 +975,20 @@ led_ack:                        ; INT 09h, AL = byte from port 60h. CF set = it 
         je .ack
         cmp al, 0xFE
         je .rsd
-.no:    clc
+.no:
+%ifndef M19_NO_KBD3
+        cmp al, 0xFA            ; KBD-3 (issue 11): the answer to a program's own command: noted for it, and passed on as before
+        jne .no1
+        or byte [0x97], 0x10
+.no1:   cmp al, 0xFE
+        jne .no2
+        or byte [0x97], 0x20
+.no2:
+%endif
+        clc
         ret
 .ack:   push ax
-        test byte [0x97], 0x20
+        test byte [0x97], LED_PH
         jnz .done
         PV cmp byte [KB_OP], 1
         je .tmd
@@ -958,7 +998,7 @@ led_ack:                        ; INT 09h, AL = byte from port 60h. CF set = it 
 .snd:   PV mov [LED_SNT], al
         call led_out
         jc .err
-        or byte [0x97], 0x20
+        or byte [0x97], LED_PH
         PV mov byte [LED_TMO], 4
         PV mov byte [LED_RTY], 3
         jmp short .eat
@@ -1003,7 +1043,7 @@ led_ack:                        ; INT 09h, AL = byte from port 60h. CF set = it 
         PV cmp byte [KB_OP], 1
         jne .rs0
         mov al, 0xF3
-.rs0:   test byte [0x97], 0x20
+.rs0:   test byte [0x97], LED_PH
         jz .rs1
         PV mov al, [LED_SNT]
 .rs1:   call led_out
@@ -1097,6 +1137,20 @@ int16:
         push bx
         mov bx, 0x40
         mov ds, bx
+%ifndef M19_NO_KBD2
+        push ax                 ; KBD-2 (issue 11; Atlas's own code, from the public meaning of 40:17 and 40:97): a program may write the lock bits of 40:17 itself.
+        cli                     ; INT 09h and INT 08h change both bytes. AL = the LEDs 40:17 asks for, AH = the LEDs last set (40:97 bits 0-2) with bits 6 and 7:
+        call led_calc           ; equal = nothing to send; an update in progress (bit 6) reads 40:17 again when it ends; a keyboard in error (bit 7: no answer
+        mov ah, [0x97]          ; in POST or later) is left alone. Only the EDh is sent here, the rest is led_ack's; nothing waits for the answer.
+        and ah, 0xC7
+        cmp ah, al
+        je .lsm
+        test ah, 0xC0
+        jnz .lsm
+        call led_kick
+.lsm:   sti
+        pop ax
+%endif
 %ifdef BUG_M15_OSH_EARLY
         push ax                 ; RED fixture (OSH R5): every call announces a keyboard wait before the buffer is looked at
         mov al, OSH_KB

@@ -168,10 +168,12 @@ check('K12 FEh twice per byte then FAh: resent each time (ED ED ED 04 04 04), do
 m = boot_post('ack'); m.mode = 'resendall'; m.sent.clear()
 key(m, 0x3A); drain(m)
 check('K13 FEh forever: gives up after 3 resends, error bit set, bit 6 clear, no loop', b97(m) & 0x80 and not b97(m) & 0x40 and len(m.sent) == 4, f'sent={m.sent} 97={b97(m):02X}')
-# stray ACK with no update in progress goes through the old path (hook still sees it, nothing stored, no state change)
+# stray ACK with no update in progress goes through the old path (hook still sees it, nothing stored). Issue 11, KBD-3 (2026-12-27): 40:97 bit 4 (acknowledge received)
+# is set for the program that talked to the keyboard, and nothing else changes; this line asked for 40:97 = 00h before that, which -DM19_NO_KBD3 still gives
 m = boot_post('ack'); m.sent.clear()
 key(m, 0xFA)
-check('K14 a stray FAh with no update in progress changes nothing and stores nothing', b97(m) == 0 and buf(m)[0] == buf(m)[1] and m.sent == [], f'97={b97(m):02X}')
+K14 = 0x00 if '-DM19_NO_KBD3' in sys.argv[1:] else 0x10
+check(f'K14 a stray FAh with no update in progress sets 40:97 = {K14:02X}h, stores nothing and sends nothing', b97(m) == K14 and buf(m)[0] == buf(m)[1] and m.sent == [], f'97={b97(m):02X}')
 # INT 15h 4Fh hook still sees the scan code and can consume it (a consumed Caps does not toggle)
 m = boot_post('ack'); m.sent.clear()
 code = asm('mov [cs:0x5100], ax\n clc\n retf 2'); m.uc.mem_write(0x5200, code); wr(m, 0x15 * 4, 0x5200); wr(m, 0x15 * 4 + 2, 0)

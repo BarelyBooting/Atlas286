@@ -250,7 +250,9 @@ def run_all(clone):
         needle = bytes(flat(t['def_drv']) + flat(t['def_rel']))
         i = bytes(b).index(needle); b[i + len(needle) - 2] = val & ~mon & 0xFF
     def help_on(b, m):
-        i = bytes(b).index(b'Needs COM1. Default: Off.'); b[i:i + 25] = b'Needs COM1. Default: On. '
+        import mkhelp; ph = mkhelp.phrases((clone / 'src/setup/help.txt').read_text(encoding='utf-8'))      # the image holds the text packed
+        old, new = (mkhelp.pack(s, ph).encode('latin1') for s in ('Needs COM1. Default: Off.', 'Needs COM1. Default: On. '))
+        i = bytes(b).index(old); b[i:i + len(old)] = new
     def set_dev_mode(b, m): m['mode'] = 'development'
     tamper('banner damaged', no_marker, 'banner')
     tamper('def_rel entry zeroed (release stamp, development CMOS default)', lose_rel, 'ROM monitor')

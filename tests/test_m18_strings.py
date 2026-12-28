@@ -16,8 +16,9 @@ their own suites (test_m18_kbc, test_m18_mem, test_m18_disk, test_m12_storage, t
         -DM18_NO_RELABEL (the M18 boot menu title; every relabelled string is pinned by tests/test_m18_relabel.py).
 Usage: python tests/test_m18_strings.py [pb686|86box-neat]     exit 1 on a FAIL or a RED not caught."""
 import sys, re, collections
-sys.path.insert(0, 'tests')
+sys.path.insert(0, 'tests'); sys.path.insert(0, 'tools')
 from harness import build
+import mkhelp
 
 BOARDS = [a for a in sys.argv[1:] if a in ('pb686', '86box-neat')] or ['pb686', '86box-neat']
 tally = collections.Counter()
@@ -48,11 +49,13 @@ def red(name, caught, msg=''):
 
 
 def s1(img):
+    img = mkhelp.expand(img)                 # the help texts are packed in the image
     missing = [s for group in RULED.values() for s in group if s.encode('latin1') not in img]
     return not missing, 'missing: %s' % missing
 
 
 def s2(img):
+    img = mkhelp.expand(img)
     hits = ['%s at %05Xh' % (why, m.start()) for rx, why in GONE for m in rx.finditer(img)]
     return not hits, 'found: %s' % hits[:6]
 

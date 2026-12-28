@@ -227,6 +227,9 @@ ser_init:                       ; POST, after the BDA exists
 ser_pump:                       ; DS = 40h. Console redirection: COM1 bytes -> keyboard buffer as (char, 0)
         PV cmp byte [CON_RED], 0
         je .r
+%ifndef M19_NO_KBD7
+        cli                     ; KBD-7 (issue 11): a keyboard interrupt between reading and writing the ring's tail lost its key. IF = 1 on return (INT 16h's own state)
+%endif
         push ax
         push bx
         push dx
@@ -256,6 +259,9 @@ ser_pump:                       ; DS = 40h. Console redirection: COM1 bytes -> k
 .e:     pop dx
         pop bx
         pop ax
+%ifndef M19_NO_KBD7
+        sti
+%endif
 .r:     ret
 
 ; ---- INT 14h: AH 0 init, 1 send, 2 receive, 3 status. DX = 0-3. AH bit 7 set = timeout / no such port.

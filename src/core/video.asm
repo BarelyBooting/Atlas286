@@ -89,7 +89,11 @@ vid_mode:                       ; AL = mode (2/3/7); DS=40h; clears the screen, 
         mov word [0x4C], 0x1000
         cmp al, 7
         jne .c
+%ifdef NO_C1_VIDEO
         mov word [0x4C], 0x0800
+%elifdef M19_NO_VID4
+        mov word [0x4C], 0x0800
+%endif                          ; VID-4 (issue 11): mode 7 keeps 1000h: 0800h is less than its 4000-byte screen
 .c:     mov word [0x4E], 0
         mov byte [0x62], 0
         mov word [0x60], 0x0607

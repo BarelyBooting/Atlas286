@@ -569,6 +569,22 @@ memtest_post:
 %else
         mov word [MT_LEFT], MT_BASETOP - MT_BASE0
 %endif
+%ifndef M19_NO_POST1
+%ifndef BUG_D59_RAM_LATE
+%ifndef BUG_B1_TOP
+        push ds                                 ; POST-1 (issue 11): the windows end at 40:13 when a video ROM lowered it: what it keeps there is not tested
+        mov ax, 0x40
+        mov ds, ax
+        mov ax, [0x13]
+        pop ds
+        shl ax, 6
+        sub ax, MT_BASE0
+        cmp ax, [MT_LEFT]
+        jae .bw
+        mov [MT_LEFT], ax
+%endif
+%endif
+%endif
 .bw:
 %ifdef UX08_ON
         call mt_esc                             ; M18 UX-08: Esc: no more base windows (those done keep their tag check)

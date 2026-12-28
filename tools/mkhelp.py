@@ -23,6 +23,8 @@ help.txt format (plain ASCII; a line starting with '#' is a comment, blank lines
     ... | relabel=on  or  ... | relabel=off  M18.1 relabel (AR-79 D262): the same for -DM18_NO_RELABEL (relabel=off: the M18 labels), ATLAS_NASM_DEFS and NASMENV as fd06=.
     $ <id>                                   one Setup string (status line, dialog, legend ...), then EXACTLY one text line.  <id> must be used by
     $ <id> | board=a,b                       setup.asm as hs_<id>, and every hs_<id> setup.asm uses must be defined.
+    = "<phrase>"                             a phrase that many texts repeat. The ROM holds it once (hp_<n>) and a text names it by the byte 80h + n, which vstr in
+                                             setup.asm expands; the screen shows the same text. Not used in a -DM19_NO_ABSWAP build, which has the old bytes.
     {NAME} in a text line is replaced by a fact derived from the source (PRIV_KB, DEF_FLOPPY_A, DEF_FLOPPY_B, DEF_BOOT, DEF_SERIAL, DEF_MON, RTC_RESET);
     the length limit is applied AFTER the replacement.
 
@@ -85,6 +87,11 @@ def relabel_off():
     return uxpbranch.relabel_off(os.environ.get('ATLAS_NASM_DEFS', '').split() + nasmenv_opts())
 
 
+def abswap_off():
+    """M19 A:/B: swap: this build leaves the "Swap floppy drives" Setup item out (-DM19_NO_ABSWAP in ATLAS_NASM_DEFS or in NASMENV)"""
+    return uxpbranch.abswap_off(os.environ.get('ATLAS_NASM_DEFS', '').split() + nasmenv_opts())
+
+
 def fd06_off():
     """M18 FD-06: this build leaves the "Primary IDE channel" Setup item out (-DM18_NO_FD06 in ATLAS_NASM_DEFS or in NASMENV)"""
     return uxpbranch.fd06_off(os.environ.get('ATLAS_NASM_DEFS', '').split() + nasmenv_opts())
@@ -115,7 +122,7 @@ def db_text(body):
 
 def read_setup(path):
     """-> dict(pages=[(label, [FLD,...])], labels={u_x: text}, enums={name: [labels]}, text=<source>)"""
-    text = uxpbranch.assembled_text(pathlib.Path(path).read_text(encoding='utf-8'), uxp_off(), uxp2_off(), beep_off(), fps1_off(), fd06_off(), relabel_off())     # M15 UXP, UXP2, M17 B2-16, FPS-1, M18 FD-06: only what this build assembles
+    text = uxpbranch.assembled_text(pathlib.Path(path).read_text(encoding='utf-8'), uxp_off(), uxp2_off(), beep_off(), fps1_off(), fd06_off(), relabel_off(), abswap_off())     # M15 UXP, UXP2, M17 B2-16, FPS-1, M18 FD-06: only what this build assembles
     lines = text.splitlines()
     labels = {}
     for ln in lines:
@@ -252,11 +259,16 @@ def parse_help(text, where='help.txt'):
         ln = raw.rstrip('\r')
         if not ln.strip() or ln.startswith('#'):
             continue
+        if ln.startswith('= "'):
+            if not re.fullmatch(r'= "[^"\']{2,}"', ln):
+                raise Refused('%s:%d: bad phrase (want `= "<two or more characters, no quotes>"`)' % (where, n))
+            cur = None
+            continue
         if ln[0] in '@$' and (len(ln) == 1 or ln[1] == ' '):
             parts = [p.strip() for p in ln[1:].split('|')]
-            boards, uxp, uxp2, beep, fps1, fd06, relabel = None, None, None, None, None, None, None
+            boards, uxp, uxp2, beep, fps1, fd06, relabel, abswap = None, None, None, None, None, None, None, None
             while parts and (parts[-1].startswith('board=') or parts[-1].startswith('uxp=') or parts[-1].startswith('uxp2=') or parts[-1].startswith('beep=') or parts[-1].startswith('fps1=')
-                             or parts[-1].startswith('fd06=') or parts[-1].startswith('relabel=')):
+                             or parts[-1].startswith('fd06=') or parts[-1].startswith('relabel=') or parts[-1].startswith('abswap=')):
                 q = parts.pop()
                 if q.startswith('board='):
                     boards = set(q[6:].split(','))
@@ -272,22 +284,47 @@ def parse_help(text, where='help.txt'):
                     fd06 = q[5:]
                 elif q in ('relabel=on', 'relabel=off'):
                     relabel = q[8:]
+                elif q in ('abswap=on', 'abswap=off'):
+                    abswap = q[7:]
                 else:
                     raise Refused('%s:%d: bad qualifier `%s` (want uxp=on, uxp=off, uxp2=on, uxp2=off, beep=on, beep=off, fps1=on or fps1=off)' % (where, n, q))
             if ln[0] == '@':
                 if len(parts) != 2 or not re.fullmatch(r'\d+\.\d+', parts[0]):
                     raise Refused('%s:%d: bad item header (want `@ <page>.<row> | <label>`)' % (where, n))
-                cur = dict(kind='@', key=parts[0], label=parts[1], boards=boards, uxp=uxp, uxp2=uxp2, beep=beep, fps1=fps1, fd06=fd06, relabel=relabel, lines=[], lineno=n)
+                cur = dict(kind='@', key=parts[0], label=parts[1], boards=boards, uxp=uxp, uxp2=uxp2, beep=beep, fps1=fps1, fd06=fd06, relabel=relabel, abswap=abswap, lines=[], lineno=n)
             else:
                 if len(parts) != 1 or not re.fullmatch(r'[a-z][a-z0-9_]*', parts[0]):
                     raise Refused('%s:%d: bad string header (want `$ <id>`, lower case letters, digits, _)' % (where, n))
-                cur = dict(kind='$', key=parts[0], label=None, boards=boards, uxp=uxp, uxp2=uxp2, beep=beep, fps1=fps1, fd06=fd06, relabel=relabel, lines=[], lineno=n)
+                cur = dict(kind='$', key=parts[0], label=None, boards=boards, uxp=uxp, uxp2=uxp2, beep=beep, fps1=fps1, fd06=fd06, relabel=relabel, abswap=abswap, lines=[], lineno=n)
             recs.append(cur)
         else:
             if cur is None:
                 raise Refused('%s:%d: text before the first record' % (where, n))
             cur['lines'].append((n, ln))
     return recs
+
+
+def phrases(text):
+    """the `= "<phrase>"` lines of help.txt, in order: phrase n is the byte 80h + n in a packed text. None in a -DM19_NO_ABSWAP build"""
+    if abswap_off():
+        return []
+    p = re.findall(r'^= "(.*)"\r?$', text, re.M)
+    if len(p) > 128 or len(set(p)) != len(p):
+        raise Refused('%d phrases, %d different: at most 128, each once' % (len(p), len(set(p))))
+    return p
+
+
+def pack(t, ph):
+    for n, p in enumerate(ph):
+        t = t.replace(p, chr(0x80 + n))
+    return t
+
+
+def expand(data, text=None):
+    """bytes of an image or of a packed text -> the same with every phrase written out, for tests that look for a help text in a ROM. A code byte that happens to be 80h + n
+    is replaced too, so the result is for searching only, not for offsets."""
+    ph = phrases((ROOT / 'src/setup/help.txt').read_text(encoding='utf-8') if text is None else text)
+    return re.sub(rb'[\x80-\xff]', lambda m: ph[m[0][0] - 0x80].encode() if m[0][0] - 0x80 < len(ph) else m[0], data)
 
 
 def substitute(line, fl, where):
@@ -313,8 +350,9 @@ def resolve(help_text, setup, board, root=ROOT, where='help.txt'):
     state4 = 'off' if fps1_off() else 'on'
     state5 = 'off' if fd06_off() else 'on'
     state6 = 'off' if relabel_off() else 'on'
+    state7 = 'off' if abswap_off() else 'on'
     recs = [r for r in recs if r.get('uxp') in (None, state) and r.get('uxp2') in (None, state2) and r.get('beep') in (None, state3) and r.get('fps1') in (None, state4)
-            and r.get('fd06') in (None, state5) and r.get('relabel') in (None, state6)]          # M15 UXP, UXP2, M17 B2-16, FPS-1: a record for the other switch state belongs to the other build
+            and r.get('fd06') in (None, state5) and r.get('relabel') in (None, state6) and r.get('abswap') in (None, state7)]          # M15 UXP, UXP2, M17 B2-16, FPS-1: a record for the other switch state belongs to the other build
     items = item_list(setup)
     fl = facts(setup, root)
     keys = {'%d.%d' % (p, r): (lab, fld) for p, r, lab, fld in items}
@@ -379,14 +417,17 @@ def build(help_text, setup, board, root=ROOT, where='help.txt'):
     order = ['%d.%d' % (p, r) for p, r, _, _ in items]
     out.append('help_idx: dw ' + ', '.join('hl_%s' % k.replace('.', '_') for k in order if k in chosen))
 
+    ph = phrases(help_text)
+
     def db(t):
         parts, cur = [], ''
+        t = pack(t, ph)
         for ch in t:
-            if ch == "'":
+            if ch == "'" or ch > '~':
                 if cur:
                     parts.append("'%s'" % cur)
                     cur = ''
-                parts.append('39')
+                parts.append(str(ord(ch)))
             else:
                 cur += ch
         if cur:
@@ -401,6 +442,9 @@ def build(help_text, setup, board, root=ROOT, where='help.txt'):
     for s in refs:
         if s in schosen:
             out.append('hs_%s: %s' % (s, db(schosen[s]['text'][0])))
+    if ph:
+        out.append('hp_tab: dw ' + ', '.join('hp_%d' % n for n in range(len(ph))))
+        out += ["hp_%d: db '%s', 0" % (n, p) for n, p in enumerate(ph)]
     stats = dict(items=len(keys), strings=len(refs), longest=max([len(t) for r in list(chosen.values()) + list(schosen.values()) for t in r['text']] or [0]))
     return '\n'.join(out) + '\n', stats
 

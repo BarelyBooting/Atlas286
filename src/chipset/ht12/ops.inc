@@ -7,7 +7,7 @@
 ; Change only the bits that must be changed, then write the data back" (p. 9).
 
 ; HT12_ID: ZF set = an HT12. Register 17h, read only: bits 7-4 are the identification number, 1; bits 3-0 the revision, 0 = Rev. A (p. 14). Asking takes one write, to
-; the index register, which is put back as it was. No stack, no RAM. Changes AX, DX.
+; the index register, which is put back as it was. (The book's "Default 1" is the value of the field: Headland's HT22 book prints its own as 0001, 9/91, p. 79.) No stack, no RAM. Changes AX, DX.
 %macro HT12_ID 0
         mov dx, 0x1ED
         in al, dx
@@ -63,8 +63,16 @@
 %%o:
 %endmacro
 
-; CS_RESET_PRE: empty. The book asks for nothing before a CPU reset, and it does not say how one behaves with A20 closed.
+; CS_RESET_PRE: first in cpu_reset_post (at.asm). The CPU starts at FFFFF0. With the gate low A20 is "forced low regardless" (p. 19), so that would be EFFFF0, where the book has no
+; ROM. INFERRED: it does not say that a reset is an exception. Opening port 92h's gate (p. 17) does no harm: POST closes it. Bit 0 stays 0. Changes AX, DX.
 %macro CS_RESET_PRE 0
+        HT12_ID
+        jne %%x
+        in al, 0x92
+        or al, 3
+        dec ax                  ; bit 1 on, bit 0 off
+        out 0x92, al
+%%x:
 %endmacro
 
 ; CS_MEM_RETRY retry, done: in ext_probe (cmos.asm). Empty: moving A0000-FFFFF above 1 MB (14h bit 2, p. 13) is not used (ht12.asm).
