@@ -454,7 +454,14 @@ cmos_measured:                  ; fold what POST measured into the shadow (needs
         cmp byte [0x49], 7
         jne .c
         mov ah, 0x30
-.c:     or al, ah
+.c:
+%ifndef M19_NO_VID3
+        cmp word [es:0x10 * 4 + 2], 0xF000      ; VID-3 (issue 11): a video option ROM took INT 10h (EGA/VGA): initial video 00b, as equip_fix puts it in 40:10
+        je .vb
+        xor ah, ah
+.vb:
+%endif
+        or al, ah
 %ifndef BUG_287_NO_CMOS_SYNC   ; M12 (D50): CMOS 14h bit 1 = the POST probe's answer (the same state as INT 11h bit 1), set or cleared; CMOS is never an input to the detection
         PV cmp byte [FPU_FLG], 0
         je .nf

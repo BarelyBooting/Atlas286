@@ -67,6 +67,7 @@ import sys, re, pathlib, collections
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / 'tests'))
 from harness import *
+import mkhelp
 from priv import PH
 from unicorn import UC_HOOK_CODE
 from unicorn.x86_const import UC_X86_REG_AL, UC_X86_REG_EBX, UC_X86_REG_DS, UC_X86_REG_EFLAGS
@@ -558,7 +559,7 @@ def help_seek_ok():
 @row('V3 no "seek OK" in the image outside the Setup help text of record 1.9 (left for the owner\'s wording), and each new POST string once')
 def v3(defs):
     img, _ = image(defs)
-    rest = bytes(img)
+    rest = mkhelp.expand(bytes(img))         # the help texts are packed in the image
     for h in help_seek_ok(): rest = rest.replace(h, b'')
     # the record 1.9 help lines (H1 checks they are present) hold ". Alignment not checked." too; they are Setup help text, not a POST string (2026-10-24)
     for h in HELP_NEW: rest = rest.replace(h, b'')
@@ -581,6 +582,7 @@ HELP_NEW = (b'Floppy step test at cold boot', b'On: at a cold start, step each d
 @row('H1 Setup item 1.9: the label "Floppy step test at cold boot" and the two help lines of Fable review 2 section 5a are in the image, the old "print seek OK" line is not')
 def h1(defs):
     img, _ = image(defs)
+    img = mkhelp.expand(bytes(img))
     have = [h in img for h in HELP_NEW]
     return all(have) and b'print seek OK or FAILED' not in img and b'Floppy seek at boot' not in img, f'new label/lines present={have} old help present={b"print seek OK or FAILED" in img}'
 

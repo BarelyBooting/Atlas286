@@ -33,6 +33,20 @@
 %define FMT288R 0x1B
 %define FMT288F 0x54
 %endif
+; ---- M19 A:/B: swap (Setup "Swap floppy drives", CMOS 3Bh bit 3; -DM19_NO_ABSWAP leaves it out). BL and everything keyed by it (the types, 40:90/91, 40:94/95, the
+; motor stamps, the letters on the screen) are the INT 13h drive number. FDPHYS turns that number into the drive's select line at the hardware edges only: the DOR and its
+; shadow 40:3F (INT 08h writes the shadow back), the drive field of each FDC command, and the unit number the FDC answers with (fps_step, fps_st3).
+; A program that drives the controller itself sees the drives as they are cabled.
+%ifndef M19_NO_ABSWAP
+%macro FDPHYS 1                 ; %1 = an 8-bit register with the drive in bits 1-0 and 0 or 1 there; its other bits are kept. Changes the flags
+        PV xor %1, [FD_SWAP]
+%endmacro
+%define FD_SEL cl               ; fd_motor: CL = the select line
+%else
+%macro FDPHYS 1
+%endmacro
+%define FD_SEL bl
+%endif
 %macro DPT 4                    ; one 11-byte INT 1Eh style table: SPECIFY byte 1, sectors per track, read gap, format gap (the rest is common to every medium)
         db %1, 0x02, 0x25, 0x02, %2, %3, 0xFF, %4, 0xF6, 0x0F, 0x08
 %endmacro
@@ -135,6 +149,17 @@ fd_init:                                ; POST: types from CMOS 10h, INT 1Eh, BD
 %ifdef BUG_FDSWAP
         rol al, 4               ; RED (M6): A and B swapped
 %endif
+%ifndef M19_NO_ABSWAP
+        mov dl, al              ; M19 A:/B: swap: each drive number takes the type of the drive it now stands for
+        mov al, 0x3B
+        call cmos_rd
+        mov ah, al
+        mov al, dl
+        call fd_swapt
+        mov dl, 0
+        adc dl, dl
+        PV mov [FD_SWAP], dl
+%endif
         mov ah, al
         shr ah, 4
         and al, 0x0F
@@ -182,6 +207,27 @@ fd_init:                                ; POST: types from CMOS 10h, INT 1Eh, BD
         mov word [es:0x1E * 4], ax
         mov word [es:0x1E * 4 + 2], 0xF000
 .own:   ret
+
+%ifndef M19_NO_ABSWAP
+fd_swapt:                       ; M19: AL = CMOS 10h, AH = CMOS 3Bh -> CF set and AL's nibbles exchanged when the swap is on: 3Bh bit 3 set and BOTH nibbles a drive type (1-5).
+        test ah, 0x08           ; CF clear, AL as it was: bit clear, or a drive missing or unknown (with one drive the swap would leave nothing to answer as A:).
+        jz .n                   ; Also Setup's Drives page (ro_fda), so the screen and the driver cannot disagree. Clobbers AH
+        mov ah, al
+        and ah, 0x0F
+        dec ah
+        cmp ah, 5
+        jae .n
+        mov ah, al
+        shr ah, 4
+        dec ah
+        cmp ah, 5
+        jae .n
+        rol al, 4
+        stc
+        ret
+.n:     clc
+        ret
+%endif
 
 int0e:  push ax
         push ds
@@ -673,6 +719,7 @@ fd_spt:                        ; M18 FL-01: BL drive, run locals -> AL = the las
 fd_motor:                       ; motor on + drive select + DMA/IRQ enable; waits for spin-up if it was off. 40:40 = FFh until the caller ends.
         push bx
         mov cl, bl
+        FDPHYS cl
         mov ah, 1
         shl ah, cl
         mov byte [0x40], 0xFF
@@ -680,7 +727,7 @@ fd_motor:                       ; motor on + drive select + DMA/IRQ enable; wait
         and al, ah
         mov bh, al              ; BH <> 0: already running
 %ifndef M18_NO_FL10
-        mov al, bl              ; M18 FL-10: 40:3F = this drive's motor bit and, in bits 4-5, the selected drive (the INT 08h motor-off keeps it)
+        mov al, FD_SEL          ; M18 FL-10: 40:3F = this drive's motor bit and, in bits 4-5, the selected drive (the INT 08h motor-off keeps it)
         shl al, 4
         or al, ah
         mov [0x3F], al
@@ -690,7 +737,7 @@ fd_motor:                       ; motor on + drive select + DMA/IRQ enable; wait
         mov al, 0x10
         shl al, cl
         or al, 0x0C
-        or al, bl
+        or al, FD_SEL
         mov dx, 0x3F2
         out dx, al
         test bh, bh
@@ -817,6 +864,7 @@ fd_recal:                       ; BL; CF = failed (two tries: the FDC gives up a
         call fd_out
         jc .f
         mov al, bl
+        FDPHYS al
         call fd_out
         mov cx, 18
         call fd_wait
@@ -886,6 +934,7 @@ fd_seek:                        ; BL drive, BH head, CH physical cylinder; CF = 
         mov al, bh
         shl al, 2
         or al, bl
+        FDPHYS al
         call fd_out
 %ifndef M15_NO_FDSTATE
 %ifndef BUG_M15_FDS_BLOCK
@@ -1138,6 +1187,7 @@ fd_attempt:                     ; one try of the run described by the locals; AH
         mov al, [bp - 6]
         shl al, 2
         or al, bl
+        FDPHYS al
         call FD_OB
         mov al, [bp - 7]
         call FD_OB
@@ -1273,6 +1323,7 @@ fd_fmt:                         ; FORMAT TRACK, one try: BL drive, locals as in 
         mov al, [bp - 6]
         shl al, 2
         or al, bl
+        FDPHYS al
         call FD_OB
 %ifndef M15_NO_FMT1
         mov al, [es:si + 3]     ; table byte 3: N (the DMA count stays AL x 4: FORMAT TRACK takes 4 ID bytes per sector whatever N is)
@@ -1335,6 +1386,7 @@ fd_fmtid:                       ; READ ID on the head just formatted: ST0 IC 00 
         mov al, [bp - 6]
         shl al, 2
         or al, bl
+        FDPHYS al
         call FD_OB
         jc .to
         mov cx, 18
@@ -1492,6 +1544,7 @@ fd_media_ok:                    ; BL: media established (detect if not); AH/CF o
         mov al, 0x4A                    ; READ ID, head 0
         call FD_OB
         mov al, bl
+        FDPHYS al
         call FD_OB
 %ifndef M14_NO_G3
 %ifndef BUG_FD_PROBE_NORESET
@@ -1541,7 +1594,19 @@ fd_media_ok:                    ; BL: media established (detect if not); AH/CF o
         mov si, ax
         mov byte [si + 0x90], 0
         jmp .c
-.none:  mov ah, 0x80
+.none:
+%ifndef M19_NO_FLOP5
+        mov al, bl              ; a 360K drive (type 1) has no change line: what bit 7 reads there means nothing (as fd_chgchk)
+        xor ah, ah
+        mov si, ax
+        PV cmp byte [si + FD_TYPEA], 1
+        jbe fd_status.map
+        mov dx, 0x3F7           ; FLOP-5 (issue 11): every READ ID ended by itself, so the disk turns: the answer is what the controller found (no address
+        in al, dx               ; mark 02h, no such sector 04h), not a time-out. A change line still set after the step means no disk in the drive: 80h, as
+        test al, 0x80           ; fd_chgchk answers
+        jz fd_status.map
+%endif
+        mov ah, 0x80
         stc
         ret
 %ifndef M14_NO_G3
@@ -2194,6 +2259,7 @@ fs_trk0:                        ; M14 (A12): BL drive, just recalibrated. Seek o
         call fd_out
         jc .to
         mov al, bl
+        FDPHYS al
         call fd_out
         jc .to
         call fd_in
@@ -2511,6 +2577,7 @@ fps_step:                       ; AL = 07h RECALIBRATE / 0Fh SEEK, BL = drive, C
         call fd_out
         jc .to2
         mov al, bl              ; head 0, this drive
+        FDPHYS al
         call fd_out
         jc .to2
         pop ax
@@ -2548,6 +2615,9 @@ fps_step:                       ; AL = 07h RECALIBRATE / 0Fh SEEK, BL = drive, C
         jmp short .to1
 .se:    mov ah, al
         xor ah, bl
+%ifndef BUG_ABSWAP_UNIT         ; RED fixture: the unit the FDC names compared with the drive number, so a swapped drive always fails the test
+        FDPHYS ah
+%endif
         test ah, 3
         mov si, s_fpwd
         jnz .f1
@@ -2581,12 +2651,16 @@ fps_st3:                        ; settle, then a fresh SENSE DRIVE STATUS (D153 
         call fd_out
         jc .f
         mov al, bl
+        FDPHYS al
         call fd_out
         jc .f
         call fd_in
         jc .f
         mov ah, al
         xor ah, bl
+%ifndef BUG_ABSWAP_UNIT         ; RED fixture: the unit the FDC names compared with the drive number, so a swapped drive always fails the test
+        FDPHYS ah
+%endif
         test ah, 3
         jz .r
         mov si, s_fpwd

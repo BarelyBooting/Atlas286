@@ -30,7 +30,7 @@ The first command writes the images into `build/pb686/release/`. A release build
 
 File names are the same in every release, so look at these.
 
-1. The version on the POST screen and the first serial line. A released ROM shows `Atlas 286 BIOS v0.92`. A test build shows its commit too, for example `Atlas 286 BIOS v0.92 test b322c5d`. One version number means one build.
+1. The version on the POST screen and the first serial line. A released ROM shows `Atlas 286 BIOS v0.93`. A test build shows its commit too, for example `Atlas 286 BIOS v0.93 test b322c5d`. One version number means one build.
 2. The `.manifest.json` beside each image. It records the version, the full commit, the commit date, the build mode, and the size, 16-bit sum and SHA-256 of every file.
 3. The SHA-256 of the image file: `sha256sum build/pb686/release/ATLAS286-PB686-COMBINED.BIN`, to compare with the manifest and with the `SHA256SUMS` published with the release.
 

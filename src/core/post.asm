@@ -640,6 +640,12 @@ entry:                          ; the POST body, reached from F000:E05B (reset_e
         MARK 5, 'B'
         POST 0x09               ; option ROM scan C0000-DFFFF, 2 KB steps, checksum verified, watchdog'd
                                 ; (M12 D59: this is phase 1, C0000-C7FFF video ROMs; phase 2, C8000-DFFFF, runs later under checkpoint 0Ah, the last one emitted)
+%ifndef M19_NO_POST1
+        mov ax, 0x40            ; POST-1 (issue 11): the size a ROM of phase 1 finds; it may lower it to keep memory for itself
+        mov ds, ax
+        mov ax, [0x13]
+        PV mov [KB_POST], ax
+%endif
         xor ax, ax
         mov ds, ax
         mov al, 1
@@ -931,6 +937,14 @@ entry:                          ; the POST body, reached from F000:E05B (reset_e
         mov si, s_kb
         call puts
         pop ax
+%ifndef M19_NO_POST1
+        PV mov dx, [KB_POST]    ; POST-1: a video ROM may have lowered 40:13. The check below is on POST's own number; the ROM's may only be smaller, and
+        cmp ax, dx              ; not below 128 KB (POST itself needs the low part)
+        ja .privbad
+        cmp ax, 128
+        jb .privbad
+        mov ax, dx
+%endif
 %ifdef M19_BASEMEM
         mov dx, ax              ; M19: the block must be where 40:13 says (40:13 * 64), found by the locator (code AND header): a measured size below 256 KB,
         mov cl, 6               ; or one with no RAM under the block, finds the zero block instead, so no private block, no boot
@@ -942,6 +956,7 @@ entry:                          ; the POST body, reached from F000:E05B (reset_e
         cmp ax, PRIV_KB         ; M9d2: not the board's 640 KB (minus the private block): no private block, no boot
         je .privok
 %endif
+.privbad:
         mov si, s_small         ; B3: RAM-SM, fatal (post_say: checkpoint F7h, serial line, text, beeps)
         call post_say
         POST 0xF7

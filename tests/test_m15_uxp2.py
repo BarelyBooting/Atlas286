@@ -23,6 +23,7 @@ A build that cannot be built, or a run that does not reach its end point, is COU
 import sys, os, re, subprocess, tempfile, pathlib, collections
 sys.path.insert(0, 'tests'); sys.path.insert(0, 'tools'); sys.path.insert(0, 'tools/b3')
 from harness import *
+import mkhelp
 from unicorn import UC_HOOK_CODE
 from unicorn.x86_const import UC_X86_REG_AX
 from screen import Screen, CLEAR
@@ -96,7 +97,7 @@ def judge(name, ob, nb, F, O):
 def x1(board, full_defs, off_defs):
     bf, bo = B(full_defs, board), B(off_defs, board)
     if bf is None or bo is None: return None
-    F, O = bf[0], bo[0]
+    F, O = mkhelp.expand(bf[0]), mkhelp.expand(bo[0])       # the help texts are packed in the image
     mine = [c for c in CHANGES if c[1] is None or board in c[1]]
     if not mine: return False, 'REFUSED: no change applies to %s (empty population)' % board
     bad = []
@@ -175,13 +176,13 @@ def mkhelp_out(board, defs, bug=''):
 
 def help_lines(inc):
     """every text line of a help.inc (labelled or continuation), as bytes with its NUL"""
-    return [db_bytes(m.group(1)) for m in re.finditer(r'^(?:h[ls]_\w+:)?\s+db\s+(.*)$', inc or '', re.M) if db_bytes(m.group(1))]
+    return [mkhelp.expand(db_bytes(m.group(1))) for m in re.finditer(r'^(?:h[ls]_\w+:)?\s+db\s+(.*)$', inc or '', re.M) if db_bytes(m.group(1))]
 
 
 def x2(board):
     bf, bo = B((), board), B(OFF, board)
     if bf is None or bo is None: return None
-    F, O = bf[0], bo[0]
+    F, O = mkhelp.expand(bf[0]), mkhelp.expand(bo[0])       # the help texts are packed in the image
     pairs = []
     for p, t in src_texts().items():
         for off, full, ln in sw_blocks(t):

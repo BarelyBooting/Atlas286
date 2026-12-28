@@ -49,7 +49,7 @@ earlier software left on: EMS pages over 40000h-9FFFFh, shadow RAM. `chipset_ini
 and uses the wrong RAM. It may use the stack and AX.
 
 `CS_RESET_PRE` runs at the top of `cpu_reset_post`, the CPU reset that ends in a normal POST (Setup's save) or in one of POST's own resumes. It is for a chipset
-that has to be prepared before a CPU reset. The VLSI SCAMP hangs if A20 is closed at that moment (data book p. 59), and so does the VLSI TOPCAT (data manual p. 4-32). On the WD FE3600 the same is inferred from its ROM decode (manual p. 5.15), and on the Headland HT22 (data sheet p. 14, 88) and the VLSI VL82C200 series (data manual p. 4-118). It may use AX and CX. It is not used by the
+that has to be prepared before a CPU reset. The VLSI SCAMP hangs if A20 is closed at that moment (data book p. 59), and so does the VLSI TOPCAT (data manual p. 4-32). On the WD FE3600 the same is inferred from its ROM decode (manual p. 5.15, FE3021 data sheet p. 16), and on the Headland HT22 (data sheet p. 14, 88) and the VLSI VL82C200 series (data manual p. 4-118). It may use AX and CX. It is not used by the
 INT 15h AH=87h return, which goes back to a program that owns the A20 state.
 
 ## Tests
@@ -57,8 +57,8 @@ INT 15h AH=87h return, which goes back to a program that owns the A20 state.
 `tests/test_early_hook.py` checks this in a CPU model with RAM that does not answer until the op has run. It has not been shown on any real chipset.
 `tests/test_scamp.py` shows the fault that `CS_EARLY`, `CS_QUIET`, `CS_A20_PRE` and `CS_RESET_PRE` each prevent on a model of the SCAMP.
 `tests/test_scat.py` does the same for the `CS_QUIET` of the SCAT, and `tests/test_topcat.py` for all four on a model of the TOPCAT, a chipset no board or
-emulator has run Atlas on. `tests/test_ht12.py` does the same for `CS_EARLY`, `CS_QUIET` and `CS_A20_PRE` on a model of the Headland HT12, under the same limit,
-and `tests/test_fe3600.py` for `CS_QUIET` and `CS_RESET_PRE` on a model of the Western Digital FE3600.
+emulator has run Atlas on. `tests/test_ht12.py` does the same for `CS_EARLY`, `CS_QUIET`, `CS_A20_PRE` and `CS_RESET_PRE` on a model of the Headland HT12, under the same limit,
+and `tests/test_fe3600.py` for `CS_QUIET` and `CS_RESET_PRE` on a model of the Western Digital FE3600 with each of the three known versions of its FE3021.
 `tests/test_ht22.py` covers all five on a model of the Headland HT22, the one chipset here whose `CS_EARLY` has to switch the RAM on.
 
 `tests/test_vl82c200.py` covers `CS_EARLY`, `CS_QUIET`, `CS_A20_PRE` and `CS_RESET_PRE` on a model of the VL82C200 series.

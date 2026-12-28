@@ -64,7 +64,12 @@ def screen_row(m, row):
     return Screen.read(m).row_text(row, setup_any())
 
 
+ROW4 = ('Date - mont', 'Boot order ', 'Save change', 'Swap floppy')   # row 4 of pages 0-3 (page 3, Drives, exists only without -DM19_NO_ABSWAP)
+
+
 def scenarios(img, syms):
+    global NP
+    NP = (syms['f_std'] - syms['pages']) // 6     # the page count, from the built pages table (6 bytes an entry, f_std follows it), never typed
     res = {}
     base = cmos_default()
     base[0x08] = 0x01; base[0x39] = 2; fix_sums(base)
@@ -115,8 +120,8 @@ def scenarios(img, syms):
         scr = Screen(raw)
         txt = lambda r, a=0, b=80: scr.row_text(r, setup_any(mono))[a:b]      # characters AND attribute (Setup's own attributes, derived from setup.asm)
         attr = lambda r, c: raw[r * 160 + c * 2 + 1]
-        tabs = [(txt(2, 4 + 14 * i, 14 + 14 * i), attr(2, 5 + 14 * i)) for i in range(3)]
-        odd = [i for i in range(3) if tabs[i][1] != tabs[(i + 1) % 3][1] and tabs[i][1] != tabs[(i + 2) % 3][1]]   # current page = the tab drawn differently from the other two
+        tabs = [(txt(2, 4 + 14 * i, 14 + 14 * i), attr(2, 5 + 14 * i)) for i in range(NP)]
+        odd = [i for i in range(NP) if all(tabs[i][1] != tabs[j][1] for j in range(NP) if j != i)]   # current page = the tab drawn differently from all the others
         sel_attr = M_S if mono else A_S
         # M15 UXP (UX-20, CC-S): the current page is bracketed in both focus zones, so the bar focus is read from the tab attribute (reverse video), not from '['
         return dict(bar=any(a == sel_attr for t, a in tabs), page=odd[0] if len(odd) == 1 else None, tabs=tabs,
@@ -137,11 +142,12 @@ def scenarios(img, syms):
         and v['sel'] == [] and v['legend'].startswith('Left/Right choose page'), f"{out} {v['tabs']} sel={v['sel']} legend={v['legend'][:30]!r}")
 
     pg = {}
-    for name, keys in (('a', [UP, RT]), ('b', [UP, RT, RT]), ('c', [UP, RT, RT, RT]), ('d', [UP, LF]), ('e', [UP] + [LF] * 14)):
+    for name, keys in (('a', [UP, RT]), ('b', [UP, RT, RT]), ('c', [UP] + [RT] * NP), ('d', [UP, LF]), ('e', [UP] + [LF] * 14)):
         m, out, v = nav(keys)
         pg[name] = (v['bar'], v['page'], v['row4'][:11])
-    res['N2 Left/Right on the bar switch page and wrap both ways (Right x1 Advanced, x2 Exit, x3 Standard; Left x1 Exit; Left x14 = page 1)'] = (
-        pg == {'a': (True, 1, 'Boot order '), 'b': (True, 2, 'Save change'), 'c': (True, 0, 'Date - mont'), 'd': (True, 2, 'Save change'), 'e': (True, 1, 'Boot order ')}, str(pg))
+    want = {'a': (True, 1, ROW4[1]), 'b': (True, 2, ROW4[2]), 'c': (True, 0, ROW4[0]), 'd': (True, NP - 1, ROW4[NP - 1]), 'e': (True, -14 % NP, ROW4[-14 % NP])}
+    res['N2 Left/Right on the bar switch page and wrap both ways (Right x1 Advanced, x2 Exit, x%d Standard; Left x1 the last page; Left x14 = page %d; %d pages)' % (NP, -14 % NP, NP)] = (
+        pg == want, str(pg))
 
     ret = {}
     for name, keys in (('down', [UP, RT, DN]), ('enter', [UP, RT, ENT]), ('downdown', [UP, RT, DN, DN])):
@@ -151,10 +157,10 @@ def scenarios(img, syms):
         ret == {'down': (False, 1, [4]), 'enter': (False, 1, [4]), 'downdown': (False, 1, [5])}, str(ret))
 
     tb = {}
-    for name, keys in (('body', [TAB]), ('bar', [UP, TAB]), ('wrap', [TAB, TAB, TAB]), ('barwrap', [UP, TAB, TAB, TAB])):
+    for name, keys in (('body', [TAB]), ('bar', [UP, TAB]), ('wrap', [TAB] * NP), ('barwrap', [UP] + [TAB] * NP)):
         m, out, v = nav(keys)
         tb[name] = (v['bar'], v['page'])
-    res['N4 Tab still works as the secondary way: next page from the body and from the bar (focus unchanged), wraps after three'] = (
+    res['N4 Tab still works as the secondary way: next page from the body and from the bar (focus unchanged), wraps after the last page (%d pages)' % NP] = (
         tb == {'body': (False, 1), 'bar': (True, 1), 'wrap': (False, 0), 'barwrap': (True, 0)}, str(tb))
 
     m, out, v = nav([UP, UP, UP])

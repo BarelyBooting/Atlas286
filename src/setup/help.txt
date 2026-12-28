@@ -5,12 +5,14 @@
 #   - a Setup item has no record, a record names an item that does not exist, a record or string id is duplicated, a label differs from setup.asm,
 #   - a line is longer than HELP_LINE_MAX (75, set in tools/mkhelp.py; it applies after {TOKENS} are replaced), is not ASCII 32-126, or has trailing spaces,
 #   - an item does not have exactly two text lines, or a string exactly one.
-# Format:  "@ <page>.<row> | <label>" then two text lines (line 1 on screen row 20, line 2 on row 21).  Pages: 0 Standard, 1 Advanced, 2 Exit.
+# Format:  "@ <page>.<row> | <label>" then two text lines (line 1 on screen row 20, line 2 on row 21).  Pages: 0 Standard, 1 Advanced, 2 Exit, 3 Drives.
 #          "$ <id>" then one text line = the Setup string hs_<id>.   "| board=pb686" or "board=86box-neat" after the header = that board only.
 #          "| uxp=on" / "| uxp=off" after the header = only the build with / without the M15 UXP group (-DM15_NO_UXP); combines with board=.
 #          "| beep=on" / "| beep=off" = only the build with / without the M17 B2-16 "Beep after POST" row (-DM17_NO_POSTBEEP); the beep=on text is approved (D154, FABLE-REVIEW-2 section 6).
 #          "| uxp2=on" / "| uxp2=off" = the same for the M15 UXP2 group (-DM15_NO_UXP2, D98); combines with uxp= and board=. The uxp2=on texts are DRAFT FOR THE OWNER (D31).
 #          "| fd06=on" / "| fd06=off" = only the build with / without the M18 FD-06 "Primary IDE channel" row (-DM18_NO_FD06).
+#          "| abswap=on" / "| abswap=off" = only the build with / without the Drives page (-DM19_NO_ABSWAP).
+#          = "<phrase>" at the end of the file = a phrase the texts repeat: the ROM keeps it once and each text names it by one byte (80h up). Nothing on the screen changes.
 #          "| relabel=on" / "| relabel=off" = only the build with the M18.1 labels / with the M18 labels (-DM18_NO_RELABEL; AR-79 D262, AR-85 D266). The text lines are the same.
 #          {SPD_H1} {SPD_H2} {SPD_LD3} (the PB686 CPU speed row: M15 A1 text, or the M14 read-only text in a -DM15_NO_A1 image)
 #          {PRIV_KB} {DEF_FLOPPY_A} {DEF_FLOPPY_B} {DEF_BOOT} {DEF_SERIAL} {DEF_MON} {RTC_RESET} are filled in from the source (cmos.asm def_tab, priv.inc), never typed.
@@ -216,6 +218,17 @@ A: {DEF_FLOPPY_A}, B: {DEF_FLOPPY_B}; boot {DEF_BOOT}; COM1 mirror {DEF_SERIAL}.
 Put the defaults on screen (asks Y first). Nothing is saved until F10.
 A: {DEF_FLOPPY_A}, B: {DEF_FLOPPY_B}; boot {DEF_BOOT}; COM1 mirror {DEF_SERIAL}. Clock kept.
 
+# ---- Drives page ----
+@ 3.0 | Swap floppy drives | abswap=on
+On: drive B: answers as A: and A: as B:, so DOS can start from drive B:.
+Needs both drives; with one drive it does nothing. Used after the reboot.
+@ 3.1 | Drive A: after the reboot | abswap=on
+Shows the drive that will answer as A:. Read-only. The types are set on the
+Standard page, which names the drives as they are cabled.
+@ 3.2 | Drive B: after the reboot | abswap=on
+Shows the drive that will answer as B:. Read-only. The types are set on the
+Standard page, which names the drives as they are cabled.
+
 # ---- Setup strings ----
 # Status line (row 18) and the key legend (rows 22-23)
 $ ask | relabel=on
@@ -320,3 +333,21 @@ $ ca2
 Check the Advanced page, then F10 if you changed anything.
 $ ca3
 Date, floppy and disk settings of the standard CMOS were not touched.
+
+# ---- Phrases (see "= " above; the first match in this order wins, so longer ones come first) ----
+= "If you change the date or time, F10 sets the clock to what is shown."
+= ". The time shown does not tick."
+= "Used after the reboot."
+= "Read-only. "
+= " the "
+= " and "
+= " change"
+= "boot"
+= "drive"
+= "efault"
+= " start"
+= " to "
+= "settings"
+= "Setup"
+= "hoose"
+= " are "

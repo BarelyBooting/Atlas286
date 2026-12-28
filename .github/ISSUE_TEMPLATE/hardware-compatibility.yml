@@ -19,7 +19,7 @@ body:
     attributes:
       label: Version shown on the screen, or "no banner"
       description: The first Atlas line on the screen. If nothing appeared, write "no banner".
-      placeholder: "Atlas 286 BIOS v0.92, or: no banner"
+      placeholder: "Atlas 286 BIOS v0.93, or: no banner"
     validations:
       required: true
   - type: dropdown
@@ -48,7 +48,7 @@ body:
     id: release
     attributes:
       label: Release or commit the files came from
-      placeholder: "v0.92, or a commit hash"
+      placeholder: "v0.93, or a commit hash"
   - type: input
     id: sha256_first
     attributes:

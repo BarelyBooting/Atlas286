@@ -29,6 +29,7 @@ A build that cannot be built, or a run that does not reach its end point, is COU
 import sys, os, re, subprocess, tempfile, pathlib, collections
 sys.path.insert(0, 'tests'); sys.path.insert(0, 'tools'); sys.path.insert(0, 'tools/b3')
 from harness import *
+import mkhelp
 from screen import Screen, CLEAR, setup_attrs
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
@@ -132,13 +133,13 @@ def mkhelp_out(board, defs, bug=''):
 
 
 def help_strings(inc):
-    return {m.group(1): db_bytes(m.group(2)) for m in re.finditer(r'^(h[ls]_\w+):\s*db\s+(.*)$', inc or '', re.M)}
+    return {m.group(1): mkhelp.expand(db_bytes(m.group(2)) or b'') or None for m in re.finditer(r'^(h[ls]_\w+):\s*db\s+(.*)$', inc or '', re.M)}
 
 
 def u1(board, full_defs, off_defs):
     bf, bo = B(full_defs, board), B(off_defs, board)
     if bf is None or bo is None: return None
-    F, O = bf[0], bo[0]
+    F, O = mkhelp.expand(bf[0]), mkhelp.expand(bo[0])       # the help texts are packed in the image
     pairs = string_pairs()
     hf, ho = help_strings(mkhelp_out(board, full_defs)), help_strings(mkhelp_out(board, off_defs))
     for k in sorted(set(hf) | set(ho)):
@@ -396,6 +397,7 @@ def u10(board, defs):
 def u11(board, bug=''):
     full, off = mkhelp_out(board, ()), mkhelp_out(board, L0, bug)
     if full is None or off is None: return False, 'mkhelp refused (FULL %s, L0 %s)' % (full is not None, off is not None)
+    full, off = (inc + '\n'.join(mkhelp.expand(db_bytes(b) or b'').decode('latin1') for b in re.findall(r'\bdb\s+(.*)$', inc, re.M)) for inc in (full, off))      # and the texts unpacked
     ok = 'hs_k1x:' in full and 'hs_k1x' not in off and 'Leave without saving' in full and 'Forget the changes' in off and 'Forget the changes' not in full
     return ok, 'FULL: hs_k1x %s, new Exit text %s; L0: hs_k1x %s, old Exit text %s' % ('hs_k1x:' in full, 'Leave without saving' in full, 'hs_k1x' in off, 'Forget the changes' in off)
 

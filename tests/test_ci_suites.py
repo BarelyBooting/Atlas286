@@ -5,6 +5,7 @@ G1 the declared case alone: exit 0, still shown as COULD-NOT-RUN, not counted as
 R1 a real failure beside the declared case: exit 1   R2 the same case with no declaration: exit 2   R3 a second case that could not run: exit 2
 R4 another case in its place: exit 2   R5 exit code 1 with no FAIL line: exit 2   R6 no PASS line: exit 2   R7 a suite that is missing: exit 2
 R8 nothing but declared cases: exit 2   R9 a crash before the declared line: exit 1   R10 a declaration with no text is refused
+P1 recorded planted FAIL lines: exit 0, and the runner and the log say so   P2 one FAIL line more: exit 1, no such claim   P3 a planted fault not caught: exit 1
 L1 the lists of this repository: the declared texts are printed by the suites they name"""
 import collections, contextlib, io, pathlib, sys, tempfile
 ROOT = pathlib.Path(__file__).resolve().parent.parent
@@ -20,6 +21,7 @@ def check(name, ok, msg=''):
 OK, DOC, BAD = "print('PASS a')\n", "print('COULD-NOT-RUN D1 [design document] not here')\n", "print('FA' + 'IL b')\n"
 SUITES = {'t_ok': OK, 't_doc': OK + DOC + 'raise SystemExit(2)', 't_fail': OK + DOC + BAD + 'raise SystemExit(1)',
           't_two': OK + DOC + "print('COULD-NOT-RUN E2 no tool')\nraise SystemExit(2)", 't_other': OK + "print('COULD-NOT-RUN E2 no tool')\nraise SystemExit(2)",
+          't_planted': OK + BAD, 't_extra': OK + BAD + BAD, 't_missed': OK + BAD + 'raise SystemExit(1)',
           't_rc1': OK + DOC + 'raise SystemExit(1)', 't_nopass': DOC + 'raise SystemExit(2)', 't_crash': OK + "raise RuntimeError('x')"}
 D = ' cnr: D1 [design document]'
 with tempfile.TemporaryDirectory(prefix='cis') as t:
@@ -43,6 +45,14 @@ with tempfile.TemporaryDirectory(prefix='cis') as t:
                              ('R7 a missing suite', 2, ('t_ok', 't_gone' + D)), ('R8 only declared cases', 2, ('t_doc' + D,)), ('R9 a crash', 1, ('t_ok', 't_crash' + D))):
         rc, out = run(*lines)
         check(tag, rc == want, 'exit %s, %s' % (rc, out.splitlines()[-1]))
+    c.m.load_expected_fail = lambda: {n: 1 for n in ('t_planted', 't_extra', 't_missed')}
+    rc, out = run('t_planted')
+    log = (t / 'logs' / 't_planted.log').read_text()
+    check('P1 recorded planted FAIL line: passes and says caught', rc == 0 and '1 ' + c.m.PLANTED in out and log.startswith('NOTE 1 ' + c.m.PLANTED) and '\nFAIL b' in log, (rc, out))
+    for tag, n in (('P2 one FAIL line more than recorded', 't_extra'), ('P3 a planted fault not caught (suite exits 1)', 't_missed')):
+        rc, out = run(n)
+        log = (t / 'logs' / (n + '.log')).read_text()
+        check(tag, rc == 1 and out.startswith('FAIL') and 'planted faults, caught' not in out + log, (rc, out))
     rc, _ = run('t_doc cnr:')
     check('R10 an empty declaration is refused', isinstance(rc, str), rc)
 decl = [(n, text) for f in ('ci-suites.txt', 'ci-suites-extended.txt') for n, text in c.read_list(ROOT / '.github' / f, None) if text]

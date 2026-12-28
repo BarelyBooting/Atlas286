@@ -294,7 +294,8 @@ def help_default(img, board, root, defs=None):
             except mkhelp.Refused as e:          # a refusal of the help derivation is a refusal of the image identity, never a traceback
                 raise Refused('help text derivation: %s' % e)
             lines = [t for rec in list(r['chosen'].values()) + list(r['schosen'].values()) for t in rec['text']]
-            ok = all(img.count(t.encode('ascii') + b'\0') >= 1 for t in lines)
+            ph = mkhelp.phrases(text)           # the image holds each text with its repeated phrases packed, and the phrases themselves
+            ok = all(img.count(t.encode('latin1') + b'\0') >= 1 for t in [mkhelp.pack(t, ph) for t in lines] + ph)
             found[rel] = (ok, r['fl']['DEF_MON'])
     finally:
         if old is None:

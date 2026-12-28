@@ -57,7 +57,7 @@ def main(argv=None):
     logs.mkdir(parents=True, exist_ok=True)
     expect = m.load_expected_fail()
     rows = []
-    ndecl = 0
+    ndecl = nplanted = 0
     for n, text in names:
         p = ROOT / 'tests' / (n + '.py')
         if not p.exists():
@@ -65,7 +65,10 @@ def main(argv=None):
             print('%-13s %s  %s' % (m.CNR, n, rows[-1][3]), flush=True)
             continue
         r = m.run_one(ROOT, p, a.timeout, expect_fail=expect.get(n, 0))
-        (logs / (n + '.log')).write_text(r['log'], encoding='utf-8', errors='replace')
+        planted = r['metrics'].get('planted', 0)      # set only when the FAIL lines are the recorded deliberate ones and the suite exited 0
+        nplanted += planted
+        head = 'NOTE %d %s; the count matches tools/smoke-baseline.json.\n' % (planted, m.PLANTED) if planted else ''
+        (logs / (n + '.log')).write_text(head + r['log'], encoding='utf-8', errors='replace')
         if declared_only(r, text):
             ndecl += 1
             r['detail'] = 'DECLARED, the rest passed (%d PASS): %s' % (r['metrics']['passed'], r['detail'])
@@ -74,6 +77,8 @@ def main(argv=None):
     npass = sum(1 for r in rows if r[1] == m.PASS)
     print('\nSUMMARY %d suites: %d PASS, %d FAIL, %d COULD-NOT-RUN (%d of them declared in the list), %.0f s' % (
         len(rows), npass, sum(1 for r in rows if r[1] == m.FAIL), sum(1 for r in rows if r[1] == m.CNR), ndecl, sum(r[2] for r in rows)))
+    if nplanted:
+        print('NOTE %d %s. A real failure shows as a suite marked FAIL above.' % (nplanted, m.PLANTED))
     # a FAIL outranks a COULD-NOT-RUN
     return 1 if any(r[1] == m.FAIL for r in rows) else (2 if sum(1 for r in rows if r[1] == m.CNR) > ndecl or not npass else 0)
 

@@ -622,6 +622,10 @@ atp13:
         je .ext
         cmp al, 0x44
         je .ext
+%ifndef M19_NO_DISK3
+        cmp al, 0x47
+        je .x47
+%endif
         cmp al, 0x48
         je .x48
         cmp al, 0x49
@@ -693,6 +697,32 @@ atp13:
         mov word [bp + 12], 3           ; extended access + removable media support
         mov byte [bp + 6], 0
         jmp int13.out
+%ifndef M19_NO_DISK3
+.x47:   mov ds, [bp + 18]               ; DISK-3 (issue 11): AH=41h reports the fixed-disk access subset (CX bit 0), and AH=47h, extended seek, is part of
+        mov si, [bp + 2]                ; it. As on a fixed disk (int13 .x47): the packet's size and block number are checked; no head moves
+        cmp byte [si], 0x10
+        jb int13.bad
+        cmp word [si + 12], 0
+        jne int13.bad
+        cmp word [si + 14], 0
+        jne int13.bad
+        mov bx, 0x40
+        mov ds, bx
+        call atp_ready
+        jc int13.fail
+        PV mov dl, [AT_CUR]
+        call atapi_cap                  ; SI:AX = the number of blocks
+        jc int13.fail
+        mov ds, [bp + 18]
+        mov bx, [bp + 2]
+        cmp [bx + 10], si
+        jb int13.ok
+        ja .e47
+        cmp [bx + 8], ax
+        jb int13.ok
+.e47:   mov ah, 0x40
+        jmp int13.fail
+%endif
 .x49:   PV mov cl, [AT_CUR]
         mov al, 1
         shl al, cl

@@ -7,7 +7,7 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: "Tag name for the draft, v and the VERSION in tools/build.py, for example v0.92 (the tag is not created by this workflow)"
+        description: "Tag name for the draft, v and the VERSION in tools/build.py, for example v0.93 (the tag is not created by this workflow)"
         required: true
         type: string
 

@@ -7,7 +7,7 @@ same book, so this cannot show that the book is right.
 THE MODEL ("HT12 Single 286 AT Chip", Headland Technology, footer 8-90, Preliminary): index 1EDh / data 1EFh, both read/write (p. 9); 10h from the straps at power-on, bits
 2-0 the RAM table (p. 10); 12h, 13h shadow selects (p. 11, 12); 14h bits 1 shadow, 2 relocation, 3 40000-9FFFF, bits 5-0 = 001001b at power-on, 7-6 not given, so
 both values are run (p. 13); 17h identification (p. 14); 18h top of extended memory (p. 15); 19h EMS (p. 16); port 92h, bit 0 a latch that resets the CPU when it goes to 1 (p. 17).
-ASSUMED, the book does not say: configuration survives a CPU reset; the two A20 gates are ORed; an address without RAM reads FFh; 18h names the last 64 KB of extended memory;
+ASSUMED, the book does not say: configuration survives a CPU reset; a reset with A20 closed hangs; the two A20 gates are ORed; an address without RAM reads FFh; 18h names the last 64 KB of extended memory;
 the relocated 384 KB starts at 100000h; an EMS page covers a shadowed block. NOT MODELLED: refresh, timing, parity, writes into C0000-FFFFF, and what an EMS page holds
 (it reads FFh).
 
@@ -15,9 +15,10 @@ S1 cold start with each strap code: sizes, straps untouched, 14h bits 7-6 cleare
 S3 warm start: EMS, shadow RAM, the 256-640 KB window and 18h back to power-on, the video ROM runs, chipset_init does not run
 S4 resume (CMOS 0Fh = 0Ah): no configuration register written, the index register as it was, all RAM unchanged   S5 another chip or none: nothing written
 S6 strap codes 0 and 7: POST halts at F3h   S7 port 92h works again after a reset through it   S8 kbc_a20 closes A20 that 92h opened, and opens it   S9 the POST line
+S10 cpu_reset_post with A20 closed gives a clean reset, and writes nothing without an HT12
 Every data write is watched in every run: only after a read of the same register, and only the bits listed in MAY.
 RED (scratch copies): R1 no CS_QUIET; R2 shadow enable left; R3 EMS left; R4 256-640 KB left off; R5 18h left; R6 block selects left; R7 no CS_EARLY; R8 no CS_A20_PRE;
-R9 no identification; R10 write without reading; R11 chipset_init on a warm start; R12 quiet on a resume; R13 14h bits 7-6 left; R14 index not put back; R15 straps rewritten."""
+R9 no identification; R10 write without reading; R11 chipset_init on a warm start; R12 quiet on a resume; R13 14h bits 7-6 left; R14 index not put back; R15 straps rewritten; R16 no CS_RESET_PRE."""
 import sys, os, re, json, mmap, ctypes, shutil, tempfile, subprocess, pathlib, collections
 from concurrent.futures import ThreadPoolExecutor
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
@@ -65,6 +66,7 @@ class HT12(Machine):
         self.first = dict(self.regs)
         self.there, self.idx, self.p92 = chip is not None, index, p92      # chip None: nothing answers at 1EDh/1EFh
         self.wr, self.bad, self.rd, self.inits, self.vga, self.rom = [], [], None, 0, 0, None
+        self.hang = None
         img, syms = b
         c = cmos_default(); c[0x0F] = code
         super().__init__(img, syms, c, ram_kb=1024)
@@ -178,11 +180,18 @@ class HT12(Machine):
             old, self.p92 = self.p92, val & 3
             if val & 1 and not old & 1:
                 self.reset_req = True
+                self.fetch()
                 uc.emu_stop()
         elif port == 0xE0:
             self.vga += 1
         else:
             super()._out(uc, port, size, val, ud)
+            if port == 0x64 and self.reset_req:
+                self.fetch()
+
+    def fetch(self):             # a CPU reset: the first fetch, at FFFFF0, must find the ROM
+        if not self.a20on():
+            self.hang = 'reset with A20 closed'
 
 
 def run(b, until=None, **k):
@@ -190,15 +199,15 @@ def run(b, until=None, **k):
     before = bytes(m.buf)
     end = until or 0xF0000 + b[1]['post_setup_hook']
     cs, ip = m.boot(end, max_insn=120_000_000, max_resets=40)
-    m.done = (cs << 4) + ip == end
+    m.done = (cs << 4) + ip == end and not m.hang
     m.size = int.from_bytes(m.buf[0x413:0x415], 'little'), m.cmos[0x30] | m.cmos[0x31] << 8
     m.same = before == bytes(m.buf)
     m.text = bytes(m.uc.mem_read(0xB8000, 4000))[::2].decode('latin-1')
     return m
 
 
-def say(m): return 'done=%s post=%02X base=%d ext=%d vga=%d chipset_init=%d resets=%d a20=%d 92h=%d index=%02X writes=%s bad=%s 10=%02X 12=%02X 13=%02X 14=%02X 18=%02X 19=%02X' % (
-    m.done, getattr(m, 'last_post', 0), *m.size, m.vga, m.inits, m.resets, m.a20on(), m.p92, m.idx,
+def say(m): return 'done=%s hang=%s post=%02X base=%d ext=%d vga=%d chipset_init=%d resets=%d a20=%d 92h=%d index=%02X writes=%s bad=%s 10=%02X 12=%02X 13=%02X 14=%02X 18=%02X 19=%02X' % (
+    m.done, m.hang, getattr(m, 'last_post', 0), *m.size, m.vga, m.inits, m.resets, m.a20on(), m.p92, m.idx,
     ['%s:%02X>%02X' % (w[0] if isinstance(w[0], str) else '%02X' % w[0], w[1], w[2]) for w in m.wr][:8], m.bad, *(m.regs[r] for r in (0x10, 0x12, 0x13, 0x14, 0x18, 0x19)))
 
 
@@ -209,6 +218,11 @@ def quiet(m):                    # the power-on state of everything a program ma
     if m.inits:
         exp[0x14] &= 0x3F
     return r == exp and not m.bad and bytes(m.uc.mem_read(0xC0000, 0x40000)) == m.rom
+
+
+def gate(m):                     # what is left of the writes without port 92h's gate, opened for each of POST's own CPU resets and closed again; anything else there fails
+    g = [w[1:3] for w in m.wr if w[0] == '92h']
+    return [w[:3] for w in m.wr if w[0] != '92h'] if g == [(0, 2), (2, 0)] * (m.resets - 1) else 'port 92h: %s' % g
 
 
 def cold(m, strap): return m.done and m.size == SIZES[strap] and quiet(m) and m.vga == 1 and m.inits >= 1 and not m.a20on()
@@ -249,6 +263,13 @@ def a20(b, al, kbc):
     return m
 
 
+def save(b, chip=0x10):          # what Setup's save and the monitor's restart do, with both A20 gates closed
+    m = run(b, chip=chip)
+    m.a20, m.p92, m.reset_req, m.wr, m.idx = False, 0, False, [], 0x22
+    m.call('cpu_reset_post', max_insn=2_000_000)
+    return m
+
+
 def main():
     boards = sys.argv[1:] or sorted(p.parent.name for p in (ROOT / 'boards').glob('*/profile.inc') if re.search(r'^%define ATLAS_CHIPSET_BODY "src/chipset/ht12/', p.read_text(), re.M))
     if not boards:
@@ -259,7 +280,7 @@ def main():
         step = lambda reg, bx: (r'^(        )mov al, %s(\n        call ht12_rmw\n)' % reg, r'\1mov bx, %s\n        mov al, %s\2' % (bx, reg))
         jobs = dict(shipped=(), r1=(post, gone('CS_QUIET')), r2=(body, (r'^        mov bx, 0x08FD', '        mov bx, 0x08FF')), r3=(body, (r'^        mov bx, 0x007F', '        mov bx, 0x00FF')),
                     r4=(body, (r'^        mov bx, 0x08FD', '        mov bx, 0x00FD')), r5=(body, (r'^        mov bx, 0x3FFF', '        mov bx, 0x00FF')),
-                    r6=(body, (r'^        xor bx, bx [^\n]*', '        mov bx, 0x00FF')), r7=(post, gone('CS_EARLY')), r8=('src/core/m9b.asm', gone('CS_A20_PRE')),
+                    r6=(body, (r'^        xor bx, bx [^\n]*', '        mov bx, 0x00FF')), r7=(post, gone('CS_EARLY')), r8=('src/core/m9b.asm', gone('CS_A20_PRE')), r16=('src/core/at.asm', gone('CS_RESET_PRE')),
                     r9=(ops, (r'^        cmp ah, 0x10$', '        cmp ah, ah')), r10=(body, (r'^(ht12_rmw:\n(?:.*\n){3})        in al, dx\n', r'\1        mov al, 0xFF\n')),
                     r11=(body, (r'^ht12_quiet:\n', 'ht12_quiet:\n        call chipset_init\n')),
                     r12=(ops, (r'^(%macro CS_EARLY 0\n)', r'\1        mov dx, 0x1ED\n        mov al, 0x19\n        out dx, al\n        mov dx, 0x1EF\n        in al, dx\n        and al, 0x7F\n        out dx, al\n')),
@@ -278,10 +299,10 @@ def main():
         s = B['shipped']
         for st in SIZES:
             m = run(s, strap=st)
-            check('S1 %s: strap code %d gives %d KB base, %d KB extended; a chip in its power-on state is not written' % (bd, st, *SIZES[st]), cold(m, st) and not m.wr, say(m))
+            check('S1 %s: strap code %d gives %d KB base, %d KB extended; a chip in its power-on state is not written' % (bd, st, *SIZES[st]), cold(m, st) and gate(m) == [], say(m))
         for hi in (0x40, 0x80, 0xC0):
             m = run(s, regs={0x14: 0x09 | hi})
-            check('S1 %s: 14h powers up as %02X: bits 7-6 cleared, once, nothing else' % (bd, 0x09 | hi), cold(m, 3) and [w[:3] for w in m.wr] == [(0x14, 0x09 | hi, 0x09)], say(m))
+            check('S1 %s: 14h powers up as %02X: bits 7-6 cleared, once, nothing else' % (bd, 0x09 | hi), cold(m, 3) and gate(m) == [(0x14, 0x09 | hi, 0x09)], say(m))
         m = run(s, chip=0x13)
         check('S1 %s: a later revision (13h) is the same part' % bd, cold(m, 3) and 'Headland HT12' in m.text, say(m))
         for nm, regs in (('EMS', EMS), ('shadow RAM', SHADOW), ('block selects', SELECT), ('the 256-640 KB window', WINDOW), ('all of it', ALL)):
@@ -307,6 +328,10 @@ def main():
         check('S8 %s: kbc_a20 closes A20 that port 92h held open, DX and the index kept' % bd, not m.a20on() and m.held, '92h=%d kbc=%s held=%s' % (m.p92, m.a20, m.held))
         m = a20(s, 2, False)
         check('S8 %s: kbc_a20 opens A20 through the keyboard controller, port 92h not written' % bd, m.a20 and not m.wr and m.held, '92h=%d kbc=%s' % (m.p92, m.a20))
+        m = save(s)
+        check('S10 %s: cpu_reset_post with A20 closed gives a clean reset, through port 92h bit 1 only' % bd, m.reset_req and not m.hang and m.idx == 0x22 and [w[:3] for w in m.wr] == [('92h', 0, 2)], say(m))
+        m = save(s, chip=None)
+        check('S10 %s: without an HT12 port 92h is not written' % bd, not m.wr, say(m))
         m = run(s, strap=5)
         check('S9 %s: the POST line' % bd, 'Headland HT12 (untested), ID 10, RAM setting 05' in m.text, repr(re.sub(' +', ' ', m.text))[:500])
 
@@ -317,8 +342,9 @@ def main():
         m = warm(B['r4'], WINDOW); check('RED R4 %s: 40000-9FFFF left off' % bd, not warmed(m) and m.size[0] != 639, say(m))
         m = run(B['r5'], strap=6, sysflag=True, regs=EMS); check('RED R5 %s: 18h left, extended memory is short' % bd, not cold(m, 6) and m.size[1] < 3072, say(m))
         m = warm(B['r6'], SELECT); check('RED R6 %s: blocks still selected' % bd, not warmed(m) and m.regs[0x12] == 3 and m.regs[0x13] == 0xF0, say(m))
-        m = again(B['r7']); check('RED R7 %s: no CS_EARLY, the second port 92h reset does not come' % bd, m.latch == 1 and not m.reset_req, 'latch=%d %s' % (m.latch, say(m)))
+        m = resume(B['r7'], p92=3); check('RED R7 %s: no CS_EARLY, a program resumed after a port 92h reset finds bit 0 still set: its next one would not come' % bd, resumed(m) and m.p92 == 3, say(m))
         m = a20(B['r8'], 0, True); check('RED R8 %s: no CS_A20_PRE, A20 stays open' % bd, m.a20on(), '92h=%d kbc=%s' % (m.p92, m.a20))
+        m = save(B['r16']); check('RED R16 %s: no CS_RESET_PRE, the reset hangs' % bd, bool(m.hang), 'hang=%s' % m.hang)
         m = run(B['r9'], chip=0x20, regs={0x14: 0xC9}); check('RED R9 %s: without the identification another chip is written' % bd, any(w[0] == 0x14 for w in m.wr), say(m))
         m = run(B['r10'], strap=6); check('RED R10 %s: a write without a read is seen' % bd, any('unread' in x for x in m.bad), say(m))
         m = warm(B['r11'], {}); check('RED R11 %s: chipset_init on a warm start is seen' % bd, not warmed(m) and m.inits > 0, say(m))

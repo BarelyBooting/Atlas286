@@ -22,6 +22,7 @@ sys.path.insert(0, str(ROOT / 'tests'))
 sys.path.insert(0, str(ROOT / 'tools'))
 sys.path.insert(0, str(ROOT / 'tools' / 'c1'))
 import toolpaths
+import mkhelp
 import mkfont
 
 BOARDS = [a for a in sys.argv[1:] if a in ('pb686', '86box-neat')] or ['pb686', '86box-neat']
@@ -159,6 +160,7 @@ check('R1h the help.txt relabel pairs are exactly the ruled ones (AR-96: %s)' % 
 
 def help_side(img, want):
     other = 1 - want
+    img = mkhelp.expand(img)            # the help texts are packed in the image
     bad = [('%s: %s text missing' % (k, 'new' if want else 'old')) for k, v in HELP.items() if (v[want].encode('latin1') + b'\0') not in img]
     bad += [('%s: %s text present' % (k, 'old' if want else 'new')) for k, v in HELP.items() if (v[other].encode('latin1') + b'\0') in img]
     return not bad, '; '.join(bad) or '%d help string(s)' % len(HELP)

@@ -224,6 +224,17 @@ c1_setpos:                      ; BH page, DX row/col -> BDA
         pop bx
         ret
 
+%ifndef M19_NO_VID2
+c1_pgofs:                       ; AL page -> AX = its first byte (low word); clobbers DX.  VID-2 (issue 11): mode 7 has page 0 only: 40:4C is 4000h there (the table's
+        and al, 7               ; number), so another page number was an address in the colour card's memory at B800h
+        cmp byte [0x49], 7
+        jne .m
+        xor al, al
+.m:     xor ah, ah
+        mul word [0x4C]
+        ret
+%endif
+
 c1_cell:                        ; BH page, DH row, DL col -> DI byte offset of the text cell (preserves AX, DX)
         push ax
         push dx
@@ -234,9 +245,13 @@ c1_cell:                        ; BH page, DH row, DL col -> DI byte offset of t
         shl ax, 1
         mov di, ax
         mov al, bh
+%ifndef M19_NO_VID2
+        call c1_pgofs
+%else
         and al, 7
         xor ah, ah
         mul word [0x4C]
+%endif
         add di, ax
         pop dx
         pop ax
@@ -691,9 +706,13 @@ c1_clamp:                       ; text 09h/0Ah.  BH page, DI = the cursor's cell
         push ax
         push dx
         mov al, bh
+%ifndef M19_NO_VID2
+        call c1_pgofs           ; AX = the page's first byte (low word, as in c1_cell)
+%else
         and al, 7
         xor ah, ah
-        mul word [0x4C]         ; AX = the page's first byte (low word, as in c1_cell)
+        mul word [0x4C]
+%endif
         mov dx, di
         sub dx, ax              ; DX = the cell's byte offset inside the page
         jb .none
@@ -848,12 +867,19 @@ c1_f0d:
         jmp c1_ret
 
 ; ---- AH=0Eh teletype, 0Fh get mode, 13h write string -------------------------------------------------------------------------------------------------------
-c1_f0e: PV mov byte [I10_ATT], 0xFF     ; text: keep the attribute under the character
+c1_f0e:
+%ifndef M19_NO_VID1
+        xor ah, ah              ; text: keep the attribute under the character
+%else
+        PV mov byte [I10_ATT], 0xFF     ; text: keep the attribute under the character
+%endif
 %ifndef NO_C1_GFX
         call c1_isgfx
         jnc .t
-        and bl, 0x7F
-        PV mov [I10_ATT], bl            ; graphics: BL = foreground colour
+        and bl, 0x7F                    ; graphics: BL = foreground colour
+%ifdef M19_NO_VID1
+        PV mov [I10_ATT], bl
+%endif
 .t:
 %endif
         mov bh, [0x62]
@@ -887,7 +913,12 @@ c1_f13: cmp al, 3
         mov ah, [si]
         inc si
 .a:     pop ds
+%ifndef M19_NO_VID1
+        mov bl, ah
+        mov ah, 1
+%else
         PV mov [I10_ATT], ah
+%endif
         call c1_tty
         dec cx
         jmp .l
@@ -900,7 +931,9 @@ c1_f13: cmp al, 3
         call c1_curhw
         jmp c1_ret
 
-c1_tty:                         ; AL char, BH page, [I10_ATT] = attribute (text; FFh = keep) or colour (graphics).  Preserves everything.
+c1_tty:                         ; AL char, BH page, BL = attribute (text; AH = 0: not used, keep the one on the screen) or colour (graphics).  Preserves everything.
+                                ; VID-1 and VID-6 (issue 11): FFh is an attribute like any other, and a call from an interrupt cannot change ours: it was the private
+                                ; byte I10_ATT with FFh = keep (-DM19_NO_VID1)
         pusha
         PV cmp byte [CON_RED], 0        ; M7: console redirection mirrors to COM1
         je .nm
@@ -949,7 +982,9 @@ c1_wrchar:                      ; AL char, BH page, DX row/col.  Text: the chara
 %ifndef NO_C1_GFX
         call c1_isgfx
         jnc .t
+%ifdef M19_NO_VID1
         PV mov bl, [I10_ATT]
+%endif
         call c1_gdraw
         ret
 %endif
@@ -964,15 +999,23 @@ c1_wrchar:                      ; AL char, BH page, DX row/col.  Text: the chara
 %endif
         call vseg
         pop ax
+%ifdef M19_NO_VID1
         PV mov ah, [I10_ATT]
+%endif
         call c1_sync
 %ifdef BUG_C1_TTYATTR
         mov ah, 0x07            ; RED fixture: the teletype always rewrites the attribute
         mov [es:di], ax
         jmp short .x
 %endif
+%ifndef M19_NO_VID1
+        test ah, ah
+        jz .co
+        mov ah, bl
+%else
         cmp ah, 0xFF
         je .co
+%endif
         mov [es:di], ax
         jmp short .x
 .co:    mov [es:di], al
@@ -987,9 +1030,13 @@ c1_inpage:                      ; BH page, DI = a cell (c1_cell) -> CF clear whe
         push ax
         push dx
         mov al, bh
+%ifndef M19_NO_VID2
+        call c1_pgofs           ; AX = the page's first byte
+%else
         and al, 7
         xor ah, ah
-        mul word [0x4C]         ; AX = the page's first byte
+        mul word [0x4C]
+%endif
         mov dx, di
         sub dx, ax              ; DX = the cell's byte offset inside the page (CF: below the page)
         jb .out
@@ -1010,9 +1057,13 @@ c1_tscroll:                     ; BH page: scroll the whole page up one line, fi
         mov bl, [es:di + 1]
         sti
         mov al, bh
+%ifndef M19_NO_VID2
+        call c1_pgofs
+%else
         and al, 7
         xor ah, ah
         mul word [0x4C]
+%endif
         mov si, ax
         mov bh, bl
         mov ax, 0x0601

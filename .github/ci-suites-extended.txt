@@ -4,6 +4,7 @@
 # still reported as COULD-NOT-RUN, and any other failure of the suite turns the job red.
 
 [shard 1]
+test_abswap
 test_b4
 test_m12_storage2
 test_m15_kbcprobe

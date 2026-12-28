@@ -27,6 +27,10 @@ int10_old:                      ; C1: the pre-C1 handler, kept verbatim for a ch
         je f02
         cmp ah, 3
         je f03
+%ifndef M19_NO_VID5
+        cmp ah, 4
+        je f04
+%endif
         cmp ah, 5
         je f05
         cmp ah, 6
@@ -144,7 +148,17 @@ f0a:    push ax
         loop .l
 .z:     jmp i10done
 
-f0e:    PV mov byte [I10_ATT], 0xFF
+%ifndef M19_NO_VID5
+f04:    mov byte [bp + 15], 0   ; VID-5 (issue 11): the light pen was not triggered, as c1_f04
+        jmp i10done
+%endif
+
+f0e:
+%ifndef M19_NO_VID1
+        xor ah, ah              ; VID-1 (issue 11): AH = 0: keep the attribute on the screen
+%else
+        PV mov byte [I10_ATT], 0xFF
+%endif
         call tty
         jmp i10done
 
@@ -175,7 +189,12 @@ f13:
         mov ah, [si]
         inc si
 .a:     pop ds
+%ifndef M19_NO_VID1
+        mov bl, ah
+        mov ah, 1
+%else
         PV mov [I10_ATT], ah
+%endif
         call tty
         dec cx
         jmp .l
@@ -317,7 +336,7 @@ scroll:                         ; AH 06/07, AL lines (0 = clear), BH attr, CX up
         pop bp
         ret
 
-tty:    pusha                   ; AL char; attribute from [D8] (FFh = keep)
+tty:    pusha                   ; AL char; AH = 0: keep the attribute, else BL = the attribute (VID-1/VID-6, issue 11; -DM19_NO_VID1: from [I10_ATT], FFh = keep)
         PV cmp byte [CON_RED], 0      ; M7: console redirection mirrors to COM1
         je .nm
         call ser_tx
@@ -337,10 +356,16 @@ tty:    pusha                   ; AL char; attribute from [D8] (FFh = keep)
         call cellptr
         call vseg
         mov [es:di], al
+%ifndef M19_NO_VID1
+        test ah, ah
+        jz .n
+        mov [es:di + 1], bl
+%else
         PV mov ah, [I10_ATT]
         cmp ah, 0xFF
         je .n
         mov [es:di + 1], ah
+%endif
 .n:     inc dl
         cmp dl, 80
         jb .set

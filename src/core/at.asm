@@ -600,7 +600,11 @@ pm89:
 %endif
 .a20:   pop bx
 %ifndef M15_NO_PMCLN
+%ifndef M19_NO_I153
+        popa                    ; I15-3 (issue 11): the caller's CX and DX (a20_test / kbc_a20 used them) come back in protected mode too
+%else
         add sp, 16              ; F-PMCLN-1: the PUSHA frame is only for the error exit
+%endif
 %endif
         in al, 0x21
         mov ah, al
@@ -642,12 +646,21 @@ pm89:
         mov es, ax
         mov ax, 0x28
         mov ss, ax
+%ifndef M19_NO_I153
+        push bp                 ; the INT frame, BP(0) IP(2) CS(4) FLAGS(6), becomes the far return to 30h:IP; no register but AX changes
+        mov bp, sp
+        mov word [bp + 4], 0x30
+        pop bp
+        xor ax, ax
+        retf 2
+%else
         pop dx                  ; IP of the INT frame
         add sp, 4               ; CS, FLAGS
         push word 0x30
         push dx
         xor ax, ax
         retf
+%endif
 
 ; ---- INT 15h AH=83h event wait (AL=0 set, ES:BX = flag byte, CX:DX = microseconds; AL=1 cancel) and AH=86h wait (CX:DX us).
 ; The RTC periodic interrupt (IRQ8, 976.5625 us) counts the time down in IRQ8 (int70). A wait finishes after at least the time
@@ -800,8 +813,17 @@ wt86:   push ds
 %endif
         jmp short .d
 .h:
+%ifndef M19_NO_RTC4
+%ifdef M17_NO_WT86HLT
+%define RTC4_OLD                ; the M16 configuration has no tests between the STI and the HLT
+%endif
+%else
+%define RTC4_OLD
+%endif
+%ifdef RTC4_OLD
 %ifndef BUG_M15_RTCCLN_HLTCLI   ; RED fixture (M15 RTCCLN, RT-R12): the wait sleeps with interrupts off (a caller that entered with IF clear never wakes)
         sti
+%endif
 %endif
 %ifndef M17_NO_WT86HLT
 %ifdef BUG_M17_WT86_SPIN        ; RED fixture (D150): every caller spins, the HLT is never used
@@ -825,10 +847,21 @@ wt86:   push ds
         jnz .sp
 %endif
 %endif
+%ifndef RTC4_OLD
+%ifndef BUG_M15_RTCCLN_HLTCLI   ; RED fixture (M15 RTCCLN, RT-R12), as above
+        sti                     ; RTC-4 (issue 11): interrupts come on only here. No interrupt is taken before the instruction after STI, so the IRQ8 that ends
+%endif                          ; the wait cannot be served between the test of 40:A0 at .w and the HLT, which would then sleep to the next timer tick
+%endif
         hlt
         jmp .w
 %ifndef M17_NO_WT86HLT
-.sp:    loop .w                 ; 65,536 passes with the tick unmoved count as one tick of the deadline
+.sp:
+%ifndef RTC4_OLD
+%ifndef BUG_M15_RTCCLN_HLTCLI   ; RED fixture (RT-R12): this path never lets an interrupt in either
+        sti                     ; served after the LOOP, before the CLI at .w
+%endif
+%endif
+        loop .w                 ; 65,536 passes with the tick unmoved count as one tick of the deadline
         cli
         jmp short .tk
 %endif

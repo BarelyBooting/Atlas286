@@ -650,7 +650,7 @@ def screen_checks(board, good_img_syms):
     got = (sc.row_text(4, setup_any())[4:36].rstrip(), sc.row_text(5, setup_any())[4:36].rstrip())
     res['T9 [%s] Q4: the Exit page rows on the screen are %r' % (board, EXPECT['q4'])] = (got == EXPECT['q4'], repr(got))
     res['T10 [%s] Q9: the ROM image carries "%s" and not the old "not valid" wording' % (board, EXPECT['q9'])] = (
-        EXPECT['q9'].encode() in img and b'options were not valid' not in img, '')
+        EXPECT['q9'].encode() in mkhelp.expand(bytes(img)) and b'options were not valid' not in img, '')
     return res
 
 

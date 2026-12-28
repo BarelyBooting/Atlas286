@@ -234,7 +234,7 @@ def overlaps(fs, skip=('PRIV_', 'PS_', 'TRC_')):
     return sorted((a, b) for a, (oa, sa, ga) in f.items() for b, (ob, sb, gb) in f.items() if a != b and oa <= ob < oa + sa and gb != a and not (oa == ob and a > b))
 FS = field_sizes(src)
 SIZES = {n: s for n, (o, s, g) in FS.items()}
-SCRATCH = {'OPT_CUR', 'OPT_NXT', 'WARM_FLG', 'SER_MIR', 'FPU_FLG', 'I13_FLG', 'MT_CUR', 'MT_LEFT', 'MT_WRD', 'MT_WIN', 'MT_I', 'MT_XT', 'MT_XL', 'MT_XB', 'CMOS_ST', 'HD_BO', 'HD_BW', 'HD_FLT', 'KBR_IF', 'MIR_DRP', 'OPT_WDC', 'OPT_SCS', 'OPT_END', 'KBC_STW', 'MT_ESC', 'RTC_PEND'}   # M15 KBR: KBR_IF, POST scratch word; M15 MIR: MIR_DRP, POST scratch byte; M15 OROMCLN: the scan state, three POST scratch words; M18 IS-17 (D210): KBC_STW, POST scratch word; M18 UX-08: MT_ESC, POST scratch byte; M18 D242: RTC_PEND, POST scratch byte
+SCRATCH = {'KB_POST', 'OPT_CUR', 'OPT_NXT', 'WARM_FLG', 'SER_MIR', 'FPU_FLG', 'I13_FLG', 'MT_CUR', 'MT_LEFT', 'MT_WRD', 'MT_WIN', 'MT_I', 'MT_XT', 'MT_XL', 'MT_XB', 'CMOS_ST', 'HD_BO', 'HD_BW', 'HD_FLT', 'KBR_IF', 'MIR_DRP', 'OPT_WDC', 'OPT_SCS', 'OPT_END', 'KBC_STW', 'MT_ESC', 'RTC_PEND'}   # M15 KBR: KBR_IF, POST scratch word; M15 MIR: MIR_DRP, POST scratch byte; M15 OROMCLN: the scan state, three POST scratch words; M18 IS-17 (D210): KBC_STW, POST scratch word; M18 UX-08: MT_ESC, POST scratch byte; M18 D242: RTC_PEND, POST scratch byte
 fields = sorted((v, k) for k, v in P.items() if not k.startswith(('PRIV_', 'PS_', 'TRC_')))
 overl = overlaps(FS)
 inside = [k for v, k in fields if not ((P['PS_LO'] <= v and v + SIZES.get(k, 1) - 1 <= P['PS_HI']) if k in SCRATCH else ((0x10 <= v and v + SIZES.get(k, 1) - 1 < 0x100) or (0x140 <= v and v + SIZES.get(k, 1) - 1 < 0x200)))]   # M14: runtime zone extended to 140-1FF

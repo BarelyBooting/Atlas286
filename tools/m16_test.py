@@ -281,6 +281,9 @@ def problem_lines(out):
     return [' '.join(l.split()) for l in out.splitlines() if PROBLEM_LINE.match(l)]
 
 
+PLANTED = 'FAIL line(s) are planted faults, caught (not failures)'
+
+
 def classify(out, rc, timed_out, timeout, expect_fail=0):
     npass = len(re.findall(r'(?m)^PASS', out)); nfail = len(re.findall(r'(?m)^FAIL', out))
     cnr = CNR_LINE.findall(out)
@@ -292,12 +295,15 @@ def classify(out, rc, timed_out, timeout, expect_fail=0):
     if nfail and rc != 0: return FAIL, 'exit %d, %d FAIL lines' % (rc, nfail), m
     if nfail != (expect_fail or 0):
         return FAIL, 'exit %d with %d FAIL line(s); tools/smoke-baseline.json records %d deliberate RED line(s) for this suite' % (rc, nfail, expect_fail or 0), m
-    if cnr: return CNR, '%d COULD-NOT-RUN line(s): %s' % (len(cnr), cnr[0][:100]), m
+    # past the two checks above, any FAIL line is one of the recorded deliberate ones: say so, unless the suite did not end well
+    note = '; %d %s' % (nfail, PLANTED) if nfail and rc == 0 and npass else ''
+    if note: m['planted'] = nfail
+    if cnr: return CNR, '%d COULD-NOT-RUN line(s): %s%s' % (len(cnr), cnr[0][:100], note), m
     if npass == 0:
         if rc != 0: return FAIL, 'exit %d before any PASS line: %s' % (rc, last), m
         return CNR, 'rc 0 and zero PASS lines (empty population is not a pass)', m
     if rc != 0: return FAIL, 'exit %d' % rc, m
-    return PASS, '%d PASS' % npass, m
+    return PASS, '%d PASS%s' % (npass, note), m
 
 
 def classify_red(out, rc, timed_out, timeout, sw):

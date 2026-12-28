@@ -95,7 +95,7 @@ On a cold start you can press Esc during the memory test to skip the rest of it.
 
 ## Setup
 
-Setup has three pages: Standard, Advanced and Exit. The two lines at the bottom of the screen explain whichever row is selected.
+Setup has four pages: Standard, Advanced, Exit and Drives. (Version 0.92 and earlier have the first three.) The two lines at the bottom of the screen explain whichever row is selected.
 
 Keys:
 
@@ -129,6 +129,23 @@ Advanced page:
 
 Exit page: save and reboot, leave without saving, or load the defaults. Loading the defaults puts them on screen only; they are saved when you press F10. The date and time are kept.
 
+Drives page:
+
+- Swap floppy drives: On or Off. Default: Off. See below.
+- Drive A: and drive B: after the reboot. Read-only. They show which type of drive will answer to each letter.
+
+### Swapping A: and B:
+
+DOS starts from floppy drive A: only. If your boot disk fits the drive you have as B:, set Swap floppy drives to On and save with F10. After the reboot that drive is A: and the other one is B:, for booting, for DOS and for FORMAT. No cable has to move. It stays that way after Ctrl+Alt+Del and after power off, until you turn it off.
+
+- Leave the drive types on the Standard page as the drives are cabled. The swap takes each drive's type along with it. The Drives page shows the result.
+- Both drives must be set on the Standard page. With only one drive, the swap does nothing.
+- The floppy step test at start-up names the drives by their new letters.
+- A program that runs the floppy controller itself, without the BIOS, still sees the drives as they are cabled. Some disk copiers, Linux and other systems with their own floppy driver work that way. Turn the swap off before you use one, so you don't write to the wrong disk.
+- Loading the defaults turns the swap off. So does a flat CMOS battery that loses the settings.
+
+This option has run on a software model and in the 86Box emulator, where DOS 6.22 started from the second drive. It has not run on a real machine yet, and FORMAT has not been tried in DOS.
+
 ## The F10 boot menu
 
 Press F10 (or F12) while `Press DEL...` is showing. The menu lists what POST found, numbered from 1: `Floppy A:`, `Hard disk C:`, `CD-ROM`, `Zip`.
@@ -136,7 +153,7 @@ Press F10 (or F12) while `Press DEL...` is showing. The menu lists what POST fou
 - Press a number to boot that device once. The choice isn't saved.
 - Esc, or about 10 seconds without a choice, uses the normal boot order.
 - If the chosen device doesn't boot, Atlas carries on with the normal boot order.
-- B: isn't offered. A DOS disk in B: can't boot from B:, so put a boot floppy in A:.
+- B: isn't offered. A DOS disk in B: can't boot from B:, so put a boot floppy in A:, or swap the drives in Setup.
 
 Inside Setup, F10 means save and reboot. During POST it opens this menu.
 
@@ -146,7 +163,7 @@ Inside Setup, F10 means save and reboot. During POST it opens this menu.
 - A fixed disk must be an IDE drive or CompactFlash card with LBA. Setup itself needs no hard disk.
 - First boot after power-on on the test PB686 can stop with `I/O channel check (IOCHK) - system halted`. The next cold start is normally fine. It looks like that machine's own hardware, and the cause is not tracked down ([issue #6](https://github.com/BarelyBooting/Atlas286/issues/6)). The same board has a separate RAM parity fault ([issue #7](https://github.com/BarelyBooting/Atlas286/issues/7)). Details are in [Known limitations](KNOWN-LIMITATIONS.md).
 - Keys typed during POST are thrown away. Only Del, F10 and F12 are read. Type commands once the DOS prompt is up. Planned for 1.x.
-- No booting from B:. Planned for 1.x, with an A:/B: swap.
+- No booting from B: as B:. Swap floppy drives in Setup makes that drive A:.
 - Disks partitioned under another BIOS may need repartitioning, because Atlas doesn't read a partition table to copy the old geometry. A disk partitioned under an earlier Atlas build may be affected too. Back it up first.
 - Disk sizes: programs that use CHS calls see at most 8.4 GB of a disk. Programs that use the extended calls see up to 137 GB (LBA28). A FAT16 partition holds at most 2 GiB, which is a DOS limit.
 - Programs that clear memory up to 640 KB without asking the BIOS how much there is (some 1986-87 Xenix releases, for example) can overwrite Atlas's working area, and BIOS services may then misbehave until a restart.
