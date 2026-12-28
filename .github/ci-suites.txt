@@ -82,6 +82,10 @@ test_early_hook
 # the SCAMP chipset body on a model of its data book (NASM and Unicorn only; about 120 s)
 test_scamp
 test_vl82c200
+# CMOS accesses with interrupts on (NASM and Unicorn only; about 40 s)
+test_cmos_irq
+# POPF with interrupts off, early 80286 steppings (NASM and Unicorn only; about 2 min)
+test_popf
 
 [shard 7]
 test_m11_serial
@@ -126,3 +130,5 @@ test_fe3600
 [shard 9]
 test_rc1_fix_noatapi_b
 test_identity_nobaseline
+# the rules of tools/ci_suites.py itself (no build; a second)
+test_ci_suites

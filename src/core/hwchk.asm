@@ -188,8 +188,15 @@ rtc_poll:                       ; D242: one read of register 0Ah while the check
         PV mov byte [RTC_PEND], 0
 .x:     ret
 rtc_rd: mov al, 0x8A            ; register 0Ah, NMI kept masked (POST runs with it masked); NZ = update in progress
+%ifndef M19_NO_CMOSIF
+        pushf                   ; issue 12: as cmos_rd
+        cli
+%endif
         out 0x70, al
         in al, 0x71
+%ifndef M19_NO_CMOSIF
+        POPF_I
+%endif
         test al, 0x80
         ret
 rtc_fin:                        ; D242: the check's end, before the boot hand-off. Still armed (the window did not see bit 7, or there was no window):

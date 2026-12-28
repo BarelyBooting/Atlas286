@@ -13,7 +13,16 @@ SHB     equ 0x800
 %endif
 %endmacro
 
-cmos_wr:                        ; AL = reg, AH = value (NMI stays masked: used in POST, Setup and ext_probe's protected-mode window)
+cmos_wr:                        ; AL = reg, AH = value (NMI stays masked: used in POST and Setup; real mode only)
+%ifndef M19_NO_CMOSIF
+        or al, 0x80
+        pushf                   ; issue 12: as cmos_rd (svc.asm). Here the byte went to the wrong register
+        cli
+        call cmos_wr_off
+        POPF_I
+        ret
+%endif
+cmos_wr_off:                    ; the same for a caller with interrupts off: no flags saved or loaded, so it is right in ext_probe's protected-mode window too
         or al, 0x80
         out 0x70, al
         jmp short $+2
@@ -1029,6 +1038,15 @@ cmos_apply:                     ; BDA 40:10 from the equipment byte, NUM LOCK fr
 ; Resume is handled at the top of POST (CMOS 0Fh = 0Ah). Open bus reads FFFFh, so absent RAM fails the pattern;
 ; address aliasing is NOT detected (documented limit). [M18 IS-13, 2026-10-26: it is now, by a marker in each block checked against the 1 MB block's;
 ; the line above is as first written, and stays true for -DM18_NO_IS13.]
+%macro CMOS_WR_P 0              ; a CMOS write of ext_probe: interrupts are off, and part of it runs in protected mode with CS = F000h, where cmos_wr must not be
+%ifdef BUG_POPF_PMIRET          ; RED fixture: the IRET in that window (tests/test_popf.py)
+        call cmos_wr
+%elifdef M19_NO_POPF
+        call cmos_wr
+%else
+        call cmos_wr_off
+%endif
+%endmacro
 ext_probe:
         mov al, 0x80            ; NMI off: POST's CMOS reads unmask it, and an NMI in PM (IDT = real IVT) is a triple fault
         out 0x70, al
@@ -1046,9 +1064,9 @@ ext_probe:
 .na:                           ; the gate did not open (or the 8042 did not answer): real mode still, nothing above 1 MB written
 %ifndef BUG_M17_A20CHK_STALE   ; RED fixture: 30h/31h keep what an earlier boot left
         mov ax, 0x0030          ; extended memory 0 KB in 30h/31h: nothing above 1 MB is reachable this boot (a stale size would reach INT 15h 88h)
-        call cmos_wr
+        CMOS_WR_P
         mov al, 0x31
-        call cmos_wr
+        CMOS_WR_P
 %endif
         jmp probe_resume        ; on into POST the way the reset's resume goes (POST stack, gate closed, chipset_init), without the 8042 pulse
 .go:
@@ -1057,17 +1075,17 @@ ext_probe:
 %ifdef ATLAS_CMOS_VERIFY
 %ifndef BUG_M20_PROBE_NOCHK     ; RED fixture: the probe trusts the shutdown byte unseen
         mov ax, 0x0A0F          ; F-5170-CMOSVFY (2026-12-21): the probe returns from protected mode through a CPU reset, and the reset entry knows it
-        call cmos_wr            ; only by CMOS 0Fh = 0Ah. A cell that does not give 0Ah back would turn that reset into a cold POST and the probe
+        CMOS_WR_P            ; only by CMOS 0Fh = 0Ah. A cell that does not give 0Ah back would turn that reset into a cold POST and the probe
         mov al, 0x0F            ; again, for ever (checkpoint 04h, a dark screen). So 0Fh is written and read here, before protected mode: when it
         call cmos_rd            ; does not hold, no protected mode this boot, extended memory 0 KB, and POST goes on in real mode
         cmp al, 0x0A
         je .cvok
         mov ax, 0x000F
-        call cmos_wr
+        CMOS_WR_P
         mov ax, 0x0030
-        call cmos_wr
+        CMOS_WR_P
         mov al, 0x31
-        call cmos_wr
+        CMOS_WR_P
         jmp probe_resume
 .cvok:
 %endif
@@ -1149,13 +1167,13 @@ ext_probe:
         mov cx, ax
         mov ah, cl
         mov al, 0x30
-        call cmos_wr
+        CMOS_WR_P
         mov ah, ch
         mov al, 0x31
-        call cmos_wr
+        CMOS_WR_P
         mov ah, 0x0A
         mov al, 0x0F
-        call cmos_wr
+        CMOS_WR_P
 %ifndef BUG_NO_PROBE_MAGIC
         mov ax, 0x10            ; M9c2: DS = low memory selector (base 0): record 0, magic + complement at 0:0580 (see post.asm)
         mov ds, ax
@@ -1318,7 +1336,7 @@ rtc_settime:
         or ah, al
         mov al, 0x0B
         call cmos_wr_rt
-        popf
+        POPF_I
         mov byte [bp + 15], 0
         popa
         clc
@@ -1414,7 +1432,7 @@ rtc_setdate:
         mov ah, al
         mov al, 0x0B
         call cmos_wr_rt
-        popf
+        POPF_I
         mov byte [bp + 15], 0
         popa
         clc

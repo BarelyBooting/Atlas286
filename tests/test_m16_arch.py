@@ -7,8 +7,10 @@ Reads src/ boards/ tests/safehw-ledger.json; the REDs run on scratch copies, nev
     A-DEFINE  `ATLAS_PB686` / `ATLAS_NEAT` anywhere in code.
     A-IDENT   an identifier containing a board or chipset name.  The names are DERIVED: board dir names and their parts, chipset dir names and their
               letter prefix, board.json emulator_machine (today pb686, 86box-neat, 86box, neat, tact82000, tact, ami286, pb286; printed on every run).
-    A-FLAG    (a2) every ATLAS_* name tested by %if* anywhere in src is %define'd in at least one boards/*/profile.inc, or %define'd in src (a derived macro).
-              The set comes from the profiles; no profile at all is a refusal.
+    A-FLAG    (a2) every ATLAS_* name tested by %if* anywhere in src is %define'd in at least one boards/*/profile.inc, or %define'd in src (a derived macro),
+              or is one that tools/build.py writes into build/version.inc (the build's own names: version, commit, date, banner form), read from that statement
+              of build.py, and only while src includes that file.  The set comes from the profiles; no profile at all is a refusal, and so is an included
+              version.inc with no names found for it.
     A-COND    (D120 (7), 2026-10-21) a board conditional the two rules above cannot see, on the raw %if*/%elif* line (comment stripped, string literals KEPT):
               a board or chipset name anywhere on it, string literals included (`%ifidni __BOARD__, "pb686"`); in any form other than %ifdef/%ifndef (and
               their %elif forms), a name containing BOARD or CHIPSET (`%if BOARD_ID = 2`, `%if ATLAS_BOARD_ID = 2` with the define in a profile); in
@@ -32,7 +34,7 @@ A6-A9 (D120 (7): the four board conditionals the C test review planted on 0d8591
 B6 (an AT-standard chipset port); B7 (D120 (7)): the B-C refusal for an empty UNION while a chipset dir has code, driven through real source text (every
 in/out line removed from the scratch copy's src/chipset/, not a stub); and the SH-4 PROFILE RED (a 22h write in src/chipset/tact82000/ passes (b) by
 design; the SAFEHW ledger compare catches it)."""
-import sys, re, json, shutil, pathlib, tempfile, collections
+import sys, re, ast, json, shutil, pathlib, tempfile, collections
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / 'tools'))
 sys.path.insert(0, str(ROOT / 'tests'))
@@ -131,6 +133,18 @@ def src_files(root, chipset=False):
 
 
 # ------------------------------------------------------------------------------------------------ (a)
+def build_defs(root):
+    """the names tools/build.py writes into build/version.inc: every %define in the one statement that writes that file"""
+    t = ast.parse((root / 'tools' / 'build.py').read_text(encoding='utf-8'))
+    names = set()
+    for s in ast.walk(t):
+        if isinstance(s, ast.Expr) and isinstance(s.value, ast.Call) and getattr(s.value.func, 'attr', '') == 'write_text':
+            strs = [c.value for c in ast.walk(s) if isinstance(c, ast.Constant) and isinstance(c.value, str)]
+            if 'version.inc' in strs:
+                names |= {x for v in strs for x in re.findall(r'%define\s+(\w+)', v)}
+    return names
+
+
 def guard_a(root):
     F = []
     toks = board_tokens(root)
@@ -173,12 +187,13 @@ def guard_a(root):
                 prof_defs.add(m.group(1))
     if not prof_defs:
         F.append(('A-REFUSE', 'no %define in any boards/*/profile.inc: the flag set is empty, a refusal'))
-    src_defs, tested = set(), collections.defaultdict(list)
+    src_defs, tested, vinc = set(), collections.defaultdict(list), False
     for rel, f in src_files(root) + src_files(root, chipset=True):
         if f.suffix.lower() not in ('.asm', '.inc'):
             continue
         for n, l in enumerate(f.read_text(errors='replace').splitlines(), 1):
             c = S.strip_comment(l)
+            vinc = vinc or bool(re.match(r'^\s*%include\s+"build/version\.inc"', c))
             m = re.match(r'^\s*%(?:x?define|assign)\s+(\w+)', c)
             if m:
                 src_defs.add(m.group(1))
@@ -186,9 +201,12 @@ def guard_a(root):
             if m:
                 for nm in re.findall(r'\bATLAS_\w+', m.group(1)):
                     tested[nm].append('%s:%d' % (rel, n))
+    bdefs = build_defs(root) if vinc else set()
+    if vinc and not bdefs:
+        F.append(('A-REFUSE', 'src includes build/version.inc, but no %define was found in the statement of tools/build.py that writes it'))
     for nm in sorted(tested):
-        if nm not in prof_defs and nm not in src_defs:
-            F.append(('A-FLAG', '%s is tested (%s) but no board profile defines it and it is not a derived macro' % (nm, ', '.join(tested[nm][:3]))))
+        if nm not in prof_defs and nm not in src_defs and nm not in bdefs:
+            F.append(('A-FLAG', '%s is tested (%s) but no board profile defines it, it is not a derived macro and tools/build.py does not write it into version.inc' % (nm, ', '.join(tested[nm][:3]))))
     # (a3) A-COND: board conditionals in string or numeric form (D120 (7))
     vals = collections.defaultdict(dict)
     for p in profs:
@@ -404,6 +422,9 @@ def main():
     red('A1 `%ifdef ATLAS_NEAT` appended to src/core/post.asm', guard_a, [('src/core/post.asm', None, A1)], ('A-DEFINE', 'A-IDENT'))
     red('A2 a label `neat_fix:` in src/core/svc.asm', guard_a, [('src/core/svc.asm', None, '\nneat_fix:\n        ret\n')], ('A-IDENT',))
     red('A3 `%ifdef ATLAS_SPEEDCTL` (a typo of ATLAS_SPEED_CTL) in src/core/post.asm', guard_a, [('src/core/post.asm', None, '\n%ifdef ATLAS_SPEEDCTL\n        nop\n%endif\n')], ('A-FLAG',))
+    red('A10 `%ifdef ATLAS_NASM`: a name build.py uses, but does not write into version.inc', guard_a, [('src/core/post.asm', None, '\n%ifdef ATLAS_NASM\n        nop\n%endif\n')], ('A-FLAG',))
+    red('A11 build.py no longer writes ATLAS_OLD_BANNER, and post.asm still tests it', guard_a, [('tools/build.py', '"%define ATLAS_OLD_BANNER\\n" + ', '')], ('A-FLAG',))
+    red('A12 build.py writes no name at all into version.inc (refusal)', guard_a, [('tools/build.py', '"version.inc").write_text(', '"version.txt").write_text(')], ('A-REFUSE',))
     red('A4 a fifth help.txt board= record', guard_a, [('src/setup/help.txt', None, '\n$ zz9 | board=pb686\nText.\n')], ('A-TEXT',))
     red('A5 an allowlisted help.txt record removed (the allowlist must not go stale)', guard_a, [('src/setup/help.txt', '$ ld3 | board=pb686\n', '$ ld3\n')], ('A-STALE',))
     # A6-A9 (D120 (7)): the four board conditionals of the C test review (0d85915), none caught before A-COND

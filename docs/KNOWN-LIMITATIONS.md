@@ -30,14 +30,26 @@ Corrected 2026-12-22: this section used to say "CHS-only disks are refused on pu
 
 ## Our test machine (E1, P1)
 
-Current summary (2026-12-24). The one test PB686 is old, and it has two separate faults that are suspected hardware. Neither has been tracked down, so both issues stay open.
+Current summary (2026-12-27). The one test PB686 is old, and it has two separate faults. The first comes from its memory card. No part has been proven bad for either, so both issues stay open.
 
-- E1, IOCHK ([issue #6](https://github.com/BarelyBooting/Atlas286/issues/6)): the test PB686 sometimes stops while DOS is starting, with `I/O channel check (IOCHK) - system halted`. On 2026-12-25 it did so in 19 of 84 cold starts with the PB686's own ROM and its memory card's parity check on, in three short bursts with long quiet spells between. With that check off, there were no halts in 10 starts. The add-in memory card or its contacts are the leading suspect, not proven. No record shows an IOCHK halt under the original BIOS.
+- E1, IOCHK ([issue #6](https://github.com/BarelyBooting/Atlas286/issues/6)): the test PB686 sometimes stops while DOS is starting, with `I/O channel check (IOCHK) - system halted`. The parity check on its DFI memory card raises this. With the check on, 14 of 20 cold starts halted. With it off, 0 of 20. Back on, 8 of 20.
+  - The card really does end up with wrong data. Test ROMs that repeat one short pattern of memory accesses left wrong data in 97 of 219 rounds at 12 MHz, and in 0 of 110 at 8 MHz. Every wrong word was in the card's bank 0, in the low byte only.
+  - Eight chips failing together points to something they share, such as a control signal, a driver chip or a bad joint. That is a suspicion. No part has been proven bad.
+  - The pattern Atlas uses to access memory may be what sets it off, and another BIOS might rarely hit it. Faulty hardware is still much the likelier cause, because ordinary memory accesses shouldn't change data somewhere else on a card.
+  - If you see this halt with an old memory card, don't just switch the card's parity check off. That stops the halts, but probably not the damage. Try the machine without the card first.
 - P1, RAM parity ([issue #7](https://github.com/BarelyBooting/Atlas286/issues/7)): a parity fault repeats at the same offset in each 512-byte block of one 256 KB bank, though the data reads back correct. The event of 2026-09-07 under the original BIOS was recorded as a memory parity interrupt, so it belongs here and not under E1.
 
-Neither cause has been measured. If your PB686 does the same, please say so on the issue: a second machine would settle a lot.
+If your PB686 does the same, please say so on the issue: a second machine would settle a lot.
 
 <details><summary>Earlier dated text, kept as written</summary>
+
+Summary of 2026-12-24, with counts from 2026-12-25 (replaced 2026-12-27):
+
+The one test PB686 is old, and it has two separate faults that are suspected hardware. Neither has been tracked down, so both issues stay open.
+
+- E1, IOCHK ([issue #6](https://github.com/BarelyBooting/Atlas286/issues/6)): the test PB686 sometimes stops while DOS is starting, with `I/O channel check (IOCHK) - system halted`. On 2026-12-25 it did so in 19 of 84 cold starts with the PB686's own ROM and its memory card's parity check on, in three short bursts with long quiet spells between. With that check off, there were no halts in 10 starts. The add-in memory card or its contacts are the leading suspect, not proven. No record shows an IOCHK halt under the original BIOS.
+
+Neither cause has been measured.
 
 Status (2026-12-13, owner ruling): E1 is a known issue, owner-accepted, suspected hardware, not proven. It is reopened as a blocker if evidence implicates Atlas or shows a corruption or hardware-damage risk. P1 is open on the same footing.
 

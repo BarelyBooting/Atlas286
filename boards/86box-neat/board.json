@@ -6,5 +6,5 @@
   "split_even_odd": false,
   "emulator_machine": "ami286",
   "emulator_mem_kb": 640,
-  "note": "86Box ami286 loads one 64 KB file at F0000h (no interleave, no checksum gate). 86Box-only venue."
+  "note": "UNTESTED on a real board. C&T NEAT (CS8221). One linear 64 KB file at F0000h: 86Box ami286 loads it as AMIC206.BIN (no interleave, no checksum gate). Written from the data books; runs in 86Box. The release file is ATLAS286-NEAT-UNTESTED.BIN. A real board with two ROM chips needs it split into even and odd bytes. Keep the original ROMs: they are the way back."
 }

@@ -128,7 +128,7 @@ def run_all(clone):
     ck('P12 a release banner is at most 79 characters (the POST screen is 80 wide)', rm is not None and len('Atlas 286 BIOS ' + r['stamp']) <= 79, len('Atlas 286 BIOS ' + r.get('stamp', '')))
     rc, out = build(clone, '86box-neat', release=True)
     m2 = man(clone, '86box-neat', 'release')
-    ck('P13 the other board (86box-neat) builds and verifies as release, file AMIC206.BIN', rc == 0 and m2 is not None and verify(clone, m2)[0] == 0 and files(clone, '86box-neat', 'RELEASE-*.BIN') == ['AMIC206.BIN'], out[-300:])
+    ck('P13 the other board (86box-neat) builds and verifies as release, file ATLAS286-NEAT-UNTESTED.BIN', rc == 0 and m2 is not None and verify(clone, m2)[0] == 0 and files(clone, '86box-neat', 'RELEASE-*.BIN') == ['ATLAS286-NEAT-UNTESTED.BIN'], out[-300:])
     clean_release(clone, '86box-neat')
     good = tmp_copy(clone, B)       # a pristine release set for the V group
     clean_release(clone, B)

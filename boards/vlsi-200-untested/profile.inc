@@ -1,7 +1,7 @@
 ; SPDX-License-Identifier: MIT
 ; Atlas 286 (universal) - board profile: vlsi-200-untested (VLSI VL82C201, VL82C202, VL82C203, VL82C204). Defines and macros only: this file emits no bytes.
 ; Three pins set the memory: RAMSEL2, RAMSEL1, RAMSEL0 of the VL82C202, 512 KB to 8 MB (VLSI data manual, p. 4-118, Figure 1 on p. 4-120). ROM at 0E0000-0FFFFF and
-; FE0000-FFFFFF (p. 4-118). Port 92h is the one register the chipset code uses: src/chipset/vl82c200/ops.inc.
+; FE0000-FFFFFF (p. 4-118). The chipset code uses ports 92h and 9Fh: src/chipset/vl82c200/ops.inc.
 ; The core flags are the ibm5170's, on purpose: the same core code. No physical board has run this.
 %define ATLAS_M3B_WRITEPATH     ; ATA write path, as every other board
 %define ATLAS_EXT_PROBE         ; extended memory sized in protected mode; the straps have set the memory

@@ -113,7 +113,7 @@ fe_report:
         call fe_unlock
         mov dx, [cs:0xFF76]     ; DL = FFF76, DH = FFF77 (with the registers closed: ROM, not used)
         FE_LOCK
-        popf
+        POPF_I
         mov si, s_fe
         dec al
         jz .y

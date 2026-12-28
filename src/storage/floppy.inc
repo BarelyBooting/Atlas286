@@ -997,7 +997,7 @@ fd_dma:                         ; channel 2 from [bp-12]:[bp-10], [bp-5] sectors
         mov al, 2
         out 0x0A, al
 %ifndef M19_NO_FLOP4
-        popf
+        POPF_I
 %endif
         clc
 .r:     ret
@@ -1012,7 +1012,7 @@ fd_dmachk:                      ; M15 SH3-FD-1: fd_dma's page check alone, no po
         pushf
         cli
         call a20_test
-        popf
+        POPF_I
         pop dx
         test al, al
         jnz .hok

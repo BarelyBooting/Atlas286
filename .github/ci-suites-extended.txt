@@ -1,5 +1,7 @@
 # Longer suites for .github/workflows/extended.yml (manual):  python tools/ci_suites.py .github/ci-suites-extended.txt --shard N --timeout 3600
-# Same selection rule as ci-suites.txt, but over about 2.5 minutes on the reference machine. NOT YET RUN in CI-like conditions (the machine was busy); the first manual run is the test.
+# Same selection rule as ci-suites.txt, but over about 2.5 minutes on the reference machine. Runs on GitHub since 2026-12-24; every suite passes there except
+# one case of test_m15_c22, which compares a table with a design document that is not in this repository. `cnr:` declares that case (tools/ci_suites.py): it is
+# still reported as COULD-NOT-RUN, and any other failure of the suite turns the job red.
 
 [shard 1]
 test_b4
@@ -13,7 +15,7 @@ test_m12_storage
 test_m14_g1
 test_m14_g2
 test_m15_b5
-test_m15_c22
+test_m15_c22 cnr: D1 [design document]
 test_m15_uxp
 
 [shard 3]

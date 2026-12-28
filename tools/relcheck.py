@@ -381,8 +381,12 @@ def test_knobs(tools_dir=None):
     return sorted(names - {'ATLAS_BUILD_DATE', 'ATLAS_NASM_DEFS', 'ATLAS_NASMENV_TESTMODE', 'ATLAS_IDENTITY_REFVER'})      # ATLAS_IDENTITY_REFVER (D228 item 5): refused by name in tools/build.py outside ATLAS_NASMENV_TESTMODE, whose releases tools/verify-build.py refuses      # ATLAS_NASMENV_TESTMODE (D132): handled by name in tools/build.py; as a generic knob it would turn every development build under mutscore into a fixture
 
 
+RELEASE_NAMES = {'AMIC206.BIN': 'ATLAS286-NEAT-UNTESTED.BIN'}      # 86box-neat: a development build keeps the name 86Box loads (the rigs use it); a release says what the file is
+
+
 def release_name(n):
     """D426: the file name of a release: the board or role name without CANDIDATE-NOT-BURNED.  No version, no commit: it is the same in every release"""
+    if n in RELEASE_NAMES: return RELEASE_NAMES[n]
     return n.replace('CANDIDATE-NOT-BURNED-', '').replace('CANDIDATE-NOT-BURNED', '')
 
 

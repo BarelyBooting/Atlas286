@@ -134,7 +134,7 @@ scat_size:
         SCAT 0x4F, 0x00
 .x:     pop es
         popa
-        popf
+        POPF_I
         ret
 .code:  db 1, 1, 3, 5, 6        ; full 512 KB banks -> layout (0: bank 0 failed; keep the power-on layout and let POST's own RAM checks speak)
 

@@ -211,6 +211,26 @@
    "review": "review-m18.1 FLOP-4 (2026-11-05), replayed 2026-12-13: fd_dma programmed 8237 channel 2 with interrupts on; an ISR clearing the byte flip-flop between the two address bytes sent the sector to the wrong address with AH=00h",
    "decision": "rc1 dispatch 2026-12-13",
    "reason": "fd_dma programs the 8237 under pushf/cli, popf after. RED: tests/test_rc1_fix.py -DM19_NO_FLOP4 RC1-F4"
+  },
+  {
+   "switch": "M19_NO_CMOSIF",
+   "commits": [
+    "4c52b6a",
+    "a15934e"
+   ],
+   "review": "issue 12: INT 19h read CMOS 39h and 3Dh with interrupts on. Checking the other callers found POST's memory test (30h, 31h, 3Dh), its clock check (0Ah), nmi_enable (3Dh) and the monitor's cmos commands in the same state",
+   "decision": "asked for by the owner's session for 0.92, 2026-12-27",
+   "reason": "cmos_rd, cmos_wr, rtc_rd and nmi_enable keep interrupts off from the index write to the data access and give the caller's IF back. RED: tests/test_cmos_irq.py -DM19_NO_CMOSIF"
+  },
+  {
+   "switch": "M19_NO_POPF",
+   "commits": [
+    "9475665",
+    "5286ebf"
+   ],
+   "review": "found in review of the CMOS fix for 0.92: Intel's 80286 B-2/B-3 information sheet (21 November 1984), item 4: a POPF executed with interrupts off can let a pending interrupt in even when the flags it loads have IF = 0",
+   "decision": "asked for by the coordinating session for 0.92, 2026-12-27",
+   "reason": "flags are loaded through an IRET (POPF_I); ext_probe's protected-mode window, where CS is no selector, writes CMOS with no flags saved or loaded (cmos_wr_off). ata_pch keeps its POPF. RED: tests/test_popf.py -DM19_NO_POPF"
   }
  ]
 }

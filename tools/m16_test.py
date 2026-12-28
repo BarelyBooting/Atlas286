@@ -222,7 +222,7 @@ RED_LINES = {
     'test_m13_tierb': {'*': 5},
     'test_m14_e1': {'M14_E1_FIX=0': 6},
     'test_m14_g2': {'*': 58},      # 2026-10-25, M18 SV-12 (D172): A3's RED rows now -DM18_NO_SV12 and -DM14_NO_G2 (was 57, 2026-10-24, lane fix-pm628-g2, after the B1-15 A6 rewrite 454569a): python tests/test_m14_g2.py | grep -c '^FAIL'
-    'test_m14_g5': {'*': 37},
+    'test_m14_g5': {'*': 36},      # 2026-12-28: 37 until the issue 12 fix: cmos_rd turns interrupts off itself, so A20-7 (a bounded IF = 0 span) now passes in the -DM14_NO_G5 build; its named REDs are all still caught
     'test_m17_beep': {'M17_NO_POSTBEEP': 16, 'BUG_M17_BEEP_ALWAYS': 12, 'BUG_M17_BEEP_EARLY': 12, 'BUG_M17_BEEP_ENABLE': 12, 'BUG_M17_BEEP_NOBOUND': 16, 'BUG_M17_BEEP_NORESTORE': 16, 'BUG_M17_BEEP_NUMFF': 14, 'BUG_M17_BEEP_SHORT': 14},      # B2-16, counted on d63e4ad; NORESTORE 12 -> 16 on f6d3e72 (2026-10-28: the harness reads 61h bits 0-1 back, so it also fails BP8/BP9)
     'test_m17_bounded': {'M17_NO_BOUNDED': 12, 'BUG_M17_BOUNDED_TINY': 10},      # 6 + 5 per board, two boards
     'test_m17_dmamask': {'M17_NO_DMAMASK': 8, 'BUG_M17_DMA_ONE': 8, 'BUG_M17_DMA_SLAVE': 2, 'BUG_M17_DMA_NO04': 2, 'BUG_M17_DMA_PIC': 2},

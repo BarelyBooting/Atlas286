@@ -862,7 +862,7 @@ kb_beep:
         pop cx
         pop ax
 %ifndef M14_NO_G5
-        popf
+        POPF_I
 %endif
 %endif
         ret
@@ -1307,11 +1307,11 @@ osh_end:                        ; AL = device: if its wait is open, close it and
         mov ah, 0x91
         sti
         int 0x15
-        popf                    ; (the hook may return any IF: the caller gets its own back)
+        POPF_I                  ; (the hook may return any IF: the caller gets its own back)
         stc
         ret
 .x:     pop ds
-        popf
+        POPF_I
         clc
         ret
 osh_kbw:                        ; INT 16h, buffer empty, IF = 0: announce the keyboard wait once (then look again), else sleep to the next interrupt
@@ -1477,12 +1477,25 @@ cfg_stale: dw 8
         db 0xFC, 0x01, 0, 0x70, 0, 0, 0, 0
 %endif
 
-cmos_rd:
+cmos_rd:                        ; AL = reg -> AL = value; CF = 0; IF and all else as the caller had them
         or al, 0x80
+%ifndef M19_NO_CMOSIF
+        pushf                   ; issue 12: with interrupts on (INT 19h, the memory test, the monitor) a handler that uses port 70h between the index write and the
+        cli                     ; read left its own index there (Atlas's int70: 0Dh), and the caller got that register. tests/test_cmos_irq.py
+%endif
         out 0x70, al
         jmp short $+2
         in al, 0x71
+%ifndef M19_NO_CMOSIF
+        call nmi_rest
+        POPF_I
+        ret
+%else
         jmp nmi_rest
+%endif
+%ifndef M19_NO_POPF
+popf_i: iret                    ; the end of POPF_I (priv.inc)
+%endif
 int1a:
 %ifdef M14_NO_G5
         sti

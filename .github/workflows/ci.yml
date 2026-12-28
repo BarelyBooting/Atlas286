@@ -72,6 +72,7 @@ jobs:
         run: |
           python tools/verify-build.py build/pb686 2>&1 | tee ci-logs/verify-pb686.log
           python tools/verify-build.py build/86box-neat 2>&1 | tee ci-logs/verify-86box-neat.log
+          python tools/floorcheck.py build/86box-neat/release/*.BIN 2>&1 | tee ci-logs/floorcheck-86box-neat.log
           python tools/verify-build.py build/ibm5170 2>&1 | tee ci-logs/verify-ibm5170.log
           python tools/floorcheck.py build/ibm5170/release/*-COMBINED.BIN 2>&1 | tee ci-logs/floorcheck-ibm5170.log
           python tools/verify-build.py build/86box-scat 2>&1 | tee ci-logs/verify-86box-scat.log

@@ -85,8 +85,9 @@
   "cmos": {
     "index_port": "0x70", "data_port": "0x71",
     "max_literal_index": "0x3F",
-    "write_helpers": ["cmos_wr", "cmos_wr_rt"],
-    "helper_internal_emitters": ["cmos_wr", "cmos_wr_rt"],
+    "write_helpers": ["cmos_wr", "cmos_wr_off", "cmos_wr_rt"],
+    "helper_internal_emitters": ["cmos_wr_off", "cmos_wr_rt"],
+    "cmos_wr_off_note": "2026-12-27: cmos_wr saves the flags, turns interrupts off and calls cmos_wr_off, which does the two OUTs. ext_probe calls cmos_wr_off itself: interrupts are off there and part of it runs in protected mode, where loading the flags back is not safe (POPF: Intel 80286 B-2/B-3 sheet, item 4; IRET: CS is no selector).",
     "direct_writers": {
       "shut_dispatch": ["0x0F"], "entry": ["0x0F"], "bm87": ["0x0F"], "rtc_arm": ["0x0A", "0x0B"], "rtc_off": ["0x0A", "0x0B"]
     },
@@ -95,10 +96,11 @@
     "direct_writers_note": "routines that OUT 71h themselves (index from the preceding OUT 70h): shutdown status byte 0Fh (cleared/set around reset and block move) and RTC registers A/B. The spec sentence 'cmos_commit and the RTC routines' does not mention the shutdown byte: FINDING F-2.",
     "helper_callers": {
       "cmos_wr": {
-        "cmos_commit": ["0x0E", "var"], "rtc_write": ["0x0B", "var"], "cmos_post": ["0x0A", "0x0B"], "ext_probe": ["0x0F", "0x30", "0x31"],
+        "cmos_commit": ["0x0E", "var"], "rtc_write": ["0x0B", "var"], "cmos_post": ["0x0A", "0x0B"],
         "dow_fix": ["0x06", "0x0B"], "mt_pm": ["0x0F"], "mt_report": ["0x30", "0x31"], "c_cmos": ["var"], "rtc_runa": ["0x0A"],
         "top_put": ["0x3B", "0x3E", "0x3F"]
       },
+      "cmos_wr_off": {"cmos_wr": ["var"], "ext_probe": ["0x0F", "0x30", "0x31"]},
       "cmos_wr_rt": {
         "rtc_settime": ["0x00", "0x02", "0x04", "0x0A", "0x0B"], "rtc_setdate": ["0x06", "0x07", "0x08", "0x09", "0x0B", "0x32"]
       }
@@ -194,8 +196,8 @@
       "note": "2026-12-24: boards/vlsi-100-untested (VLSI VL82C100, VL82C101B, VL82C102A, VL82C103A, VL82C104). The chipset body is src/chipset/strapped/, which reads and writes no chipset port; cpu_reset_post opens A20 through kbc_a20, the ledgered 8042 writer. cmos_post and top_put: own-CMOS board with the same base-memory code as ibm5170, so its notes apply."
     },
     "vlsi-200-untested": {
-      "routine_ports": {"cmos_post": ["0x80"], "entry": ["0x92"], "kbc_a20": ["0x92"], "top_put": ["0x70"]},
-      "note": "2026-12-24: boards/vlsi-200-untested (VLSI VL82C201, VL82C202, VL82C203, VL82C204). Port 92h (data manual p. 4-118) through the ops of src/chipset/vl82c200/ops.inc: entry clears the reset latch (bit 0) and never sets it; kbc_a20 clears bits 0 and 1 on a close; nothing is written when 92h reads FFh. 9Fh (shadow RAM) is never written. cpu_reset_post opens A20 through kbc_a20. cmos_post and top_put: own-CMOS board with the same base-memory code as ibm5170, so its notes apply."
+      "routine_ports": {"cmos_post": ["0x80"], "entry": ["0x92", "0x9F"], "kbc_a20": ["0x92"], "top_put": ["0x70"]},
+      "note": "2026-12-24: boards/vlsi-200-untested (VLSI VL82C201, VL82C202, VL82C203, VL82C204). Port 92h (data manual p. 4-118) through the ops of src/chipset/vl82c200/ops.inc: entry clears the reset latch (bit 0) and never sets it; kbc_a20 clears bits 0 and 1 on a close; nothing is written when 92h reads FFh. 9Fh (shadow RAM, p. 4-119): entry writes 0 ten times on a normal POST, which turns both shadow registers off (2026-12-27; before that it was never written). cpu_reset_post opens A20 through kbc_a20. cmos_post and top_put: own-CMOS board with the same base-memory code as ibm5170, so its notes apply."
     },
     "ht22-untested": {
       "routine_ports": {"cmos_post": ["0x80"], "cpu_reset_post": ["0x92"], "entry": ["0x92", "0x1ED", "0x1EF"], "ht22_id": ["0x1ED"], "ht22_map": ["0x1EC", "0x1EE"], "ht22_rd": ["0x1ED"], "ht22_rmw": ["0x1EF"], "ht22_size": ["0x1ED", "0x1EF"], "kbc_a20": ["0x92"], "top_put": ["0x70"]},

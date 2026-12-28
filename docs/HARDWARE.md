@@ -11,7 +11,7 @@ Every claim says where it was proven: **[I]** on real hardware, **[E]** in the 8
 
 Superseded text, kept for the record (2026-12-12, before the qualification runs): the PB686 row said "Earlier Atlas builds have run on it [I]. Qualification of the 0.9 image itself has not been run yet (`docs/QUALIFICATION-0.9.md`)." and the emulator row said "Image builds and boots in 86Box [E]."
 
-There is also an experimental pair for the IBM 5170. It works in an emulator, has booted DOS on a real PB686, and is waiting for its first real 5170: [Trying Atlas on an IBM 5170](IBM-5170.md). Some other chipsets have ROMs marked untested ([Compatibility](COMPATIBILITY.md)). One PB686 does not show that Atlas works on other chipsets. If you have another 286, the [Identify my 286](https://github.com/BarelyBooting/Atlas286/issues/new?template=identify-my-286.yml) form is the place to tell me about it.
+There is also an experimental pair for the IBM 5170. It works in an emulator, has booted DOS on a real PB686, and is waiting for its first real 5170: [Trying Atlas on an IBM 5170](IBM-5170.md). Some other chipsets, C&T NEAT among them, have ROMs marked untested ([Compatibility](COMPATIBILITY.md)). One PB686 does not show that Atlas works on other chipsets. If you have another 286, the [Identify my 286](https://github.com/BarelyBooting/Atlas286/issues/new?template=identify-my-286.yml) form is the place to tell me about it.
 
 Superseded text (2026-12-12): "The IBM 5170, Hyundai SUPER-286C and other boards are planned for 1.x and are not part of this preview." No board or date is promised.
 
