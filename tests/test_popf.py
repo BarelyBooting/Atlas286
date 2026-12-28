@@ -93,6 +93,7 @@ def board(bd):
         windows += m.pmw
         check('%s %s: POST up to INT 19h' % (tag, bd), m.done and not m.bad, top(m.bad) if m.done else 'POST did not get to INT 19h: %s; %s' % (getattr(m, 'err', None), top(m.bad)))
     check('W %s: CMOS writes inside protected mode were seen' % bd, {0x30, 0x31, 0x0F} <= set(windows), ['%02X' % r for r in windows])
+    if not m.done: return                                          # no machine to go on with; P1 or P2 has failed
 
     m.bad.clear()
     got = []
