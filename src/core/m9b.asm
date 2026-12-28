@@ -417,7 +417,7 @@ kbc_rdout:
         mov al, 0xAE
         out 0x64, al
         pop ax
-        popf
+        POPF_I
 %else
 ; M14 A27 (M14 brief 4.7): the cleanup is part of the result. AEh is written only into an empty input buffer, after up to KBC_AE_TRIES full waits; if the
 ; controller never empties it, AEh is not written (a byte into a full buffer is lost), KBC_ST bit 0 records it, and CF is set even when the D0h answer
@@ -430,13 +430,13 @@ kbc_rdout:
         jnz .aw
         PV or byte [KBC_ST], 1
         pop ax
-        popf
+        POPF_I
         stc
         ret
 .ae:    mov al, 0xAE
         out 0x64, al
         pop ax
-        popf
+        POPF_I
 %endif
 .x:     ret
 %endif
@@ -672,7 +672,7 @@ nmi_rest:
         out 0x70, al
 .x:     pop ds
         pop ax
-        popf
+        POPF_I
         ret
 nmi_enable:                     ; last act of POST: NMI on, I/O channel check on (RAM parity stays off until RAM is initialised: open item)
         mov ax, 0x40
@@ -1314,7 +1314,7 @@ fpu_chk:
         out 0xF0, al
 .no:    mov al, dl
         out 0xA1, al            ; slave mask restored (fpu_unmask opens IRQ13 later, only with a 287)
-        popf
+        POPF_I
 %else
         fninit
         mov cx, 0x100

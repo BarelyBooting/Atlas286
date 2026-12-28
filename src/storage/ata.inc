@@ -188,7 +188,7 @@ m3a_pit_read:
         mov     ah, al
         in      al, 0x40                ; then MSB
         xchg    al, ah                  ; AX = MSB:LSB
-        popf
+        POPF_I
         ret
 
 ; ---------------------------------------------------------------------------
@@ -546,7 +546,7 @@ m3a_ata_read:
         ATP     DATA
         cld
         rep     insw                    ; 186+ block input; the target is a 286
-        popf                            ; DI has advanced by 512
+        POPF_I                          ; DI has advanced by 512
 
         dec     si
         jnz     .sector_loop
@@ -636,7 +636,7 @@ m3a_ata_identify:
         ATP     DATA
         cld
         rep     insw
-        popf
+        POPF_I
 
         ATP     STATUS
         in      al, dx                  ; the deliberate end-of-command read
@@ -758,7 +758,7 @@ m3a_ata_write:
         cld
         rep     outsw                   ; gate: ds-is-caller-buffer
         pop     ds
-        popf                            ; SI has advanced by 512
+        POPF_I                          ; SI has advanced by 512
 
         dec     di
         jnz     .sector_loop
@@ -894,7 +894,7 @@ m3a_ata_readcmp:
         or      bx, ax
         add     si, 2
         loop    .word
-        popf
+        POPF_I
         dec     di
         jnz     .sector_loop
         ATP     STATUS                  ; the one deliberate 1F7h read

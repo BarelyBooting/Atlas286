@@ -606,7 +606,7 @@ bufchk:
         pushf
         cli                     ; a20_test wants IF = 0 (it may touch 0000:0000 for two instructions, as 87h and the 8042 helpers do)
         call a20_test
-        popf
+        POPF_I
         test al, al
         jz .bad
 .ok:    clc
@@ -749,7 +749,7 @@ edd_back:
         sub [si+2], cx
 .x:     pop si
         pop ds
-        popf
+        POPF_I
         ret
 
 ; edd_sz: AH=48h, ES:DI = the caller's buffer. DX = the bytes to return: 26 for a size word of 26-29, 30 for 30 or more (never more, whatever the

@@ -862,7 +862,7 @@ kb_beep:
         pop cx
         pop ax
 %ifndef M14_NO_G5
-        popf
+        POPF_I
 %endif
 %endif
         ret
@@ -1307,11 +1307,11 @@ osh_end:                        ; AL = device: if its wait is open, close it and
         mov ah, 0x91
         sti
         int 0x15
-        popf                    ; (the hook may return any IF: the caller gets its own back)
+        POPF_I                  ; (the hook may return any IF: the caller gets its own back)
         stc
         ret
 .x:     pop ds
-        popf
+        POPF_I
         clc
         ret
 osh_kbw:                        ; INT 16h, buffer empty, IF = 0: announce the keyboard wait once (then look again), else sleep to the next interrupt

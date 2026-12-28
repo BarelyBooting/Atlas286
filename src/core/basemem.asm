@@ -52,7 +52,7 @@ priv_loc:
         pop ax
 %endif
 .x:     pop ds
-        popf
+        POPF_I
         ret
 .fb:    mov ax, 0xF000 + ((priv_null - $$) >> 4)
         jmp short .x
@@ -90,7 +90,7 @@ priv_loc:
         out 0x70, al
         pop ax
 .x:     pop ds
-        popf
+        POPF_I
         ret
 .fb:    mov ax, 0xF000 + ((priv_null - $$) >> 4)
         jmp short .x
@@ -178,7 +178,7 @@ top_put:
         mov ah, cl
         call cmos_wr
 .x:     popa
-        popf
+        POPF_I
         ret
 
 %ifndef M19_NO_PRIVLOC
@@ -207,7 +207,7 @@ priv_home:
         mov [PRIV_HOME], al
         pop ds
         pop ax
-        popf
+        POPF_I
         ret
 %endif
 

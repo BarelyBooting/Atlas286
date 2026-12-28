@@ -1336,7 +1336,7 @@ rtc_settime:
         or ah, al
         mov al, 0x0B
         call cmos_wr_rt
-        popf
+        POPF_I
         mov byte [bp + 15], 0
         popa
         clc
@@ -1432,7 +1432,7 @@ rtc_setdate:
         mov ah, al
         mov al, 0x0B
         call cmos_wr_rt
-        popf
+        POPF_I
         mov byte [bp + 15], 0
         popa
         clc

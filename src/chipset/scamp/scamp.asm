@@ -136,7 +136,7 @@ scamp_size:
 .x:     pop es
         pop ds
         popa
-        popf
+        POPF_I
         ret
 .no:    add si, 3
         jmp .row

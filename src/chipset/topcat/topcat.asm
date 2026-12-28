@@ -180,7 +180,7 @@ topcat_size:
 .x:     pop es
         pop ds
         popa
-        popf
+        POPF_I
         ret
 
 ; .type: AL = RAMMOV, SI = where to go on. CX = the part. No stack, no other RAM. The write to 6000h and up (another row) leaves a different word on the data lines, so an

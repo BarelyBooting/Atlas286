@@ -40,7 +40,7 @@ crtc_probe:                     ; DX = base port; ZF set if a 6845 answers (regi
         mov al, bl
         out dx, al
         dec dx
-        popf
+        POPF_I
         ret
 
 %ifdef NO_C1_VIDEO
