@@ -1477,12 +1477,22 @@ cfg_stale: dw 8
         db 0xFC, 0x01, 0, 0x70, 0, 0, 0, 0
 %endif
 
-cmos_rd:
+cmos_rd:                        ; AL = reg -> AL = value; CF = 0; IF and all else as the caller had them
         or al, 0x80
+%ifndef M19_NO_CMOSIF
+        pushf                   ; issue 12: with interrupts on (INT 19h, the memory test, the monitor) a handler that uses port 70h between the index write and the
+        cli                     ; read left its own index there (Atlas's int70: 0Dh), and the caller got that register. tests/test_cmos_irq.py
+%endif
         out 0x70, al
         jmp short $+2
         in al, 0x71
+%ifndef M19_NO_CMOSIF
+        call nmi_rest
+        popf
+        ret
+%else
         jmp nmi_rest
+%endif
 int1a:
 %ifdef M14_NO_G5
         sti

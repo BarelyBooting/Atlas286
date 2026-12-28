@@ -15,10 +15,17 @@ SHB     equ 0x800
 
 cmos_wr:                        ; AL = reg, AH = value (NMI stays masked: used in POST, Setup and ext_probe's protected-mode window)
         or al, 0x80
+%ifndef M19_NO_CMOSIF
+        pushf                   ; issue 12: as cmos_rd (svc.asm). Here the byte went to the wrong register
+        cli
+%endif
         out 0x70, al
         jmp short $+2
         mov al, ah
         out 0x71, al
+%ifndef M19_NO_CMOSIF
+        popf
+%endif
         ret
 
 cmos_load:                      ; CMOS 00-7F -> shadow; clobbers AX, CX, DI
