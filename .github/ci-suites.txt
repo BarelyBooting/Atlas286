@@ -84,6 +84,8 @@ test_scamp
 test_vl82c200
 # CMOS accesses with interrupts on (NASM and Unicorn only; about 40 s)
 test_cmos_irq
+# POPF with interrupts off, early 80286 steppings (NASM and Unicorn only; about 2 min)
+test_popf
 
 [shard 7]
 test_m11_serial

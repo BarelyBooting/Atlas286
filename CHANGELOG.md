@@ -8,6 +8,7 @@ Newest first. Each release's files are on the [releases page](https://github.com
 December 2026
 
 - The ROM now reads and writes its settings memory (CMOS) with interrupts off. Before, an interrupt at the wrong moment could make it use a wrong boot order, or show a wrong memory size in the memory test. The ROM monitor's `cmos set` could change the wrong setting. Nobody has reported any of these. All ROMs have this fix.
+- Safer on early 286 chips. Intel found that on some of them the POPF instruction can let an interrupt in while interrupts are off. Atlas now restores the flags another way (one spot in the disk code keeps POPF, where an extra interrupt does no harm). Checked on a CPU model only; nobody has reported a crash from this. All ROMs have this change.
 - VLSI 200 series: a restart switches off shadow RAM that a program left on. Before, it stayed on and could hide the video card's ROM. Checked on a CPU model only.
 - A ROM for the C&T NEAT chipset is in the release files (`ATLAS286-NEAT-UNTESTED.BIN`). It was written from the chipset's data books and runs in 86Box. No real NEAT board has run it yet.
 
