@@ -116,7 +116,7 @@ This is a hobby project.
 | Released and tested in an emulator | 86Box 6.0 `ami286` (a NEAT board) and `pb286` | The files for both are in the release. An earlier build (`6350fda`) boots and passes the emulator runs. These are emulator models, not evidence about real boards. |
 | Experimental, first tester wanted | IBM 5170 | Files are in the release. Setup, starting from lost settings, works in 86Box 6.0's IBM AT model, and builds of these files have booted DOS on a real PB686. Next: a real 5170. |
 | Emulator only | C&T SCAT (86Box `senorscat286`) and VLSI SCAMP (86Box `pc7286`) | They boot MS-DOS 6.22 in 86Box 6.0. Real SCAT and SCAMP boards come next, so please don't program these yet. |
-| Untested on its chipset, first tester wanted | C&T NEAT (CS8221) | The file is in the release. It runs in 86Box. No real board has run it yet. |
+| Untested on its chipset, first tester wanted | C&T NEAT (CS8221) | The file is in the release. It runs in 86Box. No board with this chipset has run it yet. |
 | Untested on their chipset, first testers wanted | C&T CS8220, G-2 GC101/102, Headland GC103, HT12 and HT22, Suntac, UMC UM82C230, VLSI 100 and 200 series, VLSI TOPCAT, WD FE3600, ZyMOS POACH / Intel 82230 | Files are in the release. Builds of all of them have booted DOS on a real PB686, which has none of these chipsets. |
 | Wanted | Every other 286 board | Not tried yet. Two boards with the same chipset can still need different ROMs, so send me the markings first. |
 
