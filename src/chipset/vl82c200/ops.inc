@@ -58,7 +58,8 @@
         push cx
         mov cx, 10
         xor al, al
-%%w:    out 0x9F, al
+%%w:                            ; on a line of its own: tools/safehw_scan.py does not see an instruction after a %% label
+        out 0x9F, al
         loop %%w
         pop cx
 %%x:
