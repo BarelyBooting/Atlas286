@@ -49,6 +49,12 @@
      "date": "2026-12-27",
      "reason": "flags are loaded through an IRET, not POPF, which early 80286 steppings can take an interrupt in (Intel B-2/B-3 sheet, item 4); no other change in this ROM",
      "by": "asked for by the coordinating session, 2026-12-27, for v0.92"
+    },
+    {
+     "commit": "1307427",
+     "date": "2026-12-28",
+     "reason": "the option to swap floppy drives A: and B: (off by default, Setup page Drives), with the repeated phrases of the Setup help kept once; the fixes of issue 11 (keyboard, INT 10h, video ROM memory, floppy, INT 15h; CD-ROM and Zip where the ROM has them), each behind its M19_NO_ switch (tools/m19_changes.json) And: Ctrl+Shift with a letter stores the control code (KBD-4), and an unreadable disk in a 360K drive answers a read error whatever bit 7 of 3F7h reads (FLOP-5)",
+     "by": "asked for by the coordinating session, 2026-12-28, for v0.93"
     }
    ]
   },
@@ -99,6 +105,12 @@
      "date": "2026-12-27",
      "reason": "flags are loaded through an IRET, not POPF, which early 80286 steppings can take an interrupt in (Intel B-2/B-3 sheet, item 4); no other change in this ROM",
      "by": "asked for by the coordinating session, 2026-12-27, for v0.92"
+    },
+    {
+     "commit": "1307427",
+     "date": "2026-12-28",
+     "reason": "the option to swap floppy drives A: and B: (off by default, Setup page Drives), with the repeated phrases of the Setup help kept once; the fixes of issue 11 (keyboard, INT 10h, video ROM memory, floppy, INT 15h; CD-ROM and Zip where the ROM has them), each behind its M19_NO_ switch (tools/m19_changes.json) And: Ctrl+Shift with a letter stores the control code (KBD-4), and an unreadable disk in a 360K drive answers a read error whatever bit 7 of 3F7h reads (FLOP-5)",
+     "by": "asked for by the coordinating session, 2026-12-28, for v0.93"
     }
    ]
   },
@@ -125,6 +137,12 @@
      "date": "2026-12-27",
      "reason": "flags are loaded through an IRET, not POPF, which early 80286 steppings can take an interrupt in (Intel B-2/B-3 sheet, item 4); no other change in this ROM",
      "by": "asked for by the coordinating session, 2026-12-27, for v0.92"
+    },
+    {
+     "commit": "1307427",
+     "date": "2026-12-28",
+     "reason": "the option to swap floppy drives A: and B: (off by default, Setup page Drives), with the repeated phrases of the Setup help kept once; the fixes of issue 11 (keyboard, INT 10h, video ROM memory, floppy, INT 15h; CD-ROM and Zip where the ROM has them), each behind its M19_NO_ switch (tools/m19_changes.json) And: Ctrl+Shift with a letter stores the control code (KBD-4), and an unreadable disk in a 360K drive answers a read error whatever bit 7 of 3F7h reads (FLOP-5)",
+     "by": "asked for by the coordinating session, 2026-12-28, for v0.93"
     }
    ]
   },
@@ -151,6 +169,12 @@
      "date": "2026-12-27",
      "reason": "flags are loaded through an IRET, not POPF, which early 80286 steppings can take an interrupt in (Intel B-2/B-3 sheet, item 4); no other change in this ROM",
      "by": "asked for by the coordinating session, 2026-12-27, for v0.92"
+    },
+    {
+     "commit": "1307427",
+     "date": "2026-12-28",
+     "reason": "the option to swap floppy drives A: and B: (off by default, Setup page Drives), with the repeated phrases of the Setup help kept once; the fixes of issue 11 (keyboard, INT 10h, video ROM memory, floppy, INT 15h; CD-ROM and Zip where the ROM has them), each behind its M19_NO_ switch (tools/m19_changes.json) And: Ctrl+Shift with a letter stores the control code (KBD-4), and an unreadable disk in a 360K drive answers a read error whatever bit 7 of 3F7h reads (FLOP-5)",
+     "by": "asked for by the coordinating session, 2026-12-28, for v0.93"
     }
    ]
   },
@@ -177,6 +201,12 @@
      "date": "2026-12-27",
      "reason": "flags are loaded through an IRET, not POPF, which early 80286 steppings can take an interrupt in (Intel B-2/B-3 sheet, item 4); no other change in this ROM",
      "by": "asked for by the coordinating session, 2026-12-27, for v0.92"
+    },
+    {
+     "commit": "1307427",
+     "date": "2026-12-28",
+     "reason": "the option to swap floppy drives A: and B: (off by default, Setup page Drives), with the repeated phrases of the Setup help kept once; the fixes of issue 11 (keyboard, INT 10h, video ROM memory, floppy, INT 15h; CD-ROM and Zip where the ROM has them), each behind its M19_NO_ switch (tools/m19_changes.json) And: A20 is opened through port 92h before POST resets the CPU (CS_RESET_PRE in src/chipset/ht12/ops.inc) And: Ctrl+Shift with a letter stores the control code (KBD-4), and an unreadable disk in a 360K drive answers a read error whatever bit 7 of 3F7h reads (FLOP-5)",
+     "by": "asked for by the coordinating session, 2026-12-28, for v0.93"
     }
    ]
   },
@@ -203,6 +233,12 @@
      "date": "2026-12-27",
      "reason": "flags are loaded through an IRET, not POPF, which early 80286 steppings can take an interrupt in (Intel B-2/B-3 sheet, item 4); no other change in this ROM",
      "by": "asked for by the coordinating session, 2026-12-27, for v0.92"
+    },
+    {
+     "commit": "1307427",
+     "date": "2026-12-28",
+     "reason": "the option to swap floppy drives A: and B: (off by default, Setup page Drives), with the repeated phrases of the Setup help kept once; the fixes of issue 11 (keyboard, INT 10h, video ROM memory, floppy, INT 15h; CD-ROM and Zip where the ROM has them), each behind its M19_NO_ switch (tools/m19_changes.json); the early production and production versions of the FE3021 are taken too: on those a normal start switches EMS off and closes the chip's second A20 gate, and on the production version it no longer writes the middle split (FE3021 data sheet, 4/89); the EMS line only where EMS can still be on And: Ctrl+Shift with a letter stores the control code (KBD-4), and an unreadable disk in a 360K drive answers a read error whatever bit 7 of 3F7h reads (FLOP-5)",
+     "by": "asked for by the coordinating session, 2026-12-28, for v0.93"
     }
    ]
   },
@@ -229,6 +265,12 @@
      "date": "2026-12-27",
      "reason": "flags are loaded through an IRET, not POPF, which early 80286 steppings can take an interrupt in (Intel B-2/B-3 sheet, item 4); no other change in this ROM",
      "by": "asked for by the coordinating session, 2026-12-27, for v0.92"
+    },
+    {
+     "commit": "1307427",
+     "date": "2026-12-28",
+     "reason": "the option to swap floppy drives A: and B: (off by default, Setup page Drives), with the repeated phrases of the Setup help kept once; the fixes of issue 11 (keyboard, INT 10h, video ROM memory, floppy, INT 15h; CD-ROM and Zip where the ROM has them), each behind its M19_NO_ switch (tools/m19_changes.json) And: Ctrl+Shift with a letter stores the control code (KBD-4), and an unreadable disk in a 360K drive answers a read error whatever bit 7 of 3F7h reads (FLOP-5)",
+     "by": "asked for by the coordinating session, 2026-12-28, for v0.93"
     }
    ]
   },
@@ -255,6 +297,12 @@
      "date": "2026-12-27",
      "reason": "flags are loaded through an IRET, not POPF, which early 80286 steppings can take an interrupt in (Intel B-2/B-3 sheet, item 4); no other change in this ROM",
      "by": "asked for by the coordinating session, 2026-12-27, for v0.92"
+    },
+    {
+     "commit": "1307427",
+     "date": "2026-12-28",
+     "reason": "the option to swap floppy drives A: and B: (off by default, Setup page Drives), with the repeated phrases of the Setup help kept once; the fixes of issue 11 (keyboard, INT 10h, video ROM memory, floppy, INT 15h; CD-ROM and Zip where the ROM has them), each behind its M19_NO_ switch (tools/m19_changes.json) And: Ctrl+Shift with a letter stores the control code (KBD-4), and an unreadable disk in a 360K drive answers a read error whatever bit 7 of 3F7h reads (FLOP-5)",
+     "by": "asked for by the coordinating session, 2026-12-28, for v0.93"
     }
    ]
   },
@@ -281,6 +329,12 @@
      "date": "2026-12-27",
      "reason": "flags are loaded through an IRET, not POPF, which early 80286 steppings can take an interrupt in (Intel B-2/B-3 sheet, item 4); no other change in this ROM",
      "by": "asked for by the coordinating session, 2026-12-27, for v0.92"
+    },
+    {
+     "commit": "1307427",
+     "date": "2026-12-28",
+     "reason": "the option to swap floppy drives A: and B: (off by default, Setup page Drives), with the repeated phrases of the Setup help kept once; the fixes of issue 11 (keyboard, INT 10h, video ROM memory, floppy, INT 15h; CD-ROM and Zip where the ROM has them), each behind its M19_NO_ switch (tools/m19_changes.json) And: Ctrl+Shift with a letter stores the control code (KBD-4), and an unreadable disk in a 360K drive answers a read error whatever bit 7 of 3F7h reads (FLOP-5)",
+     "by": "asked for by the coordinating session, 2026-12-28, for v0.93"
     }
    ]
   },
@@ -307,6 +361,12 @@
      "date": "2026-12-27",
      "reason": "flags are loaded through an IRET, not POPF, which early 80286 steppings can take an interrupt in (Intel B-2/B-3 sheet, item 4); no other change in this ROM",
      "by": "asked for by the coordinating session, 2026-12-27, for v0.92"
+    },
+    {
+     "commit": "1307427",
+     "date": "2026-12-28",
+     "reason": "the option to swap floppy drives A: and B: (off by default, Setup page Drives), with the repeated phrases of the Setup help kept once; the fixes of issue 11 (keyboard, INT 10h, video ROM memory, floppy, INT 15h; CD-ROM and Zip where the ROM has them), each behind its M19_NO_ switch (tools/m19_changes.json) And: Ctrl+Shift with a letter stores the control code (KBD-4), and an unreadable disk in a 360K drive answers a read error whatever bit 7 of 3F7h reads (FLOP-5)",
+     "by": "asked for by the coordinating session, 2026-12-28, for v0.93"
     }
    ]
   },
@@ -333,6 +393,12 @@
      "date": "2026-12-27",
      "reason": "flags are loaded through an IRET, not POPF, which early 80286 steppings can take an interrupt in (Intel B-2/B-3 sheet, item 4); no other change in this ROM",
      "by": "asked for by the coordinating session, 2026-12-27, for v0.92"
+    },
+    {
+     "commit": "1307427",
+     "date": "2026-12-28",
+     "reason": "the option to swap floppy drives A: and B: (off by default, Setup page Drives), with the repeated phrases of the Setup help kept once; the fixes of issue 11 (keyboard, INT 10h, video ROM memory, floppy, INT 15h; CD-ROM and Zip where the ROM has them), each behind its M19_NO_ switch (tools/m19_changes.json) And: Ctrl+Shift with a letter stores the control code (KBD-4), and an unreadable disk in a 360K drive answers a read error whatever bit 7 of 3F7h reads (FLOP-5)",
+     "by": "asked for by the coordinating session, 2026-12-28, for v0.93"
     }
    ]
   },
@@ -359,6 +425,12 @@
      "date": "2026-12-27",
      "reason": "flags are loaded through an IRET, not POPF, which early 80286 steppings can take an interrupt in (Intel B-2/B-3 sheet, item 4); no other change in this ROM",
      "by": "asked for by the coordinating session, 2026-12-27, for v0.92"
+    },
+    {
+     "commit": "1307427",
+     "date": "2026-12-28",
+     "reason": "the option to swap floppy drives A: and B: (off by default, Setup page Drives), with the repeated phrases of the Setup help kept once; the fixes of issue 11 (keyboard, INT 10h, video ROM memory, floppy, INT 15h; CD-ROM and Zip where the ROM has them), each behind its M19_NO_ switch (tools/m19_changes.json) And: Ctrl+Shift with a letter stores the control code (KBD-4), and an unreadable disk in a 360K drive answers a read error whatever bit 7 of 3F7h reads (FLOP-5)",
+     "by": "asked for by the coordinating session, 2026-12-28, for v0.93"
     }
    ]
   },
@@ -397,6 +469,12 @@
      "date": "2026-12-27",
      "reason": "flags are loaded through an IRET, not POPF, which early 80286 steppings can take an interrupt in (Intel B-2/B-3 sheet, item 4); no other change in this ROM",
      "by": "asked for by the coordinating session, 2026-12-27, for v0.92"
+    },
+    {
+     "commit": "1307427",
+     "date": "2026-12-28",
+     "reason": "the option to swap floppy drives A: and B: (off by default, Setup page Drives), with the repeated phrases of the Setup help kept once; the fixes of issue 11 (keyboard, INT 10h, video ROM memory, floppy, INT 15h; CD-ROM and Zip where the ROM has them), each behind its M19_NO_ switch (tools/m19_changes.json) And: Ctrl+Shift with a letter stores the control code (KBD-4), and an unreadable disk in a 360K drive answers a read error whatever bit 7 of 3F7h reads (FLOP-5)",
+     "by": "asked for by the coordinating session, 2026-12-28, for v0.93"
     }
    ]
   },
@@ -423,6 +501,12 @@
      "date": "2026-12-27",
      "reason": "flags are loaded through an IRET, not POPF, which early 80286 steppings can take an interrupt in (Intel B-2/B-3 sheet, item 4); no other change in this ROM",
      "by": "asked for by the coordinating session, 2026-12-27, for v0.92"
+    },
+    {
+     "commit": "1307427",
+     "date": "2026-12-28",
+     "reason": "the option to swap floppy drives A: and B: (off by default, Setup page Drives), with the repeated phrases of the Setup help kept once; the fixes of issue 11 (keyboard, INT 10h, video ROM memory, floppy, INT 15h; CD-ROM and Zip where the ROM has them), each behind its M19_NO_ switch (tools/m19_changes.json) And: Ctrl+Shift with a letter stores the control code (KBD-4), and an unreadable disk in a 360K drive answers a read error whatever bit 7 of 3F7h reads (FLOP-5)",
+     "by": "asked for by the coordinating session, 2026-12-28, for v0.93"
     }
    ]
   },
@@ -449,6 +533,12 @@
      "date": "2026-12-27",
      "reason": "flags are loaded through an IRET, not POPF, which early 80286 steppings can take an interrupt in (Intel B-2/B-3 sheet, item 4); no other change in this ROM",
      "by": "asked for by the coordinating session, 2026-12-27, for v0.92"
+    },
+    {
+     "commit": "1307427",
+     "date": "2026-12-28",
+     "reason": "the option to swap floppy drives A: and B: (off by default, Setup page Drives), with the repeated phrases of the Setup help kept once; the fixes of issue 11 (keyboard, INT 10h, video ROM memory, floppy, INT 15h; CD-ROM and Zip where the ROM has them), each behind its M19_NO_ switch (tools/m19_changes.json) And: Ctrl+Shift with a letter stores the control code (KBD-4), and an unreadable disk in a 360K drive answers a read error whatever bit 7 of 3F7h reads (FLOP-5)",
+     "by": "asked for by the coordinating session, 2026-12-28, for v0.93"
     }
    ]
   },
@@ -475,6 +565,12 @@
      "date": "2026-12-27",
      "reason": "flags are loaded through an IRET, not POPF, which early 80286 steppings can take an interrupt in (Intel B-2/B-3 sheet, item 4); no other change in this ROM",
      "by": "asked for by the coordinating session, 2026-12-27, for v0.92"
+    },
+    {
+     "commit": "1307427",
+     "date": "2026-12-28",
+     "reason": "the option to swap floppy drives A: and B: (off by default, Setup page Drives), with the repeated phrases of the Setup help kept once; the fixes of issue 11 (keyboard, INT 10h, video ROM memory, floppy, INT 15h; CD-ROM and Zip where the ROM has them), each behind its M19_NO_ switch (tools/m19_changes.json) And: Ctrl+Shift with a letter stores the control code (KBD-4), and an unreadable disk in a 360K drive answers a read error whatever bit 7 of 3F7h reads (FLOP-5)",
+     "by": "asked for by the coordinating session, 2026-12-28, for v0.93"
     }
    ]
   },
@@ -501,6 +597,12 @@
      "date": "2026-12-27",
      "reason": "flags are loaded through an IRET, not POPF, which early 80286 steppings can take an interrupt in (Intel B-2/B-3 sheet, item 4); no other change in this ROM",
      "by": "asked for by the coordinating session, 2026-12-27, for v0.92"
+    },
+    {
+     "commit": "1307427",
+     "date": "2026-12-28",
+     "reason": "the option to swap floppy drives A: and B: (off by default, Setup page Drives), with the repeated phrases of the Setup help kept once; the fixes of issue 11 (keyboard, INT 10h, video ROM memory, floppy, INT 15h; CD-ROM and Zip where the ROM has them), each behind its M19_NO_ switch (tools/m19_changes.json) And: Ctrl+Shift with a letter stores the control code (KBD-4), and an unreadable disk in a 360K drive answers a read error whatever bit 7 of 3F7h reads (FLOP-5)",
+     "by": "asked for by the coordinating session, 2026-12-28, for v0.93"
     }
    ]
   }

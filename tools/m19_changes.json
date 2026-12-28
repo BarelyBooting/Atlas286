@@ -13,6 +13,15 @@
    "reason": "INT 1Ah AH=04h hands back any CMOS 32h century byte that is not packed BCD as 20h, as it already did for 00h and FFh; the M18.1 code passed such a byte through. RED: tests/test_m9d.py -DM19_NO_CENTURY fails F3r"
   },
   {
+   "switch": "M19_NO_ABSWAP",
+   "commits": [
+    "1307427"
+   ],
+   "review": "the option to swap floppy drives A: and B:, promised on the project's website; ported by hand from an unmerged branch of the older tree",
+   "decision": "D298, D308: a fourth Setup page, the first three unchanged; off by default",
+   "reason": "with CMOS 3Bh bit 3 set and both drive types set, INT 13h drive N is the drive on select line N XOR 1, at the hardware edges only (src/storage/floppy.inc FDPHYS). The same switch covers the packed help phrases that pay for its room (tools/mkhelp.py, vstr). RED: tests/test_abswap.py builds -DM19_NO_ABSWAP and its A and P rows fail"
+  },
+  {
    "switch": "M19_NO_5170MEM",
    "commits": [
     "aaccebba",
@@ -231,6 +240,159 @@
    "review": "found in review of the CMOS fix for 0.92: Intel's 80286 B-2/B-3 information sheet (21 November 1984), item 4: a POPF executed with interrupts off can let a pending interrupt in even when the flags it loads have IF = 0",
    "decision": "asked for by the coordinating session for 0.92, 2026-12-27",
    "reason": "flags are loaded through an IRET (POPF_I); ext_probe's protected-mode window, where CS is no selector, writes CMOS with no flags saved or loaded (cmos_wr_off). ata_pch keeps its POPF. RED: tests/test_popf.py -DM19_NO_POPF"
+  },
+  {
+   "switch": "M19_NO_DISK3",
+   "commits": [
+    "1307427"
+   ],
+   "review": "issue 11, DISK-3 (found by reading 2026-11-05), reproduced 2026-12-27: INT 13h AH=41h on the Zip and the CD-ROM reported the fixed-disk access subset, but AH=47h (extended seek) answered 01h",
+   "decision": "issue 11 dispatch 2026-12-27",
+   "reason": "atp13 serves AH=47h: packet size and block number checked against READ CAPACITY, 40h past the end. RED: tests/test_issue11.py -DM19_NO_DISK3 I11-DISK3"
+  },
+  {
+   "switch": "M19_NO_DISK6",
+   "commits": [
+    "1307427"
+   ],
+   "review": "issue 11, DISK-6 (found by reading 2026-11-05), reproduced 2026-12-27: the status of a call on drive 00h during floppy-emulation CD boot was kept in 40:74, not 40:41",
+   "decision": "issue 11 dispatch 2026-12-27",
+   "reason": "emu13 has its own exits, which use 40:41. RED: tests/test_issue11.py -DM19_NO_DISK6 I11-DISK6"
+  },
+  {
+   "switch": "M19_NO_FLOP5",
+   "commits": [
+    "1307427"
+   ],
+   "review": "issue 11, FLOP-5 (found by reading 2026-11-05), reproduced 2026-12-27: a turning diskette with no readable ID field answered 80h (time-out)",
+   "decision": "issue 11 dispatch 2026-12-27",
+   "reason": "fd_media_ok maps the last READ ID result (02h / 04h) unless the change line is still set. RED: tests/test_issue11.py -DM19_NO_FLOP5 I11-FLOP5"
+  },
+  {
+   "switch": "M19_NO_I153",
+   "commits": [
+    "1307427"
+   ],
+   "review": "issue 11, I15-3 (found by reading 2026-11-05), reproduced 2026-12-27: INT 15h AH=89h entered protected mode with CX and DX changed",
+   "decision": "issue 11 dispatch 2026-12-27",
+   "reason": "the caller's registers are restored before the switch and the far return is built in the INT frame. RED: tests/test_issue11.py -DM19_NO_I153 I11-I153"
+  },
+  {
+   "switch": "M19_NO_POST1",
+   "commits": [
+    "1307427"
+   ],
+   "review": "issue 11, POST-1 (found by reading 2026-11-05), reproduced 2026-12-27: a ROM at C000h-C7FFh that lowered 40:13 to reserve memory halted POST at F7h, and the RAM test would have run over what it reserved",
+   "decision": "issue 11 dispatch 2026-12-27",
+   "reason": "the F7h check compares the size POST measured (KB_POST), the ROM may only lower 40:13 (not below 128 KB), and the base RAM test ends at 40:13. RED: tests/test_issue11.py -DM19_NO_POST1 I11-POST1"
+  },
+  {
+   "switch": "M19_NO_RTC4",
+   "commits": [
+    "1307427"
+   ],
+   "review": "issue 11, RTC-4 (found by reading 2026-11-05), reproduced 2026-12-27: INT 15h AH=86h: an IRQ 8 served between the test of 40:A0 and HLT left the wait asleep to the next timer tick",
+   "decision": "issue 11 dispatch 2026-12-27",
+   "reason": "the tests run with IF = 0 and STI stands directly before HLT (and before the LOOP of the polling path). RED: tests/test_issue11.py -DM19_NO_RTC4 I11-RTC4"
+  },
+  {
+   "switch": "M19_NO_KBD2",
+   "commits": [
+    "1307427"
+   ],
+   "review": "issue 11, KBD-2 (found by reading 2026-11-05), reproduced 2026-12-27: a program that changed the lock bits of 40:17 did not get the LEDs updated",
+   "decision": "issue 11 dispatch 2026-12-27",
+   "reason": "Each INT 16h call compares the lock bits of 40:17 with the LED bits of 40:97 and, when they differ, starts the ordinary LED update (not while 40:97 bit 6 shows one in progress, nor with the error bit 7 set). RED: tests/test_issue11.py -DM19_NO_KBD2 I11-KBD2"
+  },
+  {
+   "switch": "M19_NO_KBD3",
+   "commits": [
+    "1307427"
+   ],
+   "review": "issue 11, KBD-3 (found by reading 2026-11-05), reproduced 2026-12-27: 40:97 bit 5 (resend received) was used as a private phase bit, and bits 4 and 5 were never set for a program that talks to the keyboard itself",
+   "decision": "issue 11 dispatch 2026-12-27",
+   "reason": "the phase bit is bit 3; an FAh / FEh outside an update sets bit 4 / bit 5. tests/test_m9e.py K14 asked for 40:97 = 00h after a stray FAh and now asks for 10h. RED: tests/test_issue11.py -DM19_NO_KBD3 I11-KBD3"
+  },
+  {
+   "switch": "M19_NO_KBD4",
+   "commits": [
+    "1307427"
+   ],
+   "review": "issue 11, KBD-4 (found by reading 2026-11-05), reproduced 2026-12-27: Ctrl with a digit or punctuation key without a control code stored the plain character",
+   "decision": "issue 11 dispatch 2026-12-27",
+   "reason": "no key word is stored, except Space 3920h and Esc 011Bh. RED: tests/test_issue11.py -DM19_NO_KBD4 I11-KBD4"
+  },
+  {
+   "switch": "M19_NO_KBD5",
+   "commits": [
+    "1307427"
+   ],
+   "review": "issue 11, KBD-5 (found by reading 2026-11-05), reproduced 2026-12-27: Ctrl+Insert and Alt+Insert toggled the insert state",
+   "decision": "issue 11 dispatch 2026-12-27",
+   "reason": "the toggle is skipped when Ctrl or Alt is down. RED: tests/test_issue11.py -DM19_NO_KBD5 I11-KBD5"
+  },
+  {
+   "switch": "M19_NO_KBD6",
+   "commits": [
+    "1307427"
+   ],
+   "review": "issue 11, KBD-6 (found by reading 2026-11-05), reproduced 2026-12-27: the repeat of a held Ctrl+Num Lock ended the pause it had started",
+   "decision": "issue 11 dispatch 2026-12-27",
+   "reason": "scan code 45h does not end a pause. RED: tests/test_issue11.py -DM19_NO_KBD6 I11-KBD6"
+  },
+  {
+   "switch": "M19_NO_KBD7",
+   "commits": [
+    "1307427"
+   ],
+   "review": "issue 11, KBD-7 (found by reading 2026-11-05), reproduced 2026-12-27: console redirection stored a COM1 byte in the key ring with interrupts on, so a key arriving at that moment was lost",
+   "decision": "issue 11 dispatch 2026-12-27",
+   "reason": "ser_pump runs with interrupts off. RED: tests/test_issue11.py -DM19_NO_KBD7 I11-KBD7"
+  },
+  {
+   "switch": "M19_NO_VID1",
+   "commits": [
+    "1307427"
+   ],
+   "review": "issue 11, VID-1 and VID-6 (found by reading 2026-11-05), reproduced 2026-12-27: attribute FFh meant \"keep\" inside AH=13h, and the attribute was in a private byte that a nested teletype call overwrote",
+   "decision": "issue 11 dispatch 2026-12-27",
+   "reason": "the attribute and the keep/write choice are passed in registers (c1_tty and tty). RED: tests/test_issue11.py -DM19_NO_VID1 I11-VID1 I11-VID6"
+  },
+  {
+   "switch": "M19_NO_VID2",
+   "commits": [
+    "1307427"
+   ],
+   "review": "issue 11, VID-2 (found by reading 2026-11-05), reproduced 2026-12-27: a page number other than 0 in mode 7 addressed the colour card at B800h",
+   "decision": "issue 11 dispatch 2026-12-27",
+   "reason": "c1_pgofs takes page 0 in mode 7. RED: tests/test_issue11.py -DM19_NO_VID2 I11-VID2"
+  },
+  {
+   "switch": "M19_NO_VID3",
+   "commits": [
+    "1307427"
+   ],
+   "review": "issue 11, VID-3 (found by reading 2026-11-05), reproduced 2026-12-27: CMOS 14h bits 5-4 said CGA with an EGA/VGA ROM fitted",
+   "decision": "issue 11 dispatch 2026-12-27",
+   "reason": "cmos_measured writes 00b when INT 10h is not in F000h. RED: tests/test_issue11.py -DM19_NO_VID3 I11-VID3"
+  },
+  {
+   "switch": "M19_NO_VID4",
+   "commits": [
+    "1307427"
+   ],
+   "review": "issue 11, VID-4 (found by reading 2026-11-05), reproduced 2026-12-27: mode 7 through INT 42h set 40:4C to 0800h, less than one screen",
+   "decision": "issue 11 dispatch 2026-12-27",
+   "reason": "1000h. RED: tests/test_issue11.py -DM19_NO_VID4 I11-VID4"
+  },
+  {
+   "switch": "M19_NO_VID5",
+   "commits": [
+    "1307427"
+   ],
+   "review": "issue 11, VID-5 (found by reading 2026-11-05), reproduced 2026-12-27: AH=04h through INT 42h left AH unchanged",
+   "decision": "issue 11 dispatch 2026-12-27",
+   "reason": "AH = 00h, not triggered. RED: tests/test_issue11.py -DM19_NO_VID5 I11-VID5"
   }
  ]
 }
