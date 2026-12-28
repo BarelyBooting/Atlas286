@@ -685,9 +685,16 @@ nmi_enable:                     ; last act of POST: NMI on, I/O channel check on
 %ifndef BUG_B2_NOOPT
         mov ah, al              ; B2: RAM parity check (bit 2) only when Setup says On (CMOS 3Dh bit 7, default Off) AND the last cold boot filled and tested all memory without a fault (MT_SAFE).
         mov al, 0xBD            ; The option is read with NMI still masked (index bit 7 set): nmi_rest would unmask it before the 61h writes are done.
+%ifndef M19_NO_CMOSIF
+        pushf                   ; issue 12: as cmos_rd
+        cli
+%endif
         out 0x70, al
         jmp short $+2
         in al, 0x71
+%ifndef M19_NO_CMOSIF
+        popf
+%endif
         test al, 0x80
         jz .nopar
 %ifndef BUG_B2_NOVERDICT
