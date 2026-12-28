@@ -61,7 +61,7 @@ These names were checked against the 86Box 6.0 source ([`src/machine/m_at_286.c`
 
 | 86Box machine | Atlas file | Copy it to |
 |---|---|---|
-| `ami286` | `RELEASE-0.9r1-42ad5d5-AMIC206.BIN`, from v0.9.0-rc.1 | `roms/machines/ami286/AMIC206.BIN` |
+| `ami286` | `ATLAS286-NEAT-UNTESTED.BIN` | `roms/machines/ami286/AMIC206.BIN` |
 | `pb286` | `ATLAS286-PB686-U41-LOW-EVEN.BIN` | `roms/machines/pb286/LB_V332P.BIN` |
 | `pb286` | `ATLAS286-PB686-U40-HIGH-ODD.BIN` | `roms/machines/pb286/HB_V332P.BIN` |
 | `senorscat286` (C&T SCAT) | `ATLAS286-SCAT-86BOX.BIN` | `roms/machines/senor286/AMI-DSC2-1115-061390-K8.rom` |
@@ -77,7 +77,7 @@ The `pc7286` machine loads one 128 KB file, so join the 64 KB SCAMP file to itse
 
 On Linux, `cat` the file twice into that name. The result must be 131072 bytes. Boot this machine from a floppy: its built-in hard disk controller starts switched off, and Atlas doesn't turn it on yet.
 
-The `AMIC206.BIN` image is in v0.9.0-rc.1 only. AMIC206.BIN was in v0.9.0-rc.2 for a few hours on 2026-12-23 by mistake and was removed: it is held back pending a review. It is an 86Box test image only. It is not for a physical AMI or NEAT board.
+The NEAT file runs in 86Box. No real NEAT board has run it yet, so its name says `UNTESTED`. It is one 64 KB file. A real board with two ROM chips needs it split, so [ask first](https://github.com/BarelyBooting/Atlas286/issues/new?template=identify-my-286.yml).
 
 ## First start
 

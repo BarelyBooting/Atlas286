@@ -15,7 +15,7 @@ board of the tree as a release (tools/build.py --release, tools/verify-build.py)
   C   control: the R1 dist passes when the list given names that board too, so R1 fails because of the list and nothing else
   W   .github/workflows/release.yml builds as a release, and copies from build/, exactly the listed boards; RED: the same text with one more board
       in the build step, and with one more board in the copy step, is caught. CI: .github/workflows/ci.yml builds every board of the tree.
-When every board of the tree is released there is no development board to leak: R1, R2 and C are NOT APPLICABLE (printed, never counted as a PASS).
+When every board of the tree is released, R1, R2 and C run on a list without the last board, so the leak check is always driven.
 Nothing here publishes or reads a published release: it checks files on disk. Exit 1 on a FAIL or RED-MISSED; exit 2 if it could not run."""
 import sys, os, json, hashlib, pathlib, subprocess, tempfile, collections, shutil
 ROOT = pathlib.Path(__file__).resolve().parent.parent
@@ -97,28 +97,33 @@ try:
     nfiles = len([p for p in dist.iterdir()])
     good('G fixture dist-as-collected (%d files for %s): exit 0, EXACT' % (nfiles, ', '.join(rel)), code == 0 and 'RESULT: EXACT' in out, 'exit %d %s' % (code, tail(out, 1)))
 
+    # the leak fixtures need a board that is not released. When every board of the tree is, the last of the list stands in: these fixtures then use a list and a
+    # dist without it (2026-12-27, the NEAT board was the last unreleased one)
+    U, frel = (unrel[0], rel) if unrel else (rel[-1], rel[:-1])
+    flist = work / 'list-fixture.txt'
+    flist.write_text('\n'.join(frel) + '\n')
+    fdist = dist if unrel else collect(work / 'dist-fixture', frel)
     if not unrel:
-        print('NOT-APPLICABLE R1, R2, C: every board of this tree is released, so there is no development board to leak. Not run, not counted as a PASS.')
-    else:
-        U = unrel[0]
-        ufiles = sorted(p for p in (clone / 'build' / names[U] / 'release').glob('*') if p.name.endswith('.BIN') or p.name.endswith('.manifest.json'))
-        d = copy_dist(dist, 'dist-leak')
-        for p in ufiles:
-            shutil.copy2(p, d / p.name)
-        write_sums(d)
-        code, out = tool(clone, '--dist', d)
-        red('R1 fixture leak (the %d release files of %s copied in, checksums regenerated): exit 1, every one named as a file of the UNRELEASED board' % (len(ufiles), U),
-            code == 1 and out.count('UNRELEASED board %s' % U) == len(ufiles), 'exit %d %s' % (code, tail(out, 2)))
-        lst = work / 'list-with-unreleased.txt'
-        lst.write_text('\n'.join(rel + [U]) + '\n')
-        code, out = tool(clone, '--dist', d, '--list', lst)
-        good('C control: the same dist is EXACT when the list given names %s too (the list is what R1 failed on)' % U, code == 0 and 'RESULT: EXACT' in out, 'exit %d %s' % (code, tail(out, 1)))
-        d = copy_dist(dist, 'dist-leak-renamed')
-        comb = max((p for p in ufiles if p.suffix == '.BIN'), key=lambda p: p.stat().st_size)      # the board's whole image: COMBINED.BIN of a pair, or the one file of a single-ROM board
-        shutil.copy2(comb, d / 'EXTRA-IMAGE.BIN')
-        write_sums(d)
-        code, out = tool(clone, '--dist', d)
-        red('R2 fixture leak-renamed (%s\'s combined image as EXTRA-IMAGE.BIN): exit 1, named by its content' % U, code == 1 and ('UNRELEASED board %s' % U) in out, 'exit %d %s' % (code, tail(out, 2)))
+        code, out = tool(clone, '--dist', fdist, '--list', flist)
+        good('G2 every board is released: a list and a dist without %s: exit 0, EXACT' % U, code == 0 and 'RESULT: EXACT' in out, 'exit %d %s' % (code, tail(out, 1)))
+    ufiles = sorted(p for p in (clone / 'build' / names[U] / 'release').glob('*') if p.name.endswith('.BIN') or p.name.endswith('.manifest.json'))
+    d = copy_dist(fdist, 'dist-leak')
+    for p in ufiles:
+        shutil.copy2(p, d / p.name)
+    write_sums(d)
+    code, out = tool(clone, '--dist', d, '--list', flist)
+    red('R1 fixture leak (the %d release files of %s copied in, checksums regenerated): exit 1, every one named as a file of the UNRELEASED board' % (len(ufiles), U),
+        code == 1 and out.count('UNRELEASED board %s' % U) == len(ufiles), 'exit %d %s' % (code, tail(out, 2)))
+    lst = work / 'list-with-unreleased.txt'
+    lst.write_text('\n'.join(frel + [U]) + '\n')
+    code, out = tool(clone, '--dist', d, '--list', lst)
+    good('C control: the same dist is EXACT when the list given names %s too (the list is what R1 failed on)' % U, code == 0 and 'RESULT: EXACT' in out, 'exit %d %s' % (code, tail(out, 1)))
+    d = copy_dist(fdist, 'dist-leak-renamed')
+    comb = max((p for p in ufiles if p.suffix == '.BIN'), key=lambda p: p.stat().st_size)      # the board's whole image: COMBINED.BIN of a pair, or the one file of a single-ROM board
+    shutil.copy2(comb, d / 'EXTRA-IMAGE.BIN')
+    write_sums(d)
+    code, out = tool(clone, '--dist', d, '--list', flist)
+    red('R2 fixture leak-renamed (%s\'s combined image as EXTRA-IMAGE.BIN): exit 1, named by its content' % U, code == 1 and ('UNRELEASED board %s' % U) in out, 'exit %d %s' % (code, tail(out, 2)))
 
     victim = sorted(p.name for p in dist.iterdir() if p.name.endswith('.BIN'))[-1]
     d = copy_dist(dist, 'dist-missing')

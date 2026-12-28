@@ -12,6 +12,7 @@ Read the markings on the biggest chips on the board, then find them here.
 | Packard Bell PB686 | [PB686](../README.md#choose-your-roms) |
 | IBM PC/AT 5170 | [IBM 5170](../README.md#choose-your-roms), and read [its guide](IBM-5170.md) first |
 | 82C201, 82C202 | CS8220 |
+| 82C211, 82C212, 82C215 | NEAT |
 | GC101, GC102 | GC10X |
 | GC103 | GC103 |
 | HT12, HT12A | HT12 |

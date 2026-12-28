@@ -33,7 +33,7 @@ Pick the row for your machine. The files are attached to the [latest release](ht
 |---|---|
 | Packard Bell PB686 | **Download both.** [U41 LOW / EVEN, 32 KiB](https://github.com/BarelyBooting/Atlas286/releases/latest/download/ATLAS286-PB686-U41-LOW-EVEN.BIN) and [U40 HIGH / ODD, 32 KiB](https://github.com/BarelyBooting/Atlas286/releases/latest/download/ATLAS286-PB686-U40-HIGH-ODD.BIN). U41 and U40 are the PB686's socket numbers. They mean nothing on another board. [Programming guide](docs/PROGRAMMING-AND-RECOVERY.md) |
 | 86Box 6.0, machine `pb286` | The PB686 pair from the first row. 86Box loads the U41 LOW / EVEN file as `LB_V332P.BIN` and the U40 HIGH / ODD file as `HB_V332P.BIN`. The [user guide](docs/USER-GUIDE.md#in-86box) has the folder names. |
-| 86Box 6.0, machine `ami286` | [AMIC206.BIN, 64 KiB](https://github.com/BarelyBooting/Atlas286/releases/download/v0.9.0-rc.1/RELEASE-0.9r1-42ad5d5-AMIC206.BIN), from v0.9.0-rc.1, the only release that has it. It is held back pending a review. It is an 86Box test image only. Don't program it for a physical AMI or NEAT board. |
+| 86Box 6.0, machine `ami286` | [NEAT image, 64 KiB](https://github.com/BarelyBooting/Atlas286/releases/latest/download/ATLAS286-NEAT-UNTESTED.BIN). 86Box loads it as `AMIC206.BIN`; the [user guide](docs/USER-GUIDE.md#in-86box) has the folder name. Got a real NEAT board? See [the table below](#looking-for-their-first-real-board). |
 | 86Box 6.0, machine `senorscat286` (C&T SCAT) | [SCAT image, 64 KiB](https://github.com/BarelyBooting/Atlas286/releases/latest/download/ATLAS286-SCAT-86BOX.BIN). **86Box only for now**, so please don't program it into a chip. Got a real SCAT board? [I want to hear from you](#report-your-286). The [user guide](docs/USER-GUIDE.md#in-86box) has the folder and file name. |
 | 86Box 6.0, machine `pc7286` (VLSI SCAMP) | [SCAMP image, 64 KiB](https://github.com/BarelyBooting/Atlas286/releases/latest/download/ATLAS286-SCAMP-86BOX.BIN). **86Box only for now**, so please don't program it into a chip. Got a real SCAMP board? [I want to hear from you](#report-your-286). The machine wants a 128 KiB file; the [user guide](docs/USER-GUIDE.md#in-86box) has the one command that makes it. |
 | IBM PC/AT 5170 | **Experimental, and looking for its first real 5170.** Could it be yours? **Download both.** [U27 LOW / EVEN, 32 KiB](https://github.com/BarelyBooting/Atlas286/releases/latest/download/ATLAS286-IBM5170-U27-LOW-EVEN.BIN) and [U47 HIGH / ODD, 32 KiB](https://github.com/BarelyBooting/Atlas286/releases/latest/download/ATLAS286-IBM5170-U47-HIGH-ODD.BIN). Read [Trying Atlas on an IBM 5170](docs/IBM-5170.md) before you program anything. |
@@ -47,6 +47,7 @@ Written from each maker's own manuals and data sheets. **Yours could be the firs
 | Chipset | Look for these chips | Files |
 |---|---|---|
 | **C&T CS8220** | 82C201, 82C202 | [LOW / EVEN](https://github.com/BarelyBooting/Atlas286/releases/latest/download/ATLAS286-CS8220-UNTESTED-LOW-EVEN.BIN) and [HIGH / ODD](https://github.com/BarelyBooting/Atlas286/releases/latest/download/ATLAS286-CS8220-UNTESTED-HIGH-ODD.BIN) |
+| **C&T NEAT (CS8221)** | 82C211, 82C212, 82C215 | [one 64 KB file](https://github.com/BarelyBooting/Atlas286/releases/latest/download/ATLAS286-NEAT-UNTESTED.BIN) |
 | **G-2 GC101 / GC102** | GC101, GC102 | [LOW / EVEN](https://github.com/BarelyBooting/Atlas286/releases/latest/download/ATLAS286-GC10X-UNTESTED-LOW-EVEN.BIN) and [HIGH / ODD](https://github.com/BarelyBooting/Atlas286/releases/latest/download/ATLAS286-GC10X-UNTESTED-HIGH-ODD.BIN) |
 | **Headland GC103** | GC103 | [LOW / EVEN](https://github.com/BarelyBooting/Atlas286/releases/latest/download/ATLAS286-GC103-UNTESTED-LOW-EVEN.BIN) and [HIGH / ODD](https://github.com/BarelyBooting/Atlas286/releases/latest/download/ATLAS286-GC103-UNTESTED-HIGH-ODD.BIN) |
 | **Headland HT12** | HT12, HT12A | [one 64 KB file](https://github.com/BarelyBooting/Atlas286/releases/latest/download/ATLAS286-HT12-UNTESTED.BIN) |
@@ -77,7 +78,7 @@ Check each file against [SHA256SUMS](https://github.com/BarelyBooting/Atlas286/r
 ### What ran where
 
 - **Real hardware, published files.** All 18 ROM sets of the time booted MS-DOS 6.22 on my PB686 and passed 17 of 17 kit tests, 25 and 26 December 2026. The [full table](docs/COMPATIBILITY.md#atlas-roms-on-a-real-pb686) has every ROM I tried.
-- **Real hardware, an earlier build.** `af60eb3` booted DOS on the same PB686 on two cold starts and five warm resets. The longer run of 20 cold starts and 20 warm resets is still to do ([issue #5](https://github.com/BarelyBooting/Atlas286/issues/5)).
+- **Real hardware, an earlier build.** `af60eb3` booted DOS on the same PB686 on two cold starts and five warm resets. A longer run of 20 cold starts and 20 warm resets was planned but not completed, and releases no longer wait for it ([issue #5](https://github.com/BarelyBooting/Atlas286/issues/5)).
 - In 86Box 6.0, build `6350fda` ran DOS 6.22 and Windows 3.1 in standard mode. An emulator is a model, not a board.
 - **86Box 6.0, published files.** The PB686, IBM 5170, SCAT and SCAMP sets of `09721f3` started, opened Setup and reached the boot step, the 5170 pair passed the Setup tests at 256, 512 and 640 KiB, and the SCAT and SCAMP images booted MS-DOS 6.22. The CS8220 and GC103 ROMs boot MS-DOS 6.22 on emulated machines with those chipsets, in a build with the same code.
 
@@ -111,11 +112,11 @@ This is a hobby project.
 
 | Tier | Machines | Meaning |
 |---|---|---|
-| Released and tested on real hardware | Packard Bell PB686 (TI TACT82xxx chipset), with a pair of One ROMs | Files are in the release. Published builds booted MS-DOS 6.22 on the board and passed 17 of 17 kit tests on 25 December 2026. The longer endurance run is still to do. |
-| Released and tested in an emulator | 86Box 6.0 `ami286` (a NEAT board) and `pb286` | The `pb286` files are in the release; the `ami286` image is in v0.9.0-rc.1 only. An earlier build (`6350fda`) boots and passes the emulator runs. These are emulator models, not evidence about real boards. |
+| Released and tested on real hardware | Packard Bell PB686 (TI TACT82xxx chipset), with a pair of One ROMs | Files are in the release. Published builds booted MS-DOS 6.22 on the board and passed 17 of 17 kit tests on 25 December 2026. |
+| Released and tested in an emulator | 86Box 6.0 `ami286` (a NEAT board) and `pb286` | The files for both are in the release. An earlier build (`6350fda`) boots and passes the emulator runs. These are emulator models, not evidence about real boards. |
 | Experimental, first tester wanted | IBM 5170 | Files are in the release. Setup, starting from lost settings, works in 86Box 6.0's IBM AT model, and builds of these files have booted DOS on a real PB686. Next: a real 5170. |
 | Emulator only | C&T SCAT (86Box `senorscat286`) and VLSI SCAMP (86Box `pc7286`) | They boot MS-DOS 6.22 in 86Box 6.0. Real SCAT and SCAMP boards come next, so please don't program these yet. |
-| Untested on their chipset, first testers wanted | C&T CS8220, G-2 GC101/102, Headland GC103, HT12 and HT22, Suntac, UMC UM82C230, VLSI 100 and 200 series, VLSI TOPCAT, WD FE3600, ZyMOS POACH / Intel 82230 | Files are in the release. Builds of all of them have booted DOS on a real PB686, which has none of these chipsets. |
+| Untested on their chipset, first testers wanted | C&T CS8220 and NEAT, G-2 GC101/102, Headland GC103, HT12 and HT22, Suntac, UMC UM82C230, VLSI 100 and 200 series, VLSI TOPCAT, WD FE3600, ZyMOS POACH / Intel 82230 | Files are in the release. Builds of all of them have booted DOS on a real PB686, which has none of these chipsets. |
 | Wanted | Every other 286 board | Not tried yet. Two boards with the same chipset can still need different ROMs, so send me the markings first. |
 
 The details, with the evidence behind each line, are in [Compatibility](docs/COMPATIBILITY.md).
@@ -143,7 +144,7 @@ Some suites build a deliberately broken image to prove a check can fail. Their r
 ## Risks
 
 - A wrong image or a wrong chip order leaves the machine dead until you refit your original chips. Atlas has no rollback of its own. Refitting the original chips brings back the original BIOS, not the settings it kept in CMOS.
-- Atlas is checked by tests, a CPU model and an emulator. On real hardware it has booted DOS and passed its test kit on one PB686, and the longer endurance run is still to do.
+- Atlas is checked by tests, a CPU model and an emulator. On real hardware it has booted DOS and passed its test kit on one PB686. A longer run of 20 cold and 20 warm starts was planned but not completed.
 - Only the PB686 is supported. Other boards may fail to start or misbehave.
 - You change a BIOS at your own risk. The licence disclaims all warranty.
 

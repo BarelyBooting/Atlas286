@@ -7,7 +7,7 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: "Tag name for the draft, v and the VERSION in tools/build.py, for example v0.91 (the tag is not created by this workflow)"
+        description: "Tag name for the draft, v and the VERSION in tools/build.py, for example v0.92 (the tag is not created by this workflow)"
         required: true
         type: string
 
@@ -77,6 +77,7 @@ jobs:
           python tools/build.py boards/suntac-98-untested --release
           python tools/build.py boards/poach-untested --release
           python tools/build.py boards/fe3400-untested --release
+          python tools/build.py boards/86box-neat --release
           python tools/verify-build.py build/pb686
           python tools/verify-build.py build/ibm5170
           python tools/verify-build.py build/86box-scat
@@ -95,6 +96,7 @@ jobs:
           python tools/verify-build.py build/suntac-98-untested
           python tools/verify-build.py build/poach-untested
           python tools/verify-build.py build/fe3400-untested
+          python tools/verify-build.py build/86box-neat
           python tools/floorcheck.py "$(ls -S build/cs8220-untested/release/*.BIN | head -n 1)"
           python tools/floorcheck.py "$(ls -S build/gc10x-untested/release/*.BIN | head -n 1)"
           python tools/floorcheck.py "$(ls -S build/gc103-untested/release/*.BIN | head -n 1)"
@@ -109,6 +111,7 @@ jobs:
           python tools/floorcheck.py "$(ls -S build/suntac-98-untested/release/*.BIN | head -n 1)"
           python tools/floorcheck.py "$(ls -S build/poach-untested/release/*.BIN | head -n 1)"
           python tools/floorcheck.py "$(ls -S build/fe3400-untested/release/*.BIN | head -n 1)"
+          python tools/floorcheck.py build/86box-neat/release/*.BIN
 
       - name: Collect files and checksums
         env:
@@ -139,6 +142,7 @@ jobs:
           cp build/suntac-98-untested/release/*.BIN build/suntac-98-untested/release/*.manifest.json dist/
           cp build/poach-untested/release/*.BIN build/poach-untested/release/*.manifest.json dist/
           cp build/fe3400-untested/release/*.BIN build/fe3400-untested/release/*.manifest.json dist/
+          cp build/86box-neat/release/*.BIN build/86box-neat/release/*.manifest.json dist/
           git archive --format=tar --prefix=atlas286-src/ -o dist/ATLAS286-SOURCE.tar HEAD
           ( cd dist && sha256sum * > SHA256SUMS && cat SHA256SUMS )
           echo "Tag requested: ${TAG_NAME}. Commit: $(git rev-parse HEAD)"
