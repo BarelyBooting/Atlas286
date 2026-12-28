@@ -53,15 +53,23 @@ class Audit(Machine):
         i = bisect.bisect_right(self.sym_addr, off) - 1
         return (self.syms_sorted[i][1] if i >= 0 else 'F000:%04X' % off), True
 
-    LEAF = ('cmos_wr', 'cmos_wr_rt', 'cmos_rd')      # tiny helpers with no push before their port access: the caller is the return word at SS:SP, and that is who is named
+    LEAF = ('cmos_wr', 'cmos_wr_off', 'cmos_wr_rt', 'cmos_rd')      # tiny helpers: who is named is their caller, from the return word on the stack
+
+    def _word(self, uc, k):
+        return int.from_bytes(uc.mem_read((uc.reg_read(UC_X86_REG_SS) << 4) + uc.reg_read(UC_X86_REG_SP) + k, 2), 'little')
+
+    def _sym(self, off):
+        i = bisect.bisect_right(self.sym_addr, off) - 1
+        return self.syms_sorted[i][1] if i >= 0 else None
 
     def who_cmos(self, uc):
-        s, bios = self.who(uc)
-        if s.split('.')[0] in self.LEAF:
-            ret = int.from_bytes(uc.mem_read((uc.reg_read(UC_X86_REG_SS) << 4) + uc.reg_read(UC_X86_REG_SP), 2), 'little')
-            i = bisect.bisect_right(self.sym_addr, ret) - 1
-            if i >= 0:
-                return self.syms_sorted[i][1], True
+        s, bios = self.who(uc); h = s.split('.')[0]
+        if h in self.LEAF:
+            # issue 12: cmos_rd holds the caller's flags on the stack at its port access (OR AL,80h; PUSHF), and cmos_wr pushes them and calls cmos_wr_off
+            k = 2 if h == 'cmos_rd' and bytes(uc.mem_read(0xF0000 + self.syms['cmos_rd'] + 2, 1)) == b'\x9C' else 0
+            n = self._sym(self._word(uc, k))
+            if h == 'cmos_wr_off' and n and n.split('.')[0] == 'cmos_wr': n = self._sym(self._word(uc, 4))
+            if n: return n, True
         return s, bios
 
     def _mw(self, uc, access, addr, size, value, ud):
