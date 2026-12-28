@@ -211,6 +211,15 @@
    "review": "review-m18.1 FLOP-4 (2026-11-05), replayed 2026-12-13: fd_dma programmed 8237 channel 2 with interrupts on; an ISR clearing the byte flip-flop between the two address bytes sent the sector to the wrong address with AH=00h",
    "decision": "rc1 dispatch 2026-12-13",
    "reason": "fd_dma programs the 8237 under pushf/cli, popf after. RED: tests/test_rc1_fix.py -DM19_NO_FLOP4 RC1-F4"
+  },
+  {
+   "switch": "M19_NO_CMOSIF",
+   "commits": [
+    "4c52b6a"
+   ],
+   "review": "issue 12: INT 19h read CMOS 39h and 3Dh with interrupts on. Checking the other callers found POST's memory test (30h, 31h, 3Dh) and the monitor's cmos commands in the same state",
+   "decision": "asked for by the owner's session for 0.92, 2026-12-27",
+   "reason": "cmos_rd and cmos_wr keep interrupts off from the index write to the data access and give the caller's IF back. RED: tests/test_cmos_irq.py -DM19_NO_CMOSIF"
   }
  ]
 }
