@@ -215,11 +215,12 @@
   {
    "switch": "M19_NO_CMOSIF",
    "commits": [
-    "4c52b6a"
+    "4c52b6a",
+    "a15934e"
    ],
-   "review": "issue 12: INT 19h read CMOS 39h and 3Dh with interrupts on. Checking the other callers found POST's memory test (30h, 31h, 3Dh) and the monitor's cmos commands in the same state",
+   "review": "issue 12: INT 19h read CMOS 39h and 3Dh with interrupts on. Checking the other callers found POST's memory test (30h, 31h, 3Dh), its clock check (0Ah), nmi_enable (3Dh) and the monitor's cmos commands in the same state",
    "decision": "asked for by the owner's session for 0.92, 2026-12-27",
-   "reason": "cmos_rd and cmos_wr keep interrupts off from the index write to the data access and give the caller's IF back. RED: tests/test_cmos_irq.py -DM19_NO_CMOSIF"
+   "reason": "cmos_rd, cmos_wr, rtc_rd and nmi_enable keep interrupts off from the index write to the data access and give the caller's IF back. RED: tests/test_cmos_irq.py -DM19_NO_CMOSIF"
   }
  ]
 }
