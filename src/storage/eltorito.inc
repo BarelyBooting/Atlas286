@@ -430,10 +430,18 @@ emu13:
         jnz .l
         mov sp, bp
         jmp E13_OK
-.rf:    mov sp, bp
+.rf:
+%ifndef M19_NO_ALATP
+        mov al, [bp - 4]                ; AL = the sectors done
+        sub [bp + 14], al
+%endif
+        mov sp, bp
         jmp E13_FAIL
 .bad3:  mov sp, bp
 .bad2:  mov ah, 0x04
+%ifndef M19_NO_ALATP
+        mov byte [bp + 14], 0
+%endif
         jmp E13_FAIL
 %ifndef M19_NO_DISK6
 .eok:   xor ah, ah              ; DISK-6 (issue 11): drive 00h is a diskette to the caller: its status byte is 40:41, not the fixed disks' 40:74

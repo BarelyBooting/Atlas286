@@ -96,7 +96,7 @@
     "direct_writers_note": "routines that OUT 71h themselves (index from the preceding OUT 70h): shutdown status byte 0Fh (cleared/set around reset and block move) and RTC registers A/B. The spec sentence 'cmos_commit and the RTC routines' does not mention the shutdown byte: FINDING F-2.",
     "helper_callers": {
       "cmos_wr": {
-        "cmos_commit": ["0x0E", "var"], "rtc_write": ["0x0B", "var"], "cmos_post": ["0x0A", "0x0B"],
+        "cmos_commit": ["0x0E", "var"], "rtc_write": ["0x0B", "var"], "cmos_post": ["0x0A", "0x0B", "0x32"],
         "dow_fix": ["0x06", "0x0B"], "mt_pm": ["0x0F"], "mt_report": ["0x30", "0x31"], "c_cmos": ["var"], "rtc_runa": ["0x0A"],
         "top_put": ["0x3B", "0x3E", "0x3F"]
       },
@@ -109,6 +109,7 @@
     "helper_callers_board_only_m19_5170mem_note": "M19: top_put (src/core/basemem.asm), ibm5170 only, writes CMOS 3Bh (bits 6-4 = the top of base memory, the other bits kept) and, only when the Atlas range was valid before, the range checksum 3Eh/3Fh, all through cmos_wr with NMI masked, once per boot. Added 2026-11-05 for the M19 5170 change; the owner's review is pending.",
     "helper_callers_board_only_m19_note": "M19 (2026-11-04): ibm5170 is an own-CMOS board (ATLAS_OWN_CMOS) like 86box-neat, so its cmos_commit keeps the literal 0Eh too. The test now accepts a call when ANY matching entry names the board being scanned (it read only the first match). Superseded value: the 86box-neat entry alone.",
     "helper_callers_board_only_note": "CURRENT (2026-10-14, after M15 C22 joined the chain): on the pb686 (ATLAS_FOREIGN_CMOS, so M15_C22) cmos_commit writes every owned register, 0Eh and 34h included, through `.one: mov al, bl / jmp cmos_wr` (index variable, driven by the c22_own mask); on 86box-neat (ATLAS_OWN_CMOS) the pre-C22 path keeps its literal 0Eh. The scan counts the tail jump as a call site. Superseded (a152740, before C22): [{helper cmos_wr, routine cmos_commit, index 0x34, board pb686}] and cmos_commit [0x0E, 0x34, var] on both boards.",
+    "helper_callers_cent20_note": "2026-12-28 (0.94, M19_NO_CENT20): cmos_post writes the century 32h = 20h, a literal value at a literal index, and only when the clock kept its power, 32h reads 19h and the year is a valid 00-79. 32h is the century on every board here, and on the PB686 (ATLAS_FOREIGN_CMOS) it is one of the bytes Atlas owns (the ownership rule in src/core/cmos.asm); rtc_setdate writes it on every board already, and it is outside both checksum ranges. Any other index from cmos_post is refused: RED R7b. Superseded value: cmos_post [0x0A, 0x0B].",
     "helper_callers_note": "Writers beyond cmos_commit and the RTC routines, as built today: cmos_post (POST: RTC regs A/B), ext_probe and mt_report (extended memory size 30h/31h, shutdown 0Fh), mt_pm (0Fh), dow_fix (RTC day-of-week), c_cmos (ROM-monitor CMOS write command, index from the host, masked with 7Fh not 3Fh: variable). cmos_commit stores the Setup shadow and 34h bit 0. FINDING F-2: the owner to confirm these are within the D88 exception ('required by the BIOS service ... validated first') or order them gated.",
     "variable_index_note": "'var' = the index is not a literal at the call site (a loop over the Setup shadow, the RTC register being set, or the monitor command). The existing guard that no index above 3Fh is written is tests/test_m13_tierb.py T8."
   },
@@ -138,7 +139,8 @@
     "note": "Emitters (routine, port) that exist in one board's build and not the other's. Compared as an exact set both ways with what the source scan derives. SH-4: nothing under pb686 may appear in the 86box-neat build.",
     "pb686": {
       "routine_ports": {"b3_arm": ["0x61"], "kbc_rdout": ["0x64"], "kbc_speed": ["0x60", "0x64"], "nmi_scan": ["0x61", "0x70"]},
-      "switches": ["ATLAS_SPEED_CTL", "ATLAS_KBC_RMW", "ATLAS_FOREIGN_CMOS", "ATLAS_NMI_LOCALISE"],
+      "switches": ["ATLAS_SPEED_CTL", "ATLAS_KBC_RMW", "ATLAS_FOREIGN_CMOS", "ATLAS_NMI_LOCALISE", "ATLAS_CHIPSET_FIXED"],
+      "switches_chipset_fixed_note": "2026-12-28 (0.94): ATLAS_CHIPSET_FIXED is the chipset name for the POST line, on a board whose chipset has nothing a program can read. It selects a text (s_nochip in src/core/post.asm), no port I/O. Superseded value: the first four names alone.",
       "switches_note": "2026-10-19 M16 K0a step 7: ATLAS_PB686 removed (no board-name define is left; core tests capabilities only). Superseded value (step 4b): [\"ATLAS_PB686\", \"ATLAS_SPEED_CTL\", \"ATLAS_KBC_RMW\", \"ATLAS_FOREIGN_CMOS\", \"ATLAS_NMI_LOCALISE\"]. Earlier, 2026-10-19 M16 K0a step 4b: ATLAS_NMI_LOCALISE added (the B3 test in m9b.asm moved off the board name). Superseded value: [\"ATLAS_PB686\", \"ATLAS_SPEED_CTL\", \"ATLAS_KBC_RMW\", \"ATLAS_FOREIGN_CMOS\"]",
       "other_pb686_only_defines": ["ATLAS_ATAPI"],
       "other_pb686_only_defines_note": "M19 (2026-11-04): ATLAS_ATAPI is NOT pb686-only: 86box-neat defines it too and ibm5170 leaves it off. It is listed because the derivation is b minus the intersection of every other board. Superseded value (before ibm5170): [].",

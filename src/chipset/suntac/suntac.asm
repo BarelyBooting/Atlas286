@@ -29,6 +29,9 @@ suntac_report:
         cmp al, SUNTAC_R0 & 0x7F
         je .p
         mov si, s_suntacno
+%ifdef POST_SCREEN
+        PV mov byte [PS_F], 0   ; 0.94: too long for the report's line, and a warning: under the report
+%endif
 .p:     jmp puts
 s_suntac: db 'Chipset: Suntac (untested), EMS port ', SUNTAC_PORT_TEXT, 'h, R0 reads ', 0
 s_suntacok: db ' (confirmed)', 13, 10, 0

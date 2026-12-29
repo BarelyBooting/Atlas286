@@ -7,6 +7,7 @@ and delay events of the real code, the delay loops shortened), halt versus conti
 Could-not-run conditions are listed at the end and are not counted as passes."""
 import sys, os, re, pathlib, importlib; sys.path.insert(0, 'tests'); sys.path.insert(0, 'tools/b3')
 from memmodel import *
+from screen import STOP, WARN           # 0.94: the line of a table row is marked in its class's colour
 from capstone import Cs, CS_ARCH_X86, CS_MODE_16
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 tally = {'PASS': 0, 'FAIL': 0}
@@ -145,22 +146,22 @@ check('R0b a healthy machine behaves the same with the table bypassed: identical
 m = scen(faults=(lambda m: setattr(m, 'kbc_status', 0x00),))         # the 8042 never sets output-buffer-full: the self-test is never answered
 check('R1 F2 KBC-ST: the 8042 self-test is never answered: checkpoints end ...,02,F2; beeps 1 long + 2 short; halted before any stack; no serial line, no text', m.in_fatal and m.p80[-2:] == [0x02, 0xF2] and m.beeps == 0x12 and 'POSTERR' not in m.serial and not m.reached, f'p80={[hex(x) for x in m.p80]} beeps={m.beeps:02X} at={m.at:X}')
 m = scen(selftest=0x01)
-check('R1b the 8042 self-test answers 01h: POST goes on to INT 19h (checkpoints 01..0C, no F2), the screen says "Keyboard controller self-test returned 01, carrying on" (M18 IS-17, D210; wording D225, its ending AR-85 D266)', m.reached and 0xF2 not in m.p80 and m.scr.has('Keyboard controller self-test returned 01, carrying on', CLEAR), f'p80={[hex(x) for x in m.p80]} reached={m.reached}')
+check('R1b the 8042 self-test answers 01h: POST goes on to INT 19h (checkpoints 01..0C, no F2), the screen says "Keyboard controller self-test returned 01, carrying on" (M18 IS-17, D210; wording D225, its ending AR-85 D266)', m.reached and 0xF2 not in m.p80 and m.scr.has('Keyboard controller self-test returned 01, carrying on', WARN), f'p80={[hex(x) for x in m.p80]} reached={m.reached}')
 def dead_ram(m): m.uc.hook_add(UC_HOOK_MEM_READ, lambda uc, a, ad, sz, v, ud: uc.mem_write(ad, bytes([0xFF]) * sz), None, 0, 0x9FFFF)
 m = scen(faults=[dead_ram])
 check('R2 F3 RAM-NO: the first KB of base memory reads FFh: checkpoints 01,02,03,F3 (the check is made before the first stack use); beeps 3 short; halted; no text (no video, no stack)', m.in_fatal and m.p80 == [0x01, 0x02, 0x03, 0xF3] and m.beeps == 0x03 and not m.reached, f'p80={[hex(x) for x in m.p80]} beeps={m.beeps:02X} at={m.at:X}')
 m = scen(faults=[lambda m: m.stuck(0x20186, clr=0x0080)])
-check('R3 F4 RAM-BS: a stuck base-memory bit: checkpoint F4, serial line, screen text, beeps 1 long + 3 short, halted', m.in_fatal and 0xF4 in m.p80 and ser_line(0xF4, 'F', 'RAM-BS') in m.serial and m.scr.has('Base memory fault: system halted', CLEAR) and m.beeps == 0x13, f'p80={[hex(x) for x in m.p80][-3:]} beeps={m.beeps:02X} ser={m.serial[-120:]!r}')
+check('R3 F4 RAM-BS: a stuck base-memory bit: checkpoint F4, serial line, screen text, beeps 1 long + 3 short, halted', m.in_fatal and 0xF4 in m.p80 and ser_line(0xF4, 'F', 'RAM-BS') in m.serial and m.scr.has('Base memory fault: system halted', STOP) and m.beeps == 0x13, f'p80={[hex(x) for x in m.p80][-3:]} beeps={m.beeps:02X} ser={m.serial[-120:]!r}')
 check('R3b the serial line comes BEFORE the human text of the same condition, on a line of its own', m.serial.index(ser_line(0xF4, 'F', 'RAM-BS')) < m.serial.index('Base memory fault: system halted') and '\r\nPOSTERR F4 F RAM-BS\r\n' in m.serial, '')
 def small(m): m.uc.mem_unmap(0x80000, 0x20000)
 m = scen(faults=[small])
-check('R4 F7 RAM-SM: a 512 KB board: checkpoint F7, serial line, text "Base memory is not 640 KB..." (M15 UXP UX-09, M15 UXP2 UX-P-05, CC-T), beeps 1 long + 4 short, halted', m.in_fatal and 0xF7 in m.p80 and ser_line(0xF7, 'F', 'RAM-SM') in m.serial and m.scr.has('Base memory is not 640 KB: system halted. Check the RAM.', CLEAR) and m.beeps == 0x14, f'p80={[hex(x) for x in m.p80][-3:]} beeps={m.beeps:02X}')
+check('R4 F7 RAM-SM: a 512 KB board: checkpoint F7, serial line, text "Base memory is not 640 KB..." (M15 UXP UX-09, M15 UXP2 UX-P-05, CC-T), beeps 1 long + 4 short, halted', m.in_fatal and 0xF7 in m.p80 and ser_line(0xF7, 'F', 'RAM-SM') in m.serial and m.scr.has('Base memory is not 640 KB: system halted. Check the RAM.', STOP) and m.beeps == 0x14, f'p80={[hex(x) for x in m.p80][-3:]} beeps={m.beeps:02X}')
 # M17 (review #12, 2026-10-21): the same 512 KB board with NO option ROM at all (a CGA card, nothing in C000-DFFF). The private block 9FC00h does not exist, so the
 # option-ROM scan state it holds reads as open bus (FFFFh); before the fix the phase-1 scan never ended and POST sat at checkpoint 09h, silent. R4 cannot see that:
 # the harness puts fake_vga at C0000 on every boot.
 def no_rom(m): m.fake_vga = lambda: None
 m = scen(faults=[small, no_rom], max_insn=80_000_000)
-check('R4b F7 RAM-SM with no option ROM (512 KB, CGA, C000-DFFF empty): the scan ends, checkpoint F7, serial line, the text, beeps 1 long + 4 short, halted', m.in_fatal and 0xF7 in m.p80 and ser_line(0xF7, 'F', 'RAM-SM') in m.serial and m.scr.has('Base memory is not 640 KB: system halted. Check the RAM.', CLEAR) and m.beeps == 0x14, f'p80={[hex(x) for x in m.p80][-3:]} beeps={m.beeps:02X} fatal={m.in_fatal}')
+check('R4b F7 RAM-SM with no option ROM (512 KB, CGA, C000-DFFF empty): the scan ends, checkpoint F7, serial line, the text, beeps 1 long + 4 short, halted', m.in_fatal and 0xF7 in m.p80 and ser_line(0xF7, 'F', 'RAM-SM') in m.serial and m.scr.has('Base memory is not 640 KB: system halted. Check the RAM.', STOP) and m.beeps == 0x14, f'p80={[hex(x) for x in m.p80][-3:]} beeps={m.beeps:02X} fatal={m.in_fatal}')
 # NMI paths: INT 02h with the latch bits of port 61h forced
 def nmi(p61):
     m = scen(until_sym='int19')
@@ -177,27 +178,27 @@ def nmi(p61):
     m.serial = bytes(m.com).decode('latin1'); m.beeps = decode_beeps(m.ev); m.scr = screen(m)
     return m
 m = nmi(0x80)
-check('R5 FA NMI-PA: NMI with the parity latch: checkpoint FAh, the parity text, beeps 1 long + 5 short, never returns', 0xFA in m.p80 and m.scr.has('Parity error', CLEAR) and m.beeps == 0x15 and m.at != 0xF0000 + m.stub, f'p80={[hex(x) for x in m.p80]} beeps={m.beeps:02X}')
+check('R5 FA NMI-PA: NMI with the parity latch: checkpoint FAh, the parity text, beeps 1 long + 5 short, never returns', 0xFA in m.p80 and m.scr.has('Parity error', STOP) and m.beeps == 0x15 and m.at != 0xF0000 + m.stub, f'p80={[hex(x) for x in m.p80]} beeps={m.beeps:02X}')
 m = nmi(0x40)
-check('R6 FB NMI-IO: NMI with the I/O channel check latch: checkpoint FBh, the IOCHK text, beeps 1 long + 6 short, never returns', 0xFB in m.p80 and m.scr.has('I/O channel check', CLEAR) and m.beeps == 0x16 and m.at != 0xF0000 + m.stub, f'p80={[hex(x) for x in m.p80]} beeps={m.beeps:02X}')
+check('R6 FB NMI-IO: NMI with the I/O channel check latch: checkpoint FBh, the IOCHK text, beeps 1 long + 6 short, never returns', 0xFB in m.p80 and m.scr.has('I/O channel check', STOP) and m.beeps == 0x16 and m.at != 0xF0000 + m.stub, f'p80={[hex(x) for x in m.p80]} beeps={m.beeps:02X}')
 m = nmi(0x00)
 check('R6b NMI with neither latch (the IRQ13 path calls us like this): returns, no checkpoint, no beep', m.at == 0xF0000 + m.stub and not m.p80 and not sp_events(m), f'at={m.at:X}')
 
 # ---- non-fatal conditions: reported, never halt, never beep
 m = scen(faults=[lambda m: m.stuck(0x100000 + 0x10000 + 5 * 128 + 4, set=0x0008)], ram_kb=1280)
-check('R7 F5 RAM-EX: a stuck bit in extended memory: checkpoint F5, serial line, text "Extended memory reduced to", POST goes on to INT 19h, NO beeps', m.reached and 0xF5 in m.p80 and ser_line(0xF5, 'N', 'RAM-EX') in m.serial and m.scr.has('Extended memory reduced to 64 KB', CLEAR) and not sp_other(m), f'p80={[hex(x) for x in m.p80]}')
+check('R7 F5 RAM-EX: a stuck bit in extended memory: checkpoint F5, serial line, text "Extended memory reduced to", POST goes on to INT 19h, NO beeps', m.reached and 0xF5 in m.p80 and ser_line(0xF5, 'N', 'RAM-EX') in m.serial and m.scr.has('Extended memory reduced to 64 KB', WARN) and not sp_other(m), f'p80={[hex(x) for x in m.p80]}')
 m = scen(kbd_ack=False)
-check('R8 F8 KBD-NA: no keyboard answer: checkpoint F8, serial line, the message, POST goes on, no beeps', m.reached and 0xF8 in m.p80 and ser_line(0xF8, 'N', 'KBD-NA') in m.serial and m.scr.has('Keyboard: no answer', CLEAR) and not sp_other(m), f'p80={[hex(x) for x in m.p80]} reached={m.reached}')
+check('R8 F8 KBD-NA: no keyboard answer: checkpoint F8, serial line, the message, POST goes on, no beeps', m.reached and 0xF8 in m.p80 and ser_line(0xF8, 'N', 'KBD-NA') in m.serial and m.scr.has('Keyboard: no answer', WARN) and not sp_other(m), f'p80={[hex(x) for x in m.p80]} reached={m.reached}')
 bad = cmos_b1(); bad[0x10] ^= 0x44
 m = scen(cmos=bad)
-check('R9 FC CMOS-B: bad CMOS checksum: checkpoint FC, serial line, text, POST goes on, no beeps', m.reached and 0xFC in m.p80 and ser_line(0xFC, 'N', 'CMOS-B') in m.serial and m.scr.has('CMOS check failed', CLEAR) and not sp_other(m), f'p80={[hex(x) for x in m.p80]}')
+check('R9 FC CMOS-B: bad CMOS checksum: checkpoint FC, serial line, text, POST goes on, no beeps', m.reached and 0xFC in m.p80 and ser_line(0xFC, 'N', 'CMOS-B') in m.serial and m.scr.has('CMOS check failed', WARN) and not sp_other(m), f'p80={[hex(x) for x in m.p80]}')
 blank = bytearray(128)
 m = scen(cmos=blank)
-check('R10 FD RTC-LP: blank NVR (RTC lost power): checkpoint FD, serial line, text, POST goes on', m.reached and ((0xFD in m.p80 and ser_line(0xFD, 'N', 'RTC-LP') in m.serial and m.scr.has('RTC lost power', CLEAR)) or (board != 'pb686' and 0xFC in m.p80)), f'p80={[hex(x) for x in m.p80]}')
+check('R10 FD RTC-LP: blank NVR (RTC lost power): checkpoint FD, serial line, text, POST goes on', m.reached and ((0xFD in m.p80 and ser_line(0xFD, 'N', 'RTC-LP') in m.serial and m.scr.has('RTC lost power', WARN)) or (board != 'pb686' and 0xFC in m.p80)), f'p80={[hex(x) for x in m.p80]}')
 m = scen(a20='noopen')
-check('R11 FE A20-NO: the gate never opens: checkpoint FE, serial line, text, POST goes on', m.reached and 0xFE in m.p80 and ser_line(0xFE, 'N', 'A20-NO') in m.serial and m.scr.has('WILL NOT OPEN', CLEAR), f'p80={[hex(x) for x in m.p80]} scr={m.scr.text_noattr('failure-detail text for the message only, not an assertion')[600:900].strip()!r}')
+check('R11 FE A20-NO: the gate never opens: checkpoint FE, serial line, text, POST goes on', m.reached and 0xFE in m.p80 and ser_line(0xFE, 'N', 'A20-NO') in m.serial and m.scr.has('WILL NOT OPEN', WARN), f'p80={[hex(x) for x in m.p80]} scr={m.scr.text_noattr('failure-detail text for the message only, not an assertion')[600:900].strip()!r}')
 m = scen(a20='stuck')
-check('R12 E1 A20-ST: the gate ignores the close command: checkpoint E1, serial line, text, POST goes on', m.reached and 0xE1 in m.p80 and ser_line(0xE1, 'N', 'A20-ST') in m.serial and m.scr.has('STUCK OPEN', CLEAR), f'p80={[hex(x) for x in m.p80]}')
+check('R12 E1 A20-ST: the gate ignores the close command: checkpoint E1, serial line, text, POST goes on', m.reached and 0xE1 in m.p80 and ser_line(0xE1, 'N', 'A20-ST') in m.serial and m.scr.has('STUCK OPEN', WARN), f'p80={[hex(x) for x in m.p80]}')
 
 # ---- conditions forced through the one place they all use: post_say with the label (the call site is isolated; the trigger itself is covered elsewhere or could not run)
 def say(label, defs=()):

@@ -41,24 +41,24 @@ sys.path.insert(0, str(ROOT / 'tests'))
 import safehw_scan as S
 
 # M16 K0a ruling (design 2026-10-19, brief): the help.txt board= records stay as data in M16.  (record header, board) pairs.
-HELP_ALLOW = {('@ 1.3', 'pb686'), ('@ 1.3', '86box-neat'), ('$ ld3', 'pb686'), ('$ ld3', '86box-neat'),
-              ('@ 1.3', 'ibm5170'), ('$ ld3', 'ibm5170'),
-              ('@ 1.3', '86box-scat'), ('$ ld3', '86box-scat'),
-              ('@ 1.3', '86box-scamp'), ('$ ld3', '86box-scamp'),
-              ('@ 1.3', 'topcat-untested'), ('$ ld3', 'topcat-untested'),
-              ('@ 1.3', 'ht12-untested'), ('$ ld3', 'ht12-untested'),
-              ('@ 1.3', 'fe3600-untested'), ('$ ld3', 'fe3600-untested'),
-              ('@ 1.3', 'cs8220-untested'), ('$ ld3', 'cs8220-untested'),
-              ('@ 1.3', 'gc10x-untested'), ('$ ld3', 'gc10x-untested'),
-              ('@ 1.3', 'gc103-untested'), ('$ ld3', 'gc103-untested'),
-              ('@ 1.3', 'um82c230-untested'), ('$ ld3', 'um82c230-untested'),
-              ('@ 1.3', 'vlsi-100-untested'), ('$ ld3', 'vlsi-100-untested'),
-              ('@ 1.3', 'vlsi-200-untested'), ('$ ld3', 'vlsi-200-untested'),
-              ('@ 1.3', 'ht22-untested'), ('$ ld3', 'ht22-untested'),
-              ('@ 1.3', 'suntac-e8-untested'), ('$ ld3', 'suntac-e8-untested'),
-              ('@ 1.3', 'suntac-98-untested'), ('$ ld3', 'suntac-98-untested'),
-              ('@ 1.3', 'poach-untested'), ('$ ld3', 'poach-untested'),
-              ('@ 1.3', 'fe3400-untested'), ('$ ld3', 'fe3400-untested')}      # M19 (2026-11-04): the ibm5170's own copies of the two 86box-neat no-speed records (same text)
+HELP_ALLOW = {('@ 1.*', 'pb686'), ('$ ld3', 'pb686'), ('$ ld3', '86box-neat'),
+              ('$ ld3', 'ibm5170'),
+              ('$ ld3', '86box-scat'),
+              ('$ ld3', '86box-scamp'),
+              ('$ ld3', 'topcat-untested'),
+              ('$ ld3', 'ht12-untested'),
+              ('$ ld3', 'fe3600-untested'),
+              ('$ ld3', 'cs8220-untested'),
+              ('$ ld3', 'gc10x-untested'),
+              ('$ ld3', 'gc103-untested'),
+              ('$ ld3', 'um82c230-untested'),
+              ('$ ld3', 'vlsi-100-untested'),
+              ('$ ld3', 'vlsi-200-untested'),
+              ('$ ld3', 'ht22-untested'),
+              ('$ ld3', 'suntac-e8-untested'),
+              ('$ ld3', 'suntac-98-untested'),
+              ('$ ld3', 'poach-untested'),
+              ('$ ld3', 'fe3400-untested')}      # 0.94: only a board that can set its speed has the CPU speed row
 # Routines whose `in ..., dx` has a DX the walk cannot resolve (measured 2026-10-19 on 55de91f, both boards; the SAFEHW ledger list covers OUT only).
 # c_ib / c_iw are the ROM monitor's port-read commands: they read ANY port the user names, chipset ports included (finding for M17, not a K0a change).
 IN_UNRESOLVED_PINNED = {

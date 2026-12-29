@@ -18,6 +18,7 @@ sys.path.insert(0, 'tests'); sys.path.insert(0, 'tools')
 from harness import *
 from priv import P, PH, PRIV_PHYS
 from screen import Screen, setup_any
+from setupnav import SetupNav
 from atapi_model import Ide, Dev
 import test_setup as TS
 from test_setup import UP, DN, LF, RT, TAB, ENT, ESC, F10, KY, SAVE, DISCARD, setup_machine, run
@@ -236,7 +237,7 @@ def release_checks(img, syms, board, release, tag='', defs=GOOD_DEFS):
     base = cmos_default(); base[0x08] = 0x01; base[0x39] = 2; base[0x3D] = 0x5A; fix_sums(base)
     # Load defaults + save
     c = bytearray(base)
-    m, out = run(img, syms, c, [TAB, TAB, DN, DN, ENT, KY] + SAVE)
+    m, out = run(img, syms, c, SetupNav().keys('Restore all defaults') + [ENT, KY] + SAVE)
     got_ld = c[0x3D]
     res['R1 [%s] %s build: Load defaults + save leaves CMOS 3Dh = %02X (ROM monitor %s), checksums valid%s' % (board, k, want3d, 'Off' if release else 'On', tag)] = (
         out == 'save-reset' and got_ld == want3d and sums_ok(c), f'{out} 3Dh={got_ld:02X} sums={sums_ok(c)}')
@@ -253,15 +254,16 @@ def release_checks(img, syms, board, release, tag='', defs=GOOD_DEFS):
         mm = Machine(img, syms, ca, ram_kb=640); mm.boot(0xF0000 + syms['post_setup_hook'])
         res['R3 [%s] %s build: POST that initialises only the Atlas range (foreign CMOS) gives 3Dh = %02X%s' % (board, k, want3d, tag)] = (ca[0x3D] == want3d and ca[0x38] == 0xA2, f'3Dh={ca[0x3D]:02X} 38h={ca[0x38]:02X}')
     # the help text must state the default that Load defaults really produced (the stale-refusal guard, as F2 does for the floppy)
-    m2 = TS.setup_machine(img, syms, bytearray(base), [TAB, DN, DN, DN, DN, DN])      # Advanced page, row 5 = ROM monitor
+    NAV = SetupNav(board)
+    m2 = TS.setup_machine(img, syms, bytearray(base), NAV.keys('ROM monitor on COM1 (handshake)'))
     m2.call('setup_main')
     raw = bytes(m2.uc.mem_read(0xB8000, 4000))
-    row = lambda r: Screen(raw).row_text(r, setup_any())[3:78].rstrip()      # characters AND attribute (Setup's own attributes, from setup.asm)
-    line2 = row(21)
+    row = lambda r: Screen(raw).row_text(r, setup_any())[4:79].rstrip()      # characters AND attribute (Setup's own attributes, from setup.asm)
+    line2 = row(NAV.HELP + 1); rm = row(NAV.row('ROM monitor on COM1 (handshake)'))
     claimed = re.search(r'Default: (\w+)\.', line2)
     state = ('On', 'Off')[got_ld & 1]
     res['R4 [%s] %s build: the help of "ROM monitor on COM1" (row 21) says Default: %s, and that is what Load defaults produced%s' % (board, k, state, tag)] = (
-        'ROM monitor' in row(9) and claimed is not None and claimed.group(1) == state and (state == 'Off') == release, f'row9={row(9)[:30]!r} row21={line2!r} produced={state}')
+        'ROM monitor' in rm and claimed is not None and claimed.group(1) == state and (state == 'Off') == release, f'item={rm[:30]!r} help 2={line2!r} produced={state}')
     name, stamp = stamp_of(img)
     res['R5 [%s] %s build: the stamp says "%s"%s' % (board, k, 'release' if release else 'no release marker', tag)] = (
         re.fullmatch(r'\d+\.\d+', name or '') is not None and (stamp.split()[-1] == 'release') == release, f'{name} ({stamp})')
@@ -353,7 +355,7 @@ def cmos_after(img, syms):
     """-> {'ld': Load defaults + save, 'post': POST with a bad checksum, 'meas': POST with a valid CMOS (the measured-values path), 'edit': only floppy A: edited + save}, each as a 128-byte list"""
     out = {}
     c = foreign_fixture()
-    run(img, syms, c, [TAB, TAB, DN, DN, ENT, KY] + SAVE)
+    run(img, syms, c, SetupNav().keys('Restore all defaults') + [ENT, KY] + SAVE)
     out['ld'] = list(c)
     c = foreign_fixture(); c[0x2F] ^= 0xFF                          # bad standard checksum
     mm = Machine(img, syms, c, ram_kb=640); mm.boot(0xF0000 + syms['post_setup_hook'])
@@ -362,7 +364,7 @@ def cmos_after(img, syms):
     mm = Machine(img, syms, c, ram_kb=640); mm.boot(0xF0000 + syms['post_setup_hook'])
     out['meas'] = list(c)
     c = foreign_fixture()
-    run(img, syms, c, [DN] * 6 + [RT] + SAVE)                       # floppy A: only
+    run(img, syms, c, SetupNav().keys('Floppy A: drive type') + [RT] + SAVE)                       # floppy A: only
     out['edit'] = list(c)
     return out
 
@@ -565,8 +567,9 @@ def text_checks(help_text, tag=''):
     string = {r['key']: r for r in recs if r['kind'] == '$' and (r['boards'] is None or 'pb686' in r['boards'])}
     L = lambda r: [ln for _, ln in r['lines']] if r else []
     res = {}
-    r010 = L(item.get('0.10'))
-    # M14 A15: item 0.10 is written through mkhelp facts (HD_MODE1/2) that follow the build. The D39 wording must still be EXACTLY what an
+    NAV = SetupNav(); named = {r['label'].strip(): r for r in recs if r['kind'] == '@' and (r['boards'] is None or 'pb686' in r['boards'])}      # 0.94: a record may leave its row open (1.*), so by label
+    r010 = L(named.get('Translation'))
+    # M14 A15: the item Translation is written through mkhelp facts (HD_MODE1/2) that follow the build. The D39 wording must still be EXACTLY what an
     # M14_NO_A15 image shows; an A15 image says LBA28 or CHS instead (the D39 limitation is what A15 removes).
     def resolved(no15):
         old = os.environ.get('ATLAS_NASM_DEFS')
@@ -582,21 +585,21 @@ def text_checks(help_text, tag=''):
     def resolved_facts():
         return mkhelp.facts(mkhelp.read_setup(ROOT / 'src/setup/setup.asm'), ROOT)
     r0n = resolved(True)
-    res['T1 Q6/D39: item 0.10 says "%s %s" (in an M14_NO_A15 image)%s' % (EXPECT['q6'][0], EXPECT['q6'][1], tag)] = (
+    res['T1 Q6/D39: the item Translation says "%s %s" (in an M14_NO_A15 image)%s' % (EXPECT['q6'][0], EXPECT['q6'][1], tag)] = (
         len(r0n) == 2 and r0n[0] == EXPECT['q6'][0] and r0n[1].startswith(EXPECT['q6'][1]), repr(r0n))
     r0a = resolved(False)
-    res['T1b M14 A15: in an A15 image item 0.10 names LBA28 and CHS and no longer says CHS-only disks are unsupported%s' % tag] = (
+    res['T1b M14 A15: in an A15 image the item Translation names LBA28 and CHS and no longer says CHS-only disks are unsupported%s' % tag] = (
         len(r0a) == 2 and 'LBA28' in r0a[0] and 'CHS' in r0a[0] and 'not currently supported' not in ' '.join(r0a), repr(r0a))
-    r18 = L(item.get('1.8'))
+    r18 = L(named.get('Boot from Zip (ATAPI)'))
     j = ' '.join(r18)
-    res['T2 Q1: item 1.8 (Zip) says Off stops only the extra try and a Zip that is C: (no hard disk) still boots%s' % tag] = (
+    res['T2 Q1: the item Boot from Zip says Off stops only the extra try and a Zip that is C: (no hard disk) still boots%s' % tag] = (
         len(r18) == 2 and 'Off stops only that try' in j and 'the Zip is C:' in j and 'still boots' in j, repr(r18))
-    r10 = ' '.join(L(item.get('1.0')))
+    r10 = ' '.join(L(named.get('Boot order')))
     # M15 UXP2 UX-S-12 (D98, CC-T): the D36 meaning in new words; the uxp2=off record (and a help.txt older than UXP2) keeps the M11b words
-    uxp2 = not uxp2_off_rec(item.get('1.0'))
-    res['T3 Q2: item 1.0 no longer says A: is not tried after a C: with no boot sector%s' % tag] = (
+    uxp2 = not uxp2_off_rec(named.get('Boot order'))
+    res['T3 Q2: the item Boot order no longer says A: is not tried after a C: with no boot sector%s' % tag] = (
         'is not tried' not in r10 and (('until one boots' in r10 and 'C: only never tries A:' in r10) if uxp2 else ('passes on' in r10 and 'C: only: no A:' in r10)), repr(r10))
-    lab = (item.get('2.0') or {}).get('label'), (item.get('2.1') or {}).get('label')
+    lab = tuple((item.get('%d.%d' % (NAV.page('Exit'), i)) or {}).get('label') for i in (0, 1))
     res['T4 Q4: the Exit-page rows are "%s" and "%s"%s' % (EXPECT['q4'][0], EXPECT['q4'][1], tag)] = (lab == EXPECT['q4'], repr(lab))
     bar = L(string.get('bar'))
     res['T5 Q8: the tab-bar help string is exactly "%s"%s' % (EXPECT['q8'], tag)] = (bar == [EXPECT['q8']], repr(bar))
@@ -642,10 +645,11 @@ def screen_checks(board, good_img_syms):
     img, syms = good_img_syms
     res = {}
     base = cmos_default(); base[0x39] = 2; fix_sums(base)
-    row = lambda m, r: Screen.read(m).row_text(r, setup_any())[3:78].rstrip()      # characters AND attribute (Setup's own attributes, from setup.asm)
+    NAV = SetupNav(board)
+    row = lambda m, r: Screen.read(m).row_text(r, setup_any())[4:79].rstrip()      # characters AND attribute (Setup's own attributes, from setup.asm)
     m = setup_machine(img, syms, bytearray(base), [UP]); m.call('setup_main')
-    res['T8 [%s] Q8: focus on the tab bar -> row 20 reads "%s", row 21 blank' % (board, EXPECT['q8'])] = (row(m, 20) == EXPECT['q8'] and row(m, 21) == '', repr((row(m, 20), row(m, 21))))
-    m = setup_machine(img, syms, bytearray(base), [TAB, TAB]); m.call('setup_main')
+    res['T8 [%s] Q8: focus on the tab bar -> the first help row reads "%s", the second is blank' % (board, EXPECT['q8'])] = (row(m, NAV.HELP) == EXPECT['q8'] and row(m, NAV.HELP + 1) == '', repr((row(m, NAV.HELP), row(m, NAV.HELP + 1))))
+    m = setup_machine(img, syms, bytearray(base), [TAB] * NAV.page('Exit')); m.call('setup_main')
     sc = Screen.read(m)
     got = (sc.row_text(4, setup_any())[4:36].rstrip(), sc.row_text(5, setup_any())[4:36].rstrip())
     res['T9 [%s] Q4: the Exit page rows on the screen are %r' % (board, EXPECT['q4'])] = (got == EXPECT['q4'], repr(got))

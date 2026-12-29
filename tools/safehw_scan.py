@@ -118,6 +118,8 @@ class Scan:
             return rest.split()[0] in self.defs
         if kind in ('ifndef', 'elifndef'):
             return rest.split()[0] not in self.defs
+        if kind in ('ifidn', 'ifnidn'):
+            return None                            # texts are not compared: kept as "cannot tell"
         v = self.val(rest)
         return None if v is None else bool(v)
 
@@ -153,7 +155,7 @@ class Scan:
                 else:
                     in_macro[2].append((no, raw))
                 continue
-            if d in ('ifdef', 'ifndef', 'if'):
+            if d in ('ifdef', 'ifndef', 'if', 'ifidn', 'ifnidn'):
                 if not active():
                     stack.append([False, True, False, False])
                     continue

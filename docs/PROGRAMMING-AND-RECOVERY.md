@@ -19,9 +19,12 @@ This is the short form of [Install and recovery](INSTALL-AND-RECOVERY.md), which
 1. Use spare 27C256 EPROMs or W27E257-class EEPROMs and a programmer that supports them. Burned chips have not been qualified yet; the test board ran on One ROMs.
 2. Program `ATLAS286-PB686-U41-LOW-EVEN.BIN` into one chip and `ATLAS286-PB686-U40-HIGH-ODD.BIN` into the other. Label them.
 3. **Read each chip back and compare** it with its file (the programmer's verify, or read to a file and compare the SHA-256 value).
+   From a clone of this repository, `python tools/eprom_check.py --chip 27c256 FILE.BIN DUMP.BIN` (or `--chip 27c512` for a doubled chip) does the compare and says what is wrong: swapped files, one half only, blank, one bit.
 4. With the machine off and unplugged, fit the even chip in U41 and the odd chip in U40. Check pin 1 and that no pin is folded under.
 
 **Only have 27C512 chips?** They are twice the size, and the 28-pin versions can work in a 27256 socket if you program the same 32 KB file twice, once at 0000h and again at 8000h. The reason is pin 1. On a 27C256 it is VPP, which a board normally holds at +5 V for reading. On a 27C512 it is address line A15, so the chip shows its upper half there. With the file in both halves, it does not matter which half the board picks. In PowerShell, `cmd /c copy /b FILE.BIN+FILE.BIN DOUBLE.BIN` makes the 64 KB file. Pin 1 must be tied high or low, not left open. This comes from the Atmel AT27C256R and AT27C512R data sheets. I haven't tried it on a real board, so check your own chip's data sheet first.
+
+**A set that is one 64 KB file, but your board has two sockets?** `python tools/romsplit.py FILE.BIN OUTPUT-FOLDER` makes the even and the odd file, 32 KB each.
 
 Swapped chips, or the combined file burned into one chip, give a machine that does not start. Swap them back or burn the right files.
 

@@ -6,6 +6,7 @@
 ; and reads back the same (p. 6), so a strapped board and an unstrapped one look alike; it gives no way to find what is fitted and no address map to measure by;
 ; the chip type (bit 7) is undecidable in the same way (p. 5); and its two pin tables disagree (p. 6, p. 12). Such a board shows its first bank only.
 ; The core flags are the ibm5170's, on purpose: the same core code. No physical board has run this.
+%define ATLAS_BOARD 'Headland GC103 (untested)'   ; what this ROM is for, in the title of the POST report (tests/test_m20_ui.py)
 %define ATLAS_M3B_WRITEPATH     ; ATA write path, as every other board
 %define ATLAS_EXT_PROBE         ; extended memory sized in protected mode; the straps have set the memory
 %define ATLAS_BASE_LOCATE       ; less than 640 KB of base memory is a normal strapping, so the private block is found at run time

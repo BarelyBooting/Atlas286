@@ -289,13 +289,13 @@ def help_default(img, board, root, defs=None):
             # M15 matrix (UXP-VERIFY-1): setup.asm is read UNDER the build's defines (mkhelp.read_setup takes the M15_NO_UXP branch from ATLAS_NASM_DEFS).  It was read before
             # they were set, so tools/verify-build.py, run in a clean environment, read the FULL Setup labels against the uxp=off help records and crashed on every NO_UXP fallback.
             try:
-                setup = mkhelp.read_setup(str(root / 'src/setup/setup.asm'))
+                setup = mkhelp.read_setup(str(root / 'src/setup/setup.asm'), board)
                 r = mkhelp.resolve(text, setup, board, root)
             except mkhelp.Refused as e:          # a refusal of the help derivation is a refusal of the image identity, never a traceback
                 raise Refused('help text derivation: %s' % e)
             lines = [t for rec in list(r['chosen'].values()) + list(r['schosen'].values()) for t in rec['text']]
             ph = mkhelp.phrases(text)           # the image holds each text with its repeated phrases packed, and the phrases themselves
-            ok = all(img.count(t.encode('latin1') + b'\0') >= 1 for t in [mkhelp.pack(t, ph) for t in lines] + ph)
+            ok = all(img.count(t.encode('latin1')) >= 1 for t in [mkhelp.pack(t, ph) + '\0' for t in lines] + [chr(len(p)) + p for p in mkhelp.phrase_table(ph)])
             found[rel] = (ok, r['fl']['DEF_MON'])
     finally:
         if old is None:

@@ -215,6 +215,31 @@
    "board": "*",
    "match": "c1_font",
    "reason": "the 8x8 font, codes 00h-7Fh, 1024 bytes at F000:FA6E (src/core/entries.asm TABLE; glyph rows generated from src/core/font/font8x8.txt into build/font8x8.inc)"
+  },
+  {
+   "board": "*",
+   "match": "ub_t",
+   "reason": "the line-drawing characters of the Setup boxes (src/setup/setup.asm, db): BFh, C4h, DAh and so on, read through CS (2026-12-28)"
+  },
+  {
+   "board": "*",
+   "match": "at_(col|mono)",
+   "reason": "the Setup colours, one byte each, for colour and for monochrome (src/setup/setup.asm, db): 0Fh is bright white, not an opcode (2026-12-28)"
+  },
+  {
+   "board": "*",
+   "match": "ask_(t|0)",
+   "reason": "the Restore defaults question: string pointers and a blank line (src/setup/setup.asm, dw/db) (2026-12-28)"
+  },
+  {
+   "board": "*",
+   "match": "ps_(acol|amon)",
+   "reason": "the start-up report colours, one byte each, for colour and for monochrome (src/core/postscr.asm, db): 0Fh is bright white, not an opcode (2026-12-28)"
+  },
+  {
+   "board": "*",
+   "match": "ps_(tab2?|lines|hints)",
+   "reason": "the start-up report tables: string pointers, places and lengths (src/core/postscr.asm, dw/db), read through CS (2026-12-28)"
   }
  ]
 }

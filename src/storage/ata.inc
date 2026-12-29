@@ -74,6 +74,8 @@ M3A_CMD_IDENTIFY    equ 0xEC
 
 M3A_TMO_OUTER       equ 30
 M3A_TMO_INNER       equ 0xFFFF
+; NOW (2026-12-28): m3a_ata_wait is bounded by ATAW_WRAPS / ATAW_OUTER below, 10 s at every CPU speed. The two paragraphs that follow are the history
+; of the older bound, which only -DM19_NO_ATAWT still uses.
 ; PIT channel 0 free-runs at 1.193182 MHz with a 65536 divisor, so it wraps
 ; every ~54.925 ms. 20 wraps is ~1.1 s: long enough that a healthy drive never
 ; reaches it, short enough that POST does not appear to have hung.
@@ -90,6 +92,16 @@ M3A_TMO_INNER       equ 0xFFFF
 ; NOT speed-independent. It is accepted for run-time waits (design s4.5); the
 ; install-time ready wait after POST's reset does not use it (atlas_install).
 M3A_PIT_WRAPS       equ 20
+%ifndef M19_NO_ATAWT
+; 2026-12-28 (v0.94): the bound above was 2.7 s on a 25 MHz model and 5 s at 6 MHz, so a disk whose motor stood still, or that was retrying a sector, got
+; 80h (and a channel reset) on the faster board only, a write included. m3a_ata_wait now samples the PIT every 2,048 reads, as the POST probe does
+; (a read-out wrap is 27.46 ms, HD_POST_WRAPS in int13.asm): 365 wraps are 10 s at every CPU speed. ATAW_OUTER bounds it when the PIT stands still (10.9 M
+; reads, 10 s at 0.92 us a read). ATAW_MIN: a program may run channel 0 faster; the wraps do not end the wait before the old bound's 30 x 65,536 reads.
+ATAW_INNER          equ 2048
+ATAW_WRAPS          equ 365
+ATAW_OUTER          equ 5308
+ATAW_MIN            equ 960
+%endif
 
 ; --- ATA-layer reasons. These are NOT INT 13h codes. Binding reason to
 ; --- returned code is the handler's job, and M3A-HANDLER.md §4.4 records that
@@ -241,17 +253,31 @@ m3a_ata_wait:
         mov     bl, ah                  ; BL = demanded bits
         call    m3a_pit_read
         mov     di, ax                  ; DI = PIT baseline
+%ifndef M19_NO_ATAWT
+        push    bp
+        mov     si, ATAW_WRAPS          ; SI = wrap budget
+        mov     bp, ATAW_OUTER          ; BP = outer iteration budget
+%else
         mov     si, M3A_PIT_WRAPS       ; SI = wrap budget
         mov     bh, M3A_TMO_OUTER       ; BH = outer iteration budget
+%endif
 %ifdef M18_NO_FD13
 .outer:
+%ifndef M19_NO_ATAWT
+        mov     cx, ATAW_INNER
+%else
         mov     cx, M3A_TMO_INNER
+%endif
 .inner:
         ATP     ALTSTAT
 %else
         ATP     ALTSTAT                 ; M18 FD-13: the channel's Alternate Status, loaded once (m3a_pit_charge keeps DX)
 .outer:
+%ifndef M19_NO_ATAWT
+        mov     cx, ATAW_INNER
+%else
         mov     cx, M3A_TMO_INNER
+%endif
 .inner:
 %endif
         in      al, dx
@@ -261,9 +287,18 @@ m3a_ata_wait:
 
         ; The inner budget expired. Charge BOTH bounds; either may end this.
         call    m3a_pit_charge
+%ifndef M19_NO_ATAWT
+        jnc     .nx
+        cmp     bp, ATAW_OUTER - ATAW_MIN
+        jbe     .timeout
+        inc     si                      ; the wraps are spent, the least number of reads is not
+.nx:    dec     bp
+        jnz     .outer
+%else
         jc      .timeout
         dec     bh
         jnz     .outer
+%endif
         jmp     .timeout
 
 .not_busy:
@@ -289,6 +324,9 @@ m3a_ata_wait:
 .timeout:
         mov     ah, M3A_RSN_TIMEOUT
 .fail:
+%ifndef M19_NO_ATAWT
+        pop     bp
+%endif
         pop     di
         pop     si
         pop     dx
@@ -297,6 +335,9 @@ m3a_ata_wait:
         stc
         ret
 .ready:
+%ifndef M19_NO_ATAWT
+        pop     bp
+%endif
         pop     di
         pop     si
         pop     dx

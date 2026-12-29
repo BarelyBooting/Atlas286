@@ -5,6 +5,7 @@ CPU, RAM and the CMOS/RTC; not 86Box, not iron.
 
 The century byte (CMOS 32h) belongs to the clock.  Load defaults and the bad-checksum POST keep a real century (19h, 20h, 21h); anything else gets the default
 20h; the lost-power path resets the date to 2026-01-01 and the century to 20h.  Before M17 the defaults reset 32h to 20h while the screen said the clock was kept.
+2026-12-28: the 19h rows have the year 99: since M19_NO_CENT20 POST takes 19h with a year 00-79 for a clock left behind (tests/test_hunt094_cmos.py).
 The fixture is test_m11b's foreign-CMOS fixture (every byte non-default, valid sums) with 32h = 19h, so a reset to 20h is visible.
 
 Rows, on both boards (pb686 = foreign CMOS, 86box-neat):
@@ -22,6 +23,7 @@ sys.path.insert(0, str(ROOT / 'tests')); sys.path.insert(0, str(ROOT / 'tools'))
 from harness import *
 import test_m11b as M11
 from test_setup import TAB, DN, ENT, KY, SAVE, run
+from setupnav import SetupNav
 
 BOARDS = ('pb686', '86box-neat')
 CENT = 0x32
@@ -29,12 +31,12 @@ REDS = ('BUG_M17_CENTURY', 'M17_NO_CENTURY')
 
 
 def fixture(cent):
-    c = M11.foreign_fixture(); c[CENT] = cent; fix_sums(c)
+    c = M11.foreign_fixture(); c[CENT] = cent; c[9] = 0x99 if cent == 0x19 else c[9]; fix_sums(c)
     return c
 
 
 def after_ld(img, syms, cent):
-    c = fixture(cent); run(img, syms, c, [TAB, TAB, DN, DN, ENT, KY] + SAVE)      # Load defaults (answered y), then save: test_m11b's 'ld' path
+    c = fixture(cent); run(img, syms, c, SetupNav().keys('Restore all defaults') + [ENT, KY] + SAVE)      # Load defaults (answered y), then save: test_m11b's 'ld' path
     return list(c)
 
 
@@ -52,7 +54,7 @@ def checks(img, syms, board):
     r['K1 [%s] Load defaults + save keeps the century 19h' % board] = (ld[CENT] == 0x19, '32h=%02X' % ld[CENT])
     r['K2 [%s] POST with a bad standard checksum keeps the century 19h' % board] = (reached and post[CENT] == 0x19, '32h=%02X reached=%s' % (post[CENT], reached))
     kept = {v: after_ld(img, syms, v)[CENT] for v in (0x19, 0x20, 0x21)}
-    c19 = cmos_default(); c19[0x3A] = 1; c19[CENT] = 0x19; fix_sums(c19); c19[0x10] ^= 0x44      # a corrupted byte, the stored sum left: the defaults load
+    c19 = cmos_default(); c19[0x3A] = 1; c19[CENT] = 0x19; c19[9] = 0x99; fix_sums(c19); c19[0x10] ^= 0x44      # a corrupted byte, the stored sum left: the defaults load
     p19, reached = after_post(img, syms, c19)
     r['K2b [%s] default CMOS, bad checksum, RTC valid, century 19h: defaults loaded (3Ah cleared), 32h = 19h kept, sums valid' % board] = (
         reached and p19[0x3A] == 0 and p19[CENT] == 0x19 and sums_ok(bytearray(p19)), '32h=%02X 3Ah=%d reached=%s' % (p19[CENT], p19[0x3A], reached))

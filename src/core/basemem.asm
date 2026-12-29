@@ -262,5 +262,12 @@ base_floor:
 
         align 16, db 0
 priv_null:                      ; the fallback block: 1 KB of zeros in ROM (no 'ATLP' header, so nothing takes it for a live block)
-        times 0x400 db 0
+        times 0x200 db 0        ; the fields (priv.inc: all below 200h). Code that gets this block writes them too; where F0000h is RAM that takes writes, they stay
+%ifndef NO_C1_VIDEO
+%ifndef NO_C1_1F
+c1_1f_empty:                    ; 0.94: the blank INT 1Fh glyphs (int10c1.asm) start at the reserved half, which no code writes on a locator board, and end 512
+        times 0x200 db 0        ; bytes behind the block (tests/test_m19_privloc.py J8)
+%endif
+%endif
+        times 0x200 db 0
 %endif

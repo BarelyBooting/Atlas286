@@ -328,6 +328,19 @@ null_idt: dw 0, 0, 0
 
 ; AL = 1 if A20 is passed, 0 if address bit 20 wraps (FFFF:0010 reads the same as 0000:0000, with the word flipped as well).
 ; IF must be 0 (touches the INT 0 vector for two instructions). Clobbers AX, DX.
+; F-5170-EXTHOLD (2026-12-28): on the discrete board (ATLAS_EXTHOLD, src/chipset/discrete/ops.inc: a 5170) nothing need answer at 1 MB. A data bus that only keeps its last word then gave back the word
+; just read from 0000:0000, both compares matched, and POST called a good gate "WILL NOT OPEN" (shown on a CPU model, tests/test_m21_extbus.py; not measured on
+; a 5170). So the complement is driven on the bus, by a push and a pop, before each read of FFFF:0010. A closed gate still reads the real word.
+%macro A20_DRIVE 0
+%ifdef ATLAS_EXTHOLD
+%ifndef M19_NO_EXTHOLD          ; tools/m19_changes.json: the word is compared straight away, as before
+        not ax
+        push ax
+        pop ax
+        not ax
+%endif
+%endif
+%endmacro
 a20_test:
         push ds
         push es
@@ -337,10 +350,12 @@ a20_test:
         mov es, ax
         mov ax, [0]
         mov dx, ax
+        A20_DRIVE
         cmp ax, [es:0x10]
         jne .on
         not ax
         mov [0], ax
+        A20_DRIVE
         cmp ax, [es:0x10]
         mov [0], dx
         jne .on

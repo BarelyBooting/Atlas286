@@ -29,7 +29,7 @@ import sys, os, collections
 sys.path.insert(0, 'tests')
 from harness import *
 from priv import P, PH
-from screen import Screen, CLEAR
+from screen import Screen, LOG
 
 tally = collections.Counter()
 RES = {}
@@ -407,7 +407,7 @@ def a5(B, tag):
     # M18 IS-17 (AR-36, D210), 2026-10-26: a wrong answer twice now warns and POST goes on; superseded A5-guard (M14-M17): "FCh to both AAh commands still
     # halts at F2". The guard still proves the answer is read (BUG_KBC_ST_IGNORE gives no warning line); A5-none keeps the fatal F2 for no answer.
     m = kpost(B, setup=lambda m: setattr(m, 'aa_script', [[0xFC], [0xFC]]))
-    w = Screen.read(m).has('Keyboard controller self-test returned FC, carrying on', CLEAR)      # wording D225 (AR-46)
+    w = Screen.read(m).has('Keyboard controller self-test returned FC, carrying on', LOG)      # wording D225 (AR-46)
     check(f'A5-guard [{tag}] (GREEN guard) an 8042 that answers FCh to both AAh commands: POST goes on to INT 19h with "Keyboard controller self-test returned FC, carrying on", no F2',
           m.reached and 0xF2 not in m.p80 and m.aa_n == 2 and w, f'reached={m.reached} AAh x{m.aa_n} POST codes {m.p80[-3:]} warning line={w}')
     m = kpost(B, setup=lambda m: setattr(m, 'aa_script', [[], []]), max_insn=40_000_000)
@@ -451,17 +451,17 @@ def a25(B, tag, d0hi=False, port=0x49):
     m = kpost(B, port=port, d0hi=d0hi, setup=stray, max_insn=400_000_000)
     check(f'A25-refuse [{tag}] the byte that answers the POST D0h is a stray 1Ch (bits 0, 6, 7 clear): it is refused, KBC_OUT stays "no copy" (0), KBC_ST bit 1 set, no output-port write ever carries it',
           m.reached and rd(m, PH('KBC_OUT'), 1) == 0 and kst(m) > 0 and kst(m) & 2 and not m.d1, f'KBC_OUT={rd(m, PH("KBC_OUT"), 1):02X} KBC_ST={kst(m)} writes={[hex(v) for v in m.d1[:4]]}')
-    check(f'A25-noteref [{tag}] the refusal is said on screen at POST (C4.2: a visible note, no retry)', m.reached and Screen.read(m).has(b'D0h answer refused', CLEAR), '')
+    check(f'A25-noteref [{tag}] the refusal is said on screen at POST (C4.2: a visible note, no retry)', m.reached and Screen.read(m).has(b'D0h answer refused', LOG), '')
     m = kpost(B, port=port, d0hi=d0hi, setup=lambda m: setattr(m, 'answer_d0', False), max_insn=400_000_000)
     check(f'A25-note [{tag}] an 8042 that never answers D0h: POST completes and says so on screen (C4.2); A20 test reports the timeout as before (K8)',
-          m.reached and Screen.read(m).has(b'no answer to D0h; A20 will read it each time', CLEAR) and rd(m, PH('A20_RES'), 1) == 3, f'A20_RES={rd(m, PH("A20_RES"), 1)}')
+          m.reached and Screen.read(m).has(b'no answer to D0h; A20 will read it each time', LOG) and rd(m, PH('A20_RES'), 1) == 3, f'A20_RES={rd(m, PH("A20_RES"), 1)}')
     def stale(m):
         m.answer_d0 = False
         m.uc.mem_write(PH('KBC_OUT'), bytes([0xCD]))            # what the last session read (a valid copy, bit 0 set) still sits in the block on a warm start
         m.uc.mem_write(0x472, (0x1234).to_bytes(2, 'little')); m.sysflag = True
     m = kpost(B, port=port, d0hi=d0hi, setup=stale, max_insn=400_000_000)
     check(f'A25-fresh [{tag}] a warm POST whose D0h gets no answer does not keep the copy of the last session (CDh): KBC_OUT = 0 and the note is printed',
-          m.reached and rd(m, PH('KBC_OUT'), 1) == 0 and Screen.read(m).has(b'no answer to D0h; A20 will read it each time', CLEAR), f'KBC_OUT={rd(m, PH("KBC_OUT"), 1):02X} writes={[hex(v) for v in m.d1[:3]]}')
+          m.reached and rd(m, PH('KBC_OUT'), 1) == 0 and Screen.read(m).has(b'no answer to D0h; A20 will read it each time', LOG), f'KBC_OUT={rd(m, PH("KBC_OUT"), 1):02X} writes={[hex(v) for v in m.d1[:3]]}')
 
 
 def a26(B, tag):
@@ -507,7 +507,7 @@ def a27(B, tag):
           back and cf == 0 and not m.kbd_off and ('cmd', 0xAE) in m.log and not m.lost and kst(m) in (0, -1), f'returned={back} CF={cf} off={m.kbd_off} lost={m.lost} KBC_ST={kst(m)}')
     m = kpost(B, setup=lambda m: setattr(m, 'ibf_after', 200000))
     check(f'A27-post [{tag}] the same at POST (IBF set for 200000 status reads after the D0h answer, so all three AEh waits run out): POST continues, says so on screen, keeps the copy',
-          m.reached and Screen.read(m).has(b'enable command not taken after the output-port read', CLEAR) and kst(m) > 0 and kst(m) & 1 and rd(m, PH('KBC_OUT'), 1) == KBC.sanitized(0x49) and m.cmdbyte == 0x45,
+          m.reached and Screen.read(m).has(b'enable command not taken after the output-port read', LOG) and kst(m) > 0 and kst(m) & 1 and rd(m, PH('KBC_OUT'), 1) == KBC.sanitized(0x49) and m.cmdbyte == 0x45,
           f'KBC_ST={kst(m)} KBC_OUT={rd(m, PH("KBC_OUT"), 1):02X} command byte at INT 19h={m.cmdbyte}')
 
 # ============================================================================================ driver

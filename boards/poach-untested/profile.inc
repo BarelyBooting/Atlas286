@@ -9,6 +9,7 @@
 ; A20: forced low while the 8042's A20GATE is low (p. 4-671). CPU reset: from the 8042 (-RC) or a CPU shutdown, 16 PROCCLK long (p. 4-674).
 ; Wait states are pins (-0WS, IOCHRDY; p. 4-673, 4-676). The CPU clock is the crystal at X3/X4 (p. 4-675): no clock switch in the chips.
 ; The core flags are the ibm5170's, on purpose: the same core code. No physical board has run this.
+%define ATLAS_BOARD 'ZyMOS POACH (untested)'   ; what this ROM is for, in the title of the POST report (tests/test_m20_ui.py)
 %define ATLAS_M3B_WRITEPATH     ; ATA write path, as every other board
 %define ATLAS_EXT_PROBE         ; extended memory sized in protected mode; the straps have set the memory
 %define ATLAS_BASE_LOCATE       ; less than 640 KB of base memory is a normal strapping, so the private block is found at run time

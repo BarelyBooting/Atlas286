@@ -20,7 +20,8 @@ checks and the RED switch that restores the M12 behaviour (each must FAIL its ch
 import sys, re, pathlib, collections
 sys.path.insert(0, 'tests'); sys.path.insert(0, 'tools')
 from harness import *
-from screen import Screen, CLEAR
+from screen import Screen, CLEAR, LOG
+from setupnav import SetupNav
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 tally = collections.Counter()
@@ -49,11 +50,11 @@ def t1(B, tag):
     # WITHOUT the drain, and BUG_KBC_ST_NODRAIN went uncaught; with two, the retry alone reads the second stale byte and halts, so T1 still proves the drain.
     m = post_machine(B, ST, stale=(0x1C, 0x9C))
     # M18 IS-17 (D210): a stale byte read as the answer is now a warning, not a halt, so T1 also wants no self-test warning line
-    w = Screen.read(m).has('Keyboard controller self-test', CLEAR)      # wording D225 (AR-46); before: '8042 self-test'
+    w = Screen.read(m).has('Keyboard controller self-test', LOG)      # wording D225 (AR-46); before: '8042 self-test'
     a = check(f'T1 [{tag}] two stale scan codes (1Ch, 9Ch) in the 8042 output buffer before the self-test, the self-test answers 55h: POST does not halt at F2h, reaches the Setup hook, no self-test warning',
               m.reached and getattr(m, 'last_post', 0) != 0xF2 and not w, f'reached={m.reached} last POST code {getattr(m, "last_post", 0):02X} warning line={w}')
     m = post_machine(B, ST, selftest=0x01)
-    w = Screen.read(m).has('Keyboard controller self-test returned 01, carrying on', CLEAR)
+    w = Screen.read(m).has('Keyboard controller self-test returned 01, carrying on', LOG)
     b = check(f'T1b [{tag}] control: an 8042 that answers 01h to AAh (self-test failed) gets "Keyboard controller self-test returned 01, carrying on" (the drain does not hide a failed self-test; M18 IS-17, D210)',
               m.reached and w, f'reached={m.reached} last POST code {m.last_post:02X} warning line={w}')
     return a, b
@@ -160,6 +161,7 @@ def t7b():
         shutil.copytree(ROOT / 'src', tmp / 'src')
         (tmp / 'boards' / 'pb686').mkdir(parents=True)
         shutil.copy(ROOT / 'tests' / 'fixtures' / 'm13-padfix' / 'board.json', tmp / 'boards' / 'pb686' / 'board.json')
+        shutil.copy(ROOT / 'boards' / 'pb686' / 'profile.inc', tmp / 'boards' / 'pb686' / 'profile.inc')      # 0.94: tools/mkhelp.py reads there which Setup rows the board has
         (tmp / 'tests' / 'fixtures' / 'm13-padfix').mkdir(parents=True)
         shutil.copy(ROOT / 'tests' / 'fixtures' / 'm13-padfix' / 'top.asm', tmp / 'tests' / 'fixtures' / 'm13-padfix' / 'top.asm')
         env = {k: v for k, v in os.environ.items() if k not in ('MKBUILD_BUG', 'MKBUILD_TESTMODE', 'ATLAS_HELP_FILE')}
@@ -189,8 +191,8 @@ def t8(B, tag):
     n = len(m.cmos_writes)
     m.int(0x1A, ax=0x0300, cx=0x1234, dx=0x5600); m.int(0x1A, ax=0x0500, cx=0x2026, dx=0x1010); m.int(0x15, ax=0x8300, bx=0x5400, cx=0, dx=1000); m.int(0x15, ax=0x8301)
     out['INT 1Ah 03h/05h, INT 15h 83h'] = m.cmos_writes[n:]
-    c = cmos_default(); mm, _ = TS.run(img, syms, c, [TS.TAB, TS.TAB, TS.DN, TS.DN, TS.ENT, TS.KY] + TS.SAVE); out['Setup Load defaults + save'] = mm.cmos_writes
-    c = cmos_default(); mm, _ = TS.run(img, syms, c, [TS.DN] * 6 + [TS.RT] + TS.SAVE); out['Setup edit + save'] = mm.cmos_writes
+    c = cmos_default(); mm, _ = TS.run(img, syms, c, SetupNav().keys('Restore all defaults') + [TS.ENT, TS.KY] + TS.SAVE); out['Setup Load defaults + save'] = mm.cmos_writes
+    c = cmos_default(); mm, _ = TS.run(img, syms, c, SetupNav().keys('Floppy A: drive type') + [TS.RT] + TS.SAVE); out['Setup edit + save'] = mm.cmos_writes
     hi = {k: sorted({r for r, v in w if r > 0x3F}) for k, w in out.items()}
     ok = all(not v for v in hi.values()) and all(out.values())
     return check(f'T8 [{tag}] write trap on every OUT 71h: no CMOS index above 3Fh is ever written (the PB686 RTC has 64 bytes, 40h-7Fh alias 00h-3Fh: MEASURED on iron 2026-10-10); paths: ' + ', '.join(out),

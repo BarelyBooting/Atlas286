@@ -31,9 +31,9 @@ postcond_tab:
 %ifdef M19_BASEMEM
         COND 0xF6, 'F', 0x24, 1, 0,        'RAM-LO'    ; when: base-locate boards only (ibm5170): fewer than 256 KB of base memory answered the probe (absent, faulty, or the same RAM decoded again); checked before the chipset body, the extended-memory probe and any CMOS write, and again after sizing
 %endif
-        COND 0xF7, 'F', 0x14, 0, s_small,  'RAM-SM'    ; when: base memory is not 640 KB (Atlas keeps private data in the top KB), or a video card's ROM left less than 128 KB of it (from v0.93 such a ROM may keep some memory for itself); on a base-locate board (ibm5170, 256 to 640 KB legal): the private block was not found in the last KB of the sized memory
+        COND 0xF7, 'F', 0x14, 0, s_small,  'RAM-SM'    ; when: base memory is not 640 KB (Atlas keeps private data in the top KB), or a video card's ROM left less than 128 KB of it (from v0.93 such a ROM may keep some memory for itself); on a base-locate board (ibm5170, 256 to 640 KB legal; the text there is "Memory fault at the top of base memory: system halted. Check the RAM."): the private block was not found in the last KB of the sized memory
         COND 0xF8, 'N', 0x00, 0, s_nokbd,  'KBD-NA'    ; when: the keyboard did not take the LED command in three tries
-        COND 0xF9, 'N', 0x00, 0, s_optwd2, 'OPT-WD'    ; when: the POST watchdog gave up on an option ROM after about 60 s and put the IVT back as it was before that ROM (the text follows "Option ROM at <segment>")
+        COND 0xF9, 'N', 0x00, 0, s_optwd2, 'OPT-WD'    ; when: the POST watchdog gave up on an option ROM after about 60 s and put the IVT back as it was before that ROM (the text follows "Add-in card ROM at <segment>")
         COND 0xFA, 'F', 0x15, 0, s_nmipar, 'NMI-PA'    ; when: NMI with the RAM parity latch (port 61h bit 7) set
         COND 0xFB, 'F', 0x16, 0, s_nmiio,  'NMI-IO'    ; when: NMI with the I/O channel check latch (port 61h bit 6) set
         COND 0xFC, 'N', 0x00, 0, s_cmos_bad, 'CMOS-B'  ; when: the CMOS checksum is wrong; defaults are loaded
@@ -133,6 +133,13 @@ post_sayp:
         call post_ser
 %endif
         call .say
+%ifdef POST_SCREEN
+        mov al, 3
+        cmp byte [cs:bx + 1], 'F'
+        jne .mk
+        inc ax
+.mk:    call ps_say             ; 0.94: the line in its colour, and what to try
+%endif
         cmp byte [cs:bx + 1], 'F'
         jne .nf
 %ifndef BUG_B3_FATAL_RETURNS

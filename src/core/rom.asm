@@ -17,6 +17,35 @@
 %define NO_C1_VIDEO                ; D235: the built-in MDA/CGA video is left out too (the pre-C1 INT 10h stays; the PB686's VGA ROM owns the display anyway). Every E1DIAG
 %endif                             ; build since D238 (the POST checks took the room); the E1D_BANKS build since D235
 %endif
+; 0.94: the POST report, the boot menu's box and the marked error lines (src/core/postscr.asm). It names POST's lines by their labels, so a build that takes
+; one of the old line sets back (the identity and L0 configurations) has the plain log. -DM20_NO_UI: the 0.93 screens of POST; Setup is not a switch.
+%ifndef M20_NO_UI
+%ifndef M15_NO_UXP
+%ifndef M15_NO_UXP2
+%ifndef M17_NO_KBRLINE
+%ifndef M17_NO_FPS1
+%ifndef M17_NO_BOUNDED
+%ifndef M18_NO_UX08
+%ifndef M18_NO_FD11
+%ifndef M18_NO_RELABEL
+%ifndef M18_NO_FSER1
+%ifndef M19_NO_ABSWAP
+%ifndef E1DIAG
+%ifndef NO_C1_VIDEO
+%define POST_SCREEN
+%endif
+%endif
+%endif
+%endif
+%endif
+%endif
+%endif
+%endif
+%endif
+%endif
+%endif
+%endif
+%endif
 %include "src/core/priv.inc"        ; M9d: every private BDA byte, one table
 %include "src/storage/geometry.inc"
 %include "src/storage/ata.inc"
@@ -37,6 +66,7 @@
 %include "src/core/hwchk.asm"     ; M18 (D238, AR-56 item 3): the warn-and-continue POST checks: refresh, IRQ 0, counters 0 and 2, ROM checksum, RTC, CMOS size
 %include "src/core/serial.asm"
 %include "src/setup/setup.asm"
+%include "src/core/postscr.asm"     ; 0.94: no byte without POST_SCREEN
 %include "src/core/ivt.asm"         ; M12 (D42): POST stack out of the IVT, IVT settled before the option-ROM scan (lands in the free space after setup, not in post.asm's E05B region)
 %include "src/core/basemem.asm"     ; M19: the block's locator and its ROM fallback (ibm5170 only; no byte on any other board), in the same free space
 %include "src/core/post.asm"

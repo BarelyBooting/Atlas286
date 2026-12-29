@@ -11,9 +11,9 @@
 %macro CS_MEM_RETRY 2
 %endmacro
 
-; CS_REPORT: invoked in POST at .privok (post.asm). Prints "Chipset: none" (s_nochip). Uses SI. Moved verbatim from post.asm (M16 K0a).
+; CS_REPORT: invoked in POST at .privok (post.asm). Prints "Chipset: TI TACT82000" (s_nochip, from ATLAS_CHIPSET_FIXED). Uses SI.
 %macro CS_REPORT 0
-        mov si, s_nochip        ; M5: discrete board, no software-visible chipset registers
+        mov si, s_nochip        ; no software-visible chipset registers: the name is the board profile's
         call puts
 %endmacro
 

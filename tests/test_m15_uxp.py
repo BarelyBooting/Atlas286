@@ -19,7 +19,7 @@ Rows (GREEN on the FULL build; a build that must make the same assertion FAIL = 
   U6  UX-20: with the body focused the current page reads `[Standard]` in the title attribute; with the bar focused, `[Standard]` in reverse video
       BUG_M15_UXP_BRACKETBAR (the old rule); L0 caught
   U7  UX-26: a floppy A: nibble outside the table (7) shows `? (unknown)` in the value column.   BUG_M15_UXP_BLANKENUM; L0 caught
-  U8  UX-27: the Exit page legend is `Up/Down select   Enter run ...`; the Standard page keeps `... Left/Right or Enter change ...`   BUG_M15_UXP_K1ALL; L0 caught
+  U8  UX-27: the Exit page legend is `Up/Down select   Enter run ...`; the Standard page keeps `... Left/Right or Enter change ...`   BUG_M15_UXP_K1ALL
   U9  UX-28: Setup on the built-in CGA (tests/c1model.py, a card MODEL): no store into the text buffer while the display is enabled without a retrace
       read ('risky' = 0), Setup drew, and the display is enabled again when Setup waits for a key.   BUG_M15_UXP_NOSYNC, BUG_M15_UXP_LEFTOFF; L0 caught
   U10 UX-35: no keyboard: the reset line and KBD-NA, no enable line; a keyboard whose BAT fails (FA FC) and that refuses F4h: the reset line and
@@ -30,7 +30,9 @@ import sys, os, re, subprocess, tempfile, pathlib, collections
 sys.path.insert(0, 'tests'); sys.path.insert(0, 'tools'); sys.path.insert(0, 'tools/b3')
 from harness import *
 import mkhelp
-from screen import Screen, CLEAR, setup_attrs
+from screen import setup_any, Screen, CLEAR, setup_attrs, post_attrs
+from setupnav import SetupNav
+NAV = SetupNav('pb686')
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 BOARDS = ('pb686', '86box-neat')
@@ -188,7 +190,7 @@ def u3(board, defs):
         m = post_with_vrom(board, defs, mode, page)
         if m is None: return None
         s = Screen.read(m)
-        res[tag] = (s.where('UXPVROM', 0x07), s.where('Atlas 286 BIOS v', 0x07), m.mem(0x410, 1)[0] & 0x30)
+        res[tag] = (s.where('UXPVROM', 0x07), s.where('Atlas 286 BIOS v', {0x07, post_attrs()[0]}), m.mem(0x410, 1)[0] & 0x30)
     a, b, c = res['a'], res['b'], res['c']
     ok_a = a[0] == (0, 0) and a[1] is not None and a[1][0] >= 1
     ok_b = b[0] is None and b[1] is not None
@@ -322,17 +324,17 @@ def u7(board, defs):
     s = setup_run(b[0], b[1], c, [])
     w = s.where('Floppy A: drive type', [A_N, A_S])      # M18.1 relabel (AR-85 D266): u_fa, 'Floppy drive A:' before
     if w is None: return False, 'no Floppy A: drive type row'
-    v = s.row_text(w[0], [A_N, A_S], 38, 60)
+    v = s.row_text(w[0], setup_any(), 38, 60)
     return v.startswith('? (unknown)'), 'Floppy A: drive type (CMOS 10h = 70h) value column reads %r' % v.rstrip()
 
 
 def u8(board, defs):
     b = B(defs, board)
     if b is None: return None
-    ex = setup_run(b[0], b[1], scmos(), [TAB, TAB])
+    ex = setup_run(b[0], b[1], scmos(), [TAB] * NAV.page('Exit'))
     st = setup_run(b[0], b[1], scmos(), [])
-    e22, s22 = ex.row_text(22, [A_N], 3, 78).rstrip(), st.row_text(22, [A_N], 3, 78).rstrip()
-    ok = e22.startswith('Up/Down select   Enter run') and 'Left/Right or Enter change' in s22 and ex.has('Exit', [A_T, A_S])
+    e22, s22 = (x.row_text(NAV.KEYS, setup_any()).strip() for x in (ex, st))
+    ok = 'Select   Enter Run' in e22 and 'Change' not in e22 and 'Change' in s22 and 'Run' not in s22 and ex.has('Exit', [A_T, A_S])
     return ok, 'Exit page row 22 %r; Standard page row 22 %r' % (e22[:40], s22[:48])
 
 
@@ -398,8 +400,8 @@ def u11(board, bug=''):
     full, off = mkhelp_out(board, ()), mkhelp_out(board, L0, bug)
     if full is None or off is None: return False, 'mkhelp refused (FULL %s, L0 %s)' % (full is not None, off is not None)
     full, off = (inc + '\n'.join(mkhelp.expand(db_bytes(b) or b'').decode('latin1') for b in re.findall(r'\bdb\s+(.*)$', inc, re.M)) for inc in (full, off))      # and the texts unpacked
-    ok = 'hs_k1x:' in full and 'hs_k1x' not in off and 'Leave without saving' in full and 'Forget the changes' in off and 'Forget the changes' not in full
-    return ok, 'FULL: hs_k1x %s, new Exit text %s; L0: hs_k1x %s, old Exit text %s' % ('hs_k1x:' in full, 'Leave without saving' in full, 'hs_k1x' in off, 'Forget the changes' in off)
+    ok = 'Leave without saving' in full and 'Forget the changes' in off and 'Forget the changes' not in full
+    return ok, 'FULL: new Exit text %s; L0: old Exit text %s' % ('Leave without saving' in full, 'Forget the changes' in off)
 
 
 # ---------------------------------------------------------------- the rows
@@ -444,7 +446,7 @@ for board in boards:
                                  ('U9', u9, ['BUG_M15_UXP_NOSYNC', 'BUG_M15_UXP_LEFTOFF'], 'UX-28: no snow on the CGA model, display back on')):
         if row not in rows: continue
         line(board + ' FULL', row + ' ' + what, fn(board, ()))
-        red(board + ' M15_NO_UXP', row, fn(board, L0))
+        if row != 'U8': red(board + ' M15_NO_UXP', row, fn(board, L0))      # 0.94: the key line is one design, not a text of the group; BUG_M15_UXP_K1ALL still breaks U8
         for k in knobs: red(board + ' ' + k, row, fn(board, ('-D' + k,)))
     if 'U10' in rows:
         f, o = u10(board, ()), u10(board, L0)

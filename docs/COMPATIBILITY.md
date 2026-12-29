@@ -57,7 +57,7 @@ Physical tests on this board, 2026-12-13 [I], one unit. Counts come from the mai
 - Endurance gate on the final image: not passed. It stopped after its first cycle when the bench's daily IOCHK limit was reached, and the owner waived it for v0.9.0-rc.1.
 - The v0.9.0-rc.1 images differ from `af60eb3` in two places only: the reworded CMOS checksum warning (same slot, no code moved) and the identity fields. So the rc.1 images themselves have not run on this board. Details: `docs/QUALIFICATION-PUBLIC.md` section 8.
 
-About this one test machine: it is old, and it has two faults of its own that are suspected hardware and not tracked down (details in `docs/KNOWN-LIMITATIONS.md`):
+About this one test machine (2026-12-28): it is old, and it had two faults of its own (details in `docs/KNOWN-LIMITATIONS.md`). E1, the IOCHK halts, stopped when its add-in memory card came out: 20 of 20 starts were clean on Atlas 0.93, so we treat it as a fault of that card. P1, the RAM parity fault, is still open. The counts below are the earlier record, with the card in:
 
 - E1 ([issue #6](https://github.com/BarelyBooting/Atlas286/issues/6)): the test PB686 has halted at power-on with `I/O channel check (IOCHK) - system halted`, 14 times on record to 2026-11-27, 3 times on 2026-12-13 and 15 times in 44 cold boots on 2026-12-24. Twelve of those 15 were in a row, on restarts about 45 seconds apart; none came after at least 7 minutes off.
 - P1 ([issue #7](https://github.com/BarelyBooting/Atlas286/issues/7)): a RAM parity fault repeats at the same offset in each 512-byte block of one 256 KB bank, though the data reads back correct. A parity event also happened under the original BIOS on 2026-09-07. The cause is not found.

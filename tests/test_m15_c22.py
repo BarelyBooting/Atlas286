@@ -26,6 +26,7 @@ sys.path.insert(0, 'tests'); sys.path.insert(0, 'tools')
 from harness import *
 from priv import PH
 import test_setup as TS
+from setupnav import SetupNav
 from test_m11b import OWNED_FOREIGN
 
 DOC = ROOT / 'docs/ATLAS286-DESIGN-2026-10-09.md'
@@ -85,8 +86,8 @@ SPEED = [TS.TAB, TS.DN, TS.DN, TS.DN]
 PATHS = (('POST valid CMOS', 'post', None),
          ('POST bad checksum', 'post', 'badsum'),
          ('POST RTC lost power', 'post', 'lost'),
-         ('Setup Load defaults + save', 'setup', [TS.TAB, TS.TAB, TS.DN, TS.DN, TS.ENT, TS.KY] + TS.SAVE),
-         ('Setup floppy A edit + save', 'setup', [TS.DN] * 6 + [TS.RT] + TS.SAVE),
+         ('Setup Load defaults + save', 'setup', SetupNav().keys('Restore all defaults') + [TS.ENT, TS.KY] + TS.SAVE),
+         ('Setup floppy A edit + save', 'setup', SetupNav().keys('Floppy A: drive type') + [TS.RT] + TS.SAVE),
          ('Setup speed edit + save', 'setup', SPEED + [TS.RT] + TS.SAVE),
          ('Setup boot order edit + save', 'setup', [TS.TAB, TS.RT] + TS.SAVE))
 
@@ -174,7 +175,7 @@ def group_I(defs=(), tag='C22'):
     snap = {}
     def at_commit(m):
         if 'entry' not in snap: snap['entry'], snap['w0'] = bytearray(m.cmos), len(m.cmos_writes)
-    m = run_path(Bd, fixture(), 'setup', [TS.DN] * 6 + [TS.RT, TS.TAB, TS.RT] + TS.SAVE, at_commit)
+    m = run_path(Bd, fixture(), 'setup', SetupNav().keys('Floppy A: drive type') + [TS.RT, TS.TAB, TS.RT] + TS.SAVE, at_commit)
     e, w = snap['entry'], m.cmos_writes[snap['w0']:]
     final = bytearray(e)
     for r, v in w: final[r] = v

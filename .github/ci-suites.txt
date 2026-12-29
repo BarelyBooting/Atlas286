@@ -7,12 +7,17 @@ test_rc1_fix_noatapi_a
 test_m12_release
 test_m17_dmamask
 test_m15_mir
+test_m15_priv
 test_m14_e1
 
 [shard 2]
+# the fixes of version 0.94 in the disk and floppy code (NASM and Unicorn only; about 30 s)
+test_hunt094
 test_m15_safehw_static
 # the Suntac chipset body, two boards, on a model of its data sheets and board manual (NASM and Unicorn only)
 test_suntac
+# the burned-chip read-back checker (issue 4; Python only)
+test_eprom_check
 # the FE3600 chipset body on a model of its manual and data sheet (NASM and Unicorn only; about 90 s)
 test_fe3600
 # the SCAT chipset body on a model of its data book (NASM and Unicorn only; about 100 s)
@@ -38,6 +43,8 @@ test_m17_floorcheck
 test_ci_suites
 
 [shard 4]
+# the CMOS and clock fixes of version 0.94, three boards (NASM and Unicorn only; about 1 min alone)
+test_hunt094_cmos
 test_early_hook
 test_m15_resetmatrix
 # the SCAMP chipset body on a model of its data book (NASM and Unicorn only; about 120 s)
@@ -56,6 +63,8 @@ test_m17_int15if
 test_regfuzz2
 # the boards set by straps and the VL82C200 series body, each on a model of its data sheet (NASM and Unicorn only)
 test_strapped
+# what the cs8220-untested image writes on a model of a CS8220 board (NASM and Unicorn only)
+test_cs8220_writes
 test_m17_a20chk
 test_m15_rtccln
 
@@ -82,6 +91,8 @@ test_m17_int15_8x
 test_post
 test_m14_verify_noa15
 test_spdx
+# tools/romsplit.py, a 64 KB file into an even/odd pair (no build)
+test_romsplit
 
 [shard 10]
 test_m19_privloc
@@ -93,6 +104,11 @@ test_m12_crc
 test_m15_stamp
 # D388 follow-up: ibm5170 below 256 KB halts early (injected faults in the CPU model; NASM and Unicorn only; about 40 s)
 test_m20_floor
+# ibm5170: a data bus that keeps its last word above 1 MB, and the reset after a save (injected faults in the CPU model; about 150 s)
+test_m21_extbus
+# a keyboard that wakes late (CPU model; about 2 min)
+test_m21_kbdlate
+test_m20_ui
 # POPF with interrupts off, early 80286 steppings (NASM and Unicorn only; about 2 min)
 test_popf
 test_m17_ff53

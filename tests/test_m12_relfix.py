@@ -33,6 +33,7 @@ def knobs_of(clone):
 def weaken(clone, dst, edits):
     """copy clone/tools to dst/tools with text edits {file: [(old, new)]}; every `old` must exist (a weakening that matched nothing is a broken fixture)"""
     shutil.copytree(clone / 'tools', dst / 'tools')
+    if not (dst / 'boards').exists(): shutil.copytree(clone / 'boards', dst / 'boards')      # 0.94: tools/mkhelp.py reads the board's profile.inc (which Setup rows it has)
     for f, pairs in edits.items():
         p = dst / 'tools' / f; t = p.read_text(encoding='utf-8')
         for old, new in pairs:

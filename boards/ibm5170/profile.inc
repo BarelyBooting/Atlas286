@@ -3,6 +3,7 @@
 ; The capability flags core tests (core never tests a board name), the generated help path, the chipset body and its ops.
 ; The brief for this board: discrete AT logic, no chipset body to program, no speed control, standard CMOS profile. Each other choice says why; where the
 ; evidence is missing the conservative choice is taken and the open question is named. Nothing here is MEASURED on the 5170.
+%define ATLAS_BOARD 'IBM PC/AT 5170 (untested)'   ; what this ROM is for, in the title of the POST report (tests/test_m20_ui.py)
 %define ATLAS_M3B_WRITEPATH     ; ATA write path, as both other boards: the test harness boots DOS from a CF image and copies files
 %define ATLAS_EXT_PROBE         ; extended memory sized in protected mode, back through CMOS 0Fh and the 8042 reset pulse: AT-standard parts only. Extended RAM on a 5170
                                 ; sits on cards (their setup is NOT MEASURED); without the probe 30h/31h would go unchecked

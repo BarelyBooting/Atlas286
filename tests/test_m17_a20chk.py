@@ -112,7 +112,7 @@ from harness import *
 import gen_postcodes
 from memmodel import B1M, cmos_b1, verdict, rd, POISON
 import hashlib
-from screen import Screen, CLEAR
+from screen import Screen, LOG
 from priv import PH, PRIV_PHYS
 from capstone import Cs, CS_ARCH_X86, CS_MODE_16
 
@@ -425,7 +425,7 @@ def model_rows(res):
 
 def stuck_rows(res, defs, board, tag):
     m = post(defs, board, True, cmos30=STALE_KB)
-    a20no = 'POSTERR FE N A20-NO' in m.serial and 0xFE in m.p80 and rd(m, PH('A20_RES'), 1) == 1 and m.scr.has('WILL NOT OPEN', CLEAR)
+    a20no = 'POSTERR FE N A20-NO' in m.serial and 0xFE in m.p80 and rd(m, PH('A20_RES'), 1) == 1 and m.scr.has('WILL NOT OPEN', LOG)
     check(res, 'A1 %s stuck gate: no protected-mode entry (LMSW in ext_probe / mt_pm never ran)' % tag, not m.pe, 'LMSW runs %s' % dict(m.pe))
     check(res, 'A2 %s stuck gate: no write reached conventional memory through the gate (100000h-19FFFFh)' % tag, awn(m) == 0, 'writes %d, first %s' % (awn(m), m.aw_first))
     check(res, 'A3 %s stuck gate: no CPU reset, no shutdown code 0Ah' % tag, m.resets == 1 and not m.sh0a, 'resets %d, 0Fh=0Ah written %s' % (m.resets, m.sh0a))
@@ -450,9 +450,9 @@ def stuck_rows(res, defs, board, tag):
     vline = m.serial.rfind('Memory test (')
     check(res, 'B4 %s stuck gate, RAM test: MT_STAT %d, one entry kind 5 at 100000h, 30h/31h = 0, the A20-not-open line (table row, class N) after the verdict, no RAM-fault line, no RAM-EX' % (tag, MT_STUCK),
           m.v['stat'] == MT_STUCK and MT_STUCK not in (0, 1, 2, 3) and m.v['n'] == 1 and ent[:1] == [(0x100000, 5, 0)] and m.kb3031 == 0 and row is not None and row['cls'] == 'N' and ser in m.serial
-          and 0 <= vline < m.serial.index(ser) and m.scr.has(WORD, CLEAR) and 'RAM fault at' not in m.serial and 'RAM-EX' not in m.serial and 'Extended memory reduced' not in m.serial,
+          and 0 <= vline < m.serial.index(ser) and m.scr.has(WORD, LOG) and 'RAM fault at' not in m.serial and 'RAM-EX' not in m.serial and 'Extended memory reduced' not in m.serial,
           'verdict %s, 30h/31h %d KB, row %s, line on COM1 %s, on screen %s, RAM fault line %s, RAM-EX %s' % (m.v, m.kb3031, row and (hex(row['code']), row['cls'], row['id']),
-          bool(ser and ser in m.serial), m.scr.has(WORD, CLEAR), 'RAM fault at' in m.serial, 'RAM-EX' in m.serial))
+          bool(ser and ser in m.serial), m.scr.has(WORD, LOG), 'RAM fault at' in m.serial, 'RAM-EX' in m.serial))
     a20no = 'POSTERR FE N A20-NO' in m.serial and rd(m, PH('A20_RES'), 1) == 1
     check(res, 'B5 %s stuck gate, RAM test: POST reaches INT 19h, A20-NO reported' % tag, m.reached and a20no, 'reached %s A20_RES=%d' % (m.reached, rd(m, PH('A20_RES'), 1)))
     ok, msg = wo_ok(m, 'mt_pm')
@@ -472,11 +472,12 @@ def stuck_rows(res, defs, board, tag):
 def verdict_rows(res, m, rid, mode, tag):
     """D150: the stuck-gate verdict line, and FAULT, RAM fault and RAM-EX absent (COM1 and screen)"""
     line = VERDICT % (mode, m.v['kb'])
+    want = '%d KB tested, extended not tested (A20) (%s)' % (m.v['kb'], mode.lower()); shown = m.scr.report('Memory test', 63)      # 0.94: the verdict is a value of the report on the screen, the whole line on COM1
     gone = [w for w in ('FAULT', 'RAM fault', 'RAM-EX') if w in m.serial or not m.scr.lacks(w)]
     check(res, '%s %s stuck gate, RAM test (%s): verdict line "%s" on COM1 and screen; no FAULT, RAM fault or RAM-EX' % (rid, tag, mode, line),
-          m.reached and m.v['stat'] == MT_STUCK and m.v['mode'] == (mode == 'Thorough') and line + '\r\n' in m.serial and m.scr.has(line, CLEAR) and not gone,
+          m.reached and m.v['stat'] == MT_STUCK and m.v['mode'] == (mode == 'Thorough') and line + '\r\n' in m.serial and shown == want and not gone,
           'MT_STAT %d, mode %d, KB %d, line on COM1 %s, on screen %s, present of the three: %s; COM1 verdict %r' % (m.v['stat'], m.v['mode'], m.v['kb'],
-          line + '\r\n' in m.serial, m.scr.has(line, CLEAR), gone, m.serial[m.serial.rfind('Memory test ('):][:70]))
+          line + '\r\n' in m.serial, shown, gone, m.serial[m.serial.rfind('Memory test ('):][:70]))
 
 
 def normal_core(res, defs, board, ram_kb, tag):

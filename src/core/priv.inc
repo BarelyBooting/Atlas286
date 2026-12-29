@@ -328,6 +328,20 @@ OPT_END   equ 0x124              ; M15 OROMCLN: word (124-125): the end of the p
 %ifndef M19_NO_POST1
 KB_POST   equ 0x128             ; POST-1 (issue 11): word (128-129): 40:13 as POST set it, before the first option ROM ran (post.asm: the F7h check after phase 1)
 %endif
+PS_ON     equ 0x12A             ; 0.94 (src/core/postscr.asm; also 12B-133 below): A5h = the POST report is on the screen
+PS_ROW    equ 0x12B             ; its first row
+PS_F      equ 0x12C             ; where POST's characters go: 0 the cursor, A1h the report up to the next line feed, A2h the boot menu's box
+PS_SK     equ 0x12D             ; characters still to skip
+PS_W      equ 0x12E             ; the most to show, negated
+PS_DI     equ 0x130             ; word: the next cell, FFFFh = none (COM1 only)
+PS_SUF    equ 0x132             ; word: a text to put behind the line when it ends, 0 = none
+; POST-4 (issue 11): a card ROM that hooks its interrupt's vector and opens the line in the 8259 finds it open at INT 19h.
+%ifndef M19_NO_POST4
+%ifndef M15_NO_OROMCLN
+%define POST4_ON
+OPT_IRQ   equ 0x134             ; word (134-135): the lines to open again after POST_END_MASKS: low byte = master bits, high byte = slave bits
+%endif
+%endif
 PS_HI     equ 0x13F
 
 ; ---- runtime state (b), M14 extension: 140h-1FFh (the 10h-FFh zone is full; same rules: zeroed by priv_create at every POST) ----------------------

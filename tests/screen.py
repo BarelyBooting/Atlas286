@@ -25,6 +25,11 @@ class _Clear:
 CLEAR = _Clear()
 
 
+class _Log:
+    def __repr__(self): return 'LOG'
+LOG = _Log()           # a line of POST below the report (0.94): the clear attribute, plain 07h, or the colour of a warning or a halt (WARN, STOP); for a suite that is about the line, not its colour
+
+
 def _read(m, base, n):
     if hasattr(m, 'mem'): return bytes(m.mem(base, n))
     return bytes(m.uc.mem_read(base, n))
@@ -63,6 +68,7 @@ class Screen:
         if attr is CLEAR:
             ca = self.clear_attr()
             return {ca} if ca is not None else set()
+        if attr is LOG: return self._want(CLEAR) | {0x07} | set(post_attrs()[3:5]) | set(post_attrs(True)[3:5])
         if isinstance(attr, int): return {attr}
         return set(attr)
 
@@ -120,6 +126,13 @@ class Screen:
     def rows_text(self, attr, r0=0, r1=None, a=0, b=None):
         return [self.row_text(r, attr, a, b) for r in range(r0, self.rows if r1 is None else r1)]
 
+    def report(self, label, width=23):
+        """the value beside a label of the POST report (0.94), a label at the left edge or at column 40, the value 17 further; bright cells only; width=63: a value with the rest of its row. None: no such label"""
+        for r in range(self.rows):
+            for c in (0, 40):
+                if self.row_text(r, {0x0B, 0x07, 0x0F}, c, c + 17).rstrip() == label: return self.row_text(r, 0x0F, c + 17, c + 17 + width).rstrip()
+        return None
+
     # ---- explicit text-only opt-outs (reason REQUIRED)
     def text_noattr(self, reason, codec='latin1'):
         _opt_out(reason); return self._chars().decode(codec, 'replace')
@@ -145,18 +158,34 @@ def _opt_out(reason):
 
 
 # ---- expected Setup attributes, derived from the ROM source (never typed in a test)
-def setup_attrs(mono=False):
-    """(normal, selected, title) attribute of Setup, parsed from `mov byte [V_AN|V_AS|V_AT], imm` in src/setup/setup.asm; colour block first, then the mono block"""
+def post_attrs(mono=False):
+    """the attributes of the POST report and its marked lines, from ps_acol / ps_amon in src/core/postscr.asm: title, label, value, warning, halt, box, its choice, a key in it"""
+    src = (ROOT / 'src' / 'core' / 'postscr.asm').read_text(encoding='latin1')
+    m = re.findall(r'^%s: db ((?:0x[0-9A-Fa-f]{2}(?:, )?)+)' % ('ps_amon' if mono else 'ps_acol'), src, re.M)
+    v = [int(x, 16) for x in m[0].split(', ')] if len(m) == 1 else []
+    if len(v) != 8:
+        raise RuntimeError('postscr.asm no longer has one table of eight attributes per video class: %r' % m)
+    return tuple(v)
+
+
+WARN, STOP = post_attrs()[3:5]         # 0.94: a line post_say marks, in colour: a warning, and a line after which the machine stops
+
+
+def setup_table(mono=False):
+    """the six attributes of Setup, from at_col / at_mono in src/setup/setup.asm: shown only, selected (also the title and key bars), page and status, changeable value, box, its choice"""
     src = (ROOT / 'src' / 'setup' / 'setup.asm').read_text(encoding='latin1')
-    blocks = []
-    for name in ('V_AN', 'V_AS', 'V_AT'):
-        blocks.append([int(v, 0) for v in re.findall(r'mov byte \[%s\], (0x[0-9A-Fa-f]+)' % name, src)])
-    if not all(len(b) == 2 for b in blocks):
-        raise RuntimeError('setup.asm no longer sets V_AN/V_AS/V_AT exactly once per video class (colour, mono): %r' % blocks)
-    i = 1 if mono else 0
-    return tuple(b[i] for b in blocks)
+    m = re.findall(r'^%s: db ((?:0x[0-9A-Fa-f]{2}(?:, )?)+)' % ('at_mono' if mono else 'at_col'), src, re.M)
+    v = [int(x, 16) for x in m[0].split(', ')] if len(m) == 1 else []
+    if len(v) != 6:
+        raise RuntimeError('setup.asm no longer has one table of six attributes per video class: %r' % m)
+    return tuple(v)
+
+
+def setup_attrs(mono=False):
+    """(normal, selected, title): text that is only shown, the selected item, the current page's name and the status line"""
+    return setup_table(mono)[:3]
 
 
 def setup_any(mono=False):
-    """every attribute Setup draws text with (normal, selected, title): the set a Setup text row must belong to"""
-    return set(setup_attrs(mono))
+    """every attribute Setup draws text with: the set a Setup text row must belong to"""
+    return set(setup_table(mono))

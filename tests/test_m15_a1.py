@@ -345,6 +345,7 @@ CDESC = {
 
 # ============================================================================================ group P
 from screen import Screen
+from setupnav import SetupNav
 def cmos34(b34, power=True, badsum=False):
     from memmodel import cmos_b1
     c = cmos_b1(False)
@@ -459,8 +460,8 @@ def u_paths(Bd, c0, live_hook=None):
     cases = (('POST valid CMOS', lambda c: post(c)),
              ('POST bad checksum', lambda c: post(c)),
              ('POST RTC lost power', lambda c: post(c)),
-             ('Setup Load defaults + save', lambda c: setup(c, [TS.TAB, TS.TAB, TS.DN, TS.DN, TS.ENT, TS.KY] + TS.SAVE)),
-             ('Setup floppy A edit + save', lambda c: setup(c, [TS.DN] * 6 + [TS.RT] + TS.SAVE)),
+             ('Setup Load defaults + save', lambda c: setup(c, SetupNav().keys('Restore all defaults') + [TS.ENT, TS.KY] + TS.SAVE)),
+             ('Setup floppy A edit + save', lambda c: setup(c, SetupNav().keys('Floppy A: drive type') + [TS.RT] + TS.SAVE)),
              ('Setup speed edit + save', lambda c: setup(c, SPEED + [TS.RT] + TS.SAVE)),
              ('Setup speed edited twice + save', lambda c: setup(c, SPEED + [TS.RT, TS.RT] + TS.SAVE)),
              ('Setup speed edit + save, CMOS 34h bits changed under it', lambda c: setup(c, SPEED + [TS.RT] + TS.SAVE, hook=live_hook)))

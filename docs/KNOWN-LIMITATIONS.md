@@ -30,6 +30,21 @@ Corrected 2026-12-22: this section used to say "CHS-only disks are refused on pu
 
 ## Our test machine (E1, P1)
 
+Current summary (2026-12-28). The one test PB686 is old and had two separate faults. The first stopped when its add-in memory card came out. The second is still open.
+
+- E1, IOCHK ([issue #6](https://github.com/BarelyBooting/Atlas286/issues/6)): the test PB686 used to stop at times while DOS was starting, with `I/O channel check (IOCHK) - system halted`. The parity check on its DFI memory card raised this. Without the card, Atlas 0.93 started DOS in 20 of 20 starts, with no halt and no memory error. We now treat this as a fault of that card.
+  - The fault came and went, so 20 clean starts are strong evidence, not proof. With the card in, one round of 20 cold starts had 14 halts.
+  - The card really did end up with wrong data. Test ROMs that repeat one short pattern of memory accesses left wrong data in 97 of 219 rounds at 12 MHz, and in 0 of 110 at 8 MHz. Every wrong word was in the card's bank 0, in the low byte only.
+  - We did not find out which part of the card is bad, and we have stopped looking. The card stays out.
+  - If you see this halt with an old memory card, don't just switch the card's parity check off. That stops the halts, but probably not the damage. Try the machine without the card first.
+- P1, RAM parity ([issue #7](https://github.com/BarelyBooting/Atlas286/issues/7)): a parity fault repeats at the same offset in each 512-byte block of one 256 KB bank, though the data reads back correct. The event of 2026-09-07 under the original BIOS was recorded as a memory parity interrupt, so it belongs here and not under E1.
+
+If your PB686 does the same, please say so on the issue: a second machine would settle a lot.
+
+<details><summary>Earlier dated text, kept as written</summary>
+
+Summary of 2026-12-27 (replaced 2026-12-28):
+
 Current summary (2026-12-27). The one test PB686 is old, and it has two separate faults. The first comes from its memory card. No part has been proven bad for either, so both issues stay open.
 
 - E1, IOCHK ([issue #6](https://github.com/BarelyBooting/Atlas286/issues/6)): the test PB686 sometimes stops while DOS is starting, with `I/O channel check (IOCHK) - system halted`. The parity check on its DFI memory card raises this. With the check on, 14 of 20 cold starts halted. With it off, 0 of 20. Back on, 8 of 20.
@@ -38,10 +53,6 @@ Current summary (2026-12-27). The one test PB686 is old, and it has two separate
   - The pattern Atlas uses to access memory may be what sets it off, and another BIOS might rarely hit it. Faulty hardware is still much the likelier cause, because ordinary memory accesses shouldn't change data somewhere else on a card.
   - If you see this halt with an old memory card, don't just switch the card's parity check off. That stops the halts, but probably not the damage. Try the machine without the card first.
 - P1, RAM parity ([issue #7](https://github.com/BarelyBooting/Atlas286/issues/7)): a parity fault repeats at the same offset in each 512-byte block of one 256 KB bank, though the data reads back correct. The event of 2026-09-07 under the original BIOS was recorded as a memory parity interrupt, so it belongs here and not under E1.
-
-If your PB686 does the same, please say so on the issue: a second machine would settle a lot.
-
-<details><summary>Earlier dated text, kept as written</summary>
 
 Summary of 2026-12-24, with counts from 2026-12-25 (replaced 2026-12-27):
 
@@ -75,6 +86,7 @@ The bench PB686 has stopped at power-on with `I/O channel check (IOCHK) - system
 ## Behaviour
 
 - Keys typed during POST are discarded except Del, F10 and F12.
+- Add-in card interrupts (after v0.93): a line that a card's ROM switched on stays on at boot only if its interrupt vector then points outside the BIOS (IRQ3-7, 10-12, 14 and 15). A card ROM that switches a line on and leaves the handler for a later driver finds it off again; a DOS driver normally switches its own line on. The rest of the lines a ROM opened are switched off, so a stray interrupt has nowhere to go. Checked on a CPU model only.
 - No booting from B: as B:. Setup can swap the two floppy drives (from v0.93). Programs that run the floppy controller without the BIOS do not see the swap.
 - Disks partitioned under another BIOS, or under an early Atlas build, may need repartitioning; Atlas uses the disk's own geometry when it is LBA-capable and fits 1024 cylinders and 16 heads.
 - CHS calls see at most 8.4 GB of a disk; extended calls see up to 137 GB (LBA28).

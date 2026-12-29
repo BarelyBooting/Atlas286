@@ -83,6 +83,10 @@ exc_go: cli
         out 0x80, al
         call post_ser
         call puts
+%ifdef POST_SCREEN
+        mov al, 4
+        call ps_say
+%endif
         mov ah, [cs:bx + 2]     ; the pattern: long << 4 | short
         mov di, EXC_BEEPS
         mov al, 0xB6            ; PIT channel 2, mode 3, 1193 = about 1 kHz (as post_fatal)

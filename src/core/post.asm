@@ -835,6 +835,9 @@ entry:                          ; the POST body, reached from F000:E05B (reset_e
         mov ax, POST_SS         ; M12: POST's stack (0000:1000 since ivt_settle), whatever the ROM left in SS:SP
         mov ss, ax
         mov sp, POST_SP
+%ifdef POST4_ON
+        call opt_irq_note       ; POST-4 (issue 11): before the next ROM's call writes the master mask (an abort has masked both)
+%endif
 .resume: xor ax, ax
         mov ds, ax
         PV mov dx, [OPT_NXT]    ; the same code for a normal return and for the watchdog abort
@@ -923,8 +926,12 @@ entry:                          ; the POST body, reached from F000:E05B (reset_e
 %ifdef CAL_SCREEN
         jmp cal_screen          ; M18 AR-32 (D202): TEST-ONLY build, never a release (tools/build.py refuses it); does not return
 %endif
+%ifdef POST_SCREEN
+        call ps_open            ; 0.94: the POST report, the banner line in its title (src/core/postscr.asm)
+%else
         mov si, s_banner
         call puts
+%endif
         mov si, s_base
         call puts
         mov ax, 0x40
@@ -962,7 +969,13 @@ entry:                          ; the POST body, reached from F000:E05B (reset_e
         POST 0xF7
         jmp halt
 .privok:                        ; D59 step 4: the Atlas minimum (40:13 = PRIV_KB) is checked HERE, before the late scan; nothing checks it afterwards
+%ifdef POST_SCREEN
+        call ps_cs
+%endif
         CS_REPORT               ; M16 K0a: the chipset's POST line (src/chipset/<chipset>/ops.inc; NEAT: cold/warm and the 6A/6B/6C read-back; TACT82000: "Chipset: none")
+%ifdef POST_SCREEN
+        PV mov byte [PS_F], 0
+%endif
 %ifndef BUG_D59_RAM_LATE
         call memtest_post       ; B1: RAM test (cold POST only; Setup Quick / Thorough); a base-memory fault halts, an extended one shortens CMOS 30h/31h. D59 step 4: before the late scan
 %endif
@@ -1061,7 +1074,11 @@ entry:                          ; the POST body, reached from F000:E05B (reset_e
         mov al, bl
         call print_hex
         mov si, s_optbig2
+%ifdef POST_SCREEN
+        call put_warn
+%else
         call puts
+%endif
 .nobig:
 %endif
 %ifdef M15_A1
@@ -1119,6 +1136,9 @@ entry:                          ; the POST body, reached from F000:E05B (reset_e
 .kbok:
 %endif
         POST_END_MASKS          ; M14 (G2): IRQ0, IRQ1 (+IRQ6), then IRQ13 with a 287; one macro in at.asm, also expanded by shutdown 04h
+%ifdef POST4_ON
+        call opt_irq_open       ; POST-4 (issue 11): the lines a card ROM opened for a vector it hooked
+%endif
         sti
 %ifdef HWCHK_ON
         call hw_chk             ; M18 (D238, AR-56 item 3): refresh, IRQ 0, counter 0, ROM checksum, RTC armed (D242); cold POST only, each warns and goes on
@@ -1280,7 +1300,7 @@ probe_resume:
 ; (a stale or late byte is never taken as an answer, cases 8 and 19). Called after the B5 45h re-enable and before led_post; IRQ 1 is still masked, so polling is safe.
 ; Bound: one BAT budget shared by every send, KBR_BAT_N x 65536 status reads, plus one 65536-read restart per byte taken (KBR_BYTES per send), plus led_out / led_poll
 ; waits: an absent keyboard costs about (KBR_BAT_N + 1 + 6) x 65536 reads, about 1.8 s at roughly 1 us per ISA read (INFERRED; the bench sheet states the measured time).
-KBR_BAT_N equ 20                ; BAT wait budget, in 65536-read units (about 1.3 s; a keyboard's BAT takes about 0.5 s, INFERRED)
+KBR_BAT_N equ 20                ; BAT wait budget, in 65536-read units. IBM gives 600 to 900 ms for the BAT; 20 clocks a pass is 1.05 s at 25 MHz (test_m21_kbdlate.py W)
 KBR_SENDS equ 3                 ; FFh sends at most (the first, plus two answers to resend requests)
 KBR_BYTES equ 4                 ; bytes taken as one send's answer before it is reported (a chattering keyboard cannot hold the wait open)
 kbr_post:
@@ -1406,7 +1426,11 @@ kbr_post:
         test bh, bh
         jnz .oldl
         mov si, s_kbrnr         ; M17 B1-13 (D143 1D): no byte came back: the owner's wording replaces 'Keyboard reset (FFh): no answer, continuing'
+%ifdef POST_SCREEN
+        call put_warn
+%else
         call puts
+%endif
 %ifdef BUG_M17_KBRLINE_BOTH
         mov si, s_kbrrs         ; RED fixture (M17 B1-13): the old no-answer line kept as well (two lines for one fact)
 %else
@@ -1496,7 +1520,15 @@ kbr_line:
 .one:   mov ax, di
         call print_hex
         mov si, s_kbrcr
-.t:     jmp puts
+.t:
+%ifdef POST_SCREEN
+put_warn:                       ; a line that ends here and is a warning without a row in the condition table: in the warnings' colour (0.94)
+        call puts
+        mov al, 3
+        jmp ps_mark
+%else
+        jmp puts
+%endif
 
 kbr_drain:                      ; the output buffer emptied, 16 bytes at most. Clobbers AL, CX.
 %ifdef BUG_M15_KBR_NODRAIN
@@ -1551,9 +1583,26 @@ s_kbren: db 'Keyboard enable (F4h): no acknowledge, continuing', 13, 10, 0
 %else
 s_kbren: db 'Keyboard enable (F4h): ', 0
 %endif
+%else
+%ifdef POST_SCREEN
+put_warn:                       ; (M15_NO_KBR leaves out the block above; the option-ROM line still needs this)
+        call puts
+        mov al, 3
+        jmp ps_mark
+%endif
 %endif
 
-putc:   call post_mirror        ; M7: POST text also to COM1
+putc:
+%ifndef BUG_M20_HUSH            ; RED fixture: what the report takes never reaches COM1
+        call post_mirror        ; M7: POST text also to COM1
+%endif
+%ifdef POST_SCREEN
+        call ps_ch              ; 0.94: does it belong in the report?
+        jc puts.e
+%endif
+%ifdef BUG_M20_HUSH
+        call post_mirror
+%endif
         push bx
         mov ah, 0x0E
         mov bx, 0x0007
@@ -1599,11 +1648,15 @@ cal_screen:                     ; M18 AR-32 (D202): the calibration screen of to
         jmp .hl
 cal_rows: db 2, 0x20, 0x4F, 3, 0x50, 0x7E, 4, 0x01, 0x1F, 5, 0x7F, 0xCE, 6, 0xCF, 0xFE, 0xFF   ; = CAL_ROWS in tools/smoke_screen.py (00h, FFh draw blank)
 %endif
-puts:   cs lodsb
+puts:
+%ifdef POST_SCREEN
+        call ps_line            ; 0.94: a line with a place in the report?
+%endif
+.l:     cs lodsb
         test al, al
         jz .e
         call putc
-        jmp puts
+        jmp .l
 .e:     ret
 print_hex:                      ; AL as two hex digits (putc clobbers AH)
         push ax
@@ -1900,6 +1953,10 @@ s_small:  db 'Base memory is not 640 KB: system halted. Check the RAM.', 13, 10,
 %endif
 %ifdef M15_NO_UXP
 s_nochip: db 'Chipset: none software-visible (discrete board, nothing programmed)', 13, 10, 0
+%elifdef BUG_M20_NOCHIP         ; RED fixture: every board without readable chipset registers is a discrete board, as before 0.94
+s_nochip: db 'Chipset: none (discrete board)', 13, 10, 0
+%elifdef ATLAS_CHIPSET_FIXED
+s_nochip: db 'Chipset: ', ATLAS_CHIPSET_FIXED, 13, 10, 0      ; 0.94: a chipset with nothing a program can read or set: what the ROM was built for (the profile)
 %else
 s_nochip: db 'Chipset: none (discrete board)', 13, 10, 0
 %endif

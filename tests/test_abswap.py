@@ -20,14 +20,13 @@ On pb686 and ibm5170 (whose private block is found at run time), first = 1.44 MB
   A11 a 360 KB drive second, swap on: the step test runs it as A: (0-8) and the other as B: (0-10)
   A12 a bad standard checksum: the defaults, swap off; a bad Atlas checksum: swap off too; the drive types and the sums afterwards as without the swap
 Setup (pb686):
-  P1  the Standard, Advanced and Exit pages are the -DM19_NO_ABSWAP build's and nothing is drawn over the status line (row 18): the defect of the first version of
-      this change, which put the row on the Advanced page as a 15th row, one more than a page (rows 4-17) holds
-  P2  a fourth tab, Drives; P3 the bar and Tab go round four pages
-  P4  the row is Off; Right turns it On, rows 5 and 6 then show the exchanged types; F10 saves 3Bh bit 3 and nothing else, sums good
-  P5  rows 5 and 6 with one drive set: not exchanged, as the driver does; P6 Load defaults turns it Off
-  P7  the help of every row of the first three pages reads as in the -DM19_NO_ABSWAP build, though its repeated phrases are packed here
+  P1  every page is the -DM19_NO_ABSWAP build's but for the swap's own three rows, and nothing is drawn over the status line
+  P2  the three rows are on the Drives page, and not there without the swap; P3 the bar and Tab go round four pages
+  P4  the row is Off; Right turns it On, the rows of A: and B: then show the exchanged types; F10 saves 3Bh bit 3 and nothing else, sums good
+  P5  the same rows with one drive set: not exchanged, as the driver does; P6 Load defaults turns it Off
+  P7  the help of every row of every page reads as in help.txt, though it is packed in the ROM
 REDs: -DM19_NO_ABSWAP; -DBUG_ABSWAP_UNIT (the step test compares the FDC's unit number with the drive number: the first version of this change); the image with
-the two-drive rule taken out of fd_swapt; the image with a 15th Advanced row; two phrase pointers exchanged."""
+the two-drive rule taken out of fd_swapt; the image with one row too many on the Advanced page; two phrase pointers exchanged."""
 import sys, pathlib, collections
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / 'tests'))
@@ -35,6 +34,7 @@ from harness import *
 from priv import PH
 import mkhelp
 from screen import Screen, setup_any
+from setupnav import SetupNav
 REDS = '--no-reds' not in sys.argv
 F = dict(__file__=str(ROOT / 'tests/test_m17_fps1.py'), __name__='fps1_model')
 _argv, sys.argv = sys.argv, sys.argv[:1]
@@ -259,47 +259,53 @@ def base(c10=0x42):
     return c
 
 
+NAV = SetupNav('pb686')
+SWAP = ('Swap floppy drives', 'Drive A: after the reboot', 'Drive B: after the reboot')      # the rows of this change, on the Drives page
+DRV, ON = [TAB] * NAV.page('Drives'), NAV.keys(SWAP[0])
+
+
 def value(row): return row[38:78].strip()
 
 
 def setup_suite(im, ref):
     res = {}
     diffs, st = [], []
-    for keys in ([], [TAB], [TAB, TAB], [UP, RT], [UP, RT, RT], [TAB, DN, DN]):
+    for keys in ([], [TAB], DRV, [TAB] * 3, [UP, RT], [UP, RT, RT, RT], [TAB, DN, DN]):
         a, b = setup_run(im, base(), keys)[1], setup_run(ref, base(), keys)[1]
-        a[2], b[2] = a[2][:46] + a[2][60:], b[2][:46] + b[2][60:]      # the new tab itself
-        diffs += [(r, a[r].strip()[:40], b[r].strip()[:40]) for r in range(2, 24) if a[r] != b[r]]
-        st.append(a[18][3:78].strip())
+        new = {NAV.row(x) for x in SWAP} if keys == DRV else set()     # the swap's own rows
+        diffs += [(r, a[r].strip()[:40], b[r].strip()[:40]) for r in range(2, 25) if a[r] != b[r] and r not in new]
+        st.append(a[NAV.STATUS].strip())
     res['P1'] = (not diffs and st == [''] * len(st), f'rows that differ (row, this build, without the swap) {diffs[:2]}; status line {st}')
-    tab = setup_run(im, base(), [])[1][2][46:60].strip()
-    res['P2'] = (tab == 'Drives', f'{tab!r}')
-    got = [setup_run(im, base(), k)[1][4][4:22].strip() for k in ([UP, RT, RT, RT], [UP, RT, RT, RT, RT], [UP, LF], [TAB] * 3, [TAB] * 4)]
-    res['P3'] = (got == ['Swap floppy drives', 'Date - month', 'Swap floppy drives', 'Swap floppy drives', 'Date - month'], str(got))
+    a, b = (setup_run(x, base(), DRV)[1] for x in (im, ref))
+    res['P2'] = (all(x in '\n'.join(a) and x not in '\n'.join(b) for x in SWAP) and '[Drives]' in a[2], f'{[a[NAV.row(x)][4:30].strip() for x in SWAP]}')
+    got = [setup_run(im, base(), k)[1][4][4:36].strip() for k in ([UP, RT, RT, RT], [UP, RT, RT, RT, RT], [UP, LF], [TAB] * 3, [TAB] * 4)]
+    res['P3'] = (got == [NAV.labels(p)[0][0] for p in (3, 0, 3, 3, 0)] and len(NAV.pages) == 4, str(got))
     c = base(); c[0x3B] = 0x03; fix_sums(c); before = bytes(c)
-    a, b = setup_run(im, c, [TAB] * 3)[1], setup_run(im, c, [TAB] * 3 + [RT])[1]
-    m, _ = setup_run(im, c, [TAB] * 3 + [RT] + SAVE)
+    a, b = setup_run(im, c, ON)[1], setup_run(im, c, ON + [RT])[1]
+    m, _ = setup_run(im, c, ON + [RT] + SAVE)
     other = [i for i in range(0x10, 0x40) if c[i] != before[i] and i not in (0x3B, 0x3E, 0x3F)]
-    v = [[value(x[r]) for r in (4, 5, 6)] for x in (a, b)]
-    res['P4'] = (v == [['Off', '1.44 MB', '1.2 MB'], ['On', '1.2 MB', '1.44 MB']] and a[20][3:].startswith('On: drive B:') and m.reset_req and c[0x3B] == 0x0B and not other and sums_ok(c),
-                 f'rows 4-6 {v[0]}, after Right {v[1]}, help {a[20][3:30]!r}, saved 3Bh {c[0x3B]:02X}, other bytes changed {other}, sums {sums_ok(c)}')
+    v = [[value(x[NAV.row(n)]) for n in SWAP] for x in (a, b)]
+    res['P4'] = (v == [['Off', '1.44 MB', '1.2 MB'], ['On', '1.2 MB', '1.44 MB']] and a[NAV.HELP][4:].startswith('On: drive B:') and m.reset_req and c[0x3B] == 0x0B and not other and sums_ok(c),
+                 f'its rows {v[0]}, after Right {v[1]}, help {a[NAV.HELP][4:30]!r}, saved 3Bh {c[0x3B]:02X}, other bytes changed {other}, sums {sums_ok(c)}')
     v = {}
     for c10 in (0x40, 0x02):
-        x = setup_run(im, base(c10), [TAB] * 3 + [RT])[1]; v[f'{c10:02X}'] = [value(x[r]) for r in (4, 5, 6)]
+        x = setup_run(im, base(c10), ON + [RT])[1]; v[f'{c10:02X}'] = [value(x[NAV.row(n)]) for n in SWAP]
     res['P5'] = (v == {'40': ['On', '1.44 MB', 'None'], '02': ['On', 'None', '1.2 MB']}, str(v))
     c = base(); c[0x3B] = 0x08; fix_sums(c)
-    m, _ = setup_run(im, c, [TAB, TAB, DN, DN, ENT, KY] + SAVE)
+    m, _ = setup_run(im, c, SetupNav().keys('Restore all defaults') + [ENT, KY] + SAVE)
     res['P6'] = (m.reset_req and c[0x3B] & 8 == 0 and sums_ok(c), f'3Bh after Load defaults and save {c[0x3B]:02X}')
     return res
 
 
 def help_rows(im, ref):
-    """the Drives page is paid for by packing the phrases the help texts repeat: rows 20-23 must read the same on every row of the first three pages"""
+    """the help texts are packed, phrases inside phrases: on every row of every page the two help rows must read as help.txt has them"""
     n, bad = 0, []
-    for p, (_, rows) in enumerate(mkhelp.read_setup(ROOT / 'src/setup/setup.asm')['pages'][:3]):
-        for i in range(len(rows)):
-            a, b = (setup_run(x, base(), [TAB] * p + [DN] * i)[1][20:24] for x in (im, ref))
-            n += 1
-            if a != b: bad.append((p, i, a[0][3:40], b[0][3:40]))
+    st = mkhelp.read_setup(ROOT / 'src/setup/setup.asm', 'pb686')
+    want = mkhelp.resolve((ROOT / 'src/setup/help.txt').read_text(encoding='utf-8'), st, 'pb686', ROOT)['chosen']
+    for p, i, _, _ in mkhelp.item_list(st):
+        a, b = [r[4:79].rstrip() for r in setup_run(im, base(), [TAB] * p + [DN] * i)[1][NAV.HELP:NAV.HELP + 2]], want['%d.%d' % (p, i)]['text']
+        n += 1
+        if a != b: bad.append((p, i, [(x, y) for x, y in zip(a, b) if x != y]))
     return {'P7': (n > 0 and not bad, f'{n} rows, {len(bad)} differ {bad[:1]}')}
 
 
@@ -329,10 +335,15 @@ if REDS:
     for _ in range(2):                                                 # both `jae .n` become NOPs: any types are exchanged
         at = im1[0].index(b'\x73', at); im1 = patched(im1, at, b'\x73', b'\x90\x90')
     red('the two-drive rule out of fd_swapt', suite(im1), ('A5',), ('A2', 'A4'))
-    red('-DM19_NO_ABSWAP', setup_suite(ref, ref), ('P2', 'P3', 'P4', 'P5'), ('P1',))
+    red('-DM19_NO_ABSWAP', setup_suite(ref, ref), ('P2', 'P4', 'P5'), ('P1', 'P3'))
     at = good[1]['pages'] + 8                                          # the Advanced entry: dw label, rows, table; the Drives rows follow the Advanced ones
-    red('a 15th Advanced row', setup_suite(patched(good, at, b'\x0E', b'\x0F'), ref), ('P1',), ('P2', 'P4'))
-    at = good[1]['hp_tab']; two = good[0][at:at + 4]
-    red('the first two phrase pointers exchanged', help_rows(patched(good, at, two, two[2:] + two[:2]), ref), ('P7',), ())
+    n = good[0][at]
+    red('one row too many on the Advanced page', setup_suite(patched(good, at, bytes([n]), bytes([n + 1])), ref), ('P1',), ('P2', 'P4'))
+    at = good[1]['pages'] + 12; two = good[0][at:at + 12]
+    red('the Drives and Exit pages exchanged', setup_suite(patched(good, at, two, two[6:] + two[:6]), ref), ('P3',), ())
+    # hp_tab: the phrases one behind the other, each behind its length; the first is a very common pair of characters
+    at = good[1]['hp_tab'] + 1; old = good[0][at:at + 1]
+    assert good[0][at - 1] < 0x80 and 0x61 <= old[0] <= 0x7A, good[0][at - 1:at + 4].hex()
+    red('one letter of the first phrase changed', help_rows(patched(good, at, old, b'#'), ref), ('P7',), ())
 print('%d passed, %d failed, %d RED caught, %d RED missed' % (tally['PASS'], tally['FAIL'], tally['RED-CAUGHT'], tally['RED-MISSED']))
 sys.exit(1 if tally['FAIL'] or tally['RED-MISSED'] else 0)

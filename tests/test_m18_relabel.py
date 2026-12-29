@@ -98,6 +98,9 @@ def op_bytes(ops):
     return bytes(b)
 
 
+PACKED = set()                                           # the symbols whose bytes are packed in the image: compared unpacked
+
+
 def entry(line):
     """-> (key, the bytes the line assembles, the quoted text) for a relabelled line"""
     m = re.match(r"^\s*BD\s+(.*)$", line)
@@ -106,6 +109,10 @@ def entry(line):
         w, a = int(ops[0], 0), int(ops[1], 0)
         txt = ops[2][1:-1]
         return 'BDA 40:%02Xh' % a, bytes([w, a & 0xFF, a >> 8]) + txt.encode('latin1') + b'\0', txt
+    m = re.match(r"^\s+USTR\s+(\w+),\s+'([^']*)'\s*$", line)      # 0.94: a Setup text, packed by tools/mkhelp.py
+    if m:
+        PACKED.add(m.group(1))
+        return m.group(1), m.group(2).encode('latin1') + b'\0', m.group(2)
     m = re.match(r"^(\w+):?\s+db\s+(.*)$", line) or re.match(r"^(\s+)db\s+(.*)$", line)
     ops = operands(m.group(2))
     txt = ''.join(o[1:-1] for o in ops if o.startswith("'"))
@@ -189,6 +196,8 @@ def at(img, syms, e, which, base=0):
         return None
     if e['key'] == 's_optbig1' and a == syms.get('s_optwd1'):
         return None                                      # `s_optbig1 equ s_optwd1`: no bytes of its own in this build (checked with -DM15_NO_UXP)
+    if e['key'] in PACKED:
+        return mkhelp.expand(img[a - base:img.index(0, a - base) + 1]) == want
     return img[a - base:a - base + len(want)] == want
 
 
@@ -241,7 +250,8 @@ def side(img, syms, entries, want, base=0, kept=()):
         tail = e[other] if not e['key'].startswith(('BDA ', 't_st2 ')) else e[other][3:] if e['key'].startswith('BDA ') else e[other][1:]
         if e['key'] == 's_bmt':
             tail = e[other][2:]
-        hits = [m.start() for m in re.finditer(re.escape(tail), img) if not inside_kept(img, m.start(), tail, kept)]
+        im = mkhelp.expand(img) if e['key'] in PACKED else img
+        hits = [m.start() for m in re.finditer(re.escape(tail), im) if not inside_kept(im, m.start(), tail, kept)]
         if hits:
             bad.append('%s: %s text %r found at %s' % (e['key'], other, tail, ' '.join('%04Xh' % h for h in hits[:4])))
     return not bad, ('%d checked, %d without own bytes in this build %s; ' % (len(entries) - len(skipped), len(skipped), skipped) + '; '.join(bad[:8]))

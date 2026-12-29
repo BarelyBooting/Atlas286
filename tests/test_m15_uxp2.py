@@ -26,7 +26,7 @@ from harness import *
 import mkhelp
 from unicorn import UC_HOOK_CODE
 from unicorn.x86_const import UC_X86_REG_AX
-from screen import Screen, CLEAR
+from screen import Screen, CLEAR, LOG
 from priv import P, PRIV_PHYS
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
@@ -228,16 +228,18 @@ def cmos_line(board, defs, atlas_bad):
     m.uc.hook_add(UC_HOOK_CODE, lambda uc, ad, sz, ud: com.append(uc.reg_read(UC_X86_REG_AX) & 255), None, ma, ma)      # every POST character, as COM1 gets it
     end = m.boot(0xF0000 + syms['post_setup_hook'])
     if end != (0xF000, syms['post_setup_hook']): return None
+    st = m.mem(PRIV_PHYS + P['CMOS_ST'], 1)[0]
+    if 'ps_fin' in syms: m.call('ps_fin')         # 0.94: the report says whether the settings are valid, just before the DEL window
     s = Screen.read(m)
-    pos = s.where('CMOS settings valid', CLEAR) or s.where('CMOS checksum', CLEAR) or s.where('CMOS check failed', CLEAR)      # D384: the checksum-bad line's own wording      # M18.1 relabel: the valid-CMOS line is s_cmos_ok's new text
+    pos = s.where('CMOS settings valid', LOG) or s.where('CMOS checksum', LOG) or s.where('CMOS check failed', LOG)      # D384: the checksum-bad line's own wording      # M18.1 relabel: the valid-CMOS line is s_cmos_ok's new text
     ser = [l for l in com.decode('latin1').split('\r\n') if l.startswith(('CMOS checksum', 'CMOS check failed', 'CMOS settings valid'))]
-    return (s.row_text(pos[0], CLEAR).rstrip() if pos else None), m.mem(PRIV_PHYS + P['CMOS_ST'], 1)[0], img, syms, ser
+    return (s.row_text(pos[0], LOG).rstrip() if pos else 'report: %s' % s.report('CMOS settings')), st, img, syms, ser
 
 
 def x3(board, defs):
     a, b = cmos_line(board, defs, True), cmos_line(board, defs, False)
     if a is None or b is None: return None
-    res = {'b': (b[0] == 'CMOS settings valid' and b[4] == ['CMOS settings valid'] and b[1] & 7 == 0, 'valid CMOS: screen %r, POST text %r, CMOS_ST=%02X' % (b[0], b[4], b[1]))}
+    res = {'b': (b[0] in ('CMOS settings valid', 'report: Valid') and b[4] == ['CMOS settings valid'] and b[1] & 7 == 0, 'valid CMOS: screen %r, POST text %r, CMOS_ST=%02X' % (b[0], b[4], b[1]))}
     if board == 'pb686':
         res['a'] = (a[1] & 7 == 4 and a[0] == P01_NEW and a[4] == [P01_NEW], 'Atlas range invalid: CMOS_ST=%02X (bit 2 = the fixture is the reset path), screen %r, POST text %r' % (a[1], a[0], a[4]))
     else:

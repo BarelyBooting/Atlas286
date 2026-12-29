@@ -55,6 +55,12 @@
      "date": "2026-12-28",
      "reason": "the option to swap floppy drives A: and B: (off by default, Setup page Drives), with the repeated phrases of the Setup help kept once; the fixes of issue 11 (keyboard, INT 10h, video ROM memory, floppy, INT 15h; CD-ROM and Zip where the ROM has them), each behind its M19_NO_ switch (tools/m19_changes.json) And: Ctrl+Shift with a letter stores the control code (KBD-4), and an unreadable disk in a 360K drive answers a read error whatever bit 7 of 3F7h reads (FLOP-5)",
      "by": "asked for by the coordinating session, 2026-12-28, for v0.93"
+    },
+    {
+     "commit": "b6d9394",
+     "date": "2026-12-28",
+     "reason": "version 0.94: the new start-up report, Setup layout and boot menu; an adapter ROM's own interrupt line stays open; ten seconds for a busy disk; AL after an error on emulated floppies; century 19h with a year 00-79; a CMOS chip that takes no write; each fix behind its M19_NO_ switch (tools/m19_changes.json). And: a held data bus above 1 MB (M19_NO_EXTHOLD), and A20 open before Setup's reset (M19_NO_RSTA20)",
+     "by": "asked for by the coordinating session, 2026-12-28, for v0.94"
     }
    ]
   },
@@ -111,6 +117,12 @@
      "date": "2026-12-28",
      "reason": "the option to swap floppy drives A: and B: (off by default, Setup page Drives), with the repeated phrases of the Setup help kept once; the fixes of issue 11 (keyboard, INT 10h, video ROM memory, floppy, INT 15h; CD-ROM and Zip where the ROM has them), each behind its M19_NO_ switch (tools/m19_changes.json) And: Ctrl+Shift with a letter stores the control code (KBD-4), and an unreadable disk in a 360K drive answers a read error whatever bit 7 of 3F7h reads (FLOP-5)",
      "by": "asked for by the coordinating session, 2026-12-28, for v0.93"
+    },
+    {
+     "commit": "b6d9394",
+     "date": "2026-12-28",
+     "reason": "version 0.94: the new start-up report, Setup layout and boot menu; an adapter ROM's own interrupt line stays open; ten seconds for a busy disk; AL after an error on emulated floppies; century 19h with a year 00-79; a CMOS chip that takes no write; each fix behind its M19_NO_ switch (tools/m19_changes.json)",
+     "by": "asked for by the coordinating session, 2026-12-28, for v0.94"
     }
    ]
   },
@@ -143,6 +155,12 @@
      "date": "2026-12-28",
      "reason": "the option to swap floppy drives A: and B: (off by default, Setup page Drives), with the repeated phrases of the Setup help kept once; the fixes of issue 11 (keyboard, INT 10h, video ROM memory, floppy, INT 15h; CD-ROM and Zip where the ROM has them), each behind its M19_NO_ switch (tools/m19_changes.json) And: Ctrl+Shift with a letter stores the control code (KBD-4), and an unreadable disk in a 360K drive answers a read error whatever bit 7 of 3F7h reads (FLOP-5)",
      "by": "asked for by the coordinating session, 2026-12-28, for v0.93"
+    },
+    {
+     "commit": "b6d9394",
+     "date": "2026-12-28",
+     "reason": "version 0.94: the new start-up report, Setup layout and boot menu; an adapter ROM's own interrupt line stays open; ten seconds for a busy disk; AL after an error on emulated floppies; century 19h with a year 00-79; a CMOS chip that takes no write; each fix behind its M19_NO_ switch (tools/m19_changes.json)",
+     "by": "asked for by the coordinating session, 2026-12-28, for v0.94"
     }
    ]
   },
@@ -175,6 +193,12 @@
      "date": "2026-12-28",
      "reason": "the option to swap floppy drives A: and B: (off by default, Setup page Drives), with the repeated phrases of the Setup help kept once; the fixes of issue 11 (keyboard, INT 10h, video ROM memory, floppy, INT 15h; CD-ROM and Zip where the ROM has them), each behind its M19_NO_ switch (tools/m19_changes.json) And: Ctrl+Shift with a letter stores the control code (KBD-4), and an unreadable disk in a 360K drive answers a read error whatever bit 7 of 3F7h reads (FLOP-5)",
      "by": "asked for by the coordinating session, 2026-12-28, for v0.93"
+    },
+    {
+     "commit": "b6d9394",
+     "date": "2026-12-28",
+     "reason": "version 0.94: the new start-up report, Setup layout and boot menu; an adapter ROM's own interrupt line stays open; ten seconds for a busy disk; AL after an error on emulated floppies; century 19h with a year 00-79; a CMOS chip that takes no write; each fix behind its M19_NO_ switch (tools/m19_changes.json)",
+     "by": "asked for by the coordinating session, 2026-12-28, for v0.94"
     }
    ]
   },
@@ -207,6 +231,12 @@
      "date": "2026-12-28",
      "reason": "the option to swap floppy drives A: and B: (off by default, Setup page Drives), with the repeated phrases of the Setup help kept once; the fixes of issue 11 (keyboard, INT 10h, video ROM memory, floppy, INT 15h; CD-ROM and Zip where the ROM has them), each behind its M19_NO_ switch (tools/m19_changes.json) And: A20 is opened through port 92h before POST resets the CPU (CS_RESET_PRE in src/chipset/ht12/ops.inc) And: Ctrl+Shift with a letter stores the control code (KBD-4), and an unreadable disk in a 360K drive answers a read error whatever bit 7 of 3F7h reads (FLOP-5)",
      "by": "asked for by the coordinating session, 2026-12-28, for v0.93"
+    },
+    {
+     "commit": "b6d9394",
+     "date": "2026-12-28",
+     "reason": "version 0.94: the new start-up report, Setup layout and boot menu; an adapter ROM's own interrupt line stays open; ten seconds for a busy disk; AL after an error on emulated floppies; century 19h with a year 00-79; a CMOS chip that takes no write; each fix behind its M19_NO_ switch (tools/m19_changes.json). And: 17h read back from register 17h is not taken for an HT12",
+     "by": "asked for by the coordinating session, 2026-12-28, for v0.94"
     }
    ]
   },
@@ -239,6 +269,12 @@
      "date": "2026-12-28",
      "reason": "the option to swap floppy drives A: and B: (off by default, Setup page Drives), with the repeated phrases of the Setup help kept once; the fixes of issue 11 (keyboard, INT 10h, video ROM memory, floppy, INT 15h; CD-ROM and Zip where the ROM has them), each behind its M19_NO_ switch (tools/m19_changes.json); the early production and production versions of the FE3021 are taken too: on those a normal start switches EMS off and closes the chip's second A20 gate, and on the production version it no longer writes the middle split (FE3021 data sheet, 4/89); the EMS line only where EMS can still be on And: Ctrl+Shift with a letter stores the control code (KBD-4), and an unreadable disk in a 360K drive answers a read error whatever bit 7 of 3F7h reads (FLOP-5)",
      "by": "asked for by the coordinating session, 2026-12-28, for v0.93"
+    },
+    {
+     "commit": "b6d9394",
+     "date": "2026-12-28",
+     "reason": "version 0.94: the new start-up report, Setup layout and boot menu; an adapter ROM's own interrupt line stays open; ten seconds for a busy disk; AL after an error on emulated floppies; century 19h with a year 00-79; a CMOS chip that takes no write; each fix behind its M19_NO_ switch (tools/m19_changes.json)",
+     "by": "asked for by the coordinating session, 2026-12-28, for v0.94"
     }
    ]
   },
@@ -271,6 +307,12 @@
      "date": "2026-12-28",
      "reason": "the option to swap floppy drives A: and B: (off by default, Setup page Drives), with the repeated phrases of the Setup help kept once; the fixes of issue 11 (keyboard, INT 10h, video ROM memory, floppy, INT 15h; CD-ROM and Zip where the ROM has them), each behind its M19_NO_ switch (tools/m19_changes.json) And: Ctrl+Shift with a letter stores the control code (KBD-4), and an unreadable disk in a 360K drive answers a read error whatever bit 7 of 3F7h reads (FLOP-5)",
      "by": "asked for by the coordinating session, 2026-12-28, for v0.93"
+    },
+    {
+     "commit": "b6d9394",
+     "date": "2026-12-28",
+     "reason": "version 0.94: the new start-up report, Setup layout and boot menu; an adapter ROM's own interrupt line stays open; ten seconds for a busy disk; AL after an error on emulated floppies; century 19h with a year 00-79; a CMOS chip that takes no write; each fix behind its M19_NO_ switch (tools/m19_changes.json)",
+     "by": "asked for by the coordinating session, 2026-12-28, for v0.94"
     }
    ]
   },
@@ -303,6 +345,12 @@
      "date": "2026-12-28",
      "reason": "the option to swap floppy drives A: and B: (off by default, Setup page Drives), with the repeated phrases of the Setup help kept once; the fixes of issue 11 (keyboard, INT 10h, video ROM memory, floppy, INT 15h; CD-ROM and Zip where the ROM has them), each behind its M19_NO_ switch (tools/m19_changes.json) And: Ctrl+Shift with a letter stores the control code (KBD-4), and an unreadable disk in a 360K drive answers a read error whatever bit 7 of 3F7h reads (FLOP-5)",
      "by": "asked for by the coordinating session, 2026-12-28, for v0.93"
+    },
+    {
+     "commit": "b6d9394",
+     "date": "2026-12-28",
+     "reason": "version 0.94: the new start-up report, Setup layout and boot menu; an adapter ROM's own interrupt line stays open; ten seconds for a busy disk; AL after an error on emulated floppies; century 19h with a year 00-79; a CMOS chip that takes no write; each fix behind its M19_NO_ switch (tools/m19_changes.json)",
+     "by": "asked for by the coordinating session, 2026-12-28, for v0.94"
     }
    ]
   },
@@ -335,6 +383,12 @@
      "date": "2026-12-28",
      "reason": "the option to swap floppy drives A: and B: (off by default, Setup page Drives), with the repeated phrases of the Setup help kept once; the fixes of issue 11 (keyboard, INT 10h, video ROM memory, floppy, INT 15h; CD-ROM and Zip where the ROM has them), each behind its M19_NO_ switch (tools/m19_changes.json) And: Ctrl+Shift with a letter stores the control code (KBD-4), and an unreadable disk in a 360K drive answers a read error whatever bit 7 of 3F7h reads (FLOP-5)",
      "by": "asked for by the coordinating session, 2026-12-28, for v0.93"
+    },
+    {
+     "commit": "b6d9394",
+     "date": "2026-12-28",
+     "reason": "version 0.94: the new start-up report, Setup layout and boot menu; an adapter ROM's own interrupt line stays open; ten seconds for a busy disk; AL after an error on emulated floppies; century 19h with a year 00-79; a CMOS chip that takes no write; each fix behind its M19_NO_ switch (tools/m19_changes.json)",
+     "by": "asked for by the coordinating session, 2026-12-28, for v0.94"
     }
    ]
   },
@@ -367,6 +421,12 @@
      "date": "2026-12-28",
      "reason": "the option to swap floppy drives A: and B: (off by default, Setup page Drives), with the repeated phrases of the Setup help kept once; the fixes of issue 11 (keyboard, INT 10h, video ROM memory, floppy, INT 15h; CD-ROM and Zip where the ROM has them), each behind its M19_NO_ switch (tools/m19_changes.json) And: Ctrl+Shift with a letter stores the control code (KBD-4), and an unreadable disk in a 360K drive answers a read error whatever bit 7 of 3F7h reads (FLOP-5)",
      "by": "asked for by the coordinating session, 2026-12-28, for v0.93"
+    },
+    {
+     "commit": "b6d9394",
+     "date": "2026-12-28",
+     "reason": "version 0.94: the new start-up report, Setup layout and boot menu; an adapter ROM's own interrupt line stays open; ten seconds for a busy disk; AL after an error on emulated floppies; century 19h with a year 00-79; a CMOS chip that takes no write; each fix behind its M19_NO_ switch (tools/m19_changes.json)",
+     "by": "asked for by the coordinating session, 2026-12-28, for v0.94"
     }
    ]
   },
@@ -399,6 +459,12 @@
      "date": "2026-12-28",
      "reason": "the option to swap floppy drives A: and B: (off by default, Setup page Drives), with the repeated phrases of the Setup help kept once; the fixes of issue 11 (keyboard, INT 10h, video ROM memory, floppy, INT 15h; CD-ROM and Zip where the ROM has them), each behind its M19_NO_ switch (tools/m19_changes.json) And: Ctrl+Shift with a letter stores the control code (KBD-4), and an unreadable disk in a 360K drive answers a read error whatever bit 7 of 3F7h reads (FLOP-5)",
      "by": "asked for by the coordinating session, 2026-12-28, for v0.93"
+    },
+    {
+     "commit": "b6d9394",
+     "date": "2026-12-28",
+     "reason": "version 0.94: the new start-up report, Setup layout and boot menu; an adapter ROM's own interrupt line stays open; ten seconds for a busy disk; AL after an error on emulated floppies; century 19h with a year 00-79; a CMOS chip that takes no write; each fix behind its M19_NO_ switch (tools/m19_changes.json)",
+     "by": "asked for by the coordinating session, 2026-12-28, for v0.94"
     }
    ]
   },
@@ -431,6 +497,12 @@
      "date": "2026-12-28",
      "reason": "the option to swap floppy drives A: and B: (off by default, Setup page Drives), with the repeated phrases of the Setup help kept once; the fixes of issue 11 (keyboard, INT 10h, video ROM memory, floppy, INT 15h; CD-ROM and Zip where the ROM has them), each behind its M19_NO_ switch (tools/m19_changes.json) And: Ctrl+Shift with a letter stores the control code (KBD-4), and an unreadable disk in a 360K drive answers a read error whatever bit 7 of 3F7h reads (FLOP-5)",
      "by": "asked for by the coordinating session, 2026-12-28, for v0.93"
+    },
+    {
+     "commit": "b6d9394",
+     "date": "2026-12-28",
+     "reason": "version 0.94: the new start-up report, Setup layout and boot menu; an adapter ROM's own interrupt line stays open; ten seconds for a busy disk; AL after an error on emulated floppies; century 19h with a year 00-79; a CMOS chip that takes no write; each fix behind its M19_NO_ switch (tools/m19_changes.json)",
+     "by": "asked for by the coordinating session, 2026-12-28, for v0.94"
     }
    ]
   },
@@ -475,6 +547,12 @@
      "date": "2026-12-28",
      "reason": "the option to swap floppy drives A: and B: (off by default, Setup page Drives), with the repeated phrases of the Setup help kept once; the fixes of issue 11 (keyboard, INT 10h, video ROM memory, floppy, INT 15h; CD-ROM and Zip where the ROM has them), each behind its M19_NO_ switch (tools/m19_changes.json) And: Ctrl+Shift with a letter stores the control code (KBD-4), and an unreadable disk in a 360K drive answers a read error whatever bit 7 of 3F7h reads (FLOP-5)",
      "by": "asked for by the coordinating session, 2026-12-28, for v0.93"
+    },
+    {
+     "commit": "b6d9394",
+     "date": "2026-12-28",
+     "reason": "version 0.94: the new start-up report, Setup layout and boot menu; an adapter ROM's own interrupt line stays open; ten seconds for a busy disk; AL after an error on emulated floppies; century 19h with a year 00-79; a CMOS chip that takes no write; each fix behind its M19_NO_ switch (tools/m19_changes.json)",
+     "by": "asked for by the coordinating session, 2026-12-28, for v0.94"
     }
    ]
   },
@@ -507,6 +585,12 @@
      "date": "2026-12-28",
      "reason": "the option to swap floppy drives A: and B: (off by default, Setup page Drives), with the repeated phrases of the Setup help kept once; the fixes of issue 11 (keyboard, INT 10h, video ROM memory, floppy, INT 15h; CD-ROM and Zip where the ROM has them), each behind its M19_NO_ switch (tools/m19_changes.json) And: Ctrl+Shift with a letter stores the control code (KBD-4), and an unreadable disk in a 360K drive answers a read error whatever bit 7 of 3F7h reads (FLOP-5)",
      "by": "asked for by the coordinating session, 2026-12-28, for v0.93"
+    },
+    {
+     "commit": "b6d9394",
+     "date": "2026-12-28",
+     "reason": "version 0.94: the new start-up report, Setup layout and boot menu; an adapter ROM's own interrupt line stays open; ten seconds for a busy disk; AL after an error on emulated floppies; century 19h with a year 00-79; a CMOS chip that takes no write; each fix behind its M19_NO_ switch (tools/m19_changes.json)",
+     "by": "asked for by the coordinating session, 2026-12-28, for v0.94"
     }
    ]
   },
@@ -539,6 +623,12 @@
      "date": "2026-12-28",
      "reason": "the option to swap floppy drives A: and B: (off by default, Setup page Drives), with the repeated phrases of the Setup help kept once; the fixes of issue 11 (keyboard, INT 10h, video ROM memory, floppy, INT 15h; CD-ROM and Zip where the ROM has them), each behind its M19_NO_ switch (tools/m19_changes.json) And: Ctrl+Shift with a letter stores the control code (KBD-4), and an unreadable disk in a 360K drive answers a read error whatever bit 7 of 3F7h reads (FLOP-5)",
      "by": "asked for by the coordinating session, 2026-12-28, for v0.93"
+    },
+    {
+     "commit": "b6d9394",
+     "date": "2026-12-28",
+     "reason": "version 0.94: the new start-up report, Setup layout and boot menu; an adapter ROM's own interrupt line stays open; ten seconds for a busy disk; AL after an error on emulated floppies; century 19h with a year 00-79; a CMOS chip that takes no write; each fix behind its M19_NO_ switch (tools/m19_changes.json)",
+     "by": "asked for by the coordinating session, 2026-12-28, for v0.94"
     }
    ]
   },
@@ -571,6 +661,12 @@
      "date": "2026-12-28",
      "reason": "the option to swap floppy drives A: and B: (off by default, Setup page Drives), with the repeated phrases of the Setup help kept once; the fixes of issue 11 (keyboard, INT 10h, video ROM memory, floppy, INT 15h; CD-ROM and Zip where the ROM has them), each behind its M19_NO_ switch (tools/m19_changes.json) And: Ctrl+Shift with a letter stores the control code (KBD-4), and an unreadable disk in a 360K drive answers a read error whatever bit 7 of 3F7h reads (FLOP-5)",
      "by": "asked for by the coordinating session, 2026-12-28, for v0.93"
+    },
+    {
+     "commit": "b6d9394",
+     "date": "2026-12-28",
+     "reason": "version 0.94: the new start-up report, Setup layout and boot menu; an adapter ROM's own interrupt line stays open; ten seconds for a busy disk; AL after an error on emulated floppies; century 19h with a year 00-79; a CMOS chip that takes no write; each fix behind its M19_NO_ switch (tools/m19_changes.json)",
+     "by": "asked for by the coordinating session, 2026-12-28, for v0.94"
     }
    ]
   },
@@ -603,6 +699,12 @@
      "date": "2026-12-28",
      "reason": "the option to swap floppy drives A: and B: (off by default, Setup page Drives), with the repeated phrases of the Setup help kept once; the fixes of issue 11 (keyboard, INT 10h, video ROM memory, floppy, INT 15h; CD-ROM and Zip where the ROM has them), each behind its M19_NO_ switch (tools/m19_changes.json) And: Ctrl+Shift with a letter stores the control code (KBD-4), and an unreadable disk in a 360K drive answers a read error whatever bit 7 of 3F7h reads (FLOP-5)",
      "by": "asked for by the coordinating session, 2026-12-28, for v0.93"
+    },
+    {
+     "commit": "b6d9394",
+     "date": "2026-12-28",
+     "reason": "version 0.94: the new start-up report, Setup layout and boot menu; an adapter ROM's own interrupt line stays open; ten seconds for a busy disk; AL after an error on emulated floppies; century 19h with a year 00-79; a CMOS chip that takes no write; each fix behind its M19_NO_ switch (tools/m19_changes.json)",
+     "by": "asked for by the coordinating session, 2026-12-28, for v0.94"
     }
    ]
   }

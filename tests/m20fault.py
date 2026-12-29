@@ -52,6 +52,8 @@ class FM(B1M):
             raise ValueError(kind)
         for n in patch:
             uc.mem_write(0xF0000 + syms[n], bytes([0xC3]))
+        if 'post_setup_hook' in patch and 'ps_fin' in syms:       # 0.94: the DEL window is still left out, but not the last values of the report it draws first (call ps_fin; ret)
+            uc.mem_write(0xF0000 + syms['post_setup_hook'], b'\xE8' + ((syms['ps_fin'] - syms['post_setup_hook'] - 3) & 0xFFFF).to_bytes(2, 'little') + b'\xC3')
         self.add_card(0x3D4)
         self.hit, self.order = set(), []
         for n in stops:
@@ -155,7 +157,10 @@ class FM(B1M):
         return out
 
     def text(self):
-        return Screen.read(self).text_noattr('the m20 fault rows look for POST message texts; attributes are covered by test_b3 and test_m18_strings')
+        s = Screen.read(self)
+        # 0.94: valid settings are said in the report ("CMOS settings    Valid"); the line COM1 gets for it stands in here for the suites that look for its text
+        said = 'CMOS settings valid' if s.report('CMOS settings') == 'Valid' else ''
+        return s.text_noattr('the m20 fault rows look for POST message texts; attributes are covered by test_b3 and test_m18_strings') + said
 
 
 def run(img, syms, base_kb, cmos, kind='open', faults=(), max_insn=80_000_000, max_resets=12, until='int19', **k):

@@ -630,8 +630,9 @@ claim = [(0xC0000, claim_rom())]
 if NO_C1:
     cnr('C1-19', 'this is the NO_C1_VIDEO build itself')
 else:
-    imgO, symO = build(('-DNO_C1_VIDEO',))
-    imgN, symN = build(DEFS)
+    PLAIN = ('-DM20_NO_UI',)            # both with the plain log of POST: the report's own scratch bytes and screen are not the subject (tests/test_m20_ui.py)
+    imgO, symO = build(('-DNO_C1_VIDEO',) + PLAIN)
+    imgN, symN = build(tuple(DEFS) + PLAIN)
     pairs = {}
     for tag, (i_, s_) in (('old', (imgO, symO)), ('new', (imgN, symN))):
         mm = boot(cards=(0x3D4, 0x3B4), extra=claim, image=i_, symbols=s_)

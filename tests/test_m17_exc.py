@@ -48,7 +48,7 @@ import sys, collections
 sys.path.insert(0, 'tests')
 from harness import *
 from memmodel import B1M, cmos_b1
-from screen import Screen, CLEAR
+from screen import Screen, STOP, LOG
 
 tally = collections.Counter()
 RED_RUN = [False]                                          # while the -DNO_EXC_HANDLERS build runs, its outcomes are information; the verdict is the PASS RED / FAIL RED lines
@@ -197,7 +197,7 @@ def run_checks(img, syms, tag):
         i, j = t.find(d), t.find(line)
         txt = 'Divide error - system halted.' if vec == 0 else 'Invalid opcode (not a 286 instruction) - system halted.'
         out[key] = (m.reached and r['fatal'] and r['runs'] == 1 and i >= 0 and j > i and r['p80'][-1:] == [cp]
-                    and r['scr'].has(d, CLEAR) and r['scr'].has(txt, CLEAR))
+                    and r['scr'].has(d, LOG) and r['scr'].has(txt, STOP))
         check(f'{key} [{tag}] INT {vec:02X}h: the fault runs once, COM1 gets "{d}" then "{line}", the screen shows it, checkpoint {cp:02X}h, exc_halt reached (no loop)', out[key],
               f'fatal={r["fatal"]} runs={r["runs"]} ud_hits={r["ud"]} err={r["err"]} p80={[hex(x) for x in r["p80"][-3:]]} at={r["pc"]:05X} COM1={t[:160]!r}')
         want_b = {0x00: 9, 0x06: 12}[vec]
@@ -224,8 +224,8 @@ def run_checks(img, syms, tag):
     check(f'X4 [{tag}] COM1 left at divisor 1 / LCR 1Ah by a program: the report goes out at divisor 12, 8N1', out['X4'], f'{len(r["tx"])} bytes, wrong-rate bytes {bad[:4]}')
     m3 = boot(img, syms, rate=5)
     r = fault(m3, syms, BADOP, 'ud')
-    out['X5'] = m3.reached and r['scr'].has(detail(6, 'ud'), CLEAR) and not r['tx'] and r['fatal']
-    check(f'X5 [{tag}] mirror off (CMOS 3Ch = 5): the report is on screen, nothing written to COM1', out['X5'], f'screen={r["scr"].has(detail(6, "ud"), CLEAR)} COM1 bytes={len(r["tx"])}')
+    out['X5'] = m3.reached and r['scr'].has(detail(6, 'ud'), LOG) and not r['tx'] and r['fatal']
+    check(f'X5 [{tag}] mirror off (CMOS 3Ch = 5): the report is on screen, nothing written to COM1', out['X5'], f'screen={r["scr"].has(detail(6, "ud"), LOG)} COM1 bytes={len(r["tx"])}')
     m4 = boot(img, syms)
     leak_int10(m4)
     r = fault(m4, syms, DIV0, 'div')

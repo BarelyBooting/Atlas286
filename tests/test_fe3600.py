@@ -399,8 +399,8 @@ def part(bd, B, k, n):            # every n-th check, in a process of its own: t
             m = warm(s, {**{r: 5 for r in MID}, 7: 3, 0x79: 8} if v == INIT else {r: 5 for r in MID}, chip=FIRST(0, v))
             want = {7, 0x79} if v == INIT else set(MID)
             check('V3 %s, %s: registers its book does not have are not written' % (bd, VERS[v]), m.done and not want & {x[0] for x in m.wr} and not m.bad, say(m))
-    for nm, chip, line in (('no chip', None, 'no FE3600 found'), ('a version register that stands still', (15, 15), 'no FE3600 found'), ('another version', (2, 13), 'unknown FE3021 version'), ('the version Dh', (0, 13), 'unknown FE3021 version'),
-                           ('a version where only bit 0 turns', (0, 1), 'unknown FE3021 version')):
+    for nm, chip, line in (('no chip', None, 'No FE3600 found'), ('a version register that stands still', (15, 15), 'No FE3600 found'), ('another version', (2, 13), 'Unknown FE3021 version'), ('the version Dh', (0, 13), 'Unknown FE3021 version'),
+                           ('a version where only bit 0 turns', (0, 1), 'Unknown FE3021 version')):
         if mine():
             m = run(s, chip=chip, regs=MIDDLE if chip else {}, sysflag=True)
             check('S5 %s: %s: nothing written, closed again, POST says so' % (bd, nm), m.done and not m.wr and not m.bad and not m.open and line in m.text and 'EMS memory' not in m.text, say(m))
@@ -409,7 +409,7 @@ def part(bd, B, k, n):            # every n-th check, in a process of its own: t
         check('S6 %s: the count broken off 3 times: the fourth try opens' % bd, warmed(m) and m.wr, say(m))
     if mine():
         m = run(s, abort=1000)
-        check('S6 %s: always broken off: nothing written, POST completes' % bd, m.done and not m.wr and not m.bad and 'no FE3600 found' in m.text, say(m))
+        check('S6 %s: always broken off: nothing written, POST completes' % bd, m.done and not m.wr and not m.bad and 'No FE3600 found' in m.text, say(m))
     if mine():
         m = save(s)
         check('S7 %s: cpu_reset_post with A20 closed gives a clean reset' % bd, m.reset_req and not m.hang, say(m))
@@ -470,7 +470,7 @@ def part(bd, B, k, n):            # every n-th check, in a process of its own: t
         m = run(B['r20'], chip=None); check('RED R20 %s: without the turning bit a board with no FE3600 is written' % bd, bool(m.bad), say(m))
     P = FIRST(1, PROD)
     if mine():
-        m = warm(B['r21'], allof(PROD), chip=P); check('RED R21 %s: with the initial version alone taken, a production chip is left as it was' % bd, not warmed(m) and not m.wr and 'unknown FE3021 version' in m.text, say(m))
+        m = warm(B['r21'], allof(PROD), chip=P); check('RED R21 %s: with the initial version alone taken, a production chip is left as it was' % bd, not warmed(m) and not m.wr and 'Unknown FE3021 version' in m.text, say(m))
     if mine():
         m = warm(B['r21'], allof(EARLY), chip=FIRST(1, EARLY)); check('RED R21 %s: and an early production chip' % bd, not warmed(m) and not m.wr, say(m))
     if mine():

@@ -4,8 +4,9 @@ Usage: python tests/test_m9d.py [-DBUG_...]   (a RED build must FAIL the named c
 Logic only: models of a parity-carrying RAM bank, an 8042, an RTC (CMOS registers), a 765 FDC and a 16550; no timing, not iron, not a real VGA BIOS."""
 import sys, os, re, subprocess, tempfile, pathlib, datetime; sys.path.insert(0, 'tests')
 from harness import *
+from setupnav import SetupNav
 from priv import P, PH, PRIV_PHYS, PRIV_KB
-from screen import Screen, CLEAR, setup_any
+from screen import Screen, CLEAR, LOG, setup_any
 defs = tuple(a for a in sys.argv[1:] if a.startswith('-D'))
 board = os.environ.get('M9D_BOARD', 'pb686')
 img, syms = build(defs, board=board)
@@ -164,7 +165,7 @@ check('F1c EVERY byte of base memory is valid too: 0:0500 to 640 KB all written 
 check('F1d no read of an unwritten extended location happened with NMI unmasked and IOCHK enabled (the halt of the iron session); the probe\'s own reads were masked',
       not m.fatal() and m.nmi_masked is False, f'fatal={m.fatal()[:3]} probe reads (masked)={len(m.events)}')
 txt = screen(m)
-check('F1e POST line "Extended memory initialised: 2048 KB" (screen)', txt.has(b'Extended memory initialised: 2048 KB', CLEAR), '')
+check('F1e the POST report says 2048 KB of extended memory (0.94: the line "Extended memory initialised" is for COM1 only)', txt.report('Extended memory') == '2048 KB', txt.report('Extended memory'))
 # the HIMEM-shaped check, a different shape from the bitmap: INT 15h 87h reads every 64 KB chunk of extended memory (the BIOS checks the IOCHK latch after the move: AH=01)
 def desc(limit, base, acc): return limit.to_bytes(2, 'little') + (base & 0xFFFF).to_bytes(2, 'little') + bytes([(base >> 16) & 255, acc, 0, 0])
 bad = []
@@ -234,7 +235,7 @@ def overlaps(fs, skip=('PRIV_', 'PS_', 'TRC_')):
     return sorted((a, b) for a, (oa, sa, ga) in f.items() for b, (ob, sb, gb) in f.items() if a != b and oa <= ob < oa + sa and gb != a and not (oa == ob and a > b))
 FS = field_sizes(src)
 SIZES = {n: s for n, (o, s, g) in FS.items()}
-SCRATCH = {'KB_POST', 'OPT_CUR', 'OPT_NXT', 'WARM_FLG', 'SER_MIR', 'FPU_FLG', 'I13_FLG', 'MT_CUR', 'MT_LEFT', 'MT_WRD', 'MT_WIN', 'MT_I', 'MT_XT', 'MT_XL', 'MT_XB', 'CMOS_ST', 'HD_BO', 'HD_BW', 'HD_FLT', 'KBR_IF', 'MIR_DRP', 'OPT_WDC', 'OPT_SCS', 'OPT_END', 'KBC_STW', 'MT_ESC', 'RTC_PEND'}   # M15 KBR: KBR_IF, POST scratch word; M15 MIR: MIR_DRP, POST scratch byte; M15 OROMCLN: the scan state, three POST scratch words; M18 IS-17 (D210): KBC_STW, POST scratch word; M18 UX-08: MT_ESC, POST scratch byte; M18 D242: RTC_PEND, POST scratch byte
+SCRATCH = {'KB_POST', 'OPT_IRQ', 'OPT_CUR', 'OPT_NXT', 'WARM_FLG', 'SER_MIR', 'FPU_FLG', 'I13_FLG', 'MT_CUR', 'MT_LEFT', 'MT_WRD', 'MT_WIN', 'MT_I', 'MT_XT', 'MT_XL', 'MT_XB', 'CMOS_ST', 'HD_BO', 'HD_BW', 'HD_FLT', 'KBR_IF', 'MIR_DRP', 'OPT_WDC', 'OPT_SCS', 'OPT_END', 'KBC_STW', 'MT_ESC', 'RTC_PEND'}   # M15 KBR: KBR_IF, POST scratch word; M15 MIR: MIR_DRP, POST scratch byte; M15 OROMCLN: the scan state, three POST scratch words; M18 IS-17 (D210): KBC_STW, POST scratch word; M18 UX-08: MT_ESC, POST scratch byte; M18 D242: RTC_PEND, POST scratch byte
 fields = sorted((v, k) for k, v in P.items() if not k.startswith(('PRIV_', 'PS_', 'TRC_')))
 overl = overlaps(FS)
 inside = [k for v, k in fields if not ((P['PS_LO'] <= v and v + SIZES.get(k, 1) - 1 <= P['PS_HI']) if k in SCRATCH else ((0x10 <= v and v + SIZES.get(k, 1) - 1 < 0x100) or (0x140 <= v and v + SIZES.get(k, 1) - 1 < 0x200)))]   # M14: runtime zone extended to 140-1FF
@@ -504,25 +505,25 @@ def rows(mono, keys):
     m.call('setup_main')
     base = 0xB0000 if mono else 0xB8000
     return Screen.read(m, base).rows_text(setup_any(mono))      # characters AND attribute (Setup's own attributes, from setup.asm)
+NAV = SetupNav(board); FSK = NAV.row('Floppy step test at cold boot')
 bad = []
 for mono in (False, True):
-    for page, keys in ((0, []), (1, [TS.TAB]), (2, [TS.TAB, TS.TAB])):
-        rs = rows(mono, keys)
-        n = (14, 10, 3)[page]
-        for r in range(4, 4 + n):
+    for page, name in enumerate(NAV.pages):
+        rs = rows(mono, [TS.TAB] * page)
+        for r in sorted({r for _, r in NAV.labels(page)}):
             row = rs[r]
-            if page < 2 and not (row[35:38] == '   ' and row[38] != ' ' and row[4:35].strip()): bad.append((mono, page, r, row[:60]))
-            if page == 2 and not row[4:76].strip(): bad.append((mono, page, r, row[:60]))
+            if name != 'Exit' and not (row[35:38] == '   ' and row[38] != ' ' and row[4:35].strip()): bad.append((mono, page, r, row[:60]))
+            if name == 'Exit' and not row[4:76].strip(): bad.append((mono, page, r, row[:60]))
 check('F5g Setup: on every row of every page (colour and mono) the label ends before column 35 and the value starts at column 38 (the longest label, "ROM monitor on COM1 (handshake)", used to touch it)', not bad, str(bad[:4]))
 sys.path.insert(0, 'tools')
 import mkhelp                                # M11: the expected help text comes from src/setup/help.txt through the generator's own parser
-HELP_BOOT1 = mkhelp.resolve((ROOT / 'src/setup/help.txt').read_text(encoding='utf-8'), mkhelp.read_setup(ROOT / 'src/setup/setup.asm'), board, ROOT)['chosen']['1.0']['text'][0]
-rs = rows(False, [TS.TAB])
+HELP_BOOT1 = mkhelp.resolve((ROOT / 'src/setup/help.txt').read_text(encoding='utf-8'), mkhelp.read_setup(ROOT / 'src/setup/setup.asm'), board, ROOT)['chosen']['%d.0' % NAV.page('Drives')]['text'][0]
+rs = rows(False, [TS.TAB] * NAV.page('Drives'))
 # D144/D146 (Fable review 2 section 5, D154): fixture invalidated by an intentional contract change; semantic assertion retained; no acceptance threshold relaxed.
-check('F5h Setup Advanced lists "Floppy step test at cold boot" (row 13; M17 FPS-1 label, was "Floppy seek at boot") with value Off; the help line (row 20 since M10, was 22) is, since M11 (D31), line 1 of the help text of the selected row (Boot order), no longer the TBD placeholder', 'Floppy step test at cold boot' in rs[13] and rs[13][38:41] == 'Off' and rs[20][3:78].rstrip() == HELP_BOOT1, f'{rs[13][:50]!r} help={rs[20][:60]!r}')
+check('F5h the Drives page of Setup lists "Floppy step test at cold boot" (M17 FPS-1 label, was "Floppy seek at boot") with value Off; the help line (row 20 since M10, was 22) is, since M11 (D31), line 1 of the help text of the selected row (the first of the page), no longer the TBD placeholder', 'Floppy step test at cold boot' in rs[FSK] and rs[FSK][38:41] == 'Off' and rs[NAV.HELP][4:79].rstrip() == HELP_BOOT1, f'{rs[FSK][:50]!r} help={rs[NAV.HELP][:60]!r}')
 c = cmos_default(); fix_sums(c)
-m, outc = TS.run(img, syms, c, [TS.TAB] + [TS.DN] * 9 + [TS.RT] + TS.SAVE)
-check('F5i Setup: Advanced > Floppy seek at boot > Right, F10: CMOS 3Dh bit 6 set, both Atlas checksums valid, other bits of 3Dh untouched', outc == 'save-reset' and c[0x3D] == 0x40 and sums_ok(c), f'{outc} 3Dh={c[0x3D]:02X} sums={sums_ok(c)}')
+m, outc = TS.run(img, syms, c, NAV.keys('Floppy step test at cold boot') + [TS.RT] + TS.SAVE)
+check('F5i Setup: Floppy step test at cold boot > Right, F10: CMOS 3Dh bit 6 set, both Atlas checksums valid, other bits of 3Dh untouched', outc == 'save-reset' and c[0x3D] == 0x40 and sums_ok(c), f'{outc} 3Dh={c[0x3D]:02X} sums={sums_ok(c)}')
 
 # ============================================================================== N1: floppy seek at boot (a fake 765)
 class FM(M9):
@@ -579,25 +580,25 @@ def fs(scen, c10, seek_on=True):
     return m, screen(m)
 m, t = fs('ok', 0x44)
 # D144/D146 (M17 FPS-1, D152/D153; Fable review 1 I-b, D154): fixture invalidated by an intentional contract change; semantic assertion retained; no acceptance threshold relaxed.
-check('N1a option On, 1.44 MB in A: and B:, pass: the spec section 9 PASS_RANGE line for each, and no "seek OK"', t.has(b'Floppy A: step test passed, TRK0 at cyl 0 only, 0-10. Alignment not checked.', CLEAR) and t.has(b'Floppy B: step test passed, TRK0 at cyl 0 only, 0-10. Alignment not checked.', CLEAR) and t.lacks(b'seek OK'), t.bytes_noattr('failure-detail text only, not an assertion')[:200].replace(b'\x00', b' ').decode('latin1').strip())
+check('N1a option On, 1.44 MB in A: and B:, pass: the spec section 9 PASS_RANGE line for each, and no "seek OK"', t.has(b'Floppy A: step test passed, TRK0 at cyl 0 only, 0-10. Alignment not checked.', LOG) and t.has(b'Floppy B: step test passed, TRK0 at cyl 0 only, 0-10. Alignment not checked.', LOG) and t.lacks(b'seek OK'), t.bytes_noattr('failure-detail text only, not an assertion')[:200].replace(b'\x00', b' ').decode('latin1').strip())
 # D144/D146 (M17 FPS-1, D152/D153; Fable review 1 I-b, D154): fixture invalidated by an intentional contract change; semantic assertion retained; no acceptance threshold relaxed.
 def seq(d, start): return [('recal', d, True), ('trk0', d, 0, True), ('seek', d, start, True), ('trk0', d, start, False)] + [x for c in range(start - 1, -1, -1) for x in (('seek', d, c, True), ('trk0', d, c, c == 0))]   # FPS-1 (D153 A1): a fresh ST3 after the recalibrate and at N too
 exp = seq(0, 10) + seq(1, 10)
 check('N1b the command sequence per drive (M14 A12, M17 FPS-1): recalibrate, SENSE DRIVE STATUS, seek out to cylinder 10, SENSE DRIVE STATUS, step down to 0 with SENSE DRIVE STATUS at each (80-track type), each with the motor of that drive ON (the FDC reset at the first use switches every motor off: the motor is started after it)', [e for e in m.log] == exp, str(m.log))
 m, t = fs('ok', 0x10)
 # D144/D146 (M17 FPS-1, D152/D153; Fable review 1 I-b, D154): fixture invalidated by an intentional contract change; semantic assertion retained; no acceptance threshold relaxed.
-check('N1c a 360 KB (40-track) drive (M14 A12): the step-down starts at cylinder 8 and ends at 0, the PASS_RANGE line says 0-8; drive B (none) is not touched', t.has(b'Floppy A: step test passed, TRK0 at cyl 0 only, 0-8. Alignment not checked.', CLEAR) and t.lacks(b'Floppy B') and m.log == seq(0, 8), str(m.log))
+check('N1c a 360 KB (40-track) drive (M14 A12): the step-down starts at cylinder 8 and ends at 0, the PASS_RANGE line says 0-8; drive B (none) is not touched', t.has(b'Floppy A: step test passed, TRK0 at cyl 0 only, 0-8. Alignment not checked.', LOG) and t.lacks(b'Floppy B') and m.log == seq(0, 8), str(m.log))
 m, t = fs('ok', 0x44, seek_on=False)
 check('N1d option Off (the default): no line, no FDC command at all', t.lacks(b'Floppy') and m.log == [] and not [1 for p, v in m.pw if p in (0x3F2, 0x3F5)], f'log={m.log} text={t.bytes_noattr('failure-detail text only, not an assertion')[:40]!r}')
 m, t = fs('notready', 0x40)
 # D144/D146 (M17 FPS-1, D152/D153; Fable review 1 I-b, D154): fixture invalidated by an intentional contract change; semantic assertion retained; no acceptance threshold relaxed.
-check('N1e FDC says NOT READY on the recalibrate (no drive): the NO_TRK0 failure ("drive absent, ..."; FPS-1 has no separate not-ready line), boot goes on', t.has(b'Floppy A: FAILED - no track 0 signal (absent, unpowered, cable or select fault)', CLEAR) and t.lacks(b'passed'), t.bytes_noattr('failure-detail text only, not an assertion')[:120].replace(b'\x00', b' ').decode('latin1').strip())
+check('N1e FDC says NOT READY on the recalibrate (no drive): the NO_TRK0 failure ("drive absent, ..."; FPS-1 has no separate not-ready line), boot goes on', t.has(b'Floppy A: FAILED - no track 0 signal (absent, unpowered, cable or select fault)', LOG) and t.lacks(b'passed'), t.bytes_noattr('failure-detail text only, not an assertion')[:120].replace(b'\x00', b' ').decode('latin1').strip())
 m, t = fs('track0', 0x40)
 # D144/D146 (M17 FPS-1, D152/D153; Fable review 1 I-b, D154): fixture invalidated by an intentional contract change; semantic assertion retained; no acceptance threshold relaxed.
-check('N1f recalibrate ends with the equipment-check bit and no NOT READY (track 0 never found): the NO_TRK0 failure', t.has(b'Floppy A: FAILED - no track 0 signal (absent, unpowered, cable or select fault)', CLEAR) and t.lacks(b'passed'), t.bytes_noattr('failure-detail text only, not an assertion')[:120].replace(b'\x00', b' ').decode('latin1').strip())
+check('N1f recalibrate ends with the equipment-check bit and no NOT READY (track 0 never found): the NO_TRK0 failure', t.has(b'Floppy A: FAILED - no track 0 signal (absent, unpowered, cable or select fault)', LOG) and t.lacks(b'passed'), t.bytes_noattr('failure-detail text only, not an assertion')[:120].replace(b'\x00', b' ').decode('latin1').strip())
 m, t = fs('timeout', 0x40)
 # D144/D146 (M17 FPS-1, D152/D153; Fable review 1 I-b, D154): fixture invalidated by an intentional contract change; semantic assertion retained; no acceptance threshold relaxed.
-check('N1g the controller never raises its interrupt: bounded, the TIMEOUT line "Floppy controller: FAILED - no response to seek" (and the call returned)', t.has(b'Floppy controller: FAILED - no response to seek', CLEAR) and t.lacks(b'passed'), t.bytes_noattr('failure-detail text only, not an assertion')[:120].replace(b'\x00', b' ').decode('latin1').strip())
+check('N1g the controller never raises its interrupt: bounded, the TIMEOUT line "Floppy controller: FAILED - no response to seek" (and the call returned)', t.has(b'Floppy controller: FAILED - no response to seek', LOG) and t.lacks(b'passed'), t.bytes_noattr('failure-detail text only, not an assertion')[:120].replace(b'\x00', b' ').decode('latin1').strip())
 
 print(f'{tally["PASS"]} passed, {tally["FAIL"]} failed (board {board}, defs {defs})')
 sys.exit(1 if tally['FAIL'] else 0)

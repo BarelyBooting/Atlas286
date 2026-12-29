@@ -36,7 +36,7 @@ import sys, ctypes, collections
 sys.path.insert(0, 'tests')
 from harness import *
 from memmodel import B1M, cmos_b1
-from screen import Screen, CLEAR
+from screen import Screen, CLEAR, LOG
 from priv import P, PRIV_PHYS, PRIV_KB
 
 BOARDS = [a for a in sys.argv[1:] if a in ('pb686', '86box-neat')] or ['pb686', '86box-neat']
@@ -238,10 +238,10 @@ def full_run(board, thorough):
 def u_skip(board, defs, at_win, thorough, kb, stop):
     f = full_run(board, thorough)
     m = ux_run(board, defs, {at_win: [ESC, ESC | 0x80]}, thorough)
-    line = 'Memory test skipped at %d KB    ' % m.kb      # wording D225 (AR-46 item 3); before: 'Memory test (Quick|Thorough): <n> KB, skipped'
+    line = 'Skipped at %d KB' % m.kb; shown = m.scr.report('Memory test')      # wording D225 (AR-46 item 3); before: 'Memory test (Quick|Thorough): <n> KB, skipped'
     ok = (m.reached and m.win == stop and m.kb == kb and m.stat == 3 and m.safe == 0 and (m.k13, m.c30, m.r88) == (f.k13, f.c30, f.r88)
-          and f.reached and f.win == NWIN and not any(m.tags) and m.ext == f.ext and m.scr.has(line, CLEAR) and m.left == [])
-    return ok, ux_desc(m) + f' | full run: 40:13={f.k13} CMOS30/31={f.c30} 88h={f.r88} windows={f.win} | {line!r} on screen: {m.scr.has(line, CLEAR)}', m
+          and f.reached and f.win == NWIN and not any(m.tags) and m.ext == f.ext and shown == line and m.left == [])
+    return ok, ux_desc(m) + f' | full run: 40:13={f.k13} CMOS30/31={f.c30} 88h={f.r88} windows={f.win} | {line!r} in the report: {shown!r}', m
 
 
 if 'UX08' in ITEMS:
@@ -257,7 +257,7 @@ if 'UX08' in ITEMS:
         for defs in ((), ('-DM18_NO_UX08',)):
             m = full_run(board, False) if not defs else ux_run(board, defs, {})
             ok = (m.reached and m.win == NWIN and m.stat == 1 and m.safe == 1 and m.kb == BASE_KB + RAM - 1024
-                  and m.scr.has('Memory test (Quick): %d KB OK' % m.kb, CLEAR) and m.scr.lacks('skip'))
+                  and (m.scr.has('Memory test (Quick): %d KB OK' % m.kb, LOG) or m.scr.report('Memory test') == '%d KB OK (quick)' % m.kb) and m.scr.lacks('skip'))
             check(f'U4 [{board} {" ".join(defs) or "default"}] control, no key: all {NWIN} windows, verdict 1, "KB OK", no "skipped"', ok, ux_desc(m))
             m = ux_run(board, defs, {3: [0x1E, 0x9E], 20: [ESC | 0x80]})
             ok = m.reached and m.win == NWIN and m.stat == 1 and m.kb == BASE_KB + RAM - 1024 and m.scr.lacks('skipped')
