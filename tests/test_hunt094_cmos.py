@@ -121,7 +121,7 @@ def t_cent(b, im):
     m = boot(c)
     r = m.int(0x1A, ax=0x0400)
     check('H94-CENTe[%s] INT 1Ah AH=04h after that POST: 2026-05-05' % b, r['cx'] == 0x2026 and r['dx'] == 0x0505, 'CX=%04X DX=%04X' % (r['cx'], r['dx']))
-    row = lambda c, keys: (lambda m: next((TS.screen_row(m, i) for i in range(25) if 'Date - year' in TS.screen_row(m, i)), '(no row)'))(TS.run(img, syms, c, keys)[0])
+    row = lambda c, keys: (lambda m: next((TS.screen_row(m, i) for i in range(25) if 'Date (month/day/year)' in TS.screen_row(m, i)), '(no row)'))(TS.run(img, syms, c, keys)[0])
     y = row(c, [])
     check('H94-CENTf[%s] Setup after that POST: the year row says 2026' % b, '2026' in y, y.strip())
     for n, cx in enumerate((0x1999, 0x2026)):
