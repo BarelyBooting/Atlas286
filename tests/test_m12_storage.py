@@ -59,7 +59,8 @@ def screen(m):
 
 def text(m):
     """the screen's lines, and the lines POST wrote (0.94: the report shows several of them as values, COM1 gets them whole)"""
-    return '\n'.join(screen(m) + bytes(m.com or b'').decode('latin1').replace('\r', '\n').split('\n'))
+    s = screen(m); on = {l.strip() for l in s}      # (a line that is on the screen too counts once)
+    return '\n'.join(s + [l for l in bytes(m.com or b'').decode('latin1').replace('\r', '\n').split('\n') if l.strip() not in on])
 
 
 def pv(m, name, n=1):
