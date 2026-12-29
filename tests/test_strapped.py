@@ -194,17 +194,18 @@ def main():
     if not boards:
         check('population: a board with the strapped body', False, 'none', cnr=True)
     body, ops = 'src/chipset/strapped/strapped.asm', 'src/chipset/strapped/ops.inc'
-    images = {}
+    images, titled = {}, {}
     for bd in boards:
         if bd not in STRAPS:
             check('%s: a strap table for this board' % bd, False, 'none in STRAPS', cnr=True)
             continue
-        B = build_all(bd, dict(shipped=(), r1=(body, (r'^chipset_init:\n', 'chipset_init:\n        mov dx, 0x1EF\n        mov al, 0x60\n        out dx, al\n')),
+        B = build_all(bd, dict(shipped=(), one=('boards/%s/profile.inc' % bd, (r"^%define ATLAS_BOARD '[^']*'", "%define ATLAS_BOARD 'one title'")), r1=(body, (r'^chipset_init:\n', 'chipset_init:\n        mov dx, 0x1EF\n        mov al, 0x60\n        out dx, al\n')),
                                r2=('src/core/at.asm', (r'^        CS_RESET_PRE\b[^\n]*\n', '')),
                                r3=(ops, (r'^(%macro CS_EARLY 0\n)', r'\1        xor ax, ax\n        mov ds, ax\n        mov [0x7000], ax\n'))))
         if not B:
             continue
-        s = images[bd] = B['shipped']
+        s = B['shipped']; images[bd] = B['one']      # S6 compares the ROMs under one title: the report's title names the board (0.94), and names of different lengths move what follows
+        titled[bd] = s
         name = re.search(r"^%define ATLAS_CHIPSET_NAME '([^']+)'", (ROOT / 'boards' / bd / 'profile.inc').read_text(), re.M).group(1)
         for st, size in STRAPS[bd].items():
             m = run(s, size)
@@ -232,7 +233,9 @@ def main():
             at = sa['s_strap']
             line = {i for i in range(at, at + 80)}
             other = [i for i in range(65536) if a[i] != b[i] and i not in line | pads]
-            check('S6 %s and %s: the same bytes but for the POST line and the balance bytes' % (ref, bd), at == sb['s_strap'] and not other and a != b, '%d other bytes differ: %s' % (len(other), ['%04X' % i for i in other[:8]]))
+            check('S6 %s and %s: the same bytes but for the POST line and the balance bytes, under one title' % (ref, bd), at == sb['s_strap'] and not other and a != b, '%d other bytes differ: %s' % (len(other), ['%04X' % i for i in other[:8]]))
+            (a, _), (b, _) = titled[ref], titled[bd]
+            check('RED S6 %s and %s: with their own titles the compare sees a difference' % (ref, bd), any(a[i] != b[i] and i not in line | pads for i in range(65536)))
     finish()
 
 
