@@ -6,6 +6,7 @@ L2      the judge on bytes: 66h/67h/64h/65h prefixes, 0F xx outside 0F 00..06, t
         the 286 set (0F 00..06 with LOADALL, PUSHA, ENTER, BOUND, ARPL, shifts by an immediate, FPU 287 forms) is not
 RED 1   a copy of the tree with `db 66h` after the first `ret` of src/core (a cold path) builds and romlint FAILs, naming the 66h prefix on a data line
 RED 2   the same with `db 0Fh,0B6h,0C0h` (MOVZX ax, al) FAILs, naming MOVZX
+RED 5   a real MOVZX instruction put right behind each data table of the 0.94 screens (allowlisted as data) FAILs, naming each table
 RED 3   an empty image set refuses (COULD-NOT-RUN, exit 2): a tree with no boards, judge([]), and an image whose every range is excluded (zero code bytes)
 L3      the allowlist cannot hide code or rot: an entry naming a code symbol FAILs, an entry matching no symbol FAILs, an entry without a reason refuses;
         a map that does not describe the image (symbols past its end, a listing of other bytes) refuses; an unmapped head is WARN, never counted as scanned
@@ -158,6 +159,25 @@ try:
     false = [k for k in good if romlint.classify(bytes.fromhex(k))]
     check('L2a every 386+ form in the table (%d) is flagged with its class' % len(bad), not miss, miss)
     check('L2b no 286/287 instruction (%d, including LOADALL 0F 05 and the 0F 00/0F 01 system forms) is flagged' % len(good), not false, false)
+
+    # ---- RED 5: the 0.94 screen tables are excluded as data; a 386 instruction right behind one of them is not
+    T = {'src/setup/setup.asm': ('ub_t', 'at_col', 'at_mono', 'ask_t', 'ask_0'),
+         'src/core/postscr.asm': ('ps_acol', 'ps_amon', 'ps_tab', 'ps_tab2', 'ps_lines', 'ps_hints')}
+    t5 = WORK / 'red5'
+    for d in romlint.COPY_DIRS: shutil.copytree(ROOT / d, t5 / d, ignore=shutil.ignore_patterns('__pycache__', 'build'))
+    for f, names in T.items():
+        ls = (t5 / f).read_bytes().decode('latin1').replace('\r\n', '\n').split('\n')
+        for n in names:
+            at = [k for k, l in enumerate(ls) if re.match(n + r':', l)]
+            k = at[0] + 1
+            while re.match(r'\s*(%|;|PSL |db |dw )|\s+\S.*\bd[bw]\b', ls[k]): k += 1          # to the end of the table's own lines
+            ls[k:k] = ['        cpu 386', '        movzx ax, al', '        cpu 286']
+        (t5 / f).write_bytes('\n'.join(ls).encode('latin1'))
+    rc, res, out = run(t5, ['86box-neat'], working=True)
+    got = {h['sym'].split('+')[0] for r in res for h in r['hits'] if 'MOVZX' in h['cls'] and 'data line' not in h['cls']}
+    every = {n for v in T.values() for n in v}
+    check('RED 5 a MOVZX right behind each of the %d data tables of the 0.94 screens is still caught, each by its table\'s name' % len(every), rc == 1 and got == every,
+          'exit %d, missed %s, extra %s %s' % (rc, sorted(every - got), sorted(got - every), '' if res else out[-300:]))
 
     # ---- RED 1 / RED 2: built mutants of the tree
     rel, i = cold_ret()

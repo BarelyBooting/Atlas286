@@ -320,9 +320,9 @@ def main():
         check('S4 %s: the same after a port 92h reset with A20 open there: bit 0 cleared, bit 1 kept' % bd, resumed(m) and m.p92 == 2, say(m))
         for chip in (0x00, 0x20, 0xF0, 0xFF, None):
             m = run(s, chip=chip, regs={0x14: 0xC9}, p92=2)
-            check('S5 %s: identification %s: nothing written, POST completes and says so' % (bd, 'absent' if chip is None else '%02Xh' % chip), m.done and not m.wr and 'no HT12 found' in m.text, say(m))
+            check('S5 %s: identification %s: nothing written, POST completes and says so' % (bd, 'absent' if chip is None else '%02Xh' % chip), m.done and not m.wr and 'No HT12 found' in m.text, say(m))
         m = run(s, chip=None, echo=True)
-        check('S5 %s: no HT12, and the bus gives back the last byte written (17h, the index asked for): nothing written' % bd, m.done and not m.wr and 'no HT12 found' in m.text, say(m))
+        check('S5 %s: no HT12, and the bus gives back the last byte written (17h, the index asked for): nothing written' % bd, m.done and not m.wr and 'No HT12 found' in m.text, say(m))
         for st in (0, 7):
             m = run(s, strap=st)
             check('S6 %s: strap code %d, no RAM: POST halts at F3h' % (bd, st), not m.done and getattr(m, 'last_post', 0) == 0xF3 and not m.bad, say(m))

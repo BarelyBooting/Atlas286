@@ -38,7 +38,7 @@ base_kb = (PRIV_KB * 1024 - 0x1000) // 1024
 check('S1a clean 3 MB machine, Quick: POST reaches INT 19h, verdict PASS, no fault', ok and v['stat'] == 1 and v['n'] == 0 and v['mode'] == 0, f"at={m.at:X} {v}")
 check('S1b the KB count is exactly base (0000:1000 up to the private block) + extended', v['kb'] == base_kb + 2048, f"counted {v['kb']} KB, expected {base_kb} + 2048")
 scr = screen(m)
-check('S1c the verdict line is on the screen: "Memory test (Quick): N KB OK"', scr.has(f"Memory test (Quick): {base_kb + 2048} KB OK", CLEAR), '')
+check('S1c the verdict line is on the screen: "Memory test (Quick): N KB OK"', scr.report('Memory test') == f'{base_kb + 2048} KB OK (quick)', scr.report('Memory test'))
 STK = (min(stk_w), POST_SP_V) if _pm and stk_w else None                    # [lo, hi) of the POST stack; None = could not derive (S1d0 FAILS, S1d excludes nothing)
 def unwritten(m, ranges, excl):
     """bytes still equal to their poison value, not counting [excl[0], excl[1]) (the POST stack)"""
@@ -94,7 +94,7 @@ check('S1j resets: power-on + probe + one per 1 MB session = 4 (the sessions are
 
 m, syms, ok = run(thorough=True)
 v = verdict(m)
-check('S1k Thorough on clean RAM: header says Thorough, verdict PASS, KB counted, all zero afterwards', ok and v['stat'] == 1 and v['mode'] == 1 and v['kb'] == base_kb + 256 and screen(m).has('Memory test (Thorough):', CLEAR)
+check('S1k Thorough on clean RAM: header says Thorough, verdict PASS, KB counted, all zero afterwards', ok and v['stat'] == 1 and v['mode'] == 1 and v['kb'] == base_kb + 256 and screen(m).report('Memory test') == f'{base_kb + 256} KB OK (thorough)'
       and not nz(m, 0x1000, PRIV_KB * 1024) and not nz(m, EXT0 + 16, EXT0 + 0x40000), f'{v}')
 
 # ---------------------------------------------------------------------------- S2/S3 injected faults (the scenarios the RED builds are run against)
@@ -118,14 +118,14 @@ check('S2a Quick finds a stuck-at-1 bit (bit 3) in extended memory at the exact 
 check('S2b policy: an extended fault is NOT fatal: POST reaches INT 19h, verdict FAULT, CMOS 30h/31h shortened to the blocks below the fault (64 KB)',
       ok and v['stat'] == 2 and m.cmos[0x30] | m.cmos[0x31] << 8 == 64, f"at={m.at:X} stat={v['stat']} ext={m.cmos[0x30] | m.cmos[0x31] << 8}")
 t = screen(m)
-check('S2c screen: "RAM fault at 110284h, differing bits 0008h: data / pattern" and "Extended memory reduced to 64 KB"', t.has('RAM fault at 110284h, differing bits 0008h: data / pattern', CLEAR) and t.has('Extended memory reduced to 64 KB', CLEAR), '')
+check('S2c screen: "RAM fault at 110284h, differing bits 0008h: data / pattern" and "Extended memory reduced to 64 KB"', t.has('RAM fault at 110284h, differing bits 0008h: data / pattern', LOG) and t.has('Extended memory reduced to 64 KB', LOG), '')
 check('S2d the window with the fault is left zero apart from the stuck cell, the others are zero', not any(m.mem(EXT0 + 0x10000, 0x10000)[:0x284]) and not any(m.mem(EXT0 + 0x20000, 0x10000)), '')
 
 # S2e: stuck-at-0 in base memory (sampled): fatal halt
 f_base = lambda m: m.stuck(BASE_STUCK, clr=0x0080)
 m, syms, ok, v = scenario('base_quick', faults=[f_base])
 check('S2e Quick finds a stuck-at-0 bit (bit 7) in base memory at the exact address (kind data, mask 0080h)', found('base_quick', BASE_STUCK, (1,), 0x0080), f"{[(hex(a), k, hex(x)) for a, k, x in v['ent']]}")
-check('S2f policy: a base-memory fault is FATAL: POST does NOT reach INT 19h, the screen says so', not ok and screen(m).has('Base memory fault: system halted', CLEAR) and v['stat'] == 2, f"at={m.at:X}")
+check('S2f policy: a base-memory fault is FATAL: POST does NOT reach INT 19h, the screen says so', not ok and screen(m).has('Base memory fault: system halted', LOG) and v['stat'] == 2, f"at={m.at:X}")
 
 # S2g/h: a cell outside the Quick sample: Quick misses it (the stated limit), Thorough finds it
 f_thin = lambda m: m.stuck(EXT_THIN, set=0x0100)
@@ -156,7 +156,7 @@ def red(name, defs, scen_name, faults, thorough=False, expect_missed=True, ram=R
     m, syms, ok, v = scenario(scen_name + '/' + name, defs=defs, thorough=thorough, faults=faults, ram=ram)
     return m, syms, ok, v
 m, syms, ok, v = red('NO_B1_TEST', ('-DNO_B1_TEST',), 'ext_quick', [f_ext])
-check('RED NO_B1_TEST: the test disabled, the injected stuck bit (S2a) goes unseen (verdict never set, no fault, no "Memory test" line)', v['stat'] == 3 and v['n'] == 0 and screen(m).lacks('Memory test'), f"{v}")
+check('RED NO_B1_TEST: the test disabled, the injected stuck bit (S2a) goes unseen (verdict never set, no fault, no "Memory test" line)', v['stat'] == 3 and v['n'] == 0 and not screen(m).report('Memory test'), f"{v}")
 m, syms, ok, v = red('NO_B1_MARCH', ('-DNO_B1_MARCH',), 'ext_quick', [f_ext])
 check('RED NO_B1_MARCH: without the sampled march the sampled stuck bit (S2a) is missed', v['n'] == 0 and v['stat'] == 1, f"{v}")
 m, syms, ok, v = red('NO_B1_ADDR', ('-DNO_B1_ADDR',), 'a12', [f_a12])

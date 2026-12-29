@@ -15,7 +15,7 @@ Nothing here ran on iron.
     N2  3Bh bit 2 set but no Atlas range (38h = 00h, as a CMOS the stock BIOS or a flat battery left): Auto behaviour (Atlas is 80h, the ROM 81h), the
         bit is not trusted.  Both builds; RED: the build with BUG_FD06_NOSIG (3Bh read without the signature) fails.
     A1  control, Auto (bit clear): the ROM found 40:75 = 1 (it is 81h), 40:75 = 2, Atlas answers 80h.  Both builds, never driven red.
-    S1  Setup: the Advanced row "Primary IDE channel" shows Auto at 3Bh = 01h and None after Right; F10 saves 3Bh = 05h (bit 0 kept) with valid sums, and
+    S1  Setup: the row "Primary IDE channel" shows Auto at 3Bh = 01h and None after Right; F10 saves 3Bh = 05h (bit 0 kept) with valid sums, and
         from 05h Left saves 01h; a POST on the CMOS the save left behaves as N1.  RED: -DM18_NO_FD06 fails (no such row).
     R1  (AR-43, D223 item 3) None set, then a bad checksum at POST (standard 2Fh or Atlas 3Fh off by one): that same boot probes the disk and INT 19h
         boots its boot sector (0:7C00, DL = 80h); after that POST 3Bh bit 2 is clear with valid sums, and the next POST probes the disk too (Atlas is
@@ -58,6 +58,7 @@ from harness import *
 from memmodel import B1M, cmos_b1
 from ata_model import AtaDev, AtaIde
 import test_setup as TS
+from setupnav import SetupNav
 
 BOARDS = [a for a in sys.argv[1:] if a in ('pb686', '86box-neat')] or ['pb686', '86box-neat']
 tally = collections.Counter()
@@ -222,18 +223,16 @@ def fd06_setup(board, defs):
         c = cmos_default(); c[0x08] = 0x01; c[0x39] = 2; c[0x3B] = b3b; fix_sums(c)
         m, out = TS.run(img, syms, c, keys)
         return c, out, m
-    c, out, m = go(0x01, [TS.TAB])
-    rows = [r for r in range(4, 18) if 'Primary IDE channel' in TS.screen_row(m, r)]
-    if not rows:
-        return False, 'no "Primary IDE channel" row on the Advanced page', None
-    n = rows[0] - 4
-    val = lambda mm: TS.screen_row(mm, rows[0])[38:42].strip()
-    _, _, m0 = go(0x01, [TS.TAB] + [TS.DN] * n)
-    _, _, m1 = go(0x01, [TS.TAB] + [TS.DN] * n + [TS.RT])
-    c3, out3, _ = go(0x01, [TS.TAB] + [TS.DN] * n + [TS.RT] + TS.SAVE)
-    c4, out4, _ = go(0x05, [TS.TAB] + [TS.DN] * n + [TS.LF] + TS.SAVE)
+    nav = SetupNav(board); row, at = nav.row('Primary IDE channel'), nav.keys('Primary IDE channel')      # its page and row (0.94: on Drives)
+    val = lambda mm: TS.screen_row(mm, row)[nav.VCOL:nav.VCOL + 4].strip()
+    _, _, m0 = go(0x01, at)
+    if 'Primary IDE channel' not in TS.screen_row(m0, row):
+        return False, 'no "Primary IDE channel" row on its page', None
+    _, _, m1 = go(0x01, at + [TS.RT])
+    c3, out3, _ = go(0x01, at + [TS.RT] + TS.SAVE)
+    c4, out4, _ = go(0x05, at + [TS.LF] + TS.SAVE)
     ok = val(m0) == 'Auto' and val(m1) == 'None' and out3 == out4 == 'save-reset' and c3[0x3B] == 0x05 and c4[0x3B] == 0x01 and sums_ok(c3) and sums_ok(c4)
-    return ok, f'row {n} shown {val(m0)!r}/{val(m1)!r}, saves {c3[0x3B]:02X}/{c4[0x3B]:02X} {out3}/{out4} sums {sums_ok(c3)}/{sums_ok(c4)}', c3
+    return ok, f'row {row} shown {val(m0)!r}/{val(m1)!r}, saves {c3[0x3B]:02X}/{c4[0x3B]:02X} {out3}/{out4} sums {sums_ok(c3)}/{sums_ok(c4)}', c3
 
 
 for board in BOARDS:
@@ -293,16 +292,27 @@ def fd06_reset(board, defs, which):
     return ok, f'reset POST {first} | next POST {nxt}'
 
 
+def no_ram_code(m):
+    """POST runs no code in RAM (0500h-9FFFFh): the first instruction there ends the run, before a wild return walks through empty RAM for good
+    (with BUG_FD06_NOPOP that walk ended in an access violation inside the emulator, and the suite with it: 0.94)"""
+    def h(uc, addr, size, ud):
+        if m.trip is None and addr != 0x7C00:
+            m.trip = 'code ran in RAM at %05X' % addr
+            uc.emu_stop()
+    m.uc.hook_add(UC_HOOK_CODE, h, None, 0x500, 0x9FFFF)
+
+
 def fd06_setup_reach(board, defs):
     img, syms = img6(board, defs)
     m = B1M(img, syms, cmos6(0x05), ram_kb=640, poison=True)
     m.uc.mem_write(0xF0000 + syms['mon_window'], b'\xC3')
     m.add_card(0x3D4)
     m.ide = CountIde(master=AtaDev(4096, lba=True, model='M18 FD06 DISK', serial='FD060001'))
+    no_ram_code(m)
     hook = 0xF0000 + syms['post_setup_hook']
     cs, ip = m.boot(hook, max_insn=150_000_000, max_resets=40)
     if (cs << 4) + ip != hook:
-        return False, f'POST stopped at {cs:04X}:{ip:04X}, not at post_setup_hook'
+        return False, f'POST stopped at {cs:04X}:{ip:04X}, not at post_setup_hook ({m.trip})'
     tail = int.from_bytes(m.mem(0x41C, 2), 'little')
     m.uc.mem_write(0x400 + tail, (0x5300).to_bytes(2, 'little'))      # Del (scan 53h), as INT 09h would queue it
     m.uc.mem_write(0x41C, (tail + 2).to_bytes(2, 'little'))
@@ -333,10 +343,11 @@ def fd06_floppy_boot(board, defs):
     m.uc.mem_write(0xF0000 + syms['mon_window'], b'\xC3'); m.uc.mem_write(0xF0000 + syms['post_setup_hook'], b'\xC3')
     m.add_card(0x3D4)
     m.ide = CountIde(master=AtaDev(4096, lba=True, model='M18 FD06 DISK', serial='FD060001'))
+    no_ram_code(m)
     a19 = 0xF0000 + syms['int19']
     cs, ip = m.boot(a19, max_insn=150_000_000, max_resets=40)
     if (cs << 4) + ip != a19:
-        return False, f'POST stopped at {cs:04X}:{ip:04X}, not at int19'
+        return False, f'POST stopped at {cs:04X}:{ip:04X}, not at int19 ({m.trip})'
     m.preformat(boot=BOOTSEC)
     m.uc.mem_write(0x7C00, bytes(512))
     try:
@@ -375,7 +386,7 @@ for board in BOARDS:
 # ---- FD-13 ----------------------------------------------------------------------------------------------------------------------------------------------
 import re as _re, math as _math, pathlib as _pl
 from atapi_model import Dev
-from screen import Screen, CLEAR
+from screen import Screen, LOG
 from priv import PH
 NO13 = ('-DM18_NO_FD13',)
 _I13 = (_pl.Path('src/core/int13.asm')).read_text()
@@ -419,7 +430,9 @@ def m13(board, defs, ide, ide2, cmos=None, max_insn=40_000_000):
 
 
 def t13(m):
-    return '\n'.join(Screen.read(m).rows_text(CLEAR))
+    """the lines under the POST report, then the report's two disk rows (0.94) as "Hard disk 0: 2 MB  model" """
+    s = Screen.read(m)
+    return '\n'.join(s.rows_text(LOG) + ['Hard disk %d: %s' % (n, s.report('Hard disk %d' % n, 63)) for n in (0, 1)])
 
 
 def pv13(m, name, n=1):
@@ -450,7 +463,7 @@ def fd13_s1(board, defs):
     a = rd13(m, 0x80, cx=2)
     data = m.mem(0x2000, 512)
     dl = boot19(m)
-    r = dict(reached=m.reached, pres=pv13(m, 'HD_PRES'), n75=m.mem(0x475, 1)[0], unit=pv13(m, 'HD_UNIT'), line='Hard disk 0: 2 MB' in t, rd=a,
+    r = dict(reached=m.reached, pres=pv13(m, 'HD_PRES'), n75=m.mem(0x475, 1)[0], unit=pv13(m, 'HD_UNIT'), line='Hard disk 0: 2 MB ' in t, rd=a,
              lba1=data == media13(4096, 7)[512:1024], dl=dl, boot=m.mem(0x7C00, 8))
     ok = (r['reached'] and r['pres'] == 1 and r['n75'] == 1 and r['unit'] == 2 and r['line'] and a == 0 and r['lba1'] and dl == 0x80 and r['boot'] == b'DISK0007')
     return ok, str(r)
@@ -468,7 +481,7 @@ def fd13_s2(board, defs):
     s1, s2 = ide.srst_count, ide2.srst_count
     r0 = m.int(0x13, max_insn=6_000_000, ax=0x0000, dx=0x81)
     rs = (ide.srst_count - s1, ide2.srst_count - s2, r0['fl'] & 1)
-    r = dict(reached=m.reached, pres=pv13(m, 'HD_PRES'), n75=m.mem(0x475, 1)[0], units=list(m.mem(PH('HD_UNIT'), 2)), lines=('Hard disk 0: 2 MB' in t, 'Hard disk 1: 4 MB' in t),
+    r = dict(reached=m.reached, pres=pv13(m, 'HD_PRES'), n75=m.mem(0x475, 1)[0], units=list(m.mem(PH('HD_UNIT'), 2)), lines=('Hard disk 0: 2 MB ' in t, 'Hard disk 1: 4 MB ' in t),
              a80=a80, d80=d80, a81=a81, d81=d81, primary_during_81=prim81[:4], sec_tf=sec81, cur_after=cur, reset81=rs)
     ok = (r['reached'] and r['pres'] == 2 and r['n75'] == 2 and r['units'] == [0, 2] and all(r['lines']) and a80 == 0 and d80 == b'DISK0001' and a81 == 0
           and d81 == b'DISK0002' and not prim81 and len(sec81) == 1 and sec81[0][1:3] == (0x20, 1) and cur == 0 and rs == (0, 1, 0))
@@ -527,7 +540,7 @@ def fd13_s5(board, defs):
     t = t13(m)
     a = rd13(m, 0x81, cx=1, dh=1)                      # C0 H1 S1: LBA 17 (logical = physical: 100 cylinders, 4 heads, 17 sectors)
     tf = [x for x in ide2.tf if x[1] == 0x20]
-    r = dict(reached=m.reached, pres=pv13(m, 'HD_PRES'), units=list(m.mem(PH('HD_UNIT'), 2)), line='Hard disk 1: 3 MB, CHS' in t,
+    r = dict(reached=m.reached, pres=pv13(m, 'HD_PRES'), units=list(m.mem(PH('HD_UNIT'), 2)), line='Hard disk 1: 3 MB, CHS ' in t,
              i91=('ata-cmd', 1, 0x91, 4, 17) in ide2.log, a=a, sec17=m.mem(0x2000, 512) == media13(6800, 3)[17 * 512:18 * 512], tf=tf[-1:], bit6=chs.bit6)
     ok = (r['reached'] and r['pres'] == 2 and r['units'] == [0, 3] and r['line'] and r['i91'] and a == 0 and r['sec17'] and tf and all(x[0] == 1 and not x[6] & 0x40 for x in tf)
           and chs.bit6 == 0)

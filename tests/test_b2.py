@@ -98,7 +98,7 @@ check('P5a NMI with the parity latch (61h bit 7): the screen says "Parity error"
 mi = nmi(0x40)
 check('P5b NMI with the I/O channel check latch (bit 6): "I/O channel check", NOT "Parity error"; checkpoint FBh; halts', mi.scr.has('I/O channel check', STOP) and mi.scr.lacks('Parity') and 0xFB in mi.p80 and mi.at != 0xF0000 + mi.stub, f'p80={mi.p80}')
 mx = nmi(0xC0)
-check('P5c both latches: both texts are shown (I/O channel first, then the parity condition that halts); checkpoint FAh', mx.scr.has('I/O channel check', CLEAR) and mx.scr.has('Parity error', STOP) and 0xFA in mx.p80 and mx.at != 0xF0000 + mx.stub, f'p80={mx.p80}')
+check('P5c both latches: both texts are shown (I/O channel first, then the parity condition that halts); checkpoint FAh', mx.scr.has('I/O channel check', LOG) and mx.scr.has('Parity error', STOP) and 0xFA in mx.p80 and mx.at != 0xF0000 + mx.stub, f'p80={mx.p80}')
 check('P5d armed or not, the handler of an NMI that is neither (the IRQ13 path calls it): returns at once, no text, no checkpoint', (lambda m: m.at == 0xF0000 + m.stub and not m.p80 and m.scr.lacks('Parity'))(nmi(0x00)), '')
 
 # P6: Setup

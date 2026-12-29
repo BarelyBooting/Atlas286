@@ -39,7 +39,7 @@ ROOT = pathlib.Path(__file__).resolve().parent.parent
 sys.path.insert(0, 'tests')
 from harness import *
 from memmodel import B1M, cmos_b1
-from screen import Screen, CLEAR
+from screen import Screen, LOG
 from priv import PH, PRIV_PHYS
 from test_m13_iochk import NM, PROG
 import test_m14_e1 as E1
@@ -169,7 +169,7 @@ def ordered(m, l1, l2):
     t = m.text()
     i, j, k = t.find(l1), t.find(l2), t.find('POSTERR FB F NMI-IO') if 'PARITY' not in l2.split(',')[0] else t.find('POSTERR')
     return 0 <= i < j and (k < 0 or j < k), t
-def scr_has(m, s): return m.scr.has(s, CLEAR)
+def scr_has(m, s): return m.scr.has(s, LOG)
 
 def group_L(defs=(), tag='good'):
     res = {}

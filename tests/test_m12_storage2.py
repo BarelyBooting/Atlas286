@@ -391,7 +391,7 @@ def run_all(defs):
     nulm = 'OLD CHS' + '\0' * 33
     ide = AtaIde(disk(LBA8, 1, lba=False, model=nulm), Dev('cd', eltorito_cd(), 'ATLAS CD' + '\0' * 32))
     m = bootm(img, syms, ide)
-    t_ = text(m); nul = b'\0' in m.mem(0xB8000, 4000)[::2] or b'\0' in m.com      # 0.94: the raw cells and COM1 (rows_text marks a cell of another colour, such as a label, as NUL)
+    t_ = text(m); nul = b'\0' in m.mem(0xB8000, 4000)[::2] or b'\0' in m.post_com      # 0.94: the raw cells and COM1 (rows_text marks a cell of another colour, such as a label, as NUL)
     scr = setup_screen(m)
     ctl = [r_ for r_ in scr[4:20] if any(ord(c) < 32 for c in r_[:78])]
     ck('E1i NUL-padded model strings (5 of 8 measured IDENTIFY files are NUL padded): the POST line for the unsupported disk and for the CD-ROM and the Setup row show the name and no raw NUL/control character',

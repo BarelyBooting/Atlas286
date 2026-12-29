@@ -6,7 +6,7 @@ from harness import *
 from priv import P, PH, PRIV_PHYS, PRIV_KB
 board = os.environ.get('B1_BOARD', 'pb686')
 def rd(m, a, n=2): return int.from_bytes(m.mem(a, n), 'little')
-from screen import Screen, CLEAR
+from screen import Screen, CLEAR, LOG
 def screen(m): return Screen.read(m)      # (char, attr) cells; see tests/screen.py: .has(needle, attr) / .lacks(needle); a text-only read is an explicit opt-out
 POISON = bytes(((a * 7) % 251) + 1 for a in range(0x100000 + 0x400000))      # no zero byte: a location still holding it was never written
 SEG_BASE_END = PRIV_KB * 1024                                               # the private block starts here

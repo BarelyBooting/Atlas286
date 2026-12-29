@@ -126,11 +126,11 @@ class Screen:
     def rows_text(self, attr, r0=0, r1=None, a=0, b=None):
         return [self.row_text(r, attr, a, b) for r in range(r0, self.rows if r1 is None else r1)]
 
-    def report(self, label):
-        """the value beside a label of the POST report (0.94), a label at the left edge or at column 40, the value 17 further; bright cells only. None: no such label"""
+    def report(self, label, width=23):
+        """the value beside a label of the POST report (0.94), a label at the left edge or at column 40, the value 17 further; bright cells only; width=63: a value with the rest of its row. None: no such label"""
         for r in range(self.rows):
             for c in (0, 40):
-                if self.row_text(r, {0x0B, 0x07, 0x0F}, c, c + 17).rstrip() == label: return self.row_text(r, 0x0F, c + 17, c + 40).rstrip()
+                if self.row_text(r, {0x0B, 0x07, 0x0F}, c, c + 17).rstrip() == label: return self.row_text(r, 0x0F, c + 17, c + 17 + width).rstrip()
         return None
 
     # ---- explicit text-only opt-outs (reason REQUIRED)
