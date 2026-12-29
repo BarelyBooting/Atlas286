@@ -779,6 +779,8 @@ def main():
         [('src/storage/floppy.inc', None, '\nred_fdw:\n        mov al, 0x45\n        call fd_out\n        ret\n')], ['FDC-UNLEDGERED'], with_build=False)
     red('SH-2', 'R7 a new routine writes CMOS through OUT 71h',
         [('src/core/cmos.asm', None, '\nred_cmos:\n        mov al, 0x80\n        out 0x70, al\n        mov al, 0x55\n        out 0x71, al\n        ret\n')], ['CMOS-UNLEDGERED'], with_build=False)
+    red('SH-2', 'R7b cmos_post, a ledgered writer, writes an index the ledger does not give it (the century write moved from 32h to 33h, another BIOS\'s byte on the PB686)',
+        [('src/core/cmos.asm', '.cset:  mov ax, 0x2032', '.cset:  mov ax, 0x2033')], ['CMOS-UNLEDGERED'], with_build=False, must=('cmos_post', '0x33'))
     red('SH-2', 'R8 a new routine writes 8042 D1h (board-profiled routines only may)',
         [('src/core/m9b.asm', None, '\nred_d1:\n        mov al, 0xD1\n        out 0x64, al\n        ret\n')], ['KBC-UNLEDGERED'], with_build=False)
     red('SH-2', 'R9 an OUT whose DX the walk cannot resolve appears in an unledgered routine (could be 1F7h)',
