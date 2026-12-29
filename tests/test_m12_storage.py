@@ -331,14 +331,14 @@ def run_all(defs, label=''):
     m, s = setup_of(AtaIde(disk(LBA8, 1, model='FIRST MODEL'), disk(LBA20, 2, model='SECOND MODEL')))
     r8, r9, r10, r11 = (row(s, r) for r in HD)
     ck('E1 Setup, master + slave: row 0.8 = master model, 0.9 = 8/16/63 and 4 MB, 0.11 = "Fixed disk 1" (M15 UXP UX-17, CC-T) with the slave\'s model, 9 MB and drive 81h',
-       'Fixed disk 0' in r8 and 'FIRST MODEL' in r8 and '8/16/63' in r9 and '4 MB' in r9 and 'Fixed disk 1' in r11 and 'SECOND MODEL' in r11 and '9 MB' in r11 and r11.endswith('81h'), f'{r8!r} {r9!r} {r11!r}')
+       'Fixed disk 0' in r8 and 'FIRST MODEL' in r8 and '8/16/63' in r9 and 'LBA28' in r10 and '4 MB' in r9 and 'Fixed disk 1' in r11 and 'SECOND MODEL' in r11 and '9 MB' in r11 and r11.endswith('81h'), f'{r8!r} {r9!r} {r11!r}')
     m, s = setup_of(AtaIde(disk(LBA8, 1, model='FIRST MODEL'), None))
     r8, r11 = row(s, HD[0]), row(s, HD[3])
     ck('E2 Setup, master only (single-disk display as before): 0.8 = the model, 0.11 = None', 'FIRST MODEL' in r8 and r11.endswith('None'), f'{r8!r} {r11!r}')
     m, s = setup_of(AtaIde(disk(LBA8, 1, lba=False, model='OLD CHS DISK'), None))
     r8, r9, r10, r11 = (row(s, r) for r in HD)
-    ck('E3 Setup, CHS-only master: 0.8 shows the model and "unsupported: no ATA LBA", 0.9 shows a dash (nothing is given to DOS), 0.10 keeps the owner\'s access-mode row, 0.11 = None',
-       'OLD CHS DISK' in r8 and USET in r8 and r9.endswith('-') and 'LBA28' in r10 and r11.endswith('None'), f'{r8!r} {r9!r} {r10!r} {r11!r}')
+    ck('E3 Setup, CHS-only master: 0.8 shows the model and "unsupported: no ATA LBA", 0.9 shows a dash (nothing is given to DOS), 0.10 a dash too (0.94: no translation to show for a disk that is not used), 0.11 = None',
+       'OLD CHS DISK' in r8 and USET in r8 and r9.endswith('-') and r10.split() == ['Translation', '-'] and r11.endswith('None'), f'{r8!r} {r9!r} {r10!r} {r11!r}')
     m, s = setup_of(AtaIde(None, disk(LBA20, 2, model='SECOND MODEL')))
     r8, r11 = row(s, HD[0]), row(s, HD[3])
     ck('E4 Setup, slave only: 0.8 = None, 0.11 shows the slave with drive 80h', r8.endswith('None') and 'SECOND MODEL' in r11 and r11.endswith('80h'), f'{r8!r} {r11!r}')
