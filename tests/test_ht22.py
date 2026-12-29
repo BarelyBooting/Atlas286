@@ -535,11 +535,11 @@ def main():
                 wrong.append((hex(c), order, hex(m.code()), m.regs[3], m.held, m.bad[:2]))
         check('S11 %s: %d mixed layouts, larger or smaller parts first: 512 KB when bank 0 is not at address 0, else the full layout' % (bd, len(mixed)), len(mixed) == 10 and not wrong, str(wrong[:4]))
         m = run(s, (M,))
-        check('S12 %s: the POST line' % bd, bool(re.search(r'Chipset: HT22 \(untested\), layout 04\s', m.text)), repr(re.sub(' +', ' ', m.text))[:500])
+        check('S12 %s: the POST line' % bd, bool(re.search(r'Chipset +HT22 \(untested\), layout 04\s', m.text)), repr(re.sub(' +', ' ', m.text))[:500])
         m = run(s, (S, S), chip=None, regs={2: 0xC0})
         check('S12 %s: without the chip and without RAM no report, F3h (the line for another board: S13)' % bd, getattr(m, 'last_post', 0) == 0xF3, say(m))
         m = other(s)
-        check('S13 %s: a board without an HT22 and with RAM of its own: nothing written, POST completes and says so' % bd, m.done and not m.wr and 'no HT22 found' in m.text and m.size[0] == 639, say(m))
+        check('S13 %s: a board without an HT22 and with RAM of its own: nothing written, POST completes and says so' % bd, m.done and not m.wr and 'No HT22 found' in m.text and m.size[0] == 639, say(m))
 
         m = run(B['r1'], (S, S)); check('RED R1 %s: no CS_SIZE' % bd, not good(m, 1) and m.size[0] == 511, say(m))
         m = warm(B['r2']); check('RED R2 %s: no CS_QUIET, EMS stays on through a warm start and hides RAM' % bd, not warmed(m) and m.regs[0] & 2 and m.stray, say(m))

@@ -208,7 +208,7 @@ def main():
         name = re.search(r"^%define ATLAS_CHIPSET_NAME '([^']+)'", (ROOT / 'boards' / bd / 'profile.inc').read_text(), re.M).group(1)
         for st, size in STRAPS[bd].items():
             m = run(s, size)
-            check('S1 %s: strapping %d gives %d KB base, %d KB extended, and the POST line' % (bd, st, *size), cold(m, size) and 'Chipset: %s (untested), set by board straps' % name in m.text, say(m))
+            check('S1 %s: strapping %d gives %d KB base, %d KB extended, and the POST line' % (bd, st, *size), cold(m, size) and 'Chipset %s (untested), set by board straps' % name in m.text, say(m))
         m = run(s, (0, 0))
         check('S2 %s: no RAM: POST halts at F3h' % bd, not m.done and getattr(m, 'last_post', 0) == 0xF3 and not m.touched, say(m))
         for size in sorted({min(STRAPS[bd].values()), max(STRAPS[bd].values())}):

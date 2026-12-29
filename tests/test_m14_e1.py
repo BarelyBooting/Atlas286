@@ -27,7 +27,7 @@ import sys, collections
 sys.path.insert(0, 'tests')
 from harness import *
 from memmodel import B1M, cmos_b1
-from screen import Screen, CLEAR
+from screen import Screen, LOG
 from test_m13_iochk import NM, PROG, asm
 
 tally = collections.Counter()
@@ -121,13 +121,13 @@ def run_checks(img, syms, tag):
     i, j = t.find(d), t.find('POSTERR FB F NMI-IO')
     out['E1'] = m.reached and len(m.nmis) == 1 and i >= 0 and j > i
     check(f'E1 [{tag}] runtime IOCHK, one event: COM1 gets "{d}" then "POSTERR FB F NMI-IO"', out['E1'], f'reached={m.reached} NMIs={[hex(a) for a in m.nmis]} COM1 after POST={t!r}')
-    out['E3'] = m.scr.has(d, CLEAR) and m.scr.has('I/O channel check (IOCHK) - system halted. Power off; check cards and RAM.', CLEAR)      # M15 UXP (UX-10, CC-T): the full text
-    check(f'E3 [{tag}] the screen shows the detail line and the halt text', out['E3'], f'detail on screen={m.scr.has(d, CLEAR)}')
+    out['E3'] = m.scr.has(d, LOG) and m.scr.has('I/O channel check (IOCHK) - system halted. Power off; check cards and RAM.', LOG)      # M15 UXP (UX-10, CC-T): the full text
+    check(f'E3 [{tag}] the screen shows the detail line and the halt text', out['E3'], f'detail on screen={m.scr.has(d, LOG)}')
     out['E6'] = m.fatal and m.p80[-1:] == [0xFB]
     check(f'E6 [{tag}] control: the halt is kept (checkpoint FBh, post_fatal reached)', out['E6'], f'at={m.at:05X} p80={[hex(x) for x in m.p80]}')
     m = run(img, syms, held=True)
     d = detail(m, 0x40); t = m.text()
-    out['E2'] = d in t and m.scr.has(d, CLEAR)
+    out['E2'] = d in t and m.scr.has(d, LOG)
     check(f'E2 [{tag}] the IOCHK line still held: COM1 and screen say re-armed=40 ("{d}")', out['E2'], f'COM1={t!r}')
     m = run(img, syms, uart_mess=True)
     d = detail(m, 0x00)
@@ -136,12 +136,12 @@ def run_checks(img, syms, tag):
     check(f'E4 [{tag}] COM1 left at divisor 1 / LCR 1Ah by a program: the report goes out at divisor 12, 8N1', out['E4'], f'{len(m.tx)} bytes, wrong-rate bytes {bad[:4]}')
     m = run(img, syms, rate=5)
     d = detail(m, 0x00)
-    out['E5'] = m.scr.has(d, CLEAR) and not m.tx and m.fatal
-    check(f'E5 [{tag}] mirror off (CMOS 3Ch = 5): detail line on screen, nothing written to COM1 after POST', out['E5'], f'screen={m.scr.has(d, CLEAR)} COM1 bytes={len(m.tx)}')
+    out['E5'] = m.scr.has(d, LOG) and not m.tx and m.fatal
+    check(f'E5 [{tag}] mirror off (CMOS 3Ch = 5): detail line on screen, nothing written to COM1 after POST', out['E5'], f'screen={m.scr.has(d, LOG)} COM1 bytes={len(m.tx)}')
     m = run(img, syms, com=False)
     d = detail(m, 0x00)
-    out['E7'] = m.scr.has(d, CLEAR) and m.uart_io == 0 and m.fatal
-    check(f'E7 [{tag}] no COM1: no UART access after POST, detail line on screen, post_fatal reached', out['E7'], f'screen={m.scr.has(d, CLEAR)} uart accesses={m.uart_io} fatal={m.fatal}')
+    out['E7'] = m.scr.has(d, LOG) and m.uart_io == 0 and m.fatal
+    check(f'E7 [{tag}] no COM1: no UART access after POST, detail line on screen, post_fatal reached', out['E7'], f'screen={m.scr.has(d, LOG)} uart accesses={m.uart_io} fatal={m.fatal}')
     return out
 
 if __name__ == '__main__':

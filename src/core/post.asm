@@ -1583,6 +1583,13 @@ s_kbren: db 'Keyboard enable (F4h): no acknowledge, continuing', 13, 10, 0
 %else
 s_kbren: db 'Keyboard enable (F4h): ', 0
 %endif
+%else
+%ifdef POST_SCREEN
+put_warn:                       ; (M15_NO_KBR leaves out the block above; the option-ROM line still needs this)
+        call puts
+        mov al, 3
+        jmp ps_mark
+%endif
 %endif
 
 putc:

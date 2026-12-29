@@ -221,7 +221,7 @@ def get_build(defs, board):
 def text(m):
     """what POST left on the screen (every cell, whatever its colour: 0.94 draws labels and values in their own) and the lines it wrote to COM1, whose order the report no longer shows"""
     b = m.mem(0xB8000, 4000)[::2].decode('latin1')
-    return '\n'.join([re.sub(r' {2,}', '  ', b[r * 80:r * 80 + 80]) for r in range(25)] + bytes(m.com).decode('latin1').replace('\r', '').split('\n'))
+    return '\n'.join([re.sub(r' {2,}', '  ', b[r * 80:r * 80 + 80]) for r in range(25)] + bytes(m.post_com).decode('latin1').replace('\r', '').split('\n'))
 
 # ---- the checks -----------------------------------------------------------------------------------------------------------------------------------
 def r123(B, tag):

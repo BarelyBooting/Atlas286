@@ -285,7 +285,7 @@ def run_all(root, defs=()):
     w = words(fixtures()['wdac280'])
     m = boot(AtaIde(real(fixtures()['wdac280'])))
     scr = S.setup_screen(m)
-    r9, r10 = S.row(scr, 13), S.row(scr, 14)
+    r9, r10 = S.row(scr, S.HD[1]), S.row(scr, S.HD[2])
     ck('G3 Setup with a CHS master: row 0.9 shows %d/%d/%d, row 0.10 (access mode) says CHS' % logical(w[1], w[3], w[6]),
        '%d/%d/%d' % logical(w[1], w[3], w[6]) in r9 and 'CHS' in r10 and 'LBA28' not in r10, f'{r9!r} {r10!r}')
     return res

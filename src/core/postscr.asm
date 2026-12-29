@@ -860,18 +860,28 @@ ps_lines:
         PSL s_ext, PSP(PSR_MEM, 1), 25
         PSL s_mtq, PSP(PSR_MT, 0), 21
         PSL s_mtt, PSP(PSR_MT, 0), 24
+%ifdef UX08_ON
         PSL s_mtsp, PSP(PSR_MT, 0), 12
+%endif
         PSL s_hd, PSP(PSR_HD, 0), 13
 %ifdef ATLAS_ATAPI
         PSL s_atp, PSP(PSR_AT, 0), 9
 %endif
         PSL s_cmos_ok, PS_NONE, 0       ; ps_fin says it
         PSL s_hd0, PS_NONE, 0
+%ifndef M14_NO_G1               ; (the switched builds without the empty-channel test have no such text)
+%ifndef BUG_G1_M13
         PSL s_flt, PS_NONE, 0
+%endif
+%endif
         PSL s_extinit, PS_NONE, 0
         PSL s_a20ok, PS_NONE, 0
         PSL s_sfheld, PS_NONE, 0
+%ifndef M15_NO_KBR
+%ifndef M17_NO_KBRLINE
         PSL s_kbrok, PS_NONE, 0
+%endif
+%endif
 %ifdef M15_A1
         PSL s_spdslow, PS_NONE, 0       ; the speed is beside the processor
         PSL s_spdfast, PS_NONE, 0

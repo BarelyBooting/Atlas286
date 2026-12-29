@@ -13,7 +13,7 @@ Usage: python tests/test_m18_kbc.py [pb686|86box-neat]     exit 1 on a FAIL or a
 import sys, collections
 sys.path.insert(0, 'tests')
 from harness import *
-from screen import Screen, CLEAR
+from screen import Screen, LOG
 
 BOARDS = [a for a in sys.argv[1:] if a in ('pb686', '86box-neat')] or ['pb686', '86box-neat']
 tally = collections.Counter()
@@ -80,8 +80,8 @@ def run(board, defs, answer, delay):
 
 def k_wrong(board, defs):
     r, last, scr = run(board, defs, 0x01, 0)
-    ok = r and scr.has(WARN, CLEAR)
-    return ok, f'reached={r} last POST={[hex(x) for x in last]} warning line={scr.has(WARN, CLEAR)}'
+    ok = r and scr.has(WARN, LOG)
+    return ok, f'reached={r} last POST={[hex(x) for x in last]} warning line={scr.has(WARN, LOG)}'
 
 
 def k_none(board, defs):
@@ -91,12 +91,12 @@ def k_none(board, defs):
 
 def k_slow(board, defs):
     r, last, scr = run(board, defs, 0x55, 150_000)
-    return r and not scr.has(WPRE, CLEAR), f'reached={r} last POST={[hex(x) for x in last]} warning line={scr.has(WPRE, CLEAR)}'
+    return r and not scr.has(WPRE, LOG), f'reached={r} last POST={[hex(x) for x in last]} warning line={scr.has(WPRE, LOG)}'
 
 
 def k_fast(board, defs):
     r, last, scr = run(board, defs, 0x55, 0)
-    return r and not scr.has(WPRE, CLEAR), f'reached={r} warning line={scr.has(WPRE, CLEAR)}'
+    return r and not scr.has(WPRE, LOG), f'reached={r} warning line={scr.has(WPRE, LOG)}'
 
 
 for board in BOARDS:

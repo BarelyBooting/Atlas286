@@ -163,7 +163,7 @@ class Machine:
         self.cards, self.crtc, self.cidx6845, self.extra = (), {}, {}, []
         self.ide = None              # M8: optional modelled IDE channel (tests/atapi_model.py)
         self.ide2 = None             # M18 FD-13: optional SECONDARY channel (170h-177h, 376h), the same models, ports given to it as 1F0h-1F7h / 3F6h; none: reads FFh
-        self.com = None              # set by boot()
+        self.post_com = None              # set by boot()
         self.cidx = 0
         self.cmos_writes = []        # (reg, value) for every OUT 71h
         self.resets = 0
@@ -387,9 +387,9 @@ class Machine:
         """Reset vector to `until` (linear address). Follows 8042 reset pulses (CPU reset, RAM kept)."""
         uc = self.uc
         self.fake_vga()
-        if self.com is None and 'post_mirror' in self.syms:       # 0.94: every character POST prints, as COM1 gets it (the screen shows some lines as values of the report)
-            self.com = bytearray(); a = 0xF0000 + self.syms['post_mirror']
-            uc.hook_add(UC_HOOK_CODE, lambda u, ad, sz, ud: self.com.append(u.reg_read(UC_X86_REG_AX) & 255), None, a, a)
+        if self.post_com is None and 'post_mirror' in self.syms:       # 0.94: every character POST prints, as COM1 gets it (the screen shows some lines as values of the report)
+            self.post_com = bytearray(); a = 0xF0000 + self.syms['post_mirror']
+            uc.hook_add(UC_HOOK_CODE, lambda u, ad, sz, ud: self.post_com.append(u.reg_read(UC_X86_REG_AX) & 255), None, a, a)
         for a, b in self.extra:
             uc.mem_write(a, b)
         if self.romsum:

@@ -375,7 +375,7 @@ for board in BOARDS:
 # ---- FD-13 ----------------------------------------------------------------------------------------------------------------------------------------------
 import re as _re, math as _math, pathlib as _pl
 from atapi_model import Dev
-from screen import Screen, CLEAR
+from screen import Screen, LOG
 from priv import PH
 NO13 = ('-DM18_NO_FD13',)
 _I13 = (_pl.Path('src/core/int13.asm')).read_text()
@@ -419,7 +419,7 @@ def m13(board, defs, ide, ide2, cmos=None, max_insn=40_000_000):
 
 
 def t13(m):
-    return '\n'.join(Screen.read(m).rows_text(CLEAR))
+    return '\n'.join(Screen.read(m).rows_text(LOG))
 
 
 def pv13(m, name, n=1):
