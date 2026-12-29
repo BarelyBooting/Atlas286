@@ -397,16 +397,16 @@
   {
    "switch": "M19_NO_EXTHOLD",
    "commits": [
-    "79b29df"
+    "b6d9394"
    ],
    "review": "F-5170-EXTHOLD: with no RAM at 1 MB and a data bus that keeps its last word, POST called a good A20 gate WILL NOT OPEN, and the probe counted about 15 MB. Shown on a CPU model only; the bus of a 5170 has not been measured",
    "decision": "IBM 5170 first-start preparation, dispatch 2026-12-28",
-   "reason": "the discrete chipset body only (ATLAS_EXTHOLD; 871a519 narrowed it from every M19_BASEMEM board): another word is driven on the bus before each read-back. RED: tests/test_m21_extbus.py R1"
+   "reason": "the discrete chipset body only (ATLAS_EXTHOLD; not every M19_BASEMEM board): another word is driven on the bus before each read-back. RED: tests/test_m21_extbus.py R1"
   },
   {
    "switch": "M19_NO_RSTA20",
    "commits": [
-    "79b29df"
+    "b6d9394"
    ],
    "review": "F-5170-RSTA20: Setup's save reset the CPU with A20 closed, so the first fetch is at EFFFF0h. That a 5170 has no ROM there is INFERRED",
    "decision": "IBM 5170 first-start preparation, dispatch 2026-12-28",
@@ -415,8 +415,7 @@
   {
    "switch": "M19_NO_POST4",
    "commits": [
-    "aeb547e",
-    "a8704a2"
+    "b6d9394"
    ],
    "review": "issue 11, POST-4 (found by reading 2026-11-05): POST closed the interrupt lines an adapter ROM opened during its init",
    "decision": "issue 11 dispatch 2026-12-28",
@@ -425,7 +424,7 @@
   {
    "switch": "M19_NO_ATAWT",
    "commits": [
-    "755b17c"
+    "b6d9394"
    ],
    "review": "found by a run of random INT 13h calls against a reference and by reading, 2026-12-28 (hunt for v0.94): a disk busy for 7 s got 80h and a channel reset: the run-time ATA/ATAPI wait ended after 2.7 s (25 MHz model) or 5 s (6 MHz)",
    "decision": "asked for by the coordinating session, 2026-12-28, for v0.94",
@@ -434,7 +433,7 @@
   {
    "switch": "M19_NO_ALATP",
    "commits": [
-    "3c7f155"
+    "b6d9394"
    ],
    "review": "found by a run of random INT 13h calls against a reference and by reading, 2026-12-28 (hunt for v0.94): a failed AH=02h/03h on the Zip, or AH=02h on a CD-ROM's emulated floppy, returned the number of sectors asked for in AL",
    "decision": "asked for by the coordinating session, 2026-12-28, for v0.94",
@@ -443,7 +442,7 @@
   {
    "switch": "M19_NO_DEADCMOS",
    "commits": [
-    "30d694c"
+    "b6d9394"
    ],
    "review": "found on the CPU model, 2026-12-28 (hunt for v0.94): a CMOS chip that does not keep shutdown byte 0Fh made POST restart for ever, at checkpoint 04h (pb686, 86box-neat) or 0Ah (every board, when the chip kept a saved extended memory size)",
    "decision": "asked for by the coordinating session, 2026-12-28, for v0.94",
@@ -452,7 +451,7 @@
   {
    "switch": "M19_NO_CENT20",
    "commits": [
-    "0b62063"
+    "b6d9394"
    ],
    "review": "found by reading and shown on the CPU model, 2026-12-28 (hunt for v0.94): CMOS 32h left at 19h with a year 00-79 shows 19xx, and Setup cannot change the century",
    "decision": "asked for by the coordinating session, 2026-12-28, for v0.94",

@@ -57,57 +57,9 @@
      "by": "asked for by the coordinating session, 2026-12-28, for v0.93"
     },
     {
-     "commit": "79b29df",
+     "commit": "b6d9394",
      "date": "2026-12-28",
-     "reason": "with no RAM at 1 MB and a data bus that keeps its last word, the A20 test and the extended-memory probe no longer take the held word for memory (M19_NO_EXTHOLD); Setup's save opens A20 before the CPU reset (M19_NO_RSTA20). Shown on a CPU model only (tests/test_m21_extbus.py)",
-     "by": "IBM 5170 first-start preparation, dispatch 2026-12-28"
-    },
-    {
-     "commit": "a8704a2",
-     "date": "2026-12-28",
-     "reason": "a line a card ROM opened for its own interrupt handler stays open after POST (issue 11, POST-4), behind M19_NO_POST4; no other change in this ROM",
-     "by": "asked for by the coordinating session, 2026-12-28, after v0.93"
-    },
-    {
-     "commit": "d620a3d",
-     "date": "2026-12-28",
-     "reason": "version 0.94: the POST report, the boot menu in a box, the new Setup pages and boxes, the marked warnings and halts with what to try; the texts of Setup and the report packed as phrases. COM1 text, the CMOS layout and the hardware initialisation are as in v0.93",
-     "by": "asked for by the coordinating session, 2026-12-28, for v0.94; the look approved by the owner the same day"
-    },
-    {
-     "commit": "755b17c",
-     "date": "2026-12-28",
-     "reason": "the disk wait at run time is 10 s at every CPU speed (M19_NO_ATAWT); no other change in this ROM",
-     "by": "asked for by the coordinating session, 2026-12-28, for v0.94"
-    },
-    {
-     "commit": "c052b06",
-     "date": "2026-12-28",
-     "reason": "a floppy verify is not refused for the address in ES:BX (M19_NO_FLVFY); no other change in this ROM",
-     "by": "asked for by the coordinating session, 2026-12-28, for v0.94"
-    },
-    {
-     "commit": "3c7f155",
-     "date": "2026-12-28",
-     "reason": "AL after a failed Zip or emulated-floppy transfer is the sectors done (M19_NO_ALATP): in code this ROM holds but does not use (no ATLAS_ATAPI), so only addresses move; no other change in this ROM",
-     "by": "asked for by the coordinating session, 2026-12-28, for v0.94"
-    },
-    {
-     "commit": "b724237",
-     "date": "2026-12-28",
-     "reason": "c052b06 taken out again: a floppy verify is checked against ES:BX as in v0.93, the rule tests/test_m15_safehw_dyn.py holds; no other change in this ROM",
-     "by": "asked for by the coordinating session, 2026-12-28, for v0.94"
-    },
-    {
-     "commit": "30d694c",
-     "date": "2026-12-28",
-     "reason": "the RAM test reads shutdown byte 0Fh back before protected mode, so a CMOS chip that takes no write no longer restarts the machine for ever (M19_NO_DEADCMOS); no other change in this ROM",
-     "by": "asked for by the coordinating session, 2026-12-28, for v0.94"
-    },
-    {
-     "commit": "0b62063",
-     "date": "2026-12-28",
-     "reason": "POST: century 19h with a year 00 to 79 becomes 20h (M19_NO_CENT20); no other change in this ROM",
+     "reason": "version 0.94: the new start-up report, Setup layout and boot menu; an adapter ROM's own interrupt line stays open; ten seconds for a busy disk; AL after an error on emulated floppies; century 19h with a year 00-79; a CMOS chip that takes no write; each fix behind its M19_NO_ switch (tools/m19_changes.json). And: a held data bus above 1 MB (M19_NO_EXTHOLD), and A20 open before Setup's reset (M19_NO_RSTA20)",
      "by": "asked for by the coordinating session, 2026-12-28, for v0.94"
     }
    ]
@@ -167,51 +119,9 @@
      "by": "asked for by the coordinating session, 2026-12-28, for v0.93"
     },
     {
-     "commit": "a8704a2",
+     "commit": "b6d9394",
      "date": "2026-12-28",
-     "reason": "a line a card ROM opened for its own interrupt handler stays open after POST (issue 11, POST-4), behind M19_NO_POST4; no other change in this ROM",
-     "by": "asked for by the coordinating session, 2026-12-28, after v0.93"
-    },
-    {
-     "commit": "d620a3d",
-     "date": "2026-12-28",
-     "reason": "version 0.94: the POST report, the boot menu in a box, the new Setup pages and boxes, the marked warnings and halts with what to try; the texts of Setup and the report packed as phrases. COM1 text, the CMOS layout and the hardware initialisation are as in v0.93",
-     "by": "asked for by the coordinating session, 2026-12-28, for v0.94; the look approved by the owner the same day"
-    },
-    {
-     "commit": "755b17c",
-     "date": "2026-12-28",
-     "reason": "the disk wait at run time is 10 s at every CPU speed (M19_NO_ATAWT); no other change in this ROM",
-     "by": "asked for by the coordinating session, 2026-12-28, for v0.94"
-    },
-    {
-     "commit": "c052b06",
-     "date": "2026-12-28",
-     "reason": "a floppy verify is not refused for the address in ES:BX (M19_NO_FLVFY); no other change in this ROM",
-     "by": "asked for by the coordinating session, 2026-12-28, for v0.94"
-    },
-    {
-     "commit": "3c7f155",
-     "date": "2026-12-28",
-     "reason": "AL after a failed Zip or emulated-floppy transfer is the sectors done (M19_NO_ALATP): in code this ROM holds but does not use (no ATLAS_ATAPI), so only addresses move; no other change in this ROM",
-     "by": "asked for by the coordinating session, 2026-12-28, for v0.94"
-    },
-    {
-     "commit": "b724237",
-     "date": "2026-12-28",
-     "reason": "c052b06 taken out again: a floppy verify is checked against ES:BX as in v0.93, the rule tests/test_m15_safehw_dyn.py holds; no other change in this ROM",
-     "by": "asked for by the coordinating session, 2026-12-28, for v0.94"
-    },
-    {
-     "commit": "30d694c",
-     "date": "2026-12-28",
-     "reason": "the RAM test reads shutdown byte 0Fh back before protected mode, so a CMOS chip that takes no write no longer restarts the machine for ever (M19_NO_DEADCMOS); no other change in this ROM",
-     "by": "asked for by the coordinating session, 2026-12-28, for v0.94"
-    },
-    {
-     "commit": "0b62063",
-     "date": "2026-12-28",
-     "reason": "POST: century 19h with a year 00 to 79 becomes 20h (M19_NO_CENT20); no other change in this ROM",
+     "reason": "version 0.94: the new start-up report, Setup layout and boot menu; an adapter ROM's own interrupt line stays open; ten seconds for a busy disk; AL after an error on emulated floppies; century 19h with a year 00-79; a CMOS chip that takes no write; each fix behind its M19_NO_ switch (tools/m19_changes.json)",
      "by": "asked for by the coordinating session, 2026-12-28, for v0.94"
     }
    ]
@@ -247,51 +157,9 @@
      "by": "asked for by the coordinating session, 2026-12-28, for v0.93"
     },
     {
-     "commit": "a8704a2",
+     "commit": "b6d9394",
      "date": "2026-12-28",
-     "reason": "a line a card ROM opened for its own interrupt handler stays open after POST (issue 11, POST-4), behind M19_NO_POST4; no other change in this ROM",
-     "by": "asked for by the coordinating session, 2026-12-28, after v0.93"
-    },
-    {
-     "commit": "d620a3d",
-     "date": "2026-12-28",
-     "reason": "version 0.94: the POST report, the boot menu in a box, the new Setup pages and boxes, the marked warnings and halts with what to try; the texts of Setup and the report packed as phrases. COM1 text, the CMOS layout and the hardware initialisation are as in v0.93",
-     "by": "asked for by the coordinating session, 2026-12-28, for v0.94; the look approved by the owner the same day"
-    },
-    {
-     "commit": "755b17c",
-     "date": "2026-12-28",
-     "reason": "the disk wait at run time is 10 s at every CPU speed (M19_NO_ATAWT); no other change in this ROM",
-     "by": "asked for by the coordinating session, 2026-12-28, for v0.94"
-    },
-    {
-     "commit": "c052b06",
-     "date": "2026-12-28",
-     "reason": "a floppy verify is not refused for the address in ES:BX (M19_NO_FLVFY); no other change in this ROM",
-     "by": "asked for by the coordinating session, 2026-12-28, for v0.94"
-    },
-    {
-     "commit": "3c7f155",
-     "date": "2026-12-28",
-     "reason": "AL after a failed Zip or emulated-floppy transfer is the sectors done (M19_NO_ALATP): in code this ROM holds but does not use (no ATLAS_ATAPI), so only addresses move; no other change in this ROM",
-     "by": "asked for by the coordinating session, 2026-12-28, for v0.94"
-    },
-    {
-     "commit": "b724237",
-     "date": "2026-12-28",
-     "reason": "c052b06 taken out again: a floppy verify is checked against ES:BX as in v0.93, the rule tests/test_m15_safehw_dyn.py holds; no other change in this ROM",
-     "by": "asked for by the coordinating session, 2026-12-28, for v0.94"
-    },
-    {
-     "commit": "30d694c",
-     "date": "2026-12-28",
-     "reason": "the RAM test reads shutdown byte 0Fh back before protected mode, so a CMOS chip that takes no write no longer restarts the machine for ever (M19_NO_DEADCMOS); no other change in this ROM",
-     "by": "asked for by the coordinating session, 2026-12-28, for v0.94"
-    },
-    {
-     "commit": "0b62063",
-     "date": "2026-12-28",
-     "reason": "POST: century 19h with a year 00 to 79 becomes 20h (M19_NO_CENT20); no other change in this ROM",
+     "reason": "version 0.94: the new start-up report, Setup layout and boot menu; an adapter ROM's own interrupt line stays open; ten seconds for a busy disk; AL after an error on emulated floppies; century 19h with a year 00-79; a CMOS chip that takes no write; each fix behind its M19_NO_ switch (tools/m19_changes.json)",
      "by": "asked for by the coordinating session, 2026-12-28, for v0.94"
     }
    ]
@@ -327,51 +195,9 @@
      "by": "asked for by the coordinating session, 2026-12-28, for v0.93"
     },
     {
-     "commit": "a8704a2",
+     "commit": "b6d9394",
      "date": "2026-12-28",
-     "reason": "a line a card ROM opened for its own interrupt handler stays open after POST (issue 11, POST-4), behind M19_NO_POST4; no other change in this ROM",
-     "by": "asked for by the coordinating session, 2026-12-28, after v0.93"
-    },
-    {
-     "commit": "d620a3d",
-     "date": "2026-12-28",
-     "reason": "version 0.94: the POST report, the boot menu in a box, the new Setup pages and boxes, the marked warnings and halts with what to try; the texts of Setup and the report packed as phrases. COM1 text, the CMOS layout and the hardware initialisation are as in v0.93",
-     "by": "asked for by the coordinating session, 2026-12-28, for v0.94; the look approved by the owner the same day"
-    },
-    {
-     "commit": "755b17c",
-     "date": "2026-12-28",
-     "reason": "the disk wait at run time is 10 s at every CPU speed (M19_NO_ATAWT); no other change in this ROM",
-     "by": "asked for by the coordinating session, 2026-12-28, for v0.94"
-    },
-    {
-     "commit": "c052b06",
-     "date": "2026-12-28",
-     "reason": "a floppy verify is not refused for the address in ES:BX (M19_NO_FLVFY); no other change in this ROM",
-     "by": "asked for by the coordinating session, 2026-12-28, for v0.94"
-    },
-    {
-     "commit": "3c7f155",
-     "date": "2026-12-28",
-     "reason": "AL after a failed Zip or emulated-floppy transfer is the sectors done (M19_NO_ALATP): in code this ROM holds but does not use (no ATLAS_ATAPI), so only addresses move; no other change in this ROM",
-     "by": "asked for by the coordinating session, 2026-12-28, for v0.94"
-    },
-    {
-     "commit": "b724237",
-     "date": "2026-12-28",
-     "reason": "c052b06 taken out again: a floppy verify is checked against ES:BX as in v0.93, the rule tests/test_m15_safehw_dyn.py holds; no other change in this ROM",
-     "by": "asked for by the coordinating session, 2026-12-28, for v0.94"
-    },
-    {
-     "commit": "30d694c",
-     "date": "2026-12-28",
-     "reason": "the RAM test reads shutdown byte 0Fh back before protected mode, so a CMOS chip that takes no write no longer restarts the machine for ever (M19_NO_DEADCMOS); no other change in this ROM",
-     "by": "asked for by the coordinating session, 2026-12-28, for v0.94"
-    },
-    {
-     "commit": "0b62063",
-     "date": "2026-12-28",
-     "reason": "POST: century 19h with a year 00 to 79 becomes 20h (M19_NO_CENT20); no other change in this ROM",
+     "reason": "version 0.94: the new start-up report, Setup layout and boot menu; an adapter ROM's own interrupt line stays open; ten seconds for a busy disk; AL after an error on emulated floppies; century 19h with a year 00-79; a CMOS chip that takes no write; each fix behind its M19_NO_ switch (tools/m19_changes.json)",
      "by": "asked for by the coordinating session, 2026-12-28, for v0.94"
     }
    ]
@@ -407,57 +233,9 @@
      "by": "asked for by the coordinating session, 2026-12-28, for v0.93"
     },
     {
-     "commit": "cdd6401",
+     "commit": "b6d9394",
      "date": "2026-12-28",
-     "reason": "17h read back from register 17h is refused: without an HT12 a floating bus can give back the index just written (HT12_ID in src/chipset/ht12/ops.inc); no other change in this ROM",
-     "by": "found while preparing the Hyundai Super-286C trial, 2026-12-28; not in a release"
-    },
-    {
-     "commit": "a8704a2",
-     "date": "2026-12-28",
-     "reason": "a line a card ROM opened for its own interrupt handler stays open after POST (issue 11, POST-4), behind M19_NO_POST4; no other change in this ROM",
-     "by": "asked for by the coordinating session, 2026-12-28, after v0.93"
-    },
-    {
-     "commit": "d620a3d",
-     "date": "2026-12-28",
-     "reason": "version 0.94: the POST report, the boot menu in a box, the new Setup pages and boxes, the marked warnings and halts with what to try; the texts of Setup and the report packed as phrases. COM1 text, the CMOS layout and the hardware initialisation are as in v0.93",
-     "by": "asked for by the coordinating session, 2026-12-28, for v0.94; the look approved by the owner the same day"
-    },
-    {
-     "commit": "755b17c",
-     "date": "2026-12-28",
-     "reason": "the disk wait at run time is 10 s at every CPU speed (M19_NO_ATAWT); no other change in this ROM",
-     "by": "asked for by the coordinating session, 2026-12-28, for v0.94"
-    },
-    {
-     "commit": "c052b06",
-     "date": "2026-12-28",
-     "reason": "a floppy verify is not refused for the address in ES:BX (M19_NO_FLVFY); no other change in this ROM",
-     "by": "asked for by the coordinating session, 2026-12-28, for v0.94"
-    },
-    {
-     "commit": "3c7f155",
-     "date": "2026-12-28",
-     "reason": "AL after a failed Zip or emulated-floppy transfer is the sectors done (M19_NO_ALATP): in code this ROM holds but does not use (no ATLAS_ATAPI), so only addresses move; no other change in this ROM",
-     "by": "asked for by the coordinating session, 2026-12-28, for v0.94"
-    },
-    {
-     "commit": "b724237",
-     "date": "2026-12-28",
-     "reason": "c052b06 taken out again: a floppy verify is checked against ES:BX as in v0.93, the rule tests/test_m15_safehw_dyn.py holds; no other change in this ROM",
-     "by": "asked for by the coordinating session, 2026-12-28, for v0.94"
-    },
-    {
-     "commit": "30d694c",
-     "date": "2026-12-28",
-     "reason": "the RAM test reads shutdown byte 0Fh back before protected mode, so a CMOS chip that takes no write no longer restarts the machine for ever (M19_NO_DEADCMOS); no other change in this ROM",
-     "by": "asked for by the coordinating session, 2026-12-28, for v0.94"
-    },
-    {
-     "commit": "0b62063",
-     "date": "2026-12-28",
-     "reason": "POST: century 19h with a year 00 to 79 becomes 20h (M19_NO_CENT20); no other change in this ROM",
+     "reason": "version 0.94: the new start-up report, Setup layout and boot menu; an adapter ROM's own interrupt line stays open; ten seconds for a busy disk; AL after an error on emulated floppies; century 19h with a year 00-79; a CMOS chip that takes no write; each fix behind its M19_NO_ switch (tools/m19_changes.json). And: 17h read back from register 17h is not taken for an HT12",
      "by": "asked for by the coordinating session, 2026-12-28, for v0.94"
     }
    ]
@@ -493,51 +271,9 @@
      "by": "asked for by the coordinating session, 2026-12-28, for v0.93"
     },
     {
-     "commit": "a8704a2",
+     "commit": "b6d9394",
      "date": "2026-12-28",
-     "reason": "a line a card ROM opened for its own interrupt handler stays open after POST (issue 11, POST-4), behind M19_NO_POST4; no other change in this ROM",
-     "by": "asked for by the coordinating session, 2026-12-28, after v0.93"
-    },
-    {
-     "commit": "d620a3d",
-     "date": "2026-12-28",
-     "reason": "version 0.94: the POST report, the boot menu in a box, the new Setup pages and boxes, the marked warnings and halts with what to try; the texts of Setup and the report packed as phrases. COM1 text, the CMOS layout and the hardware initialisation are as in v0.93",
-     "by": "asked for by the coordinating session, 2026-12-28, for v0.94; the look approved by the owner the same day"
-    },
-    {
-     "commit": "755b17c",
-     "date": "2026-12-28",
-     "reason": "the disk wait at run time is 10 s at every CPU speed (M19_NO_ATAWT); no other change in this ROM",
-     "by": "asked for by the coordinating session, 2026-12-28, for v0.94"
-    },
-    {
-     "commit": "c052b06",
-     "date": "2026-12-28",
-     "reason": "a floppy verify is not refused for the address in ES:BX (M19_NO_FLVFY); no other change in this ROM",
-     "by": "asked for by the coordinating session, 2026-12-28, for v0.94"
-    },
-    {
-     "commit": "3c7f155",
-     "date": "2026-12-28",
-     "reason": "AL after a failed Zip or emulated-floppy transfer is the sectors done (M19_NO_ALATP): in code this ROM holds but does not use (no ATLAS_ATAPI), so only addresses move; no other change in this ROM",
-     "by": "asked for by the coordinating session, 2026-12-28, for v0.94"
-    },
-    {
-     "commit": "b724237",
-     "date": "2026-12-28",
-     "reason": "c052b06 taken out again: a floppy verify is checked against ES:BX as in v0.93, the rule tests/test_m15_safehw_dyn.py holds; no other change in this ROM",
-     "by": "asked for by the coordinating session, 2026-12-28, for v0.94"
-    },
-    {
-     "commit": "30d694c",
-     "date": "2026-12-28",
-     "reason": "the RAM test reads shutdown byte 0Fh back before protected mode, so a CMOS chip that takes no write no longer restarts the machine for ever (M19_NO_DEADCMOS); no other change in this ROM",
-     "by": "asked for by the coordinating session, 2026-12-28, for v0.94"
-    },
-    {
-     "commit": "0b62063",
-     "date": "2026-12-28",
-     "reason": "POST: century 19h with a year 00 to 79 becomes 20h (M19_NO_CENT20); no other change in this ROM",
+     "reason": "version 0.94: the new start-up report, Setup layout and boot menu; an adapter ROM's own interrupt line stays open; ten seconds for a busy disk; AL after an error on emulated floppies; century 19h with a year 00-79; a CMOS chip that takes no write; each fix behind its M19_NO_ switch (tools/m19_changes.json)",
      "by": "asked for by the coordinating session, 2026-12-28, for v0.94"
     }
    ]
@@ -573,51 +309,9 @@
      "by": "asked for by the coordinating session, 2026-12-28, for v0.93"
     },
     {
-     "commit": "a8704a2",
+     "commit": "b6d9394",
      "date": "2026-12-28",
-     "reason": "a line a card ROM opened for its own interrupt handler stays open after POST (issue 11, POST-4), behind M19_NO_POST4; no other change in this ROM",
-     "by": "asked for by the coordinating session, 2026-12-28, after v0.93"
-    },
-    {
-     "commit": "d620a3d",
-     "date": "2026-12-28",
-     "reason": "version 0.94: the POST report, the boot menu in a box, the new Setup pages and boxes, the marked warnings and halts with what to try; the texts of Setup and the report packed as phrases. COM1 text, the CMOS layout and the hardware initialisation are as in v0.93",
-     "by": "asked for by the coordinating session, 2026-12-28, for v0.94; the look approved by the owner the same day"
-    },
-    {
-     "commit": "755b17c",
-     "date": "2026-12-28",
-     "reason": "the disk wait at run time is 10 s at every CPU speed (M19_NO_ATAWT); no other change in this ROM",
-     "by": "asked for by the coordinating session, 2026-12-28, for v0.94"
-    },
-    {
-     "commit": "c052b06",
-     "date": "2026-12-28",
-     "reason": "a floppy verify is not refused for the address in ES:BX (M19_NO_FLVFY); no other change in this ROM",
-     "by": "asked for by the coordinating session, 2026-12-28, for v0.94"
-    },
-    {
-     "commit": "3c7f155",
-     "date": "2026-12-28",
-     "reason": "AL after a failed Zip or emulated-floppy transfer is the sectors done (M19_NO_ALATP): in code this ROM holds but does not use (no ATLAS_ATAPI), so only addresses move; no other change in this ROM",
-     "by": "asked for by the coordinating session, 2026-12-28, for v0.94"
-    },
-    {
-     "commit": "b724237",
-     "date": "2026-12-28",
-     "reason": "c052b06 taken out again: a floppy verify is checked against ES:BX as in v0.93, the rule tests/test_m15_safehw_dyn.py holds; no other change in this ROM",
-     "by": "asked for by the coordinating session, 2026-12-28, for v0.94"
-    },
-    {
-     "commit": "30d694c",
-     "date": "2026-12-28",
-     "reason": "the RAM test reads shutdown byte 0Fh back before protected mode, so a CMOS chip that takes no write no longer restarts the machine for ever (M19_NO_DEADCMOS); no other change in this ROM",
-     "by": "asked for by the coordinating session, 2026-12-28, for v0.94"
-    },
-    {
-     "commit": "0b62063",
-     "date": "2026-12-28",
-     "reason": "POST: century 19h with a year 00 to 79 becomes 20h (M19_NO_CENT20); no other change in this ROM",
+     "reason": "version 0.94: the new start-up report, Setup layout and boot menu; an adapter ROM's own interrupt line stays open; ten seconds for a busy disk; AL after an error on emulated floppies; century 19h with a year 00-79; a CMOS chip that takes no write; each fix behind its M19_NO_ switch (tools/m19_changes.json)",
      "by": "asked for by the coordinating session, 2026-12-28, for v0.94"
     }
    ]
@@ -653,51 +347,9 @@
      "by": "asked for by the coordinating session, 2026-12-28, for v0.93"
     },
     {
-     "commit": "a8704a2",
+     "commit": "b6d9394",
      "date": "2026-12-28",
-     "reason": "a line a card ROM opened for its own interrupt handler stays open after POST (issue 11, POST-4), behind M19_NO_POST4; no other change in this ROM",
-     "by": "asked for by the coordinating session, 2026-12-28, after v0.93"
-    },
-    {
-     "commit": "d620a3d",
-     "date": "2026-12-28",
-     "reason": "version 0.94: the POST report, the boot menu in a box, the new Setup pages and boxes, the marked warnings and halts with what to try; the texts of Setup and the report packed as phrases. COM1 text, the CMOS layout and the hardware initialisation are as in v0.93",
-     "by": "asked for by the coordinating session, 2026-12-28, for v0.94; the look approved by the owner the same day"
-    },
-    {
-     "commit": "755b17c",
-     "date": "2026-12-28",
-     "reason": "the disk wait at run time is 10 s at every CPU speed (M19_NO_ATAWT); no other change in this ROM",
-     "by": "asked for by the coordinating session, 2026-12-28, for v0.94"
-    },
-    {
-     "commit": "c052b06",
-     "date": "2026-12-28",
-     "reason": "a floppy verify is not refused for the address in ES:BX (M19_NO_FLVFY); no other change in this ROM",
-     "by": "asked for by the coordinating session, 2026-12-28, for v0.94"
-    },
-    {
-     "commit": "3c7f155",
-     "date": "2026-12-28",
-     "reason": "AL after a failed Zip or emulated-floppy transfer is the sectors done (M19_NO_ALATP): in code this ROM holds but does not use (no ATLAS_ATAPI), so only addresses move; no other change in this ROM",
-     "by": "asked for by the coordinating session, 2026-12-28, for v0.94"
-    },
-    {
-     "commit": "b724237",
-     "date": "2026-12-28",
-     "reason": "c052b06 taken out again: a floppy verify is checked against ES:BX as in v0.93, the rule tests/test_m15_safehw_dyn.py holds; no other change in this ROM",
-     "by": "asked for by the coordinating session, 2026-12-28, for v0.94"
-    },
-    {
-     "commit": "30d694c",
-     "date": "2026-12-28",
-     "reason": "the RAM test reads shutdown byte 0Fh back before protected mode, so a CMOS chip that takes no write no longer restarts the machine for ever (M19_NO_DEADCMOS); no other change in this ROM",
-     "by": "asked for by the coordinating session, 2026-12-28, for v0.94"
-    },
-    {
-     "commit": "0b62063",
-     "date": "2026-12-28",
-     "reason": "POST: century 19h with a year 00 to 79 becomes 20h (M19_NO_CENT20); no other change in this ROM",
+     "reason": "version 0.94: the new start-up report, Setup layout and boot menu; an adapter ROM's own interrupt line stays open; ten seconds for a busy disk; AL after an error on emulated floppies; century 19h with a year 00-79; a CMOS chip that takes no write; each fix behind its M19_NO_ switch (tools/m19_changes.json)",
      "by": "asked for by the coordinating session, 2026-12-28, for v0.94"
     }
    ]
@@ -733,51 +385,9 @@
      "by": "asked for by the coordinating session, 2026-12-28, for v0.93"
     },
     {
-     "commit": "a8704a2",
+     "commit": "b6d9394",
      "date": "2026-12-28",
-     "reason": "a line a card ROM opened for its own interrupt handler stays open after POST (issue 11, POST-4), behind M19_NO_POST4; no other change in this ROM",
-     "by": "asked for by the coordinating session, 2026-12-28, after v0.93"
-    },
-    {
-     "commit": "d620a3d",
-     "date": "2026-12-28",
-     "reason": "version 0.94: the POST report, the boot menu in a box, the new Setup pages and boxes, the marked warnings and halts with what to try; the texts of Setup and the report packed as phrases. COM1 text, the CMOS layout and the hardware initialisation are as in v0.93",
-     "by": "asked for by the coordinating session, 2026-12-28, for v0.94; the look approved by the owner the same day"
-    },
-    {
-     "commit": "755b17c",
-     "date": "2026-12-28",
-     "reason": "the disk wait at run time is 10 s at every CPU speed (M19_NO_ATAWT); no other change in this ROM",
-     "by": "asked for by the coordinating session, 2026-12-28, for v0.94"
-    },
-    {
-     "commit": "c052b06",
-     "date": "2026-12-28",
-     "reason": "a floppy verify is not refused for the address in ES:BX (M19_NO_FLVFY); no other change in this ROM",
-     "by": "asked for by the coordinating session, 2026-12-28, for v0.94"
-    },
-    {
-     "commit": "3c7f155",
-     "date": "2026-12-28",
-     "reason": "AL after a failed Zip or emulated-floppy transfer is the sectors done (M19_NO_ALATP): in code this ROM holds but does not use (no ATLAS_ATAPI), so only addresses move; no other change in this ROM",
-     "by": "asked for by the coordinating session, 2026-12-28, for v0.94"
-    },
-    {
-     "commit": "b724237",
-     "date": "2026-12-28",
-     "reason": "c052b06 taken out again: a floppy verify is checked against ES:BX as in v0.93, the rule tests/test_m15_safehw_dyn.py holds; no other change in this ROM",
-     "by": "asked for by the coordinating session, 2026-12-28, for v0.94"
-    },
-    {
-     "commit": "30d694c",
-     "date": "2026-12-28",
-     "reason": "the RAM test reads shutdown byte 0Fh back before protected mode, so a CMOS chip that takes no write no longer restarts the machine for ever (M19_NO_DEADCMOS); no other change in this ROM",
-     "by": "asked for by the coordinating session, 2026-12-28, for v0.94"
-    },
-    {
-     "commit": "0b62063",
-     "date": "2026-12-28",
-     "reason": "POST: century 19h with a year 00 to 79 becomes 20h (M19_NO_CENT20); no other change in this ROM",
+     "reason": "version 0.94: the new start-up report, Setup layout and boot menu; an adapter ROM's own interrupt line stays open; ten seconds for a busy disk; AL after an error on emulated floppies; century 19h with a year 00-79; a CMOS chip that takes no write; each fix behind its M19_NO_ switch (tools/m19_changes.json)",
      "by": "asked for by the coordinating session, 2026-12-28, for v0.94"
     }
    ]
@@ -813,51 +423,9 @@
      "by": "asked for by the coordinating session, 2026-12-28, for v0.93"
     },
     {
-     "commit": "a8704a2",
+     "commit": "b6d9394",
      "date": "2026-12-28",
-     "reason": "a line a card ROM opened for its own interrupt handler stays open after POST (issue 11, POST-4), behind M19_NO_POST4; no other change in this ROM",
-     "by": "asked for by the coordinating session, 2026-12-28, after v0.93"
-    },
-    {
-     "commit": "d620a3d",
-     "date": "2026-12-28",
-     "reason": "version 0.94: the POST report, the boot menu in a box, the new Setup pages and boxes, the marked warnings and halts with what to try; the texts of Setup and the report packed as phrases. COM1 text, the CMOS layout and the hardware initialisation are as in v0.93",
-     "by": "asked for by the coordinating session, 2026-12-28, for v0.94; the look approved by the owner the same day"
-    },
-    {
-     "commit": "755b17c",
-     "date": "2026-12-28",
-     "reason": "the disk wait at run time is 10 s at every CPU speed (M19_NO_ATAWT); no other change in this ROM",
-     "by": "asked for by the coordinating session, 2026-12-28, for v0.94"
-    },
-    {
-     "commit": "c052b06",
-     "date": "2026-12-28",
-     "reason": "a floppy verify is not refused for the address in ES:BX (M19_NO_FLVFY); no other change in this ROM",
-     "by": "asked for by the coordinating session, 2026-12-28, for v0.94"
-    },
-    {
-     "commit": "3c7f155",
-     "date": "2026-12-28",
-     "reason": "AL after a failed Zip or emulated-floppy transfer is the sectors done (M19_NO_ALATP): in code this ROM holds but does not use (no ATLAS_ATAPI), so only addresses move; no other change in this ROM",
-     "by": "asked for by the coordinating session, 2026-12-28, for v0.94"
-    },
-    {
-     "commit": "b724237",
-     "date": "2026-12-28",
-     "reason": "c052b06 taken out again: a floppy verify is checked against ES:BX as in v0.93, the rule tests/test_m15_safehw_dyn.py holds; no other change in this ROM",
-     "by": "asked for by the coordinating session, 2026-12-28, for v0.94"
-    },
-    {
-     "commit": "30d694c",
-     "date": "2026-12-28",
-     "reason": "the RAM test reads shutdown byte 0Fh back before protected mode, so a CMOS chip that takes no write no longer restarts the machine for ever (M19_NO_DEADCMOS); no other change in this ROM",
-     "by": "asked for by the coordinating session, 2026-12-28, for v0.94"
-    },
-    {
-     "commit": "0b62063",
-     "date": "2026-12-28",
-     "reason": "POST: century 19h with a year 00 to 79 becomes 20h (M19_NO_CENT20); no other change in this ROM",
+     "reason": "version 0.94: the new start-up report, Setup layout and boot menu; an adapter ROM's own interrupt line stays open; ten seconds for a busy disk; AL after an error on emulated floppies; century 19h with a year 00-79; a CMOS chip that takes no write; each fix behind its M19_NO_ switch (tools/m19_changes.json)",
      "by": "asked for by the coordinating session, 2026-12-28, for v0.94"
     }
    ]
@@ -893,51 +461,9 @@
      "by": "asked for by the coordinating session, 2026-12-28, for v0.93"
     },
     {
-     "commit": "a8704a2",
+     "commit": "b6d9394",
      "date": "2026-12-28",
-     "reason": "a line a card ROM opened for its own interrupt handler stays open after POST (issue 11, POST-4), behind M19_NO_POST4; no other change in this ROM",
-     "by": "asked for by the coordinating session, 2026-12-28, after v0.93"
-    },
-    {
-     "commit": "d620a3d",
-     "date": "2026-12-28",
-     "reason": "version 0.94: the POST report, the boot menu in a box, the new Setup pages and boxes, the marked warnings and halts with what to try; the texts of Setup and the report packed as phrases. COM1 text, the CMOS layout and the hardware initialisation are as in v0.93",
-     "by": "asked for by the coordinating session, 2026-12-28, for v0.94; the look approved by the owner the same day"
-    },
-    {
-     "commit": "755b17c",
-     "date": "2026-12-28",
-     "reason": "the disk wait at run time is 10 s at every CPU speed (M19_NO_ATAWT); no other change in this ROM",
-     "by": "asked for by the coordinating session, 2026-12-28, for v0.94"
-    },
-    {
-     "commit": "c052b06",
-     "date": "2026-12-28",
-     "reason": "a floppy verify is not refused for the address in ES:BX (M19_NO_FLVFY); no other change in this ROM",
-     "by": "asked for by the coordinating session, 2026-12-28, for v0.94"
-    },
-    {
-     "commit": "3c7f155",
-     "date": "2026-12-28",
-     "reason": "AL after a failed Zip or emulated-floppy transfer is the sectors done (M19_NO_ALATP): in code this ROM holds but does not use (no ATLAS_ATAPI), so only addresses move; no other change in this ROM",
-     "by": "asked for by the coordinating session, 2026-12-28, for v0.94"
-    },
-    {
-     "commit": "b724237",
-     "date": "2026-12-28",
-     "reason": "c052b06 taken out again: a floppy verify is checked against ES:BX as in v0.93, the rule tests/test_m15_safehw_dyn.py holds; no other change in this ROM",
-     "by": "asked for by the coordinating session, 2026-12-28, for v0.94"
-    },
-    {
-     "commit": "30d694c",
-     "date": "2026-12-28",
-     "reason": "the RAM test reads shutdown byte 0Fh back before protected mode, so a CMOS chip that takes no write no longer restarts the machine for ever (M19_NO_DEADCMOS); no other change in this ROM",
-     "by": "asked for by the coordinating session, 2026-12-28, for v0.94"
-    },
-    {
-     "commit": "0b62063",
-     "date": "2026-12-28",
-     "reason": "POST: century 19h with a year 00 to 79 becomes 20h (M19_NO_CENT20); no other change in this ROM",
+     "reason": "version 0.94: the new start-up report, Setup layout and boot menu; an adapter ROM's own interrupt line stays open; ten seconds for a busy disk; AL after an error on emulated floppies; century 19h with a year 00-79; a CMOS chip that takes no write; each fix behind its M19_NO_ switch (tools/m19_changes.json)",
      "by": "asked for by the coordinating session, 2026-12-28, for v0.94"
     }
    ]
@@ -973,51 +499,9 @@
      "by": "asked for by the coordinating session, 2026-12-28, for v0.93"
     },
     {
-     "commit": "a8704a2",
+     "commit": "b6d9394",
      "date": "2026-12-28",
-     "reason": "a line a card ROM opened for its own interrupt handler stays open after POST (issue 11, POST-4), behind M19_NO_POST4; no other change in this ROM",
-     "by": "asked for by the coordinating session, 2026-12-28, after v0.93"
-    },
-    {
-     "commit": "d620a3d",
-     "date": "2026-12-28",
-     "reason": "version 0.94: the POST report, the boot menu in a box, the new Setup pages and boxes, the marked warnings and halts with what to try; the texts of Setup and the report packed as phrases. COM1 text, the CMOS layout and the hardware initialisation are as in v0.93",
-     "by": "asked for by the coordinating session, 2026-12-28, for v0.94; the look approved by the owner the same day"
-    },
-    {
-     "commit": "755b17c",
-     "date": "2026-12-28",
-     "reason": "the disk wait at run time is 10 s at every CPU speed (M19_NO_ATAWT); no other change in this ROM",
-     "by": "asked for by the coordinating session, 2026-12-28, for v0.94"
-    },
-    {
-     "commit": "c052b06",
-     "date": "2026-12-28",
-     "reason": "a floppy verify is not refused for the address in ES:BX (M19_NO_FLVFY); no other change in this ROM",
-     "by": "asked for by the coordinating session, 2026-12-28, for v0.94"
-    },
-    {
-     "commit": "3c7f155",
-     "date": "2026-12-28",
-     "reason": "AL after a failed Zip or emulated-floppy transfer is the sectors done (M19_NO_ALATP): in code this ROM holds but does not use (no ATLAS_ATAPI), so only addresses move; no other change in this ROM",
-     "by": "asked for by the coordinating session, 2026-12-28, for v0.94"
-    },
-    {
-     "commit": "b724237",
-     "date": "2026-12-28",
-     "reason": "c052b06 taken out again: a floppy verify is checked against ES:BX as in v0.93, the rule tests/test_m15_safehw_dyn.py holds; no other change in this ROM",
-     "by": "asked for by the coordinating session, 2026-12-28, for v0.94"
-    },
-    {
-     "commit": "30d694c",
-     "date": "2026-12-28",
-     "reason": "the RAM test reads shutdown byte 0Fh back before protected mode, so a CMOS chip that takes no write no longer restarts the machine for ever (M19_NO_DEADCMOS); no other change in this ROM",
-     "by": "asked for by the coordinating session, 2026-12-28, for v0.94"
-    },
-    {
-     "commit": "0b62063",
-     "date": "2026-12-28",
-     "reason": "POST: century 19h with a year 00 to 79 becomes 20h (M19_NO_CENT20); no other change in this ROM",
+     "reason": "version 0.94: the new start-up report, Setup layout and boot menu; an adapter ROM's own interrupt line stays open; ten seconds for a busy disk; AL after an error on emulated floppies; century 19h with a year 00-79; a CMOS chip that takes no write; each fix behind its M19_NO_ switch (tools/m19_changes.json)",
      "by": "asked for by the coordinating session, 2026-12-28, for v0.94"
     }
    ]
@@ -1065,51 +549,9 @@
      "by": "asked for by the coordinating session, 2026-12-28, for v0.93"
     },
     {
-     "commit": "a8704a2",
+     "commit": "b6d9394",
      "date": "2026-12-28",
-     "reason": "a line a card ROM opened for its own interrupt handler stays open after POST (issue 11, POST-4), behind M19_NO_POST4; no other change in this ROM",
-     "by": "asked for by the coordinating session, 2026-12-28, after v0.93"
-    },
-    {
-     "commit": "d620a3d",
-     "date": "2026-12-28",
-     "reason": "version 0.94: the POST report, the boot menu in a box, the new Setup pages and boxes, the marked warnings and halts with what to try; the texts of Setup and the report packed as phrases. COM1 text, the CMOS layout and the hardware initialisation are as in v0.93",
-     "by": "asked for by the coordinating session, 2026-12-28, for v0.94; the look approved by the owner the same day"
-    },
-    {
-     "commit": "755b17c",
-     "date": "2026-12-28",
-     "reason": "the disk wait at run time is 10 s at every CPU speed (M19_NO_ATAWT); no other change in this ROM",
-     "by": "asked for by the coordinating session, 2026-12-28, for v0.94"
-    },
-    {
-     "commit": "c052b06",
-     "date": "2026-12-28",
-     "reason": "a floppy verify is not refused for the address in ES:BX (M19_NO_FLVFY); no other change in this ROM",
-     "by": "asked for by the coordinating session, 2026-12-28, for v0.94"
-    },
-    {
-     "commit": "3c7f155",
-     "date": "2026-12-28",
-     "reason": "AL after a failed Zip or emulated-floppy transfer is the sectors done (M19_NO_ALATP): in code this ROM holds but does not use (no ATLAS_ATAPI), so only addresses move; no other change in this ROM",
-     "by": "asked for by the coordinating session, 2026-12-28, for v0.94"
-    },
-    {
-     "commit": "b724237",
-     "date": "2026-12-28",
-     "reason": "c052b06 taken out again: a floppy verify is checked against ES:BX as in v0.93, the rule tests/test_m15_safehw_dyn.py holds; no other change in this ROM",
-     "by": "asked for by the coordinating session, 2026-12-28, for v0.94"
-    },
-    {
-     "commit": "30d694c",
-     "date": "2026-12-28",
-     "reason": "the RAM test reads shutdown byte 0Fh back before protected mode, so a CMOS chip that takes no write no longer restarts the machine for ever (M19_NO_DEADCMOS); no other change in this ROM",
-     "by": "asked for by the coordinating session, 2026-12-28, for v0.94"
-    },
-    {
-     "commit": "0b62063",
-     "date": "2026-12-28",
-     "reason": "POST: century 19h with a year 00 to 79 becomes 20h (M19_NO_CENT20); no other change in this ROM",
+     "reason": "version 0.94: the new start-up report, Setup layout and boot menu; an adapter ROM's own interrupt line stays open; ten seconds for a busy disk; AL after an error on emulated floppies; century 19h with a year 00-79; a CMOS chip that takes no write; each fix behind its M19_NO_ switch (tools/m19_changes.json)",
      "by": "asked for by the coordinating session, 2026-12-28, for v0.94"
     }
    ]
@@ -1145,51 +587,9 @@
      "by": "asked for by the coordinating session, 2026-12-28, for v0.93"
     },
     {
-     "commit": "a8704a2",
+     "commit": "b6d9394",
      "date": "2026-12-28",
-     "reason": "a line a card ROM opened for its own interrupt handler stays open after POST (issue 11, POST-4), behind M19_NO_POST4; no other change in this ROM",
-     "by": "asked for by the coordinating session, 2026-12-28, after v0.93"
-    },
-    {
-     "commit": "d620a3d",
-     "date": "2026-12-28",
-     "reason": "version 0.94: the POST report, the boot menu in a box, the new Setup pages and boxes, the marked warnings and halts with what to try; the texts of Setup and the report packed as phrases. COM1 text, the CMOS layout and the hardware initialisation are as in v0.93",
-     "by": "asked for by the coordinating session, 2026-12-28, for v0.94; the look approved by the owner the same day"
-    },
-    {
-     "commit": "755b17c",
-     "date": "2026-12-28",
-     "reason": "the disk wait at run time is 10 s at every CPU speed (M19_NO_ATAWT); no other change in this ROM",
-     "by": "asked for by the coordinating session, 2026-12-28, for v0.94"
-    },
-    {
-     "commit": "c052b06",
-     "date": "2026-12-28",
-     "reason": "a floppy verify is not refused for the address in ES:BX (M19_NO_FLVFY); no other change in this ROM",
-     "by": "asked for by the coordinating session, 2026-12-28, for v0.94"
-    },
-    {
-     "commit": "3c7f155",
-     "date": "2026-12-28",
-     "reason": "AL after a failed Zip or emulated-floppy transfer is the sectors done (M19_NO_ALATP): in code this ROM holds but does not use (no ATLAS_ATAPI), so only addresses move; no other change in this ROM",
-     "by": "asked for by the coordinating session, 2026-12-28, for v0.94"
-    },
-    {
-     "commit": "b724237",
-     "date": "2026-12-28",
-     "reason": "c052b06 taken out again: a floppy verify is checked against ES:BX as in v0.93, the rule tests/test_m15_safehw_dyn.py holds; no other change in this ROM",
-     "by": "asked for by the coordinating session, 2026-12-28, for v0.94"
-    },
-    {
-     "commit": "30d694c",
-     "date": "2026-12-28",
-     "reason": "the RAM test reads shutdown byte 0Fh back before protected mode, so a CMOS chip that takes no write no longer restarts the machine for ever (M19_NO_DEADCMOS); no other change in this ROM",
-     "by": "asked for by the coordinating session, 2026-12-28, for v0.94"
-    },
-    {
-     "commit": "0b62063",
-     "date": "2026-12-28",
-     "reason": "POST: century 19h with a year 00 to 79 becomes 20h (M19_NO_CENT20); no other change in this ROM",
+     "reason": "version 0.94: the new start-up report, Setup layout and boot menu; an adapter ROM's own interrupt line stays open; ten seconds for a busy disk; AL after an error on emulated floppies; century 19h with a year 00-79; a CMOS chip that takes no write; each fix behind its M19_NO_ switch (tools/m19_changes.json)",
      "by": "asked for by the coordinating session, 2026-12-28, for v0.94"
     }
    ]
@@ -1225,51 +625,9 @@
      "by": "asked for by the coordinating session, 2026-12-28, for v0.93"
     },
     {
-     "commit": "a8704a2",
+     "commit": "b6d9394",
      "date": "2026-12-28",
-     "reason": "a line a card ROM opened for its own interrupt handler stays open after POST (issue 11, POST-4), behind M19_NO_POST4; no other change in this ROM",
-     "by": "asked for by the coordinating session, 2026-12-28, after v0.93"
-    },
-    {
-     "commit": "d620a3d",
-     "date": "2026-12-28",
-     "reason": "version 0.94: the POST report, the boot menu in a box, the new Setup pages and boxes, the marked warnings and halts with what to try; the texts of Setup and the report packed as phrases. COM1 text, the CMOS layout and the hardware initialisation are as in v0.93",
-     "by": "asked for by the coordinating session, 2026-12-28, for v0.94; the look approved by the owner the same day"
-    },
-    {
-     "commit": "755b17c",
-     "date": "2026-12-28",
-     "reason": "the disk wait at run time is 10 s at every CPU speed (M19_NO_ATAWT); no other change in this ROM",
-     "by": "asked for by the coordinating session, 2026-12-28, for v0.94"
-    },
-    {
-     "commit": "c052b06",
-     "date": "2026-12-28",
-     "reason": "a floppy verify is not refused for the address in ES:BX (M19_NO_FLVFY); no other change in this ROM",
-     "by": "asked for by the coordinating session, 2026-12-28, for v0.94"
-    },
-    {
-     "commit": "3c7f155",
-     "date": "2026-12-28",
-     "reason": "AL after a failed Zip or emulated-floppy transfer is the sectors done (M19_NO_ALATP): in code this ROM holds but does not use (no ATLAS_ATAPI), so only addresses move; no other change in this ROM",
-     "by": "asked for by the coordinating session, 2026-12-28, for v0.94"
-    },
-    {
-     "commit": "b724237",
-     "date": "2026-12-28",
-     "reason": "c052b06 taken out again: a floppy verify is checked against ES:BX as in v0.93, the rule tests/test_m15_safehw_dyn.py holds; no other change in this ROM",
-     "by": "asked for by the coordinating session, 2026-12-28, for v0.94"
-    },
-    {
-     "commit": "30d694c",
-     "date": "2026-12-28",
-     "reason": "the RAM test reads shutdown byte 0Fh back before protected mode, so a CMOS chip that takes no write no longer restarts the machine for ever (M19_NO_DEADCMOS); no other change in this ROM",
-     "by": "asked for by the coordinating session, 2026-12-28, for v0.94"
-    },
-    {
-     "commit": "0b62063",
-     "date": "2026-12-28",
-     "reason": "POST: century 19h with a year 00 to 79 becomes 20h (M19_NO_CENT20); no other change in this ROM",
+     "reason": "version 0.94: the new start-up report, Setup layout and boot menu; an adapter ROM's own interrupt line stays open; ten seconds for a busy disk; AL after an error on emulated floppies; century 19h with a year 00-79; a CMOS chip that takes no write; each fix behind its M19_NO_ switch (tools/m19_changes.json)",
      "by": "asked for by the coordinating session, 2026-12-28, for v0.94"
     }
    ]
@@ -1305,51 +663,9 @@
      "by": "asked for by the coordinating session, 2026-12-28, for v0.93"
     },
     {
-     "commit": "a8704a2",
+     "commit": "b6d9394",
      "date": "2026-12-28",
-     "reason": "a line a card ROM opened for its own interrupt handler stays open after POST (issue 11, POST-4), behind M19_NO_POST4; no other change in this ROM",
-     "by": "asked for by the coordinating session, 2026-12-28, after v0.93"
-    },
-    {
-     "commit": "d620a3d",
-     "date": "2026-12-28",
-     "reason": "version 0.94: the POST report, the boot menu in a box, the new Setup pages and boxes, the marked warnings and halts with what to try; the texts of Setup and the report packed as phrases. COM1 text, the CMOS layout and the hardware initialisation are as in v0.93",
-     "by": "asked for by the coordinating session, 2026-12-28, for v0.94; the look approved by the owner the same day"
-    },
-    {
-     "commit": "755b17c",
-     "date": "2026-12-28",
-     "reason": "the disk wait at run time is 10 s at every CPU speed (M19_NO_ATAWT); no other change in this ROM",
-     "by": "asked for by the coordinating session, 2026-12-28, for v0.94"
-    },
-    {
-     "commit": "c052b06",
-     "date": "2026-12-28",
-     "reason": "a floppy verify is not refused for the address in ES:BX (M19_NO_FLVFY); no other change in this ROM",
-     "by": "asked for by the coordinating session, 2026-12-28, for v0.94"
-    },
-    {
-     "commit": "3c7f155",
-     "date": "2026-12-28",
-     "reason": "AL after a failed Zip or emulated-floppy transfer is the sectors done (M19_NO_ALATP): in code this ROM holds but does not use (no ATLAS_ATAPI), so only addresses move; no other change in this ROM",
-     "by": "asked for by the coordinating session, 2026-12-28, for v0.94"
-    },
-    {
-     "commit": "b724237",
-     "date": "2026-12-28",
-     "reason": "c052b06 taken out again: a floppy verify is checked against ES:BX as in v0.93, the rule tests/test_m15_safehw_dyn.py holds; no other change in this ROM",
-     "by": "asked for by the coordinating session, 2026-12-28, for v0.94"
-    },
-    {
-     "commit": "30d694c",
-     "date": "2026-12-28",
-     "reason": "the RAM test reads shutdown byte 0Fh back before protected mode, so a CMOS chip that takes no write no longer restarts the machine for ever (M19_NO_DEADCMOS); no other change in this ROM",
-     "by": "asked for by the coordinating session, 2026-12-28, for v0.94"
-    },
-    {
-     "commit": "0b62063",
-     "date": "2026-12-28",
-     "reason": "POST: century 19h with a year 00 to 79 becomes 20h (M19_NO_CENT20); no other change in this ROM",
+     "reason": "version 0.94: the new start-up report, Setup layout and boot menu; an adapter ROM's own interrupt line stays open; ten seconds for a busy disk; AL after an error on emulated floppies; century 19h with a year 00-79; a CMOS chip that takes no write; each fix behind its M19_NO_ switch (tools/m19_changes.json)",
      "by": "asked for by the coordinating session, 2026-12-28, for v0.94"
     }
    ]
@@ -1385,51 +701,9 @@
      "by": "asked for by the coordinating session, 2026-12-28, for v0.93"
     },
     {
-     "commit": "a8704a2",
+     "commit": "b6d9394",
      "date": "2026-12-28",
-     "reason": "a line a card ROM opened for its own interrupt handler stays open after POST (issue 11, POST-4), behind M19_NO_POST4; no other change in this ROM",
-     "by": "asked for by the coordinating session, 2026-12-28, after v0.93"
-    },
-    {
-     "commit": "d620a3d",
-     "date": "2026-12-28",
-     "reason": "version 0.94: the POST report, the boot menu in a box, the new Setup pages and boxes, the marked warnings and halts with what to try; the texts of Setup and the report packed as phrases. COM1 text, the CMOS layout and the hardware initialisation are as in v0.93",
-     "by": "asked for by the coordinating session, 2026-12-28, for v0.94; the look approved by the owner the same day"
-    },
-    {
-     "commit": "755b17c",
-     "date": "2026-12-28",
-     "reason": "the disk wait at run time is 10 s at every CPU speed (M19_NO_ATAWT); no other change in this ROM",
-     "by": "asked for by the coordinating session, 2026-12-28, for v0.94"
-    },
-    {
-     "commit": "c052b06",
-     "date": "2026-12-28",
-     "reason": "a floppy verify is not refused for the address in ES:BX (M19_NO_FLVFY); no other change in this ROM",
-     "by": "asked for by the coordinating session, 2026-12-28, for v0.94"
-    },
-    {
-     "commit": "3c7f155",
-     "date": "2026-12-28",
-     "reason": "AL after a failed Zip or emulated-floppy transfer is the sectors done (M19_NO_ALATP): in code this ROM holds but does not use (no ATLAS_ATAPI), so only addresses move; no other change in this ROM",
-     "by": "asked for by the coordinating session, 2026-12-28, for v0.94"
-    },
-    {
-     "commit": "b724237",
-     "date": "2026-12-28",
-     "reason": "c052b06 taken out again: a floppy verify is checked against ES:BX as in v0.93, the rule tests/test_m15_safehw_dyn.py holds; no other change in this ROM",
-     "by": "asked for by the coordinating session, 2026-12-28, for v0.94"
-    },
-    {
-     "commit": "30d694c",
-     "date": "2026-12-28",
-     "reason": "the RAM test reads shutdown byte 0Fh back before protected mode, so a CMOS chip that takes no write no longer restarts the machine for ever (M19_NO_DEADCMOS); no other change in this ROM",
-     "by": "asked for by the coordinating session, 2026-12-28, for v0.94"
-    },
-    {
-     "commit": "0b62063",
-     "date": "2026-12-28",
-     "reason": "POST: century 19h with a year 00 to 79 becomes 20h (M19_NO_CENT20); no other change in this ROM",
+     "reason": "version 0.94: the new start-up report, Setup layout and boot menu; an adapter ROM's own interrupt line stays open; ten seconds for a busy disk; AL after an error on emulated floppies; century 19h with a year 00-79; a CMOS chip that takes no write; each fix behind its M19_NO_ switch (tools/m19_changes.json)",
      "by": "asked for by the coordinating session, 2026-12-28, for v0.94"
     }
    ]
