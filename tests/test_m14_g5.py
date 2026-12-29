@@ -15,7 +15,7 @@ sys.path.insert(0, 'tests'); sys.path.insert(0, 'tools/m9e')
 from harness import *
 from memmodel import B1M, cmos_b1
 from priv import P, PH, PRIV_SEG
-from screen import Screen, CLEAR
+from screen import Screen, CLEAR, LOG, WARN
 from ata_model import AtaDev, AtaIde
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
@@ -40,7 +40,7 @@ def pvx(m, name, n=1):
 
 
 def text(m):
-    return '\n'.join(Screen.read(m).rows_text(CLEAR))
+    return '\n'.join(Screen.read(m).rows_text(LOG))
 
 
 def asm(src):
@@ -603,7 +603,7 @@ def a22(B):
     m = boot_roms(B, [(0xDC000, bytes(hdr)), (0xDC800, marker_rom(4))])
     t = text(m)
     ck('A22-3 [SPEC-romscan A22, dec 23] (c) an FFh ROM at DC00 (it would end at FBE00, past E0000) is refused with a POST line naming DC00, then a good ROM at DC80 runs',
-       m.reached and ctr(m, 4) == 1 and 'Add-in card ROM at DC00h is longer than the option ROM area allows: skipped' in t and pvx(m, 'OPT_BIG') == 1 and pvx(m, 'OPT_BSEG', 2) == 0xDC00,
+       m.reached and ctr(m, 4) == 1 and 'Add-in card ROM at DC00h is longer than the option ROM area allows: skipped' in t and Screen.read(m).has('Add-in card ROM at DC00h', WARN) and pvx(m, 'OPT_BIG') == 1 and pvx(m, 'OPT_BSEG', 2) == 0xDC00,
        'reached=%s ran=%d line=%s OPT_BIG=%d' % (m.reached, ctr(m, 4), 'DC00h' in t, pvx(m, 'OPT_BIG')))
     # (d) a good 80h ROM at C800 (with a valid image hidden inside it at CC00), then a ROM at D800 (= C800 + 64 KB)
     big = with_inner(marker_rom(3, blocks=128), marker_rom(5), 0x4000)

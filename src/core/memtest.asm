@@ -391,12 +391,31 @@ mt_pm:
         mov ah, 0x0A
         mov al, 0x0F
         call cmos_wr
+%ifndef M19_NO_DEADCMOS
+        mov al, 0x0F                            ; the session comes back through a CPU reset that needs this 0Ah, as ext_probe does. A CMOS chip that keeps its old
+        call cmos_rd                            ; contents (an extended size too) but takes no write turned that reset into a cold POST, for ever. So the byte is
+        cmp al, 0x0A                            ; read back first: when it does not hold, no protected mode, and memtest_post leaves extended memory untested
+        jne .nhold
+%endif
         lgdt [cs:mt_gdtr]
         lidt [cs:null_idt]
         smsw ax
         or al, 1
         lmsw ax
         jmp 0x18:mt_pm_code
+%ifndef M19_NO_DEADCMOS
+.nhold:
+        mov ax, 0x000F
+        call cmos_wr
+        mov byte [es:0x5BC], 0x80
+        xor ax, ax
+        mov [es:0x580], ax                      ; no session: no magic
+        call kbc_a20                            ; and the gate closed again
+        pop es
+        pop ds
+        popa
+        ret
+%endif
 mt_gdtr: dw 0x27, 0x700, 0
 
 ; Protected mode, CS = 18h (base F0000h: offsets as in real mode), SS = 20h (POST's stack, SP unchanged), DS = 10h (low memory, base 0).
@@ -724,6 +743,15 @@ memtest_post:
         mov ds, ax
         xor cx, cx
         mov es, cx
+%ifndef M19_NO_DEADCMOS
+        cmp byte [es:0x5BC], 0x80               ; mt_pm: the shutdown byte does not hold, so nothing above 1 MB was tested: "skipped", as after Esc, which also
+        jne .xh                                 ; leaves MT_SAFE 0 (no RAM parity: that memory was not filled this boot)
+%ifdef UX08_ON
+        mov byte [MT_ESC], 1
+%endif
+        jmp .fin
+.xh:
+%endif
         xor bh, bh                              ; BX = windows asked for
         mov ax, [es:0x590]                      ; windows done
         mov [MT_WRD], ax

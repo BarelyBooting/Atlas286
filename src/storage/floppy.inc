@@ -2403,7 +2403,11 @@ fd_boot_seek:
 .up:    call fps_drive          ; SI = result text, AL = its number
         cmp si, s_fptmo
         je .tmo
-.say:   push si
+.say:
+%ifdef POST_SCREEN
+        call ps_step
+%endif
+        push si
         push ax
         mov si, s_fs0
         call puts

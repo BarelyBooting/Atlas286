@@ -34,6 +34,7 @@ from priv import P, PH, PRIV_PHYS
 import test_m15_kbr as KB
 import test_m13_kbc as K13
 import test_setup as TS
+from setupnav import SetupNav
 
 import argvdefs
 ARGV_DEFS, _ARGS = argvdefs.split(sys.argv[1:])      # FRZ-4: -D items are build defines for EVERY image built here (the FULL-of-this-run expectation, the path image, each RED); the rest keeps its meaning
@@ -328,7 +329,7 @@ def path_run(board, path, defs=(), patch=None, extra=None):
         if extra: extra(m)
         rec = foreign_flip(m, own) if own else {}
         ctl = dict(spd=pre['spd'], irq8=('open' if not pre['a1'] & 1 else 'masked'), q=list(m.q))
-        ok = r3_setup_save(m, [TS.DN] * 6 + [TS.RT] + TS.SAVE)
+        ok = r3_setup_save(m, SetupNav().keys('Floppy A: drive type') + [TS.RT] + TS.SAVE)
         if not ok:
             return {v: ('FAIL', 'Setup save did not reach the reset and INT 19h (%s)' % getattr(m, 'err', '')) for v in INV}, ctl
         g = snap(m)

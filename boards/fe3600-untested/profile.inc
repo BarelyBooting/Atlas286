@@ -1,6 +1,7 @@
 ; SPDX-License-Identifier: MIT
 ; Atlas 286 (universal) - board profile: fe3600-untested (Western Digital FE3600). Defines and macros only: this file emits no bytes.
 ; The core flags are the ibm5170's, on purpose: the same core code, with a chipset under it. Nothing here has run on a board or in an emulator.
+%define ATLAS_BOARD 'WD FE3600 (untested)'   ; what this ROM is for, in the title of the POST report (tests/test_m20_ui.py)
 %define ATLAS_M3B_WRITEPATH     ; ATA write path, as every other board
 %define ATLAS_EXT_PROBE         ; extended memory sized in protected mode; the power-on map has none, a memory card may have some
 %define ATLAS_BASE_LOCATE       ; 512 KB of base memory without bank 0 (manual p. 5.17, p. 5.19), so the private block is found at run time

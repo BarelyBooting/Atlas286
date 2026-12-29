@@ -5,7 +5,7 @@ Logic only: the keyboard here is a MODEL (it answers FAh to EDh and to the mask,
 import sys, os, subprocess, tempfile, pathlib; sys.path.insert(0, 'tests')
 from harness import *
 from priv import P, PH
-from screen import Screen, CLEAR
+from screen import Screen, LOG
 defs = tuple(a for a in sys.argv[1:] if a.startswith('-D'))
 board = os.environ.get('M9E_BOARD', 'pb686')
 img, syms = build(defs, board=board)
@@ -225,7 +225,7 @@ W1LO, W1HI = (25e6, 60e6) if ('-DM18_NO_IS04' in defs or '-DM14_NO_G5' in defs) 
 check('W1 a ROM that hangs with interrupts on is given up after the limit (not before ~%d s, not never): POST reaches INT 19h, OPT_WD = 1, OPT_SEG = C000h' % (30 if W1LO < 30e6 else 60),
       ath == (0xF000, symh['int19']) and mh.mem(atirun.PHYS('OPT_WD'), 1)[0] == 1 and int.from_bytes(mh.mem(atirun.PHYS('OPT_SEG'), 2), 'little') == 0xC000 and W1LO < sth['t'] < W1HI,
       f'at {ath[0]:04X}:{ath[1]:04X} OPT_WD={mh.mem(atirun.PHYS("OPT_WD"), 1)[0]} OPT_SEG={int.from_bytes(mh.mem(atirun.PHYS("OPT_SEG"), 2), "little"):04X} virtual time {sth["t"] / 1e6:.1f} s ticks={sth.get("wd_ticks")}')
-check('W2 POST says so on the screen: "Add-in card ROM at C000h did not finish in time (POST watchdog): stopped" (M15 UXP2 UX-P-04; the check reads the prefix only)', scr.has(b'Add-in card ROM at C000h did not finish in time', CLEAR), scr.bytes_noattr('failure-detail text only, not an assertion')[:400].decode('latin1').replace(chr(0), ' ').strip()[:120])
+check('W2 POST says so on the screen: "Add-in card ROM at C000h did not finish in time (POST watchdog): stopped" (M15 UXP2 UX-P-04; the check reads the prefix only)', scr.has(b'Add-in card ROM at C000h did not finish in time', LOG), scr.bytes_noattr('failure-detail text only, not an assertion')[:400].decode('latin1').replace(chr(0), ' ').strip()[:120])
 check('W3 the scan state store no longer lands in option-ROM space (the segment under test is kept in the private block since M15 OROMCLN, 0:05F2 before): the ROM image bytes are untouched',
       bytes(mh.mem(0xC0000, 4096)) == hung_rom(), 'ROM image unchanged after POST' if bytes(mh.mem(0xC0000, 4096)) == hung_rom() else 'ROM bytes changed')
 print(f"RESULT {tally['PASS']} pass {tally['FAIL']} fail")

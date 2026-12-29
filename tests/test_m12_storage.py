@@ -10,8 +10,9 @@ BUG_ZIP81 (the pre-M12 Zip number rule), M13 BUG_CFA_BIT15 (RD4: the M12 word-0 
 import sys, struct, subprocess, re, pathlib
 sys.path.insert(0, 'tests')
 from harness import *
+from setupnav import SetupNav
 from priv import P, PH, PRIV_SEG
-from screen import Screen, CLEAR, setup_any
+from screen import Screen, CLEAR, LOG, setup_any
 from atapi_model import Dev
 from ata_model import AtaDev, AtaIde
 import test_setup as TS
@@ -53,11 +54,12 @@ def zip_image(sectors=8192):
 
 
 def screen(m):
-    return Screen.read(m).rows_text(CLEAR)      # POST text: characters AND the clear attribute (the teletype keeps the attribute under it)
+    return Screen.read(m).rows_text(LOG)      # POST text: characters AND the clear attribute (the teletype keeps the attribute under it)
 
 
 def text(m):
-    return '\n'.join(screen(m))
+    """the screen's lines, and the lines POST wrote (0.94: the report shows several of them as values, COM1 gets them whole)"""
+    return '\n'.join(screen(m) + bytes(m.com or b'').decode('latin1').replace('\r', '\n').split('\n'))
 
 
 def pv(m, name, n=1):
@@ -127,7 +129,8 @@ def setup_screen(m, keys=()):
     return Screen.read(m).rows_text(setup_any())      # Setup text: characters AND one of Setup's own attributes (src/setup/setup.asm)
 
 
-def row(scr, r, a=3, b=78):
+NAV = SetupNav('pb686'); HD = [NAV.row(x) for x in ('Fixed disk 0 (auto-detected)', 'C/H/S, capacity', 'Translation', 'Fixed disk 1 (auto-detected)')]
+def row(scr, r, a=4, b=79):
     return scr[r][a:b].rstrip()
 
 
@@ -325,26 +328,26 @@ def run_all(defs, label=''):
         m = bootm(img, syms, ide, cmos=cmos)
         return m, setup_screen(m, keys)
     m, s = setup_of(AtaIde(disk(LBA8, 1, model='FIRST MODEL'), disk(LBA20, 2, model='SECOND MODEL')))
-    r8, r9, r10, r11 = (row(s, r, 3, 78) for r in (12, 13, 14, 15))
+    r8, r9, r10, r11 = (row(s, r) for r in HD)
     ck('E1 Setup, master + slave: row 0.8 = master model, 0.9 = 8/16/63 and 4 MB, 0.11 = "Fixed disk 1" (M15 UXP UX-17, CC-T) with the slave\'s model, 9 MB and drive 81h',
        'Fixed disk 0' in r8 and 'FIRST MODEL' in r8 and '8/16/63' in r9 and '4 MB' in r9 and 'Fixed disk 1' in r11 and 'SECOND MODEL' in r11 and '9 MB' in r11 and r11.endswith('81h'), f'{r8!r} {r9!r} {r11!r}')
     m, s = setup_of(AtaIde(disk(LBA8, 1, model='FIRST MODEL'), None))
-    r8, r11 = row(s, 12), row(s, 15)
+    r8, r11 = row(s, HD[0]), row(s, HD[3])
     ck('E2 Setup, master only (single-disk display as before): 0.8 = the model, 0.11 = None', 'FIRST MODEL' in r8 and r11.endswith('None'), f'{r8!r} {r11!r}')
     m, s = setup_of(AtaIde(disk(LBA8, 1, lba=False, model='OLD CHS DISK'), None))
-    r8, r9, r10, r11 = (row(s, r, 3, 78) for r in (12, 13, 14, 15))
+    r8, r9, r10, r11 = (row(s, r) for r in HD)
     ck('E3 Setup, CHS-only master: 0.8 shows the model and "unsupported: no ATA LBA", 0.9 shows a dash (nothing is given to DOS), 0.10 keeps the owner\'s access-mode row, 0.11 = None',
        'OLD CHS DISK' in r8 and USET in r8 and r9.endswith('-') and 'LBA28' in r10 and r11.endswith('None'), f'{r8!r} {r9!r} {r10!r} {r11!r}')
     m, s = setup_of(AtaIde(None, disk(LBA20, 2, model='SECOND MODEL')))
-    r8, r11 = row(s, 12), row(s, 15)
+    r8, r11 = row(s, HD[0]), row(s, HD[3])
     ck('E4 Setup, slave only: 0.8 = None, 0.11 shows the slave with drive 80h', r8.endswith('None') and 'SECOND MODEL' in r11 and r11.endswith('80h'), f'{r8!r} {r11!r}')
     m, s = setup_of(AtaIde(disk(LBA8, 1), disk(LBA20, 2, lba=False, model='SLAVE CHS')))
-    r11 = row(s, 15)
+    r11 = row(s, HD[3])
     ck('E5 Setup, LBA master + CHS-only slave: 0.11 = "SLAVE CHS" and "unsupported: no ATA LBA"', 'SLAVE CHS' in r11 and USET in r11, f'{r11!r}')
-    m, s = setup_of(AtaIde(disk(LBA8, 1), disk(LBA20, 2)), keys=[DN_] * 11)
-    ck('E6 selecting item 0.11 shows ITS help (two lines, rows 20-21)', row(s, 20).startswith('Shows the slave disk') and ('No %s LBA: CHS mode' % IDEW if A15 else 'No %s LBA: unsupported' % IDEW) in row(s, 21), f'{row(s,20)!r} {row(s,21)!r}')
-    m, s = setup_of(AtaIde(disk(LBA8, 1), disk(LBA20, 2)), keys=[DN_] * 8)
-    ck('E7 selecting item 0.8 shows the new help: no slave-not-detected claim, the no-LBA rule instead', 'not detected' not in row(s, 21) and 'No %s LBA' % IDEW in row(s, 21), f'{row(s,21)!r}')
+    m, s = setup_of(AtaIde(disk(LBA8, 1), disk(LBA20, 2)), keys=NAV.keys('Fixed disk 1 (auto-detected)'))
+    ck('E6 selecting item 0.11 shows ITS help (two lines, the help rows)', row(s, NAV.HELP).startswith('Shows the slave disk') and ('No %s LBA: CHS mode' % IDEW if A15 else 'No %s LBA: unsupported' % IDEW) in row(s, NAV.HELP + 1), f'{row(s, NAV.HELP)!r} {row(s, NAV.HELP + 1)!r}')
+    m, s = setup_of(AtaIde(disk(LBA8, 1), disk(LBA20, 2)), keys=NAV.keys('Fixed disk 0 (auto-detected)'))
+    ck('E7 selecting item 0.8 shows the new help: no slave-not-detected claim, the no-LBA rule instead', 'not detected' not in row(s, NAV.HELP + 1) and 'No %s LBA' % IDEW in row(s, NAV.HELP + 1), f'{row(s, NAV.HELP + 1)!r}')
     hlp = (ROOT / 'src/setup/help.txt').read_text(encoding='utf-8')
     ck('E8 help.txt carries no sentence that a slave disk is not detected', 'slave disk is not detected' not in hlp.lower() and 'A slave disk is not' not in hlp, '')
 

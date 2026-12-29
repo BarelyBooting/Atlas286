@@ -19,6 +19,7 @@ import sys, collections
 sys.path.insert(0, 'tests')
 from harness import *
 import test_setup as TS
+from setupnav import SetupNav
 
 GROUPS = [a for a in sys.argv[1:] if a in ('C1', 'C2', 'C3', 'C4', 'C5')] or ['C1', 'C2', 'C3', 'C4', 'C5']
 tally = collections.Counter()
@@ -64,8 +65,8 @@ def setup(board, defs, c, keys):
     return m
 
 
-LD = [TS.TAB, TS.TAB, TS.DN, TS.DN, TS.ENT, TS.KY] + TS.SAVE
-FLOPPY = [TS.DN] * 6 + [TS.RT] + TS.SAVE
+LD = SetupNav().keys('Restore all defaults') + [TS.ENT, TS.KY] + TS.SAVE
+FLOPPY = SetupNav().keys('Floppy A: drive type') + [TS.RT] + TS.SAVE
 
 
 def c1(defs):

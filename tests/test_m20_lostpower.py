@@ -12,6 +12,7 @@ sys.path[:0] = [str(ROOT / 'tests'), str(ROOT / 'tools')]
 os.environ.pop('ATLAS_NASM_DEFS', None)
 from m20fault import *
 from test_m20_cmosfault import KM, ctext, DEL
+import mkhelp
 
 SIZES = (256, 512, 640)
 ONLY = next((int(a[5:]) for a in sys.argv if a.startswith('--kb=')), None)      # --kb=512: that size only, no RED rows (a quick partial run, not the suite)
@@ -98,7 +99,7 @@ def setup(a):
     img, syms, top, kind, show, hide = a
     m = KM(img, syms, chip(top, kind), top, [[DEL]])
     r = go(m, syms, max_insn=40_000_000, max_resets=6); s = m.text()
-    t = lambda n: ctext(img, syms, n)
+    t = lambda n: (lambda x: x and mkhelp.expand(x.encode('latin1')).decode('latin1'))(ctext(img, syms, n))   # 0.93 packs the phrases the Setup texts repeat
     every = [n for n in ('s_ck1', 's_cu1', 'hs_cr1', 'hs_cb1') if t(n) and t(n) in s]
     in_setup = m.prompts == 1 and not r['booted'] and r['err'] is None
     return 'Setup notice, %s %d KB: %s' % (kind, top, show or 'none'), in_setup and every == ([show] if show else []), 'in Setup %s, notices shown %s, err %s' % (in_setup, every, r['err'])

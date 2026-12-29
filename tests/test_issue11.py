@@ -24,7 +24,9 @@ I11-POST1 on ibm5170 as well (its private block moves).
   I11-VID4   Mode 7 through INT 42h: 40:4C holds at least one screen (4000 bytes).
   I11-VID5   AH=04h through INT 42h answers AH=00h (light pen not triggered).
   I11-VID6   A nested teletype call from an interrupt does not change the attribute of the character in progress.
-  POST-4 is printed as an INFO line: what POST does today with an IRQ line a ROM opened is measured, not judged.
+  I11-POST4  A line a card ROM opens in the 8259 (IRQ3-7, 10-12, 14, 15) is open at INT 19h when its vector points outside F000h.  CTL: a line with no
+             handler stays closed; so does a hooked line the ROM did not open, and the lines of a ROM the watchdog abandoned.
+             RED -DBUG_POST4_ANYVEC (a line is kept whether or not anything hooked its vector): I11-POST4-CTL1 and CTL2 FAIL.
 
 Usage: python tests/test_issue11.py [-DNAME ...] [ID ...]         exit 1 on a FAIL, else 2 on a COULD-NOT-RUN
        python tests/test_issue11.py --red [SWITCH ...]            each fix taken out by its switch: its main lines must FAIL and its controls PASS"""
@@ -35,7 +37,7 @@ DEFS = tuple(a for a in sys.argv[1:] if a.startswith('-D'))
 WANT = [a.upper() for a in sys.argv[1:] if not a.startswith('-')]
 T = {'PASS': 0, 'FAIL': 0, 'COULD-NOT-RUN': 0}
 RED = (('M19_NO_DISK3', ('I11-DISK3',)), ('M19_NO_DISK6', ('I11-DISK6',)), ('M19_NO_FLOP5', ('I11-FLOP5',)), ('M19_NO_I153', ('I11-I153',)),
-       ('M19_NO_POST1', ('I11-POST1',)), ('M19_NO_RTC4', ('I11-RTC4',)), ('M19_NO_KBD2', ('I11-KBD2',)), ('M19_NO_KBD3', ('I11-KBD3',)),
+       ('M19_NO_POST1', ('I11-POST1',)), ('M19_NO_POST4', ('I11-POST4',)), ('M19_NO_RTC4', ('I11-RTC4',)), ('M19_NO_KBD2', ('I11-KBD2',)), ('M19_NO_KBD3', ('I11-KBD3',)),
        ('M19_NO_KBD4', ('I11-KBD4',)), ('M19_NO_KBD5', ('I11-KBD5',)), ('M19_NO_KBD6', ('I11-KBD6',)), ('M19_NO_KBD7', ('I11-KBD7',)),
        ('M19_NO_VID1', ('I11-VID1', 'I11-VID6')), ('M19_NO_VID2', ('I11-VID2',)), ('M19_NO_VID3', ('I11-VID3',)), ('M19_NO_VID4', ('I11-VID4',)),
        ('M19_NO_VID5', ('I11-VID5',)))
@@ -239,29 +241,47 @@ def t_post1():
             check('I11-POST1-CTL3 [pb686] 512 KB of RAM on a 640 KB board: halt at F7h', not ok and m.last_post == 0xF7, 'reached=%s last=%02X' % (ok, m.last_post))
 
 
+def irq_rom(hook=None, open_=None, hang=False):
+    """a card ROM model: hook the vector of IRQ `hook`, open IRQ `open_` in the 8259, then return (or never return)"""
+    body = 'push ds\npush ax\nxor ax, ax\nmov ds, ax\n'
+    if hook is not None:
+        v = 0x08 + hook if hook < 8 else 0x70 + hook - 8
+        body += 'mov word [%d], h\nmov [%d], cs\n' % (v * 4, v * 4 + 2)
+    if open_ is not None:
+        port = 0x21 if open_ < 8 else 0xA1
+        body += 'in al, %d\nand al, %d\nout %d, al\n' % (port, 0xFF & ~(1 << (open_ & 7)), port)
+    body += 'w: int 8\njmp short w\n' if hang else 'pop ax\npop ds\nretf\n'
+    body += 'h: push ax\nmov al, 0x20\nout 0xA0, al\nout 0x20, al\npop ax\niret\n'
+    return D5().rom(body)
+
+
 def t_post4():
     D = D5()
-    rom = D.rom('''push ds
-        push ax
-        xor ax, ax
-        mov ds, ax
-        mov word [0x0D * 4], h
-        mov [0x0D * 4 + 2], cs
-        in al, 0x21
-        and al, 0xDF
-        out 0x21, al
-        pop ax
-        pop ds
-        retf
-h:      push ax
-        mov al, 0x20
-        out 0x20, al
-        pop ax
-        iret
-''')
-    m = D.post(D.get_build((), 'pb686'), rom_c8=rom)
-    print('INFO I11-POST4 a ROM at C800h hooks INT 0Dh and opens IRQ 5: at INT 19h reached=%s INT 0Dh=%04X:%04X master mask=%02X (IRQ 5 %s)' % (
-        (m.reached,) + D.vec(m, 0x0D) + (m.imr[0x21], 'closed' if m.imr[0x21] & 0x20 else 'open')))
+    B = D.get_build((), 'pb686')
+
+    def go(c0=None, c8=None):
+        m = D.post(B, rom_c0=c0, rom_c8=c8)
+        return m, m.imr[0x21] | m.imr[0xA1] << 8
+
+    plain = go()[1]                             # the masks with no card: every other line must be exactly this
+
+    def row(name, want_open, what, **k):
+        m, got = go(**k)
+        want = plain
+        for n in want_open:
+            want &= ~(1 << n)
+        check(name + ' ' + what, m.reached and got == want,
+              'reached=%s masks at INT 19h %04X, expected %04X (no card %04X)' % (m.reached, got, want, plain))
+
+    row('I11-POST4', (5,), 'a ROM hooks INT 0Dh and opens IRQ 5: open at INT 19h', c8=irq_rom(5, 5))
+    row('I11-POST4b', (11,), 'a ROM hooks INT 73h and opens IRQ 11: open at INT 19h', c8=irq_rom(11, 11))
+    row('I11-POST4c', (3, 10), 'a ROM at C000h (IRQ 3) and one at C800h (IRQ 10): both open', c0=irq_rom(3, 3), c8=irq_rom(10, 10))
+    row('I11-POST4-CTL1', (), 'a stray IRQ 5 opened with no vector hooked stays closed', c8=irq_rom(None, 5))
+    row('I11-POST4-CTL2', (), 'a stray IRQ 11 opened with no vector hooked stays closed', c8=irq_rom(None, 11))
+    row('I11-POST4-CTL3', (), 'INT 0Dh hooked but IRQ 5 never opened: closed', c8=irq_rom(5, None))
+    row('I11-POST4-CTL4', (), 'INT 0Dh hooked, IRQ 7 opened: IRQ 7 stays closed', c8=irq_rom(5, 7))
+    row('I11-POST4-CTL5', (), 'a ROM that hooks, opens IRQ 5 and never returns (watchdog): closed', c8=irq_rom(5, 5, hang=True))
+    row('I11-POST4-CTL6', (), 'the same on a slave line (IRQ 11): closed', c8=irq_rom(11, 11, hang=True))
 
 
 # =============================================================================== keyboard

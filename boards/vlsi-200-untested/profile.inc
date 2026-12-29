@@ -3,6 +3,7 @@
 ; Three pins set the memory: RAMSEL2, RAMSEL1, RAMSEL0 of the VL82C202, 512 KB to 8 MB (VLSI data manual, p. 4-118, Figure 1 on p. 4-120). ROM at 0E0000-0FFFFF and
 ; FE0000-FFFFFF (p. 4-118). The chipset code uses ports 92h and 9Fh: src/chipset/vl82c200/ops.inc.
 ; The core flags are the ibm5170's, on purpose: the same core code. No physical board has run this.
+%define ATLAS_BOARD 'VLSI VL82C201 (untested)'   ; what this ROM is for, in the title of the POST report (tests/test_m20_ui.py)
 %define ATLAS_M3B_WRITEPATH     ; ATA write path, as every other board
 %define ATLAS_EXT_PROBE         ; extended memory sized in protected mode; the straps have set the memory
 %define ATLAS_BASE_LOCATE       ; less than 640 KB of base memory is a normal strapping, so the private block is found at run time

@@ -3,6 +3,7 @@
 ; Three pins set the memory: MS2, MS1, MS0, 512 KB to 4 MB (UMC UM82C231 data sheet, p. 6-102). ROM at 0E0000-0FFFFF and FE0000-FFFFFF (p. 6-97). The UM82C231 and
 ; UM82C232 sheets describe no configuration register. The UM82C206 has its own at 22h/23h, for its own wait states: not touched.
 ; The core flags are the ibm5170's, on purpose: the same core code. No physical board has run this.
+%define ATLAS_BOARD 'UMC UM82C230 (untested)'   ; what this ROM is for, in the title of the POST report (tests/test_m20_ui.py)
 %define ATLAS_M3B_WRITEPATH     ; ATA write path, as every other board
 %define ATLAS_EXT_PROBE         ; extended memory sized in protected mode; the straps have set the memory
 %define ATLAS_BASE_LOCATE       ; less than 640 KB of base memory is a normal strapping, so the private block is found at run time

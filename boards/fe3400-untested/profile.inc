@@ -14,6 +14,7 @@
 ; A20: in none of the sheets. That the 8042 holds it low, as in the AT, is INFERRED; so CS_RESET_PRE opens it before a CPU reset, which does no harm if it is not so.
 ; CPU reset: the RC pin, "to exit protected mode" ([A] p. 6, 8), or a CPU shutdown ([A] p. 19, 22). That the 8042 drives RC is INFERRED.
 ; The core flags are the ibm5170's, on purpose: the same core code. No physical board has run this.
+%define ATLAS_BOARD 'Faraday FE3400 (untested)'   ; what this ROM is for, in the title of the POST report (tests/test_m20_ui.py)
 %define ATLAS_M3B_WRITEPATH     ; ATA write path, as every other board
 %define ATLAS_EXT_PROBE         ; extended memory sized in protected mode; the straps have set the memory
 %define ATLAS_BASE_LOCATE       ; less than 640 KB of base memory is a normal strapping, so the private block is found at run time

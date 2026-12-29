@@ -1,6 +1,7 @@
 ; SPDX-License-Identifier: MIT
 ; Atlas 286 (universal) - board profile: topcat-untested (VLSI VL82C320 and VL82C331, the VL82C286-SET). Defines and macros only: this file emits no bytes.
 ; The core flags are the ibm5170's, on purpose: the same core code, with a chipset under it. Nothing here has run on a board or in an emulator.
+%define ATLAS_BOARD 'VLSI TOPCAT (untested)'   ; what this ROM is for, in the title of the POST report (tests/test_m20_ui.py)
 %define ATLAS_M3B_WRITEPATH     ; ATA write path, as every other board
 %define ATLAS_EXT_PROBE         ; extended memory sized in protected mode, after CS_SIZE has programmed the map
 %define ATLAS_BASE_LOCATE       ; one 256K bank gives 512 KB of base memory (data manual 4-13, map 0), so the private block is found at run time

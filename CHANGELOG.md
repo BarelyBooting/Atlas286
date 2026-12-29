@@ -3,6 +3,28 @@
 
 Newest first. Each release's files are on the [releases page](https://github.com/BarelyBooting/Atlas286/releases).
 
+## 0.94
+
+December 2026
+
+- A new start-up screen. A compact report shows the processor, chipset, memory, drives, ports, boot order and settings in four groups, and fills in as Atlas finds them. Warnings and errors stand out under it, and a machine that has to stop now also says what to try. The report stays when the boot begins and scrolls away as DOS prints. Hold Shift to read it, for a minute at most.
+- The title line names what the ROM was made for, and says "untested" when nobody has run it on a real board.
+- Setup has a clearer layout: the order is now Standard, Advanced, Drives, Exit. Everything about drives is on the Drives page. Related settings stand together with a blank line between groups. The date and the time take one row each, values you can change are bright, and the keys that work are on the last line. The questions about leaving and about loading the defaults have their own boxes. No setting was removed, and saved settings carry over.
+- CPU speed is listed only on machines where Atlas can set it.
+- The F10 boot menu opens in a box: Up, Down and Enter work as well as the numbers, and it shows how many seconds are left.
+- All screens are made for colour and for monochrome cards (MDA, Hercules).
+- The PB686 ROM now names the machine's TI TACT82000 chipset. It used to say "none (discrete board)", which was wrong.
+- The start-up text on COM1 is the same as in 0.93, except for that one PB686 line, so scripts that read it keep working.
+- Checked on a CPU model and in 86Box with a colour and a monochrome card. On 28 December 2026 test builds of 0.94 started DOS on a real Packard Bell PB686, where the new start-up report was looked at on the monitor. Setup has been seen in 86Box only.
+- Add-in cards: if a card's ROM switches on its interrupt line at start-up and points that interrupt at its own handler, the line is now still on when the operating system starts. Before, the BIOS switched it off again. A line with no handler is switched off as before. Checked on a CPU model only.
+- Hard disks, CD-ROM and Zip drives: a drive that is busy now gets ten seconds to answer. Before, it could be as little as three on a fast machine, so a disk that had to spin up could give an error.
+- CD-ROM and Zip drives started as a floppy: after a read or write error, programs are told how many sectors were really done.
+- Clock: a PC whose clock chip still says 19xx for a year from 2000 on, such as 1926 for 2026, now gets the right century by itself. Real dates from 1980 to 1999 stay as they are.
+- A dead settings chip (CMOS) no longer makes the machine restart over and over. Atlas starts with its defaults, says so, and skips the test of extended memory. Found on a software model.
+- IBM 5170: with no memory above 1 MB, the start-up test could report a bad A20 line or find memory that is not there. Saving in Setup also restarts the CPU more safely. Both were found on a software model; the ROM has not run on a real 5170 yet.
+- HT12: the ROM checks more carefully that the chipset really is an HT12 before it changes any setting.
+- Thanks to [limeefun](https://github.com/limeefun), our first outside contributor, who brought the font pictures and their notes up to date ([#18](https://github.com/BarelyBooting/Atlas286/pull/18)).
+
 ## 0.93
 
 December 2026

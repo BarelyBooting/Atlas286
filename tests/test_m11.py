@@ -6,10 +6,15 @@ Lines that start with PASS are counted; `PASS RED ...` means a deliberately brok
 import sys, os, subprocess, tempfile, pathlib, re
 sys.path.insert(0, 'tests'); sys.path.insert(0, 'tools')
 from harness import *
-from screen import Screen, setup_any, setup_attrs
+from screen import Screen, setup_any, setup_attrs, setup_table
 import test_setup as TS
 from test_setup import UP, DN, LF, RT, TAB, ENT, ESC, F10, KY, SAVE, DISCARD, setup_machine, run, screen_row
 import mkhelp
+from setupnav import SetupNav
+NAV = SetupNav('pb686')                       # pages, items and fixed rows, from setup.asm
+ST, HP, EXIT = NAV.STATUS, NAV.HELP, NAV.page('Exit')
+LOAD = [TAB] * EXIT + [DN, DN, ENT]            # Exit page, Restore all defaults: the question
+Q = int(re.search(r'mov di, (\d+) \* 160 \+ 18 \* 2', (pathlib.Path(__file__).resolve().parent.parent / 'src/setup/setup.asm').read_text(encoding='utf-8')).group(1)); C0, C1, C2 = Q + 2, Q + 3, Q + 4      # the leave dialog's box: its question and its three choices
 from priv import P, PRIV_PHYS
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
@@ -21,7 +26,7 @@ S_SC, S_D = 0x1F00, 0x2000                                 # keys 's' and 'd' (s
 # ------------------------------------------------------------------------------------------------------------------------------------------------
 def expected(board):
     """what help.txt says for this board, resolved by the generator's own module from the live Setup tables: (items [(page,row,label,[l1,l2])], strings {id: text})"""
-    st = mkhelp.read_setup(SETUP)
+    st = mkhelp.read_setup(SETUP, board)
     r = mkhelp.resolve(HELP.read_bytes().decode('utf-8'), st, board, ROOT)
     items = [(p, rw, lab.strip(), r['chosen']['%d.%d' % (p, rw)]['text']) for p, rw, lab, _ in mkhelp.item_list(st)]
     return items, {k: v['text'][0] for k, v in r['schosen'].items()}, st
@@ -30,7 +35,7 @@ def expected(board):
 def rows(m, mono=False):
     raw = bytes(m.uc.mem_read(0xB0000 if mono else 0xB8000, 4000))
     scr = Screen(raw)
-    txt = lambda r, a=3, b=78: scr.row_text(r, setup_any(mono))[a:b].rstrip()      # characters AND attribute (Setup's own attributes, derived from setup.asm)
+    txt = lambda r, a=4, b=79: scr.row_text(r, setup_any(mono))[a:b].rstrip()      # characters AND attribute (Setup's own attributes, derived from setup.asm)
     attr = lambda r, c: raw[r * 160 + c * 2 + 1]
     return txt, attr
 
@@ -55,24 +60,24 @@ def help_and_dialog(img, syms, board):
     res = {}
     base = base_cmos()
     items, strs, st = expected(board)
-    # H1: every item of every page, selected by keys, shows ITS two lines of help.txt on rows 20-21, inside columns 3-77
+    # H1: every item of every page, selected by keys, shows ITS two lines of help.txt on the two help rows, inside columns 4-78
     bad, n = [], 0
     for p, rw, lab, want in items:
         m, out = nav(img, syms, base, [TAB] * p + [DN] * rw)
         txt, attr = rows(m)
         raw = bytes(m.uc.mem_read(0xB8000, 4000))
-        got = [txt(20), txt(21)]
-        edge = [Screen(raw).row_text(r, setup_any()) for r in (20, 21)]
-        okedge = all(e[1:3].strip() == '' and e[78] == ' ' for e in edge)
+        got = [txt(HP), txt(HP + 1)]
+        edge = [Screen(raw).row_text(r, setup_any()) for r in (HP, HP + 1)]
+        okedge = all(e[0:4].strip() == '' and e[79] == ' ' for e in edge)
         n += 1
         if got != [w.rstrip() for w in want] or not okedge or out != 'waiting-for-key':
             bad.append((p, rw, lab, got, want, okedge))
-    res['H1 [%s] all %d Setup items (derived from the field tables) show their own two help lines on rows 20-21, columns 3-77 only' % (board, n)] = (
+    res['H1 [%s] all %d Setup items (derived from the field tables) show their own two help lines on the help rows, columns 4-78 only' % (board, n)] = (
         not bad and n == len(items) and n > 0, '%d items, mismatches: %s' % (n, str(bad[:2])[:300]))
     # H2: the tab bar has no item selected: M11b (Q8) row 20 carries the one-line bar help (hs_bar), row 21 stays blank (was: both rows blank)
     m, out = nav(img, syms, base, [UP])
     txt, attr = rows(m)
-    res['H2 [%s] focus on the tab bar: row 20 is the bar help from help.txt, row 21 is blank (M11b Q8)' % board] = (txt(20) == strs['bar'] and txt(21) == '', repr((txt(20), txt(21))))
+    res['H2 [%s] focus on the tab bar: the first help row is the bar help from help.txt, the second is blank (M11b Q8)' % board] = (txt(HP) == strs['bar'] and txt(HP + 1) == '', repr((txt(HP), txt(HP + 1))))
 
     # D: the leave dialog
     cm = lambda: bytearray(base)
@@ -83,33 +88,34 @@ def help_and_dialog(img, syms, board):
         return m, out, txt, attr, c
     m, out, txt, attr, c = dlg([RT, ESC])
     opts = [strs['do_save'], strs['do_disc'], strs['do_ret']]
-    shown = [txt(20), txt(21), txt(22)]
+    ch = lambda r: txt(r, 18, 64)
+    shown = [ch(C0), ch(C1), ch(C2)]
     plain = [o.rstrip() for o in opts]
-    chosen_ok = shown[2][0] == '>' and shown[2][1:] == plain[2][1:] and shown[0] == plain[0] and shown[1] == plain[1]
-    attrs = (attr(20, 10), attr(21, 10), attr(22, 10))
-    res['D1 [%s] Esc after an edit asks (nothing written yet): question on row 18, the three choices on rows 20-22, Return to Setup marked > and reverse, keys on row 23' % board] = (
-        out == 'waiting-for-key' and not m.cmos_writes and txt(18) == strs['dq_dirty'] and chosen_ok and attrs == (setup_attrs()[0], setup_attrs()[0], setup_attrs()[1]) and txt(23) == strs['dkeys'],
-        f'{out} writes={len(m.cmos_writes)} row18={txt(18)[:30]!r} rows={shown!r} attrs={attrs} keys={txt(23)[:20]!r}')
+    chosen_ok = shown == ['  ' + plain[0].strip(), '  ' + plain[1].strip(), '> ' + plain[2].strip()]
+    attrs = (attr(C0, 20), attr(C1, 20), attr(C2, 20)); box, pick = setup_table()[4:]
+    res['D1 [%s] Esc after an edit asks (nothing written yet): a box with the question and the three choices, Return to Setup marked > and highlighted, its help and the keys below' % board] = (
+        out == 'waiting-for-key' and not m.cmos_writes and txt(Q, 18, 64) == strs['dq_dirty'] and chosen_ok and attrs == (box, box, pick) and txt(HP) == strs['dh_ret'] and 'Choose' in txt(NAV.KEYS) and 'Esc Back to Setup' in txt(NAV.KEYS),
+        f'{out} writes={len(m.cmos_writes)} question={txt(Q, 18, 64)[:30]!r} rows={shown!r} attrs={attrs} keys={txt(NAV.KEYS)[:20]!r}')
     m, out, txt, attr, c = dlg([ESC])
     res['D2 [%s] Esc with no edit leaves at once (returns, writes nothing)' % board] = (out == 'return' and not m.cmos_writes and bytes(c) == bytes(base), f'{out} writes={len(m.cmos_writes)}')
     m, out, txt, attr, c = dlg([F10])
     res['D3 [%s] F10 with no edit opens the same dialog, "Nothing was changed" variant, Return to Setup marked' % board] = (
-        out == 'waiting-for-key' and not m.cmos_writes and txt(18) == strs['dq_clean'] and txt(22)[0] == '>' and txt(20)[0] == ' ', f'{out} {txt(18)[:40]!r}')
+        out == 'waiting-for-key' and not m.cmos_writes and txt(Q, 18, 64) == strs['dq_clean'] and ch(C2)[0] == '>' and ch(C0)[0] == ' ', f'{out} {txt(Q, 18, 64)[:40]!r}')
     marks = {}
     for name, keys in (('up', [UP]), ('up2', [UP, UP]), ('up3', [UP, UP, UP]), ('dn', [DN]), ('dn2', [DN, DN]), ('dn3', [DN, DN, DN])):
         m, out, txt, attr, c = dlg([RT, ESC] + keys)
-        marks[name] = [r for r in (20, 21, 22) if txt(r)[:1] == '>']
-    res['D4 [%s] Up/Down move the mark and wrap (start 22: Up 21, 20, 22; Down 20, 21, 22)' % board] = (
-        marks == {'up': [21], 'up2': [20], 'up3': [22], 'dn': [20], 'dn2': [21], 'dn3': [22]}, str(marks))
+        marks[name] = [r for r in (C0, C1, C2) if txt(r, 18, 64)[:1] == '>']
+    res['D4 [%s] Up/Down move the mark and wrap (from the third: Up 2, 1, 3; Down 1, 2, 3)' % board] = (
+        marks == {'up': [C1], 'up2': [C0], 'up3': [C2], 'dn': [C0], 'dn2': [C1], 'dn3': [C2]}, str(marks))
     r4 = {}
     for name, keys in (('enter', [ENT]), ('esc', [ESC])):
         m, out, txt, attr, c = dlg([RT, ESC] + keys)
-        r4[name] = (out, len(m.cmos_writes), txt(18)[:21], txt(4, 4, 16), txt(4, 38, 40))
-    ok = all(v == ('waiting-for-key', 0, '* Changes not saved y', 'Date - month', '02') for v in r4.values())
+        r4[name] = (out, len(m.cmos_writes), txt(ST)[:21], txt(4, 4, 16), txt(4, 38, 40), txt(Q, 4, 38).strip() == dict((r, l) for l, r in NAV.labels(0))[Q].strip())
+    ok = all(v == ('waiting-for-key', 0, '* Changes not saved y', 'Date (month/', '02', True) for v in r4.values())
     res['D5 [%s] Return to Setup (Enter on it, or Esc in the dialog): back on the page, the edit is still there and still marked, nothing written' % board] = (ok, str(r4))
     m, out, txt, attr, c = dlg([RT, ESC, F10, KY, S_SC, S_D, TAB])
     res['D6 [%s] inside the dialog only arrows, Enter and Esc act: F10, y, s, d, Tab are ignored' % board] = (
-        out == 'waiting-for-key' and not m.cmos_writes and txt(18) == strs['dq_dirty'] and txt(22)[0] == '>', f'{out} writes={len(m.cmos_writes)} {txt(18)[:20]!r}')
+        out == 'waiting-for-key' and not m.cmos_writes and txt(Q, 18, 64) == strs['dq_dirty'] and txt(C2, 18, 64)[0] == '>', f'{out} writes={len(m.cmos_writes)} {txt(Q, 18, 64)[:20]!r}')
     c = cm()
     m, out = run(img, syms, c, [RT, ESC, UP, UP, ENT])
     c2 = bytearray(base)
@@ -117,20 +123,20 @@ def help_and_dialog(img, syms, board):
     res['D7 [%s] Save changes and reboot writes CMOS (month 02, checksums valid) and resets; Exit discarding changes returns and writes nothing' % board] = (
         out == 'save-reset' and c[0x08] == 0x02 and sums_ok(c) and out2 == 'return' and not m2.cmos_writes and bytes(c2) == bytes(base), f'{out} 08h={c[0x08]:02X} sums={sums_ok(c)} / {out2} writes={len(m2.cmos_writes)}')
     r8 = {}
-    for name, keys in (('save row, no edit', [TAB, TAB, ENT]), ('discard row, edited', [RT, TAB, TAB, DN, ENT]), ('discard row, no edit', [TAB, TAB, DN, ENT])):
+    for name, keys in (('save row, no edit', [TAB] * EXIT + [ENT]), ('discard row, edited', [RT] + [TAB] * EXIT + [DN, ENT]), ('discard row, no edit', [TAB] * EXIT + [DN, ENT])):
         m, out, txt, attr, c = dlg(keys)
-        r8[name] = (out, len(m.cmos_writes), txt(18)[:15])
+        r8[name] = (out, len(m.cmos_writes), txt(Q, 18, 64).strip('\0 ')[:15])      # after a plain return: what was on the screen before (here nothing)
     res['D8 [%s] the Exit-page rows behave like F10 and Esc: Save asks, Discard asks after an edit and leaves at once without one' % board] = (
         r8 == {'save row, no edit': ('waiting-for-key', 0, 'Save and reboot'), 'discard row, edited': ('waiting-for-key', 0, 'Leave Setup? Yo'), 'discard row, no edit': ('return', 0, '')}, str(r8))
     # L: Load defaults prompt shows what will happen (rows 20-22) and the board's own third line
-    m, out, txt, attr, c = dlg([TAB, TAB, DN, DN, ENT])
-    res['L1 [%s] the Load defaults question: row 18 asks, rows 20-22 say what happens (help.txt ld1-ld3)' % board] = (
-        txt(18) == strs['ask'] and [txt(20), txt(21), txt(22)] == [strs['ld1'], strs['ld2'], strs['ld3']], f'{txt(18)[:30]!r} {txt(22)[:40]!r}')
+    m, out, txt, attr, c = dlg(LOAD)
+    res['L1 [%s] the Load defaults question: a box asks and says what happens (help.txt ask, ld1-ld3)' % board] = (
+        [txt(Q + r, 4, 77) for r in range(5)] == [strs['ask'], '', strs['ld1'], strs['ld2'], strs['ld3']] and attr(Q, 5) == setup_table()[4], f'{txt(Q, 4, 77)[:30]!r} {txt(Q + 4, 4, 77)[:40]!r}')
     # E: edited state strings from help.txt
     m, out, txt, attr, c = dlg([RT])
-    res['L2 [%s] after an edit row 18 says F10 or Esc ASKS (not "throws them away")' % board] = (txt(18) == strs['dirty'] and 'throws' not in txt(18), repr(txt(18)))
-    m, out, txt, attr, c = dlg([TAB, TAB, DN, DN, ENT, KY])
-    res['L3 [%s] after Y: "Defaults loaded, not saved yet" and the dirty mark' % board] = (txt(18) == strs['loaded'], repr(txt(18)))
+    res['L2 [%s] after an edit row 18 says F10 or Esc ASKS (not "throws them away")' % board] = (txt(ST) == strs['dirty'] and 'throws' not in txt(ST), repr(txt(ST)))
+    m, out, txt, attr, c = dlg(LOAD + [KY])
+    res['L3 [%s] after Y: "Defaults loaded, not saved yet" and the dirty mark' % board] = (txt(ST) == strs['loaded'], repr(txt(ST)))
     return res
 
 
@@ -141,12 +147,12 @@ def defaults_and_notice(img, syms, board):
     en = [st['labels'][l].strip() for l in st['enums']['en_flop']]
     # F: D33
     c = bytearray(base)
-    m, out = run(img, syms, c, [TAB, TAB, DN, DN, ENT, KY] + SAVE)
+    m, out = run(img, syms, c, LOAD + [KY] + SAVE)
     a, b = c[0x10] >> 4, c[0x10] & 15
     res['F1 [%s] Load defaults + save: drive A: = 1.44 MB, drive B: = None (D33), checksums valid' % board] = (
         out == 'save-reset' and en[a] == '1.44 MB' and en[b] == 'None' and sums_ok(c), f'{out} 10h={c[0x10]:02X} A={en[a] if a < len(en) else a} B={en[b] if b < len(en) else b}')
     # help line 2 of item 0.6 names the type that the defaults really produce (the stale-refusal guard: text and def_tab cannot drift apart)
-    line2 = [w for p, rw, lab, w in items if (p, rw) == (0, 6)][0][1]
+    line2 = [w for p, rw, lab, w in items if lab == 'Floppy A: drive type'][0][1]
     res['F2 [%s] the help of "Floppy A: drive type" states the default that Load defaults really produced (%s)' % (board, en[a] if a < len(en) else '?')] = (('Default: ' + en[a]) in line2, repr(line2))
     # POST path (first boot / bad checksum): defaults come from the same table
     for name, mk, bit in (('bad checksum', lambda: cmos_default(checksum=False), 1), ('RTC lost power', lambda: (lambda x: (x.__setitem__(0x0D, 0), x)[1])(cmos_default()), 2)):
@@ -175,12 +181,12 @@ def defaults_and_notice(img, syms, board):
         for keys in ([], [DN], [RT]):
             m, out = nav(img, syms, base, keys, prep=prep)
             txt, attr = rows(m)
-            outs.append((txt(18), txt(20), txt(21)))
+            outs.append((txt(ST), txt(HP), txt(HP + 1)))
         want0 = (strs[key + '1'], strs[key + '2'], strs[key + '3'])
         item0 = [w for p, rw, lab, w in items if (p, rw) == (0, 0)][0]
         item1 = [w for p, rw, lab, w in items if (p, rw) == (0, 1)][0]
         ok = (outs[0] == want0 and outs[1] == (strs[key + '1'], item1[0], item1[1]) and outs[2][0] == strs['dirty'])
-        res['N1 [%s] CMOS_ST=%d: Setup says so on row 18 (rows 20-21 carry the rest for the first key only; an edit takes row 18 over)' % (board, bit)] = (ok, f'{outs[0][0][:30]!r} {outs[1][1][:20]!r} {outs[2][0][:20]!r}')
+        res['N1 [%s] CMOS_ST=%d: Setup says so on the status row (the help rows carry the rest for the first key only; an edit takes the status row over)' % (board, bit)] = (ok, f'{outs[0][0][:30]!r} {outs[1][1][:20]!r} {outs[2][0][:20]!r}')
     return res
 
 
@@ -194,7 +200,7 @@ def pb686_defaults_overwrite(img, syms, board):
     c[0x30], c[0x31] = 0x00, 0x08                                       # 2048 KB measured: cmos_measured keeps a sane value
     fix_sums(c)
     before = bytes(c)
-    m, out = run(img, syms, c, [TAB, TAB, DN, DN, ENT, KY] + SAVE)
+    m, out = run(img, syms, c, LOAD + [KY] + SAVE)
     types = [0x12] + list(range(0x19, 0x2E))
     changed = [r for r in types if c[r] != before[r]]
     kept = [r for r in [0x30, 0x31] + list(range(0x33, 0x38)) if c[r] == before[r]]
@@ -231,14 +237,14 @@ def mkhelp_fixtures():
     def mutate(f):
         L = list(lines); f(L); return '\n'.join(L)
     i05 = idx('@ 0.5 |')[0]
-    i01 = idx('@ 0.1 |')[0]
+    i03 = idx('@ 0.3 |')[0]
     i00 = idx('@ 0.0 |')[0]
-    cpu = idx('@ 1.3 | CPU speed | board=pb686')[0]
+    cpu = idx('@ 1.* | CPU speed | board=pb686')[0]
     ask = idx('$ ask')[0]
     longest = 'x' * 76
     fix = {}
     fix['missing'] = ('an item of a Setup page has no record', mutate(lambda L: [L.pop(i05) for _ in range(3)]), 'has no help record', 'missing', 'pb686', None)
-    fix['dup'] = ('a duplicate item record', good + '@ 0.1 | Date - day\nCopy one.\nCopy two.\n', 'duplicate record', 'dup', 'pb686', None)
+    fix['dup'] = ('a duplicate item record', good + '@ 0.1 | Date (month/day/year)\nCopy one.\nCopy two.\n', 'duplicate record', 'dup', 'pb686', None)
     fix['dupstr'] = ('a duplicate string id', good + '$ ask\nAnother ask.\n', 'duplicate record', 'dup', 'pb686', None)
     npg = len(mkhelp.read_setup(SETUP)['pages'])     # the page past the last, derived; was a typed '@ 3.0', which the Drives page made real
     fix['unknown'] = ('a record for an item that does not exist', good + '@ %d.0 | Nothing\nOne.\nTwo.\n' % npg, 'unknown item', 'unknown', 'pb686', None)
@@ -251,7 +257,7 @@ def mkhelp_fixtures():
     fix['empty'] = ('a record with only one text line (the second is empty)', mutate(lambda L: L.pop(i05 + 2)), 'empty or missing', 'empty', 'pb686', None)
     fix['empty0'] = ('a record with no text at all', mutate(lambda L: [L.pop(i05 + 1) for _ in range(2)]), 'empty or missing', 'empty', 'pb686', None)
     fix['lines3'] = ('a record with three text lines', mutate(lambda L: L.insert(i05 + 3, 'A third line.')), 'text lines', 'lines', 'pb686', None)
-    fix['label'] = ('two records exchanged (key and label disagree): the page shows the wrong help', mutate(lambda L: (L.__setitem__(i00, '@ 0.1 | Date - month'), L.__setitem__(i01, '@ 0.0 | Date - day'))), 'in setup.asm', 'label', 'pb686', None)
+    fix['label'] = ('two records exchanged (key and label disagree): the page shows the wrong help', mutate(lambda L: (L.__setitem__(i00, '@ 0.3 | Date (month/day/year)'), L.__setitem__(i03, '@ 0.0 | Time (24-hour clock)'))), 'in setup.asm', 'label', 'pb686', None)
     fix['trailing'] = ('trailing spaces', mutate(lambda L: L.__setitem__(i00 + 1, L[i00 + 1] + '  ')), 'trailing', 'trailing', 'pb686', None)
     fix['token'] = ('an unknown {TOKEN}', mutate(lambda L: L.__setitem__(i00 + 1, 'Value {NOPE} here.')), 'unknown token', 'token', 'pb686', None)
     fix['missstr'] = ('a string setup.asm uses has no record', mutate(lambda L: [L.pop(ask) for _ in range(2)]), 'defines no', 'missing', 'pb686', None)
@@ -267,11 +273,11 @@ def mkhelp_fixtures():
     res['R-board2 the same text is accepted for the other board (records are per board: 86box-neat has its own CPU speed record)'] = (rc == 0 and wrote, msg.strip()[:80])
     # the item list comes from the Setup table: add a field to the table and the unchanged help.txt is refused
     st = SETUP.read_text(encoding='utf-8')
-    st2 = st.replace('pages:  dw u_p2, 3, f_exit', 'pages:  dw u_p2, 4, f_exit') if 'pages:  dw u_p2, 3, f_exit' in st else re.sub(r'(dw u_p2, )3(, f_exit)', r'\g<1>4\2', st)
-    st2 = st2.replace('        FLD u_defl, 3, 0, 0, 0, 2\n', '        FLD u_defl, 3, 0, 0, 0, 2\n        FLD u_fsk, 3, 0, 0, 0, 7\n')
+    st2 = re.sub(r'(        FLD u_defl, 3, 0, 0, )3, 2\n', r'\g<1>3, 2\n        FLD u_fsk, 3, 0, 0, 4, 7\n', st)
+    assert st2 != st, 'the last field of the Exit page is not where this fixture looks for it'
     sp = tmp / 'setup-extra-field.asm'; sp.write_bytes(st2.encode('utf-8'))
     rc, msg, wrote = go('newfield', good, setup=sp)
-    res['R-newfield a new Setup field (the table, not help.txt, lists the items) without help text stops the build'] = (rc == 1 and 'has no help record' in msg and '2.3' in msg and not wrote, msg.strip()[:120])
+    res['R-newfield a new Setup field (the table, not help.txt, lists the items) without help text stops the build'] = (rc == 1 and 'has no help record' in msg and '3.3' in msg and not wrote, msg.strip()[:120])
     rc, msg, wrote = go('newfield-red', good, setup=sp, bug='missing')
     res['RED-newfield MKHELP_BUG=missing accepts it'] = (rc == 0 and wrote, f'rc={rc}')
     return res
@@ -279,7 +285,7 @@ def mkhelp_fixtures():
 
 def count_check(board):
     res = {}
-    st = SETUP.read_text(encoding='utf-8')
+    st = mkhelp.read_setup(SETUP, board)['text']        # with this board's rows only
     n_fld = len([l for l in st.split('\n') if re.match(r'^(\w+:)?\s+FLD\s', l)])
     inc = (ROOT / 'build' / board / 'help.inc').read_text()
     m = re.search(r'HELP_ITEMS equ (\d+)', inc)

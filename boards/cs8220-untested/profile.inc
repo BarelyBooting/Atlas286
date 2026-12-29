@@ -3,6 +3,7 @@
 ; Two pins set the memory: SEL0 and SEL1 of the 82C202, 256, 512, 640 KB or 512 KB plus 512 KB at 1 MB. ROM at 0E0000-0FFFFF and FE0000-FFFFFF whatever
 ; the straps say (C&T CS8220 data sheet, 2/86 REV 3, p. 11 and Table 3, p. 39). The book describes no configuration register.
 ; The core flags are the ibm5170's, on purpose: the same core code. No physical board has run this.
+%define ATLAS_BOARD 'C&T CS8220 (untested)'   ; what this ROM is for, in the title of the POST report (tests/test_m20_ui.py)
 %define ATLAS_M3B_WRITEPATH     ; ATA write path, as every other board
 %define ATLAS_EXT_PROBE         ; extended memory sized in protected mode; the straps have set the memory
 %define ATLAS_BASE_LOCATE       ; less than 640 KB of base memory is a normal strapping, so the private block is found at run time

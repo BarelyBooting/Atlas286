@@ -1,6 +1,8 @@
 ; SPDX-License-Identifier: MIT
 ; Atlas 286 (universal) - board profile: pb686 (M16 K0a). Defines and macros only: this file emits no bytes.
 ; The capability flags core tests (core never tests a board name), the generated help path, the chipset body and its ops. Moved verbatim from board.asm.
+%define ATLAS_BOARD 'Packard Bell PB686'   ; what this ROM is for, in the title of the POST report (tests/test_m20_ui.py)
+%define ATLAS_CHIPSET_FIXED 'TI TACT82000'          ; the POST line; nothing in this chipset can be read, so the ROM names what it was built for
 %define ATLAS_M3B_WRITEPATH
 %define ATLAS_EXT_PROBE         ; PM probe + 8042 reset: the same mechanism the stock Phoenix uses at POST 35h; [U] on iron
 %define ATLAS_KBC_RMW           ; 8042 output port: read-modify-write, never a constant (bit 2 = CPU speed on the D8742)

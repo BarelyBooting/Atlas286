@@ -54,15 +54,22 @@ post_mirror:                    ; from POST putc: AL = char
         push ax
         mov ax, 0x40
         mov ds, ax
-        PV cmp byte [SER_MIR], 0
-        je .x
         PV cmp byte [CON_RED], 0
-        je .go
+        je .m
         push ds
         xor ax, ax
         mov ds, ax
-        cmp word [0x42], 0xF000 ; redirect on and INT 10h is ours: tty mirrors, do not double
+        cmp word [0x42], 0xF000
         pop ds
+        jne .m
+%ifdef POST_SCREEN
+        PV mov ah, [PS_F]       ; 0.94: a character for the report or the boot menu's box does not go through INT 10h, so it is sent here, as tty would:
+        and ah, 0xFC            ; whatever the mirror says (the memory test's counter too)
+        cmp ah, 0xA0
+        je .go
+%endif
+        jmp short .x            ; redirect on and INT 10h is ours: tty mirrors, do not double
+.m:     PV cmp byte [SER_MIR], 0
         je .x
 .go:    pop ax
         push ax

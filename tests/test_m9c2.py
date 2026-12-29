@@ -7,7 +7,7 @@ Logic only: a model of the 8042 flag and the UART, not a real 8042, not iron."""
 import sys, os; sys.path.insert(0, 'tests')
 from harness import *
 from priv import P, PH
-from screen import Screen, CLEAR, setup_any
+from screen import Screen, CLEAR, LOG, setup_any
 defs = tuple(a for a in sys.argv[1:] if a.startswith('-D'))
 board = os.environ.get('M9C2_BOARD', 'pb686')
 img, syms = build(defs, board=board)
@@ -80,15 +80,15 @@ ext = m.cmos[0x30] | m.cmos[0x31] << 8
 check('T1 drop-flag 8042: POST entered exactly twice (cold + probe resume), reaches the Setup hook, ext 3072 KB, CMOS 0Fh consumed',
       m.at == end and m.resets == 2 + B1S and ext == 3072 and m.cmos[0x0F] == 0, f'resets={m.resets} at={m.at:X} ext={ext} 0F={m.cmos[0x0F]:02X}')
 check('T1b ...BDA 40:AF = 2, screen shows the "NOT held (...)" line and not the held line, COM1 mirror has the same line',
-      rd(m, PH('SYSF_REC'), 1) == 2 and screen(m).has(NOT, CLEAR) and NOT in m.u.tx and HELD + b'\r' not in m.u.tx, f'AF={rd(m, PH('SYSF_REC'), 1)}')
+      rd(m, PH('SYSF_REC'), 1) == 2 and screen(m).has(NOT, LOG) and NOT in m.u.tx and HELD + b'\r' not in m.u.tx, f'AF={rd(m, PH('SYSF_REC'), 1)}')
 check('T1c ...magic cleared after the resume', magic_gone(m), f'{rd(m, 0x580, 8):016X}')
 # T: keep-flag 8042
 m = boot(drop=False)
 check('T2 keep-flag 8042: POST entered exactly twice, reaches the Setup hook, ext 3072 KB',
       m.at == end and m.resets == 2 + B1S and m.cmos[0x30] | m.cmos[0x31] << 8 == 3072, f'resets={m.resets} at={m.at:X}')
 txt = screen(m)
-check('T2b ...BDA 40:AF = 1, screen and COM1 say "8042 system flag: held" (not NOT held)',
-      rd(m, PH('SYSF_REC'), 1) == 1 and txt.has(HELD, CLEAR) and txt.lacks(b'NOT held') and HELD in m.u.tx and b'NOT held' not in m.u.tx, f'AF={rd(m, PH('SYSF_REC'), 1)}')
+check('T2b ...BDA 40:AF = 1, COM1 says "8042 system flag: held"; the screen (0.94) names only a fault, and does not',
+      rd(m, PH('SYSF_REC'), 1) == 1 and txt.lacks(b'NOT held') and HELD in m.u.tx and b'NOT held' not in m.u.tx, f'AF={rd(m, PH('SYSF_REC'), 1)}')
 check('T2c ...magic cleared after the resume', magic_gone(m), f'{rd(m, 0x580, 8):016X}')
 
 # S: stale 0Ah at power-on (flag clear), either 8042 model, must be a NORMAL POST (the M9b guard keeps its meaning)

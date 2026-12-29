@@ -73,7 +73,7 @@ again(m)
 d1 = digest(m)
 check('W1a warm boot (8042 flag + 40:72 = 1234h): POST completes, ONE CPU entry (no extended-memory probe, no test session)', m.reached and m.dresets == 1, f'reached={m.reached} cpu entries={m.dresets}')
 check('W1b base memory 0000:1000 up to the private block AND all 1 MB of extended memory are byte-identical after the warm POST', d1 == m.before, f'changed regions: {[hex(a) for (a, b), x, y in zip(KEEP, d1, m.before) if x != y]}')
-check('W1c the RAM test and the fill were skipped: verdict 3 (skipped), no "Memory test" line, no "Extended memory initialised" line, no POSTERR', m.snap is not None and m.snap[P['MT_STAT']] == 3 and m.scr.lacks('Memory test') and m.scr.lacks('initialised') and 'POSTERR' not in bytes(m.com).decode('latin1'), f'MT_STAT={m.snap[P["MT_STAT"]] if m.snap else None}')
+check('W1c the RAM test and the fill were skipped: verdict 3 (skipped), no "Memory test" line, no "Extended memory initialised" line, no POSTERR', m.snap is not None and m.snap[P['MT_STAT']] == 3 and m.scr.lacks('Memory test (') and m.scr.lacks('initialised') and 'POSTERR' not in bytes(m.com).decode('latin1'), f'MT_STAT={m.snap[P["MT_STAT"]] if m.snap else None}')
 check('W1d the base-memory sizing probe put word 0 of every KB back (the per-KB sentinels survive)', all(rd(m, kb * 1024) == (0xA000 + kb) & 0xFFFF for kb in range(4, PRIV_KB)), '')   # 2026-10-21 (D120): `or d1 == m.before` removed (it made W1d follow from W1b)
 check('W6a what a warm POST redoes: checkpoints 01..0C, IVT (INT 19h vector), BDA (40:13 = 639), private block header ATLP + verdict field', m.p80 == list(range(1, 0x0D)) and rd(m, 0x19 * 4) == m.syms['int19'] and rd(m, 0x413) == 639 and m.snap[:4] == b'ATLP' and m.snap[P['MT_STAT']] == 3, f'p80={[hex(x) for x in m.p80]}')
 # W6b, 2026-10-21 (D120): the check was `m.mem(0x500, 0x100) != bytes(0x100) or True`, which cannot fail, under the text "the first 4 KB of RAM (IVT, BDA, POST
@@ -128,7 +128,7 @@ if hit:
     except UcError as e: print('ERR', e)
     ok4 = (R(mk, UC_X86_REG_CS) << 4) + R(mk, UC_X86_REG_EIP) == mk.fin
 check('W4a Ctrl-Alt-Del through INT 09h reaches the reset entry with 40:72 = 1234h', hit and w == 0x1234, f'hit={hit} 40:72={w:04X}')
-check('W4b ... and the POST that follows is the warm one: INT 19h reached, memory byte-identical, verdict 3, no test line', ok4 and digest(mk) == mk.before and mk.snap is not None and mk.snap[P['MT_STAT']] == 3 and screen(mk).lacks('Memory test'), f'ok={ok4}')
+check('W4b ... and the POST that follows is the warm one: INT 19h reached, memory byte-identical, verdict 3, no test line', ok4 and digest(mk) == mk.before and mk.snap is not None and mk.snap[P['MT_STAT']] == 3 and screen(mk).lacks('Memory test ('), f'ok={ok4}')
 
 # W5: shutdown-byte resumes. CPU reset state: SS:SP = 0000:0000 (the harness reset() does that). RAM must come out identical, 0000:FFFC-FFFF included.
 TRAP = 0x0F80                                    # in the first 4 KB (POST's own, not part of the kept regions)

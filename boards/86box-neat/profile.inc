@@ -1,6 +1,7 @@
 ; SPDX-License-Identifier: MIT
 ; Atlas 286 (universal) - board profile: 86box-neat (M16 K0a). Defines and macros only: this file emits no bytes.
 ; The capability flags core tests (core never tests a board name), the generated help path, the chipset body and its ops. Moved verbatim from board.asm.
+%define ATLAS_BOARD 'C&T NEAT (untested)'   ; what this ROM is for, in the title of the POST report (tests/test_m20_ui.py)
 %define ATLAS_M3B_WRITEPATH
 %define ATLAS_EXT_PROBE         ; M4: on by default (NEAT 6Ah/6Ch map extended RAM)
 %define ATLAS_OWN_CMOS          ; M15 C22: CMOS profile: every byte 0Eh, 10h-3Fh is Atlas's (the pb686 declares ATLAS_FOREIGN_CMOS; a board with neither does not build)

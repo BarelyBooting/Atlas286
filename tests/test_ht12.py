@@ -60,11 +60,12 @@ def check(name, ok, msg='', cnr=False):
 
 
 class HT12(Machine):
-    def __init__(self, b, strap=3, chip=0x10, regs=(), index=0x10, p92=0, code=0, sysflag=False, ram=()):
+    def __init__(self, b, strap=3, chip=0x10, regs=(), index=0x10, p92=0, code=0, sysflag=False, ram=(), echo=False):
         self.regs = {0x10: 0x50 | strap, 0x12: 0, 0x13: 0, 0x14: 0x09, 0x15: 0, 0x16: 0, 0x17: chip, 0x18: 0x3F, 0x19: 0, 0x20: 0, 0x21: 0, 0x22: 0, 0x23: 0}
         self.regs.update(regs)
         self.first = dict(self.regs)
         self.there, self.idx, self.p92 = chip is not None, index, p92      # chip None: nothing answers at 1EDh/1EFh
+        self.echo, self.bus = echo, 0xFF                                    # echo: nothing answers, and a read gives the last byte written to any port
         self.wr, self.bad, self.rd, self.inits, self.vga, self.rom = [], [], None, 0, 0, None
         self.hang = None
         img, syms = b
@@ -150,7 +151,7 @@ class HT12(Machine):
 
     def _in(self, uc, port, size, ud):
         if port in (0x1ED, 0x1EF) and not self.there:
-            return 0xFF
+            return self.bus if self.echo else 0xFF
         if port == 0x1ED:
             return self.idx
         if port == 0x1EF:
@@ -162,6 +163,7 @@ class HT12(Machine):
 
     def _out(self, uc, port, size, val, ud):
         val &= 255
+        self.bus = val
         if port == 0x1ED:
             self.rd = None
             if self.there:
@@ -319,6 +321,8 @@ def main():
         for chip in (0x00, 0x20, 0xF0, 0xFF, None):
             m = run(s, chip=chip, regs={0x14: 0xC9}, p92=2)
             check('S5 %s: identification %s: nothing written, POST completes and says so' % (bd, 'absent' if chip is None else '%02Xh' % chip), m.done and not m.wr and 'no HT12 found' in m.text, say(m))
+        m = run(s, chip=None, echo=True)
+        check('S5 %s: no HT12, and the bus gives back the last byte written (17h, the index asked for): nothing written' % bd, m.done and not m.wr and 'no HT12 found' in m.text, say(m))
         for st in (0, 7):
             m = run(s, strap=st)
             check('S6 %s: strap code %d, no RAM: POST halts at F3h' % (bd, st), not m.done and getattr(m, 'last_post', 0) == 0xF3 and not m.bad, say(m))

@@ -1,6 +1,7 @@
 ; SPDX-License-Identifier: MIT
 ; Atlas 286 (universal) - board profile: 86box-scamp (VLSI VL82C310/VL82C311/VL82C311L SCAMP, 86Box machine pc7286). Defines and macros only: this file emits no bytes.
 ; The core flags are the ibm5170's, on purpose: the same core code, with a chipset under it. Nothing here is MEASURED on a physical board.
+%define ATLAS_BOARD 'VLSI SCAMP, 86Box only'   ; what this ROM is for, in the title of the POST report (tests/test_m20_ui.py)
 %define ATLAS_M3B_WRITEPATH     ; ATA write path, as every other board
 %define ATLAS_EXT_PROBE         ; extended memory sized in protected mode, after CS_SIZE has programmed the map
 %define ATLAS_BASE_LOCATE       ; one 256K bank gives 512 KB of base memory (data book p. 19, map 0000), so the private block is found at run time

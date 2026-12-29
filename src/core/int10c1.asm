@@ -1293,9 +1293,13 @@ c1_gread:                       ; DX = row/col -> AL = the character whose 8x8 p
 c1_zero8: times 8 db 0
 %endif
 
-%ifndef NO_C1_1F
+%ifndef NO_C1_1F                ; the INT 1Fh table: 128 blank glyphs for 80h-FFh until GRAFTABL or a program installs its own
+%ifdef M19_BASEMEM
+; c1_1f_empty is in src/core/basemem.asm: its first 512 bytes are the reserved half of the zero block there (0.94)
+%else
 c1_1f_empty:
-        times 1024 db 0         ; the INT 1Fh table: 128 blank glyphs for 80h-FFh until GRAFTABL or a program installs its own
+        times 1024 db 0
+%endif
 %endif
 
 ; ---------------------------------------------------------------------------------------------------------------------------------------------------------------

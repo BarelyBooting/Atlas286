@@ -45,6 +45,8 @@ sys.path[:0] = [str(ROOT / 'tests'), str(ROOT / 'tools')]
 os.environ.pop('ATLAS_NASM_DEFS', None)
 from m20fault import *
 from priv import m19_basemem
+from setupnav import SetupNav
+import mkhelp
 
 defs = tuple(a for a in sys.argv[1:] if a.startswith('-D'))
 BOARD = os.environ.get('M20_BOARD', 'ibm5170')
@@ -65,7 +67,7 @@ def ctext(img, syms, name):
     e = a
     while img[e] not in (0, 13):
         e += 1
-    return img[a:e].decode('latin1')
+    return mkhelp.expand(bytes(img[a:e])).decode('latin1')      # Setup's texts are packed
 
 
 def st(bits, one):
@@ -214,7 +216,7 @@ def main():
     # ---------------------------------------------------------------- L: Setup with a working chip, then power lost
     for top in SIZES:
         c = cmos_blank(0x00)
-        m, r = keyrun(img, syms, top, c, [[DEL] + [DN] * 6 + [RT] + SAVE])
+        m, r = keyrun(img, syms, top, c, [[DEL] + SetupNav().keys('Floppy A: drive type') + [RT] + SAVE])
         scr = m.text()
         wrote10 = [v for k, rg, v in m.cmos_io if k == 'w' and rg == 0x10]
         okb, btxt = block_ok(m, r, top)
@@ -238,7 +240,7 @@ def main():
                                extra=lambda m, r, scr: ((T['bad'] in scr or T['rtc'] in scr) and T['ok'] not in scr, 'notice on screen %s' % (T['bad'] in scr or T['rtc'] in scr)))
         # discard
         c = cmos_valid(top); before = bytes(c[0x0E:0x40])
-        m, r = keyrun(img, syms, top, c, [[DEL] + [DN] * 6 + [RT] + DISCARD])
+        m, r = keyrun(img, syms, top, c, [[DEL] + SetupNav().keys('Floppy A: drive type') + [RT] + DISCARD])
         setup_w = [x for x in m.cmos_io if x[0] == 'w' and x[1] == 0x10]
         check('L4 %d KB: Del, the same edit, Esc and "Exit discarding changes": POST goes on to INT 19h in the same run (no restart) and CMOS 10h is as before' % top,
               r['booted'] and m.prompts == 1 and m.resets == 2 and c[0x10] == before[2], 'end %s err %s prompts %d resets %d 10h=%02X (before %02X)' % (r['end'], r['err'], m.prompts, m.resets, c[0x10], before[2]))
@@ -257,7 +259,7 @@ def main():
     for top in SIZES:
         c = cmos_valid(top)
         old10 = c[0x10]
-        m = KM(img, syms, c, top, [[DEL] + [DN] * 6 + [RT] + SAVE])
+        m = KM(img, syms, c, top, [[DEL] + SetupNav().keys('Floppy A: drive type') + [RT] + SAVE])
         m.c_drop = {0x10}                               # the floppy-type register takes no write: the edit cannot be kept
         r = go(m, syms, max_insn=40_000_000, max_resets=10)
         scr = m.text()
@@ -282,7 +284,7 @@ def main():
     for top in SIZES:
         for fn, fl in (BITFAULTS[3], BITFAULTS[7]):
             c = cmos_blank(0x00)
-            m = KM(img, syms, c, top, [[DEL] + [DN] * 6 + [RT] + SAVE])
+            m = KM(img, syms, c, top, [[DEL] + SetupNav().keys('Floppy A: drive type') + [RT] + SAVE])
             for f in fl:
                 f(m)
             r = go(m, syms, max_insn=120_000_000, max_resets=10)
@@ -332,7 +334,7 @@ def main():
               r['booted'] and bool(not_held(m)) and T['nv'] not in m.text() and 'DF' not in r['p80'], 'not held %s CMOS-W %s' % (not_held(m), T['nv'] in m.text()))
         i2, s2 = build(('-DBUG_M20_SAVE_BLIND',), board=BOARD)
         c = cmos_valid(512)
-        m = KM(i2, s2, c, 512, [[DEL] + [DN] * 6 + [RT] + SAVE]); m.c_drop = {0x10}
+        m = KM(i2, s2, c, 512, [[DEL] + SetupNav().keys('Floppy A: drive type') + [RT] + SAVE]); m.c_drop = {0x10}
         r = go(m, s2, max_insn=120_000_000, max_resets=10)
         check('R3 RED -DBUG_M20_SAVE_BLIND (the save restarts without the read-back): the same failed save restarts by itself (4 resets, INT 19h reached, no key asked for)',
               r['booted'] and m.resets == 4, 'end %s resets %d' % (r['end'], m.resets))

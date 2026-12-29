@@ -35,7 +35,7 @@ import sys, os, collections
 sys.path.insert(0, 'tests')
 from memmodel import B1M, cmos_b1
 from harness import build, fix_sums, UC_HOOK_CODE, UC_X86_REG_AX
-from screen import Screen, CLEAR
+from screen import Screen, CLEAR, LOG
 
 BOARDS = [a for a in sys.argv[1:] if a in ('pb686', '86box-neat')] or ['pb686', '86box-neat']
 tally = collections.Counter()
@@ -117,7 +117,7 @@ def run(board, defs=(), fault=None, cmos=None, ram_kb=3072, window=False, auto=F
 
 def shows(m, code):
     ident, text = ROWS[code]
-    return code in m.p80 and ('POSTERR %02X N %s' % (code, ident)) in m.serial and m.scr.has(text, CLEAR)
+    return code in m.p80 and ('POSTERR %02X N %s' % (code, ident)) in m.serial and m.scr.has(text, LOG)
 
 
 def none_of(m):
@@ -153,7 +153,7 @@ for board in BOARDS:
             'reached=%s p80 has code=%s' % (r.reached, code in r.p80))
     m = run(board, cmos=ext_cmos(1024))
     after = m.cmos[0x17] | m.cmos[0x18] << 8
-    ok = m.reached and shows(m, 0xDD) and m.scr.has('POST check: extended RAM count failed (CMOS 1024 KB, found 2048 KB), carrying on', CLEAR) and after == 2048
+    ok = m.reached and shows(m, 0xDD) and m.scr.has('POST check: extended RAM count failed (CMOS 1024 KB, found 2048 KB), carrying on', LOG) and after == 2048
     check('%s SZ CMOS 17h/18h = 1024 KB, 2048 KB of extended RAM: DDh CMOSSZ, the line gives both, 17h/18h = 2048 after POST' % board, ok,
           'reached=%s shown=%s 17h/18h after=%d' % (m.reached, shows(m, 0xDD), after))
     r = run(board, defs=('-DM18_NO_CMSZ',), cmos=ext_cmos(1024))

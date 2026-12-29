@@ -96,6 +96,86 @@ ivt_fill_hi:                            ; RED fixture only: a blanket cleanup of
         ret
 %endif
 
+%ifdef POST4_ON
+; POST-4 (issue 11). opt_irq_note: after a ROM's init returned, note the lines that are open and whose vector no longer points into F000h.
+; opt_irq_open: after POST_END_MASKS, open those of them whose vector still points outside F000h.
+; Lines Atlas owns are never touched: IRQ0-2, IRQ8, IRQ9, IRQ13. A ROM the watchdog abandoned is not noted.
+; Both run with interrupts off and keep every register but the flags.
+OPT_IRQ_M equ 0xF8              ; IRQ3-7
+%ifdef BUG_POST4_ANYVEC         ; RED fixture: a line is kept whether or not anything hooked its vector
+%define OPT_IRQ_CHECK 0
+%else
+%define OPT_IRQ_CHECK 1
+%endif
+OPT_IRQ_S equ 0xDC              ; IRQ10, 11, 12, 14, 15
+opt_irq_note:
+        push ax
+        in al, 0x21
+        not al
+        mov ah, al
+        in al, 0xA1
+        not al
+        xchg al, ah             ; AL = the open master lines, AH = the open slave lines
+        and ax, OPT_IRQ_S << 8 | OPT_IRQ_M
+        call opt_irq_hooked
+        PV or [OPT_IRQ], ax
+        pop ax
+        ret
+opt_irq_open:
+        push ax
+        PV mov ax, [OPT_IRQ]
+        call opt_irq_hooked
+        not ax
+        push ax
+        mov ah, al
+        in al, 0x21
+        and al, ah
+        out 0x21, al
+        pop ax
+        in al, 0xA1
+        and al, ah
+        out 0xA1, al
+        pop ax
+        ret
+; AL = master lines, AH = slave lines -> the same, less every line whose vector is 0000:0000 or in segment F000h
+opt_irq_hooked:
+%if OPT_IRQ_CHECK
+        push bx
+        push cx
+        push dx
+        push si
+        push ds
+        xor si, si
+        mov ds, si
+        mov dx, ax
+        mov si, 0x08 * 4
+        mov bx, 1               ; the bit of the line looked at, DL first, then DH
+        mov cx, 16
+.l:     cmp cx, 8
+        jne .v
+        mov si, 0x70 * 4
+.v:     cmp word [si + 2], 0xF000
+        je .no
+        cmp word [si + 2], 0
+        jne .next
+        cmp word [si], 0
+        jne .next
+.no:    not bx
+        and dx, bx
+        not bx
+.next:  add si, 4
+        shl bx, 1
+        loop .l
+        mov ax, dx
+        pop ds
+        pop si
+        pop dx
+        pop cx
+        pop bx
+%endif
+        ret
+%endif
+
 ; scan_begin / scan_end: DS = 0, interrupts off. The scan's INT 08h is the watchdog (wd_int08); OPT_RUN says whether a ROM init is in progress.
 scan_begin:                             ; AL = the phase (D59): 1 = C000-C7FF video ROMs, 2 = C800-DFFF general option ROMs
         PV mov [OPT_RUN], al
@@ -216,6 +296,11 @@ wd_int08:                       ; option ROM watchdog during the scan: WD_TICKS 
 %ifdef BUG_WD_RESUME_2K         ; RED fixture (A21, G1b/G1c): the M13 resume, 2 KB past the start as the scan cursor (0:05F2 until M15 OROMCLN) says
         mov dx, [SC_CUR]
         jmp entry.next
+%endif
+%ifdef POST4_ON
+        mov al, 0xFF            ; POST-4: the lines an abandoned ROM opened are not noted (opt_irq_note runs after entry.back). The next call rewrites
+        out 0x21, al            ; the master mask, and the end of the phase masks both
+        out 0xA1, al
 %endif
         jmp entry.back          ; M14 fix: through the same cli/cld as a normal return (a hung ROM can leave DF=1); then resumes where a normal return would: the start plus the length rounded up to 2 KB
 %endif

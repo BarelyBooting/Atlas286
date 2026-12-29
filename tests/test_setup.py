@@ -3,7 +3,9 @@
 Usage: python tests/test_setup.py            (builds good + RED variants itself)"""
 import sys; sys.path.insert(0, 'tests')
 from harness import *
-from screen import Screen, setup_any, setup_attrs
+from screen import Screen, setup_any, setup_attrs, setup_table
+from setupnav import SetupNav
+NAV = SetupNav('86box-neat')                   # the board harness.build uses by default: pages, items and rows from src/setup/setup.asm
 A_N, A_S, A_T = setup_attrs()                 # Setup's own colour attributes (normal, selected, title), parsed from src/setup/setup.asm
 M_N, M_S, M_T = setup_attrs(True)             # and the monochrome ones
 
@@ -33,7 +35,10 @@ def setup_machine(img, syms, cmos, keys, mode=3):
     uc = m.uc
     uc.mem_write(0x9100, bytes([0xCF]))                       # IRET stub for INT 10h
     m.int10 = []                                              # M10: AX of every INT 10h Setup issues (mode set at entry, restore at exit)
-    uc.hook_add(UC_HOOK_CODE, lambda u, a, sz, ud: m.int10.append(u.reg_read(UC_X86_REG_AX)), begin=0x9100, end=0x9100)
+    def int10(u, a, sz, ud):
+        ax = u.reg_read(UC_X86_REG_AX); m.int10.append(ax)
+        if ax < 0x100: u.mem_write(0x449, bytes([ax & 0x7F]))  # a mode set: the BDA names the new mode, as the real call does
+    uc.hook_add(UC_HOOK_CODE, int10, begin=0x9100, end=0x9100)
     uc.mem_write(0x10 * 4, (0x9100).to_bytes(2, 'little') + (0).to_bytes(2, 'little'))
     uc.mem_write(0x16 * 4, syms['int16'].to_bytes(2, 'little') + (0xF000).to_bytes(2, 'little'))
     uc.mem_write(0x15 * 4, syms['int15'].to_bytes(2, 'little') + (0xF000).to_bytes(2, 'little'))   # M15 OSH: INT 16h's key wait calls INT 15h 9002h; POST would point INT 15h at int15
@@ -64,7 +69,9 @@ def screen_row(m, row):
     return Screen.read(m).row_text(row, setup_any())
 
 
-ROW4 = ('Date - mont', 'Boot order ', 'Save change', 'Swap floppy')   # row 4 of pages 0-3 (page 3, Drives, exists only without -DM19_NO_ABSWAP)
+ROW4 = tuple(NAV.labels(i)[0][0].ljust(11)[:11] for i in range(len(NAV.pages)))     # row 4 of every page
+ASK = NAV.keys('Restore all defaults') + [ENT]             # up to the question
+FA = NAV.keys('Floppy A: drive type')
 
 
 def scenarios(img, syms):
@@ -81,7 +88,7 @@ def scenarios(img, syms):
     res['S0 navigation (Tab page, Down highlight)'] = (ok and sel_row == [5], f'{out} rows={sel_row} {screen_row(m,4)[:30]!r}')
 
     # S1 edit + save: month +1, floppy A -> 360 KB, Advanced boot order +1, F10
-    keys = [RT] + [DN] * 6 + [RT, TAB, LF] + SAVE               # boot order 2 -> Left -> 1
+    keys = [RT] + FA + [RT, TAB, LF] + SAVE               # boot order 2 -> Left -> 1
     c = bytearray(base)
     m, out = run(img, syms, c, keys)
     wok, wwhy = s1_writes_ok(m.cmos_writes, 'rtc_runa' in syms, base[0x0A])
@@ -96,37 +103,39 @@ def scenarios(img, syms):
 
     # S2 Esc discards: same edits, then Esc: no CMOS write at all, CMOS bytes unchanged
     c = bytearray(base); before = bytes(c)
-    m, out = run(img, syms, c, [RT] + [DN] * 6 + [RT, TAB, LF] + DISCARD)
+    m, out = run(img, syms, c, [RT] + FA + [RT, TAB, LF] + DISCARD)
     res['S2 Esc writes nothing'] = (out == 'return' and not m.cmos_writes and bytes(c) == before,
                                     f'{out} writes={len(m.cmos_writes)} unchanged={bytes(c) == before}')
 
     # S3 load defaults then save: boot order back to 0, checksums valid
     c = bytearray(base)
-    m, out = run(img, syms, c, [TAB, TAB, DN, DN, ENT, KY] + SAVE)
+    m, out = run(img, syms, c, ASK + [KY] + SAVE)
     res['S3 Load defaults (Y at the prompt) + F10'] = (out == 'save-reset' and c[0x39] == 0 and c[0x38] == 0xA2 and sums_ok(c),
                                      f'{out} 39h={c[0x39]} sums_ok={sums_ok(c)}')
 
     # S4 monochrome: BDA video mode 7 -> draws at B000:0 with attribute 70h (selected) / 07h (normal)
-    m = setup_machine(img, syms, bytearray(base), [DN])
+    m = setup_machine(img, syms, bytearray(base), FA)
+    ra = NAV.row('Floppy A: drive type')
     m.uc.mem_write(0x449, bytes([7]))
     m.call('setup_main')
     raw = bytes(m.uc.mem_read(0xB0000, 4000))
-    row5 = raw[5 * 160:6 * 160]
-    sel = row5[9] == M_S and raw[4 * 160 + 9] == M_N and raw[1] == M_N
-    res['S4 monochrome attributes at B000:0'] = (sel and Screen.read(m, 0xB0000).row_text(5, setup_any(True))[4:12] == 'Date - d', f'attr sel={row5[9]:02X} normal={raw[4*160+9]:02X}')
+    rowa = raw[ra * 160:(ra + 1) * 160]
+    sel = rowa[9] == M_S and raw[4 * 160 + 9] == M_N and raw[2 * 160 + 1] == M_N and raw[1] == M_S
+    res['S4 monochrome attributes at B000:0'] = (sel and Screen.read(m, 0xB0000).row_text(ra, setup_any(True))[4:12] == 'Floppy A', f'attr sel={rowa[9]:02X} normal={raw[4*160+9]:02X}')
     # ---- M10: tab-bar focus. What a user sees is read off the screen (tab text and attribute, highlighted row, status, legend), not from Setup's variables.
     def view(m, mono=False):
         raw = bytes(m.uc.mem_read(0xB0000 if mono else 0xB8000, 4000))
         scr = Screen(raw)
         txt = lambda r, a=0, b=80: scr.row_text(r, setup_any(mono))[a:b]      # characters AND attribute (Setup's own attributes, derived from setup.asm)
         attr = lambda r, c: raw[r * 160 + c * 2 + 1]
-        tabs = [(txt(2, 4 + 14 * i, 14 + 14 * i), attr(2, 5 + 14 * i)) for i in range(NP)]
+        at = [txt(2).index(n) for n in NAV.pages]
+        tabs = [(txt(2, c - 1, c + len(n) + 1), attr(2, c)) for c, n in zip(at, NAV.pages)]
         odd = [i for i in range(NP) if all(tabs[i][1] != tabs[j][1] for j in range(NP) if j != i)]   # current page = the tab drawn differently from all the others
         sel_attr = M_S if mono else A_S
         # M15 UXP (UX-20, CC-S): the current page is bracketed in both focus zones, so the bar focus is read from the tab attribute (reverse video), not from '['
         return dict(bar=any(a == sel_attr for t, a in tabs), page=odd[0] if len(odd) == 1 else None, tabs=tabs,
-                    sel=[r for r in range(4, 18) if attr(r, 4) == sel_attr], legend=txt(22, 3, 78).rstrip(), legend2=txt(23, 3, 78).rstrip(),
-                    row4=txt(4, 4, 15), status=txt(18, 3, 78).rstrip(), help=txt(20, 3, 78).rstrip(), help2=txt(21, 3, 78).rstrip())
+                    sel=[r for r in range(4, 18) if attr(r, 4) == sel_attr], legend=txt(NAV.KEYS).strip(), scr=scr,
+                    row4=txt(4, 4, 15), status=txt(NAV.STATUS).strip(), help=txt(NAV.HELP).strip(), help2=txt(NAV.HELP + 1).strip())
 
     def nav(keys, mode=3, mono=False):
         m = setup_machine(img, syms, bytearray(base), keys, mode)
@@ -139,14 +148,14 @@ def scenarios(img, syms):
     m, out, v = nav([UP])
     res['N1 Up from the first row: the tab bar has the focus (Standard, [brackets], reverse video), no row highlighted, legend switches'] = (
         out == 'waiting-for-key' and v['bar'] and v['page'] == 0 and v['tabs'][0][0].startswith('[Standard]') and v['tabs'][0][1] == A_S
-        and v['sel'] == [] and v['legend'].startswith('Left/Right choose page'), f"{out} {v['tabs']} sel={v['sel']} legend={v['legend'][:30]!r}")
+        and v['sel'] == [] and 'Into the page' in v['legend'], f"{out} {v['tabs']} sel={v['sel']} legend={v['legend'][:30]!r}")
 
     pg = {}
     for name, keys in (('a', [UP, RT]), ('b', [UP, RT, RT]), ('c', [UP] + [RT] * NP), ('d', [UP, LF]), ('e', [UP] + [LF] * 14)):
         m, out, v = nav(keys)
         pg[name] = (v['bar'], v['page'], v['row4'][:11])
     want = {'a': (True, 1, ROW4[1]), 'b': (True, 2, ROW4[2]), 'c': (True, 0, ROW4[0]), 'd': (True, NP - 1, ROW4[NP - 1]), 'e': (True, -14 % NP, ROW4[-14 % NP])}
-    res['N2 Left/Right on the bar switch page and wrap both ways (Right x1 Advanced, x2 Exit, x%d Standard; Left x1 the last page; Left x14 = page %d; %d pages)' % (NP, -14 % NP, NP)] = (
+    res['N2 Left/Right on the bar switch page and wrap both ways (Right x1 Advanced, x2 Drives, x%d Standard; Left x1 the last page; Left x14 = page %d; %d pages)' % (NP, -14 % NP, NP)] = (
         pg == want, str(pg))
 
     ret = {}
@@ -180,32 +189,32 @@ def scenarios(img, syms):
     res['N6 pure navigation then F10: every CMOS byte identical to the start (checksums included), no RTC register written, reset requested'] = (
         out == 'save-reset' and bytes(c) == bytes(base) and not (regs & RTC_REGS) and bool(regs), f'{out} identical={bytes(c) == bytes(base)} rtc_regs={sorted(regs & RTC_REGS)} writes={len(m.cmos_writes)}')
 
-    m, out, v = nav([DN] * 14)                               # 14 rows on Standard: the 14th Down wraps to the first
-    m2, out2, v2 = nav([TAB, TAB, DN, DN, DN])               # Exit page, 3 rows: Down x3 wraps to the first
+    m, out, v = nav([DN] * len(NAV.labels('Standard')))      # the last Down wraps to the first item
+    m2, out2, v2 = nav([TAB] * NAV.page('Exit') + [DN] * 3)     # Exit page, 3 rows: Down x3 wraps to the first
     res['N7 Down from the last row wraps to the first (M9g behaviour kept)'] = (v['sel'] == [4] and v2['sel'] == [4] and not v['bar'], f"{v['sel']} {v2['sel']}")
 
     m, out, v = nav([UP], mono=True)
-    m3, out3, v3 = nav([DN], mono=True)
+    m3, out3, v3 = nav(FA, mono=True)
     ok = (v['bar'] and v['tabs'][0][0].startswith('[Standard]') and v['tabs'][0][1] == M_S and v['sel'] == []
-          and (not v3['bar']) and v3['tabs'][0][1] == M_T and v3['tabs'][0][0].startswith('[Standard]') and v3['sel'] == [5])      # M15 UXP (UX-20): bracketed in the body zone too
+          and (not v3['bar']) and v3['tabs'][0][1] == M_T and v3['tabs'][0][0].startswith('[Standard]') and v3['sel'] == [NAV.row('Floppy A: drive type')])      # M15 UXP (UX-20): bracketed in the body zone too
     res['N8 monochrome (mode 7): bar focus = reverse video 70h + [brackets]; body focus = bright 0Fh [tab] and one reverse row 70h; no colour needed'] = (
         ok, f"bar={v['tabs'][0]} body={v3['tabs'][0]} rows={v['sel']}/{v3['sel']}")
 
     # Load defaults asks first; Esc cancels the question (it must not leave Setup), n and Enter cancel, y loads
     r = {}
-    for name, keys in (('esc', [TAB, TAB, DN, DN, ENT, ESC] + SAVE), ('n', [TAB, TAB, DN, DN, ENT, KN] + SAVE), ('enter', [TAB, TAB, DN, DN, ENT, ENT] + SAVE)):
+    for name, keys in (('esc', ASK + [ESC] + SAVE), ('n', ASK + [KN] + SAVE), ('enter', ASK + [ENT] + SAVE)):
         c = bytearray(base)
         m, out = run(img, syms, c, keys)
         r[name] = (out, c[0x39])
-    m, out, v = nav([TAB, TAB, DN, DN, ENT])
-    asking = out == 'waiting-for-key' and v['status'].startswith('Restore all defaults?') and v['row4'][:11] == 'Save change'
+    m, out, v = nav(ASK)
+    asking = out == 'waiting-for-key' and v['scr'].has('Restore all defaults?', setup_table()[4]) and v['legend'].startswith('Y Restore') and v['row4'][:11] == 'Save change'
     res['N9 Load defaults asks Y/N first: Esc, n and Enter cancel (Esc does NOT leave Setup; F10 afterwards saves the untouched boot order 2)'] = (
-        asking and r == {'esc': ('save-reset', 2), 'n': ('save-reset', 2), 'enter': ('save-reset', 2)}, f'{r} asking={asking} status={v["status"][:30]!r}')
+        asking and r == {'esc': ('save-reset', 2), 'n': ('save-reset', 2), 'enter': ('save-reset', 2)}, f'{r} asking={asking} keys={v["legend"][:30]!r}')
 
     m0, o0, v0 = nav([])
     m1, o1, v1 = nav([RT])
-    m2, o2, v2 = nav([TAB, TAB, DN, DN, ENT, KY])
-    m3, o3, v3 = nav([TAB, TAB, DN, DN, ENT, KY, DN])
+    m2, o2, v2 = nav(ASK + [KY])
+    m3, o3, v3 = nav(ASK + [KY, DN])
     m4, o4, v4 = nav([UP, RT])
     res['N10 status row 18: blank at start; "* Changes not saved" after an edit; "Defaults loaded" after Y (gone after the next key, the edit mark stays); bar navigation alone sets nothing'] = (
         v0['status'] == '' and v1['status'].startswith('* Changes not saved') and v2['status'].startswith('Defaults loaded') and v3['status'].startswith('* Changes not saved') and v4['status'] == '',
@@ -213,17 +222,27 @@ def scenarios(img, syms):
 
     m, out, v = nav([])
     m2, out2, v2 = nav([UP])
-    res['N11 key legend (rows 22-23) follows the focus zone; help row 20 carries the help of the selected item in the body (M11: the first line of item 0.0) and is the tab-bar help on the bar (M11b Q8: row 20 only, row 21 blank)'] = (
-        'Up from the top row: tab bar' in v['legend'] and 'Left/Right choose page' in v2['legend'] and v['legend2'].startswith('Tab next page') and v2['legend2'].startswith('F10')
+    res['N11 the last row names the keys that work now: Select and Change on an item, Page and Into the page on the tab bar, Enter Run on the Exit page; the help rows carry the help of the selected item, or of the tab bar'] = (
+        'Select' in v['legend'] and 'Change' in v['legend'] and 'Page' in v2['legend'] and 'Into the page' in v2['legend'] and 'Enter Run' in nav([TAB] * NAV.page('Exit'))[2]['legend']
+        and all('F10 Save and reboot' in x['legend'] and 'Esc Leave' in x['legend'] for x in (v, v2))
         and v['help'].startswith('Choose the month') and v2['help'] == 'Left/Right select a page. Enter or Down moves into the page.' and v2['help2'] == '', f"{v['legend'][:30]!r} / {v2['legend'][:30]!r} help={v['help'][:30]!r} / {v2['help'][:30]!r}")
+    # 0.94: a date or time is one line of three fields: the line is highlighted, and the field that the keys change stands out in it, in colour and without
+    N, S_, T_, V_ = setup_table()[:4]; r = {}
+    for mono in (False, True):
+        tb = setup_table(mono)
+        for name, i, col in (('month', 0, 0), ('day', 1, 3), ('year', 2, 6), ('second', 5, 6)):
+            _, _, v = nav([DN] * i, mono=mono); s = v['scr']; ln = 4 + i // 3
+            cells = [s.attr(ln, c) for c in range(NAV.VCOL, NAV.VCOL + (10 if i < 3 else 8))]; w = 4 if name == 'year' else 2
+            r[name, mono] = s.attr(ln, 4) == tb[1] and cells[col:col + w] == [tb[3]] * w and set(cells[:col] + cells[col + w:]) == {tb[1]} and tb[1] != tb[3]
+    res['N14 the date and the time: the line is highlighted and exactly the selected field is not, in colour and monochrome'] = (len(r) == 8 and all(r.values()), str({k: v for k, v in r.items() if not v}))
 
     # 40-column / graphics mode: Setup asks INT 10h for mode 3 (the layout is 80x25) and gives the old mode back at exit
     r = {}
     for md in (1, 3, 7, 0x0D):
         m, out = run(img, syms, bytearray(base), [ESC], mode=md)
         r[md] = [hex(x) for x in m.int10]
-    res['N12 BDA mode 1 (40x25) or 0Dh (graphics): INT 10h AX=0003 first, the original mode back at Esc; modes 3 and 7 are left alone (one call, the restore)'] = (
-        r == {1: ['0x3', '0x1'], 3: ['0x3'], 7: ['0x7'], 0x0D: ['0x3', '0xd']}, str(r))
+    res['N12 BDA mode 1 (40x25) or 0Dh (graphics): INT 10h AX=0003 first, the original mode back at Esc; modes 3 and 7 are left alone: the screen Setup found is put back, and one call sets its cursor (0.94)'] = (
+        r == {1: ['0x3', '0x1'], 3: ['0x103'], 7: ['0x107'], 0x0D: ['0x3', '0xd']}, str(r))
     # Date editing keeps the day inside the month (M10): the day's wrap point is the month's length, a new month/year pulls the day back
     def date(y, mo, d, cent, keys):
         c = bytearray(base); c[0x09], c[0x08], c[0x07], c[0x32] = y, mo, d, cent; fix_sums(c)

@@ -4,8 +4,9 @@ Zip as a BIOS disk, CD INT 13h extensions, boot order. Logic only (tests/atapi_m
 Usage: python tests/test_m8.py [-DBUG_NOCSUM | -DBUG_NO55AA | -DBUG_NOREDIRECT | -DBUG_NOSKIP]   (each RED build must FAIL tests, see docs/M8.md)"""
 import sys, struct; sys.path.insert(0, 'tests')
 from harness import *
+from setupnav import SetupNav
 from priv import P, PH
-from screen import Screen, CLEAR, setup_any
+from screen import Screen, CLEAR, LOG, setup_any
 from atapi_model import Ide, Dev
 
 defs = tuple(sys.argv[1:])
@@ -67,7 +68,7 @@ def zip_image(sectors=8192):
 
 # ---- machine
 def screen(m):
-    return Screen.read(m).rows_text(CLEAR)      # POST/INT 18h text: characters AND the clear attribute
+    return Screen.read(m).rows_text(LOG)      # POST/INT 18h text: characters AND the clear attribute
 def text(m): return '\n'.join(screen(m))
 
 def bootm(ide, cd=0, zp=0, order=0, ram=640, flop=0):
@@ -121,12 +122,12 @@ m = bootm(ide)
 check('A1 master CD: AT_T0=1, T1=0, no packet command sent during POST', bda(m, 'AT_T0') == 1 and bda(m, 'AT_T1') == 0 and not pk_ops(ide), f'T0={bda(m,0xF1)} T1={bda(m,0xF2)} pkts={pk_ops(ide)}')
 names = [e[0] for e in ide.log]
 check('A1b on the wire: status 00h (an idle ATAPI device) makes hd_init skip its ATA IDENTIFY; IDENTIFY PACKET is the first command', names[:2] == ['IDENTIFY PACKET', 'blk'], f'{names[:4]}')
-check('A1c POST prints the device line', 'ATAPI 0: CD-ROM ATLAS CD MODEL' in text(m), [l for l in screen(m) if 'ATAPI' in l])
+check('A1c POST prints the device line', (Screen.read(m).report('CD/Zip master') or '').startswith('CD-ROM ATLAS CD MODEL'), Screen.read(m).report('CD/Zip master'))
 check('A1d no ATA disk: Zip/CD do not take 80h, count 0', bda(m, 0x75) == 0 and bda(m, 'ZIP_DRV') == 0 and bda(m, 'HD_PRES') == 0, f'75={bda(m,0x75)} FF={bda(m,0xFF)}')
 ide = Ide(Dev('cd', None), Dev('zip', zip_image()))
 m = bootm(ide)
 check('A2 master CD (empty) + slave Zip: T0=1 T1=2, Zip is fixed disk 80h, 40:75 = 1', (bda(m, 'AT_T0'), bda(m, 'AT_T1'), bda(m, 'ZIP_DRV'), bda(m, 0x75)) == (1, 2, 0x80, 1), f'{bda(m,0xF1)} {bda(m,0xF2)} {bda(m,0xFF):02X} {bda(m,0x75)}')
-check('A2b slave line printed', 'ATAPI 1: Zip/removable' in text(m))
+check('A2b slave line printed', (Screen.read(m).report('CD/Zip slave') or '').startswith('Zip/removable'))
 m = bootm(None)
 check('A3 no IDE devices: nothing detected, POST completes', (bda(m, 'AT_T0'), bda(m, 'AT_T1'), bda(m, 'ZIP_DRV')) == (0, 0, 0))
 ide = Ide(Dev('cd', None, pkt16=True))
@@ -331,13 +332,13 @@ def setup_run(cmos, keys):
     m.call('setup_main')
     return m
 c = cmos_default(); fix_sums(c)
-m = setup_run(c, [TAB_] + [DN_] * 7 + [RT_, DN_, RT_, RT_] + TS.SAVE)
+m = setup_run(c, SetupNav().keys('Boot from CD-ROM (ATAPI)') + [RT_, DN_, RT_, RT_] + TS.SAVE)
 check('G1 Setup: CD-ROM Off->First, Zip Off->Last: CMOS 3Dh = 24h, checksums valid, reset requested', m.reset_req and c[0x3D] == 0x24 and sums_ok(c), f'3Dh={c[0x3D]:02X} reset={m.reset_req} sums={sums_ok(c)}')
 c = cmos_default(); fix_sums(c)
-m = setup_run(c, [TAB_] + [DN_] * 7 + [LF_] + TS.SAVE)
+m = setup_run(c, SetupNav().keys('Boot from CD-ROM (ATAPI)') + [LF_] + TS.SAVE)
 check('G2 Left from Off wraps to Last (3Dh bits 3-2 = 2) and leaves the serial bits (3Dh bits 1-0) alone', c[0x3D] == 0x08 and sums_ok(c), f'3Dh={c[0x3D]:02X}')
 c = cmos_default(); c[0x3D] = 0x03; fix_sums(c)
-m = setup_run(c, [TAB_] + [DN_] * 7 + [RT_] + TS.SAVE)
+m = setup_run(c, SetupNav().keys('Boot from CD-ROM (ATAPI)') + [RT_] + TS.SAVE)
 check('G3 existing 3Dh serial bits (monitor Off, redirection On = 03h) survive an edit of the CD field', c[0x3D] == 0x07, f'3Dh={c[0x3D]:02X}')
 
 print(f'{"FAILED" if fails else "ALL PASS"}: {fails} failing')

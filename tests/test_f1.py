@@ -501,8 +501,8 @@ def sec_H(ck, m):
     ck('H1 INT 13h AH=09h on the ATA disk: AH = 0, CF clear (success)', out[0x09] == (0, 0), str(out[0x09]))
     ck('H2 AH=05h / 06h / 07h on a fixed disk: AH = 0Ch (unsupported track or invalid media), CF set', all(out[a] == (0x0C, 1) for a in (5, 6, 7)), str({hex(a): out[a] for a in (5, 6, 7)}))
     ck('H3 the rest of the list is as before: 0Ah/0Bh/0Eh/0Fh still 01h CF set (D2); 10h/11h/14h still success', all(out[a] == (1, 1) for a in (0x0A, 0x0B, 0x0E, 0x0F)) and all(out[a] == (0, 0) for a in (0x10, 0x11, 0x14)), str({hex(a): out[a] for a in out}))
-from screen import Screen, CLEAR
-def screen_has(m, text): return Screen.read(m).has(text, CLEAR)      # characters AND the clear attribute (POST text keeps the attribute under the teletype)
+from screen import Screen, CLEAR, LOG
+def screen_has(m, text): return Screen.read(m).has(text, LOG)      # characters AND the clear attribute (POST text keeps the attribute under the teletype)
 def sec_Z(ck, _m):
     msg = 'Keyboard: no answer'
     res = {}

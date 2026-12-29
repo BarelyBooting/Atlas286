@@ -60,7 +60,7 @@ def relabel_off(defs):
     return '-DM18_NO_RELABEL' in defs
 
 
-def active_lines(text, no_uxp, no_uxp2=False, no_beep=False, no_fps1=None, no_fd06=None, no_relabel=None, no_abswap=None):
+def active_lines(text, no_uxp, no_uxp2=False, no_beep=False, no_fps1=None, no_fd06=None, no_relabel=None, no_abswap=None, no_speed=None):
     """-> [(line, assembled)] for every line of `text`: assembled is False inside the M15_NO_UXP / M15_NO_UXP2 branch this switch state leaves out
     (the %if / %else / %endif lines of such a block are returned as not assembled too: they carry no text)"""
     off = {'M15_NO_UXP': bool(no_uxp), 'M15_NO_UXP2': bool(no_uxp2), 'M17_NO_POSTBEEP': bool(no_beep)}
@@ -72,9 +72,11 @@ def active_lines(text, no_uxp, no_uxp2=False, no_beep=False, no_fps1=None, no_fd
         off['M18_NO_RELABEL'] = bool(no_relabel)
     if no_abswap is not None:               # M19 A:/B: swap: decided only for a caller that passes it (tools/mkhelp.py), like M18_NO_FD06
         off['M19_NO_ABSWAP'] = bool(no_abswap)
+    if no_speed is not None:                # 0.94: a board without a CPU speed line has no "CPU speed" row (a board fact, not a switch): decided only for a caller that passes it
+        off['ATLAS_SPEED_CTL'] = not no_speed
     out, stack = [], []          # stack entries: None (another %if) or [is_uxp_block, branch_taken]
     for ln in text.splitlines():
-        m = re.match(r'^\s*%(ifdef|ifndef)\s+(M15_NO_UXP2?|M17_NO_POSTBEEP|M17_NO_FPS1|M18_NO_FD06|M18_NO_RELABEL|M19_NO_ABSWAP)\b', ln)
+        m = re.match(r'^\s*%(ifdef|ifndef)\s+(M15_NO_UXP2?|M17_NO_POSTBEEP|M17_NO_FPS1|M18_NO_FD06|M18_NO_RELABEL|M19_NO_ABSWAP|ATLAS_SPEED_CTL)\b', ln)
         if m and m.group(2) in off:
             stack.append([True, (m.group(1) == 'ifdef') == off[m.group(2)]])
             out.append((ln, False)); continue
@@ -90,6 +92,6 @@ def active_lines(text, no_uxp, no_uxp2=False, no_beep=False, no_fps1=None, no_fd
     return out
 
 
-def assembled_text(text, no_uxp, no_uxp2=False, no_beep=False, no_fps1=None, no_fd06=None, no_relabel=None, no_abswap=None):
+def assembled_text(text, no_uxp, no_uxp2=False, no_beep=False, no_fps1=None, no_fd06=None, no_relabel=None, no_abswap=None, no_speed=None):
     """the text with the left-out M15_NO_UXP / M15_NO_UXP2 branches removed (line count kept: a left-out line becomes empty)"""
-    return '\n'.join(ln if ok else '' for ln, ok in active_lines(text, no_uxp, no_uxp2, no_beep, no_fps1, no_fd06, no_relabel, no_abswap)) + '\n'
+    return '\n'.join(ln if ok else '' for ln, ok in active_lines(text, no_uxp, no_uxp2, no_beep, no_fps1, no_fd06, no_relabel, no_abswap, no_speed)) + '\n'

@@ -1,6 +1,7 @@
 ; SPDX-License-Identifier: MIT
 ; Atlas 286 (universal) - board profile: suntac-e8-untested (Suntac, EMS port E8h). Defines and macros only: this file emits no bytes.
 ; The core flags are the ibm5170's, on purpose: the same core code, with one chipset write in front. Nothing here has run on a board.
+%define ATLAS_BOARD 'Suntac, port E8h (untested)'   ; what this ROM is for, in the title of the POST report (tests/test_m20_ui.py)
 %define ATLAS_M3B_WRITEPATH     ; ATA write path, as every other board
 %define ATLAS_EXT_PROBE         ; extended memory sized in protected mode; the pins have set the memory (sheet p. 20)
 %define ATLAS_BASE_LOCATE       ; memory mode 0 has 512 KB of base memory (sheet p. 20), so the private block is found at run time

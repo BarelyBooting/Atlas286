@@ -81,11 +81,20 @@ The NEAT file runs in 86Box. No real NEAT board has run it yet, so its name says
 
 ## First start
 
-When the machine starts, POST runs a few quick checks and counts memory, then shows:
+When the machine starts, Atlas draws a report and fills it in as it goes, in four groups: processor, coprocessor and chipset; memory; drives; ports, boot order and whether the saved settings are good. Everything in it was found or measured during this start, except the floppy types and the boot order, which come from Setup, and the chipset on boards like the PB686, where a program cannot read it: there the report names the chipset the ROM was made for. The title line names the Atlas version and what the ROM was made for. "Untested" there means nobody has run that ROM on a real board yet.
+
+- "OK" beside a floppy drive means the drive moved its head and found track 0. It says nothing about the disk in it or the head's alignment.
+- A second hard disk, a CD-ROM and a Zip drive are listed only when there is one.
+- Warnings come under the report, in yellow (bright on a monochrome screen).
+- If the machine has to stop, that line is white on red (black on white without colour). The line under it says what to try.
+
+Then you see:
 
     Press DEL to enter Setup, F10 for the boot menu
 
-You have about 1.5 seconds. Press Del for Setup, or F10 (or F12 on a 101-key keyboard) for the boot menu.
+You have about 1.5 seconds. Press Del for Setup, or F10 (or F12 on a 101-key keyboard) for the boot menu. To read the report in peace, hold a Shift key: the screen waits until you let go, for a minute at most. The report stays on the screen when the boot begins and scrolls away as DOS prints.
+
+COM1 gets the plain start-up text, line by line, with a few more details than the screen shows.
 
 If the machine instead stops with `Base memory is not 640 KB: system halted. Check the RAM.` (POST code F7h, one long and four short beeps), the memory check found less than 640 KiB of conventional memory. That is what the source does with a 256 or 512 KiB configuration, and the halt comes before the Setup prompt. Extended memory does not help; only RAM that brings base memory up to 640 KiB does.
 
@@ -95,12 +104,13 @@ On a cold start you can press Esc during the memory test to skip the rest of it.
 
 ## Setup
 
-Setup has four pages: Standard, Advanced, Exit and Drives. (Version 0.92 and earlier have the first three.) The two lines at the bottom of the screen explain whichever row is selected.
+Setup has four pages: Standard, Advanced, Drives and Exit. Bright values can be changed; grey ones are only shown. The two lines under the page explain the selected row, and the last line of the screen lists the keys that work right now.
 
 Keys:
 
 - Left/Right pick a page; Down or Enter go into it; Tab goes to the next page.
 - Inside a page: Up/Down pick a row, and Left/Right or Enter change it. Up from the top row goes back to the page tabs.
+- The date and the time are one row each with three parts. Up and Down go through the parts too.
 - F10 saves and reboots, after asking. Esc leaves Setup, and asks first if anything changed.
 - Nothing is saved until F10.
 
@@ -116,23 +126,23 @@ Advanced page:
 - Boot order: C: then A:, A: then C:, or C: only.
 - Memory test: Quick tests a sample at a cold start; Thorough tests every cell.
 - NUM LOCK at boot: On or Off.
-- CPU speed (PB686): Fast (12 MHz) or Slow (8 MHz). Ctrl+Alt+keypad minus switches it until the next start.
+- Beep after POST: one short beep when the boot starts.
 - Serial POST mirror: copies the start-up text to COM1 at the speed you pick (8N1).
 - ROM monitor on COM1: a debugging aid that listens briefly on COM1 before booting. It can change memory and CMOS. A release image has it Off by default.
 - Console redirection to COM1: keys from COM1 reach DOS and BIOS text goes to COM1. Not with an EGA or VGA card, and Setup itself can't be used over COM1.
-- Boot from CD-ROM and Boot from Zip: First, Last or Off.
-- Floppy step test at cold boot: steps each drive out and back to track 0 and shows the result.
 - RAM parity check: On halts the machine on a parity error and says so. Default: Off.
+- CPU speed (PB686 only): Fast (12 MHz) or Slow (8 MHz). Ctrl+Alt+keypad minus switches it until the next start.
 - Video: read-only, Colour or Monochrome 80x25.
-- Beep after POST: one short beep when the boot starts.
-- Primary IDE channel: Auto, or None to leave the channel to a card with its own ROM (an XT-IDE or SCSI card, for example).
-
-Exit page: save and reboot, leave without saving, or load the defaults. Loading the defaults puts them on screen only; they are saved when you press F10. The date and time are kept.
 
 Drives page:
 
+- Floppy step test at cold boot: steps each drive out and back to track 0. A drive that passes shows OK in the start-up report.
 - Swap floppy drives: On or Off. Default: Off. See below.
 - Drive A: and drive B: after the reboot. Read-only. They show which type of drive will answer to each letter.
+- Primary IDE channel: Auto, or None to leave the channel to a card with its own ROM (an XT-IDE or SCSI card, for example).
+- Boot from CD-ROM and Boot from Zip: First, Last or Off.
+
+Exit page: save and reboot, leave without saving, or load the defaults. Loading the defaults puts them on screen only; they are saved when you press F10. The date and time are kept.
 
 ### Swapping A: and B:
 
@@ -148,10 +158,10 @@ This option has run on a software model and in the 86Box emulator, where DOS 6.2
 
 ## The F10 boot menu
 
-Press F10 (or F12) while `Press DEL...` is showing. The menu lists what POST found, numbered from 1: `Floppy A:`, `Hard disk C:`, `CD-ROM`, `Zip`.
+Press F10 (or F12) while `Press DEL...` is showing. The menu opens over the report and lists what POST found, numbered from 1: `Floppy A:`, `Hard disk C:`, `CD-ROM`, `Zip`.
 
-- Press a number to boot that device once. The choice isn't saved.
-- Esc, or about 10 seconds without a choice, uses the normal boot order.
+- Press a number to boot that device once, or pick it with Up and Down and press Enter. The choice isn't saved.
+- Esc uses the normal boot order. So does waiting: the menu counts down 10 seconds, and starts again when you press Up or Down.
 - If the chosen device doesn't boot, Atlas carries on with the normal boot order.
 - B: isn't offered. A DOS disk in B: can't boot from B:, so put a boot floppy in A:, or swap the drives in Setup.
 

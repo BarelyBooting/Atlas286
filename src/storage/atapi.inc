@@ -792,7 +792,11 @@ atp13:
 .extbad: add sp, 4
         jmp int13.bad
 .chs:   call atp_prep
+%ifndef M19_NO_ALATP
+        jc .none
+%else
         jc int13.fail
+%endif
         mov cl, [bp + 12]
         mov ch, [bp + 13]
         mov dh, [bp + 11]
@@ -833,7 +837,14 @@ atp13:
         mov bx, [bp + 8]
         mov es, [bp + 16]
         call blk_xfer
-%ifndef M19_NO_HMA
+%ifndef M19_NO_ALATP
+        jnc .okz
+        cmp byte [bp + 15], 4           ; AH=02h/03h return AL = the sectors done, as on an ATA disk (blk_xfer leaves CX = the sectors not done); a verify
+        je .fz                          ; keeps its AL
+        sub [bp + 14], cl
+.fz:    jmp int13.fail
+.okz:   jmp int13.ok
+%elifndef M19_NO_HMA
         jnc .okz
         cmp ah, 0x09                    ; rc1 R-1: a buffer that cannot be honoured: AL = 0 sectors done
         jne .fz
@@ -845,6 +856,12 @@ atp13:
         jmp int13.ok
 %endif
 .bad2:  mov ah, 0x04
+%ifndef M19_NO_ALATP
+.none:  cmp byte [bp + 15], 4           ; refused, or not ready, before any sector: AL = 0
+        je .nv
+        mov byte [bp + 14], 0
+.nv:
+%endif
         jmp int13.fail
 .params: call atp_prep
         jc int13.fail

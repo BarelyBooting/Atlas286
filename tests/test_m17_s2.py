@@ -40,6 +40,7 @@ from harness import *
 from priv import P, PH
 import test_m11b as M11
 from test_setup import UP, DN, LF, RT, TAB, ENT, KY, SAVE, RTC_REGS, run
+from setupnav import SetupNav
 
 BOARDS = ('pb686', '86box-neat')
 BASE = ('-DATLAS_EXT_PROBE',)
@@ -67,7 +68,7 @@ def post(img, syms, c):
 
 
 def ld_save(img, syms):
-    c = fixture(0xA2); run(img, syms, c, [TAB, TAB, DN, DN, ENT, KY] + SAVE)     # Load defaults (answered y), then save: test_m11b's 'ld' path
+    c = fixture(0xA2); run(img, syms, c, SetupNav().keys('Restore all defaults') + [ENT, KY] + SAVE)     # Load defaults (answered y), then save: test_m11b's 'ld' path
     return bytearray(c)
 
 

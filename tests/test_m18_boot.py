@@ -11,7 +11,7 @@
         there to 0:7C00 (or INT 18h, or Setup).  The BDA tick is frozen unless a row says it lives.
         L1  F10 in the Del window opens the menu: the hint reads "Press DEL to enter Setup, F10 for the boot menu" and the menu lists exactly the devices of
             the rig (A:, C: = 80h if a fixed disk that is not the Zip, CD-ROM, Zip; B: is not offered, D228 item 11), numbered 1-n, then the prompt
-            "Choose 1-n, ..."; three rigs                                                RED -DBUG_M18_FD11_BMENU (B: offered again)
+            the keys (a box since 0.94); three rigs                                                RED -DBUG_M18_FD11_BMENU (B: offered again)
         K12 F12 (86h, 101-key only) opens it too                                         RED -DM18_NO_FD11, -DBUG_M18_FD11_NOF12
         B1  each listed device, chosen, boots: the first read is that drive and 0:7C00 is reached with its DL (A: 00h, B: 01h, C: 80h, CD-ROM E0h, Zip its
             drive), the normal order of the case boots something else
@@ -30,7 +30,7 @@ Usage: python tests/test_m18_boot.py [pb686|86box-neat]     exit 1 on a FAIL or 
 import sys, os, collections
 sys.path.insert(0, 'tests')
 from harness import *
-from screen import Screen, CLEAR
+from screen import Screen, CLEAR, LOG
 
 BOARDS = [a for a in sys.argv[1:] if a in ('pb686', '86box-neat')] or ['pb686', '86box-neat']
 tally = collections.Counter()
@@ -71,7 +71,7 @@ def sc_is01(board, defs):
         pass
     at = (uc.reg_read(UC_X86_REG_CS) << 4) + uc.reg_read(UC_X86_REG_EIP)
     ah = m.mem(MARK, 1)[0]
-    shown = Screen.read(m).has(b'No bootable disk', CLEAR)        # characters AND the screen's own attribute (tests/screen.py)
+    shown = Screen.read(m).has(b'No bootable disk', LOG)        # characters AND the screen's own attribute (tests/screen.py)
     ok = at == T19 and ah == 0x00 and shown
     return ok, f'stopped at {at:05X} (trap {T19:05X}), INT 16h AH recorded {ah:02X} (EEh = never called), message on screen {shown}'
 
@@ -196,6 +196,10 @@ class Rig:
             s.at_menu = None
             def mon(uc_, a, sz, ud): s.at_menu = s.k16
             hs.append(uc.hook_add(UC_HOOK_CODE, mon, None, 0xF0000 + syms['boot_menu'], 0xF0000 + syms['boot_menu']))
+        s.menu = None                                     # 0.94: the menu is a box that goes again, so it is read while it is up (at every marking of the choice)
+        if 'mn_sel' in syms:
+            def up(uc_, a, sz, ud): s.menu = s.screen_rows()
+            hs.append(uc.hook_add(UC_HOOK_CODE, up, None, 0xF0000 + syms['mn_sel'], 0xF0000 + syms['mn_sel']))
         uc.reg_write(UC_X86_REG_CS, 0xF000)
         try:
             uc.emu_start(s.hook_at, 0x100000, 0, budget)
@@ -224,20 +228,20 @@ class Rig:
         return s.m.cmos[0x39] == order and s.m.cmos[0x3D] == ext and not w, f'39h={s.m.cmos[0x39]:02X} 3Dh={s.m.cmos[0x3D]:02X} writes to them after the menu={w}'
 
     def screen_rows(s):
-        return [r.rstrip() for r in Screen.read(s.m).rows_noattr('FD11: the menu rows are located by text; the hint row is also checked with has(..., CLEAR)')]
+        return [r.rstrip() for r in Screen.read(s.m).rows_noattr('FD11: the menu rows are located by text; the hint row is also checked with has(..., LOG)')]
 
 
 def menu_shown(rig, want):
-    """the hint, the title, then exactly the numbered devices `want`, then the prompt"""
-    rows = rig.screen_rows()
-    hint = Screen.read(rig.m).has(HINT_NEW, CLEAR)
+    """the hint on the screen; in the box: the title, a blank line, exactly the numbered devices `want`, a blank line, the keys"""
+    rows = [r[r.index('\xb3') + 1:r.rindex('\xb3')].strip() if r.count('\xb3') > 1 else '' for r in rig.menu or []]
+    hint = Screen.read(rig.m).has(HINT_NEW, LOG)
     if TITLE not in rows:
         return False, f'hint={hint} no "{TITLE}" row'
     i = rows.index(TITLE)
-    got = rows[i + 1:i + 1 + len(want)]
+    got = rows[i + 2:i + 2 + len(want)]
     exp = [f'{n} {NAME[d]}' for n, d in enumerate(want, 1)]
-    prm = rows[i + 1 + len(want)] if i + 1 + len(want) < len(rows) else ''
-    ok = hint and got == exp and prm.startswith(f'Choose 1-{len(want)}, or Esc for the normal boot order:')
+    prm = rows[i + 3 + len(want)] if i + 3 + len(want) < len(rows) and not rows[i + 1] and not rows[i + 2 + len(want)] else ''
+    ok = hint and got == exp and prm.endswith('Choose   Enter Boot   Esc Normal order')
     return ok, f'hint={hint} rows={got} want={exp} prompt={prm!r}'
 
 
@@ -351,14 +355,16 @@ def fd11_nokey(board):
         at, dl = r.go([])
         rows = r.screen_rows()
         return r, at, dl, list(r.tl), [w for w in r.m.cmos_writes], rows
-    a = one(())
+    n = one(())                                           # the 0.94 report needs the menu in the build, so the rows are compared between two plain logs, the rest with the default build too
+    a = one(('-DM20_NO_UI',))
     b = one(('-DM18_NO_FD11',))
     hint_a = [i for i, x in enumerate(a[5]) if x.startswith(HINT_OLD)]
     hint_b = [i for i, x in enumerate(b[5]) if x.startswith(HINT_OLD)]
     rest_a = [x for i, x in enumerate(a[5]) if i not in hint_a]
     rest_b = [x for i, x in enumerate(b[5]) if i not in hint_b]
-    new_hint = len(hint_a) == 1 and a[5][hint_a[0]] == HINT_NEW and Screen.read(a[0].m).has(HINT_NEW, CLEAR)
-    same = a[1:5] == b[1:5] and rest_a == rest_b and hint_a == hint_b
+    new_hint = len(hint_a) == 1 and a[5][hint_a[0]] == HINT_NEW and Screen.read(a[0].m).has(HINT_NEW, LOG)
+    new_hint = new_hint and Screen.read(n[0].m).has(HINT_NEW, LOG)
+    same = n[1:5] == a[1:5] == b[1:5] and rest_a == rest_b and hint_a == hint_b
     return new_hint and same, (f'boot {a[1]} DL={a[2]} vs {b[1]} DL={b[2]}; reads {[hex(x) for x in a[3]]} vs {[hex(x) for x in b[3]]}; CMOS writes equal={a[4] == b[4]}; '
                                f'other rows equal={rest_a == rest_b}; hint row {hint_a} {a[5][hint_a[0]] if hint_a else None!r}')
 

@@ -4,6 +4,8 @@ Usage: python tests/test_b2.py (builds the image itself, once per RED switch)   
 Evidence label U (a model of the CPU, RAM, 61h, CMOS): NOT 86Box (it has no parity), NOT iron. Every guard has a RED build ('PASS RED ...' = the build broke the named check)."""
 import sys, os, re, pathlib; sys.path.insert(0, 'tests')
 from memmodel import *
+from screen import STOP
+from setupnav import SetupNav
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 tally = {'PASS': 0, 'FAIL': 0}
 def check(name, ok, msg=''):
@@ -92,16 +94,17 @@ def nmi(p61):
     m.scr = screen(m)
     return m
 mp = nmi(0x80)
-check('P5a NMI with the parity latch (61h bit 7): the screen says "Parity error", NOT "I/O channel check"; checkpoint FAh; the handler never returns', mp.scr.has('Parity error', CLEAR) and mp.scr.lacks('I/O channel') and 0xFA in mp.p80 and mp.at != 0xF0000 + mp.stub, f'p80={mp.p80}')
+check('P5a NMI with the parity latch (61h bit 7): the screen says "Parity error", NOT "I/O channel check"; checkpoint FAh; the handler never returns', mp.scr.has('Parity error', STOP) and mp.scr.lacks('I/O channel') and 0xFA in mp.p80 and mp.at != 0xF0000 + mp.stub, f'p80={mp.p80}')
 mi = nmi(0x40)
-check('P5b NMI with the I/O channel check latch (bit 6): "I/O channel check", NOT "Parity error"; checkpoint FBh; halts', mi.scr.has('I/O channel check', CLEAR) and mi.scr.lacks('Parity') and 0xFB in mi.p80 and mi.at != 0xF0000 + mi.stub, f'p80={mi.p80}')
+check('P5b NMI with the I/O channel check latch (bit 6): "I/O channel check", NOT "Parity error"; checkpoint FBh; halts', mi.scr.has('I/O channel check', STOP) and mi.scr.lacks('Parity') and 0xFB in mi.p80 and mi.at != 0xF0000 + mi.stub, f'p80={mi.p80}')
 mx = nmi(0xC0)
-check('P5c both latches: both texts are shown (I/O channel first, then the parity condition that halts); checkpoint FAh', mx.scr.has('I/O channel check', CLEAR) and mx.scr.has('Parity error', CLEAR) and 0xFA in mx.p80 and mx.at != 0xF0000 + mx.stub, f'p80={mx.p80}')
+check('P5c both latches: both texts are shown (I/O channel first, then the parity condition that halts); checkpoint FAh', mx.scr.has('I/O channel check', CLEAR) and mx.scr.has('Parity error', STOP) and 0xFA in mx.p80 and mx.at != 0xF0000 + mx.stub, f'p80={mx.p80}')
 check('P5d armed or not, the handler of an NMI that is neither (the IRQ13 path calls it): returns at once, no text, no checkpoint', (lambda m: m.at == 0xF0000 + m.stub and not m.p80 and m.scr.lacks('Parity'))(nmi(0x00)), '')
 
 # P6: Setup
 UP, DN, LF, RT, TAB, ENT, ESC, F10 = 0x4800, 0x5000, 0x4B00, 0x4D00, 0x0F09, 0x1C0D, 0x011B, 0x4400
 img_s, syms_s = build((), board=board)
+PAR = SetupNav(board).keys('RAM parity check (NMI)')
 import test_setup as TS                       # M11: F10 now opens the leave dialog (more keys than the 16-slot BDA ring holds): the Setup key feeder lives in test_setup
 def setup_run(cmos, keys):
     m = TS.setup_machine(img_s, syms_s, cmos, keys)
@@ -110,13 +113,13 @@ def setup_run(cmos, keys):
 from screen import Screen, setup_any
 def row(m, r): return Screen.read(m).row_text(r, setup_any())     # characters AND attribute (a Setup text cell must carry one of Setup's own attributes, derived from setup.asm)
 c = cmos_default(checksum=False); c[0x3D] = 0x41; fix_sums(c)
-m = setup_run(bytearray(c), [TAB] + [DN] * 10)
+m = setup_run(bytearray(c), PAR)
 rows = [row(m, r) for r in range(4, 18)]
 rr = [r for r in rows if 'RAM parity check (NMI)' in r]
-check('P6a the Advanced page has the row "RAM parity check (NMI)" (11th row) and it shows Off by default', len(rr) == 1 and 'Off' in rr[0].split('(NMI)')[1], ascii(rr))
-c = bytearray(c); m = setup_run(c, [TAB] + [DN] * 10 + [RT] + TS.SAVE)
+check('P6a the Advanced page has the row "RAM parity check (NMI)" and it shows Off by default', len(rr) == 1 and 'Off' in rr[0].split('(NMI)')[1], ascii(rr))
+c = bytearray(c); m = setup_run(c, PAR + [RT] + TS.SAVE)
 check('P6b Right on that row, F10: CMOS 3Dh bit 7 set, the other bits of 3Dh unchanged (41h -> C1h), both checksums valid', c[0x3D] == 0xC1 and sums_ok(c), f'3Dh={c[0x3D]:02X} sums_ok={sums_ok(c)}')
-c = bytearray(cmos_default(checksum=False)); c[0x3D] = 0xC1; fix_sums(c); m = setup_run(c, [TAB] + [DN] * 10 + [RT] + TS.SAVE)
+c = bytearray(cmos_default(checksum=False)); c[0x3D] = 0xC1; fix_sums(c); m = setup_run(c, PAR + [RT] + TS.SAVE)
 check('P6c ... and Right again turns it Off (the option is a plain Off/On toggle, nothing else in 3Dh moves)', c[0x3D] == 0x41 and sums_ok(c), f'3Dh={c[0x3D]:02X}')
 
 # ---------------------------------------------------------------------------------------------- RED builds

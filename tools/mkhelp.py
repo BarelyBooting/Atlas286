@@ -24,7 +24,7 @@ help.txt format (plain ASCII; a line starting with '#' is a comment, blank lines
     $ <id>                                   one Setup string (status line, dialog, legend ...), then EXACTLY one text line.  <id> must be used by
     $ <id> | board=a,b                       setup.asm as hs_<id>, and every hs_<id> setup.asm uses must be defined.
     = "<phrase>"                             a phrase that many texts repeat. The ROM holds it once (hp_<n>) and a text names it by the byte 80h + n, which vstr in
-                                             setup.asm expands; the screen shows the same text. Not used in a -DM19_NO_ABSWAP build, which has the old bytes.
+                                             setup.asm expands; the screen shows the same text.
     {NAME} in a text line is replaced by a fact derived from the source (PRIV_KB, DEF_FLOPPY_A, DEF_FLOPPY_B, DEF_BOOT, DEF_SERIAL, DEF_MON, RTC_RESET);
     the length limit is applied AFTER the replacement.
 
@@ -34,7 +34,7 @@ trailing spaces; an empty or missing text line; a wrong number of text lines; an
 MKHELP_BUG=<name[,name]> (tests only) switches one check off so the tests can show that the refusal fixtures really catch a defect:
     maxlen, ascii, dup, unknown, missing, empty, label, lines, trailing, token, uxp (the M15_NO_UXP switch is ignored: every build reads as the FULL one),
     uxp2 (the same for M15_NO_UXP2)."""
-import argparse, os, pathlib, re, sys
+import argparse, os, pathlib, re, sys, functools
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
@@ -120,20 +120,26 @@ def db_text(body):
     return ''.join(out)
 
 
-def read_setup(path):
+def speed_ctl(board, root=ROOT):
+    """0.94: the board has a CPU speed line (boards/<board>/profile.inc defines ATLAS_SPEED_CTL): only such a board has the "CPU speed" row"""
+    p = pathlib.Path(root) / 'boards' / board / 'profile.inc'
+    return p.exists() and re.search(r'^\s*%define\s+ATLAS_SPEED_CTL\b', p.read_text(encoding='utf-8'), re.M) is not None
+
+
+def read_setup(path, board='pb686'):
     """-> dict(pages=[(label, [FLD,...])], labels={u_x: text}, enums={name: [labels]}, text=<source>)"""
-    text = uxpbranch.assembled_text(pathlib.Path(path).read_text(encoding='utf-8'), uxp_off(), uxp2_off(), beep_off(), fps1_off(), fd06_off(), relabel_off(), abswap_off())     # M15 UXP, UXP2, M17 B2-16, FPS-1, M18 FD-06: only what this build assembles
+    text = uxpbranch.assembled_text(pathlib.Path(path).read_text(encoding='utf-8'), uxp_off(), uxp2_off(), beep_off(), fps1_off(), fd06_off(), relabel_off(), abswap_off(), not speed_ctl(board))     # M15 UXP, UXP2, M17 B2-16, FPS-1, M18 FD-06: only what this build assembles
     lines = text.splitlines()
     labels = {}
     for ln in lines:
-        m = re.match(r'^(u_\w+):\s*db\s+(.*)$', ln)
+        m = re.match(r'^(u_\w+):\s*db\s+(.*)$', ln) or re.match(r"^\s+USTR\s+(u_\w+)\s*,\s*('[^']*')", ln)
         if m:
             labels[m.group(1)] = db_text(m.group(2))
     pages = []
     for ln in lines:
-        m = re.match(r'^(?:pages:)?\s+dw\s+(u_\w+)\s*,\s*(\d+)\s*,\s*(f_\w+)\s*(?:;.*)?$', ln) or re.match(r'^pages:\s+dw\s+(u_\w+)\s*,\s*(\d+)\s*,\s*(f_\w+)\s*(?:;.*)?$', ln)
+        m = re.match(r'^(?:pages:)?\s+dw\s+(u_\w+)\s*,\s*(\d+|N_\w+)\s*,\s*(f_\w+)\s*(?:;.*)?$', ln) or re.match(r'^pages:\s+dw\s+(u_\w+)\s*,\s*(\d+|N_\w+)\s*,\s*(f_\w+)\s*(?:;.*)?$', ln)
         if m:
-            pages.append((m.group(1), int(m.group(2)), m.group(3)))
+            pages.append((m.group(1), int(m.group(2)) if m.group(2).isdigit() else None, m.group(3)))      # N_x: counted by NASM from the table itself
     if not pages:
         raise Refused('no `pages:` table found in ' + str(path))
     tables = {}
@@ -159,7 +165,7 @@ def read_setup(path):
         tables[tname] = rows
     out = []
     for pl, cnt, tname in pages:
-        if cnt != len(tables[tname]):
+        if cnt is not None and cnt != len(tables[tname]):
             raise Refused('pages table says %s has %d rows, the table has %d FLD rows' % (tname, cnt, len(tables[tname])))
         out.append((pl, tables[tname]))
     enums = {}
@@ -172,11 +178,13 @@ def item_list(setup):
     """-> [(page, row, label_text, FLD args)] in on-screen order"""
     items = []
     for p, (pl, rows) in enumerate(setup['pages']):
+        above = None
         for r, fld in enumerate(rows):
-            lab = setup['labels'].get(fld[0])
+            lab = above if fld[0] == '0' else setup['labels'].get(fld[0])      # 0: one more field on the line above (the day and year of a date)
             if lab is None:
                 raise Refused('FLD label %s has no `%s: db` line' % (fld[0], fld[0]))
             items.append((p, r, lab, fld))
+            above = lab
     return items
 
 
@@ -289,7 +297,7 @@ def parse_help(text, where='help.txt'):
                 else:
                     raise Refused('%s:%d: bad qualifier `%s` (want uxp=on, uxp=off, uxp2=on, uxp2=off, beep=on, beep=off, fps1=on or fps1=off)' % (where, n, q))
             if ln[0] == '@':
-                if len(parts) != 2 or not re.fullmatch(r'\d+\.\d+', parts[0]):
+                if len(parts) != 2 or not re.fullmatch(r'\d+\.(\d+|\*)', parts[0]):
                     raise Refused('%s:%d: bad item header (want `@ <page>.<row> | <label>`)' % (where, n))
                 cur = dict(kind='@', key=parts[0], label=parts[1], boards=boards, uxp=uxp, uxp2=uxp2, beep=beep, fps1=fps1, fd06=fd06, relabel=relabel, abswap=abswap, lines=[], lineno=n)
             else:
@@ -305,19 +313,58 @@ def parse_help(text, where='help.txt'):
 
 
 def phrases(text):
-    """the `= "<phrase>"` lines of help.txt, in order: phrase n is the byte 80h + n in a packed text. None in a -DM19_NO_ABSWAP build"""
-    if abswap_off():
-        return []
+    """the `= "<phrase>"` lines of help.txt, in order: phrase n is the byte 80h + n in a packed text"""
     p = re.findall(r'^= "(.*)"\r?$', text, re.M)
     if len(p) > 128 or len(set(p)) != len(p):
         raise Refused('%d phrases, %d different: at most 128, each once' % (len(p), len(set(p))))
     return p
 
 
-def pack(t, ph):
+ARROWS = {'\\u': '\x18', '\\d': '\x19', '\\l': '\x1b', '\\r': '\x1a'}      # in a USTR text: an arrow of the PC character set
+
+
+def arrows(t):
+    return re.sub(r'\\[udlr]', lambda m: ARROWS[m[0]], t)
+
+
+def ustrings(setup, root=ROOT):
+    """0.94: the `USTR name, 'text'` lines of setup.asm (as this build assembles it) and of the POST screen: texts drawn by vstr, so they can be packed too"""
+    p = pathlib.Path(root) / 'src/core/postscr.asm'
+    src = setup['text'] + '\n' + (p.read_text(encoding='utf-8') if p.exists() else '')
+    return dict(re.findall(r"^\s+USTR\s+(\w+)\s*,\s*'([^']*)'", src, re.M))
+
+
+def pack(t, ph, self_=None):
+    """t in the fewest bytes: characters, and phrase n as 80h + n (self_: the text of the phrase being packed itself, which may not stand for itself)"""
+    use = _starts(tuple(ph))
+    best = [None] * len(t) + [(0, None, 0)]             # from the end: (bytes, phrase, length) of the shortest way to write t[i:]
+    for i in range(len(t) - 1, -1, -1):
+        b = (best[i + 1][0] + 1, None, 1)
+        for p, n in use.get(t[i:i + 2], ()):
+            if p != self_ and t.startswith(p, i) and best[i + len(p)][0] + 1 < b[0]:
+                b = (best[i + len(p)][0] + 1, n, len(p))
+        best[i] = b
+    out, i = '', 0
+    while i < len(t):
+        _, n, k = best[i]
+        out += t[i] if n is None else chr(0x80 + n)
+        i += k
+    return out
+
+
+@functools.lru_cache(maxsize=8)
+def _starts(ph):
+    d = {}
     for n, p in enumerate(ph):
-        t = t.replace(p, chr(0x80 + n))
-    return t
+        if len(p) < 2:
+            raise Refused('phrase %r: at least two characters' % p)
+        d.setdefault(p[:2], []).append((p, n))
+    return d
+
+
+def phrase_table(ph):
+    """what the ROM holds of the phrases: each one packed too (a phrase may hold shorter ones), behind its length"""
+    return [pack(p, ph, p) for p in ph]
 
 
 def expand(data, text=None):
@@ -357,6 +404,14 @@ def resolve(help_text, setup, board, root=ROOT, where='help.txt'):
     fl = facts(setup, root)
     keys = {'%d.%d' % (p, r): (lab, fld) for p, r, lab, fld in items}
     refs = sorted(set(re.findall(r'\bhs_([a-z][a-z0-9_]*)\b', setup['text'])))
+    for rec in recs:                                # `<page>.*`: the row is the item of that page with this label
+        if rec['kind'] == '@' and rec['key'].endswith('.*'):
+            hit = [k for k, (lab, _) in keys.items() if k.startswith(rec['key'][:-1]) and lab.strip() == rec['label']]
+            if len(hit) == 1:
+                rec['key'] = hit[0]
+            elif not applies(rec, board):
+                rec['key'] = None                   # another board's row
+    recs = [r for r in recs if r['key'] is not None]
     # per-record checks (every record, for every board: a record for another board must be sound too)
     for rec in recs:
         w = '%s:%d' % (where, rec['lineno'])
@@ -419,11 +474,11 @@ def build(help_text, setup, board, root=ROOT, where='help.txt'):
 
     ph = phrases(help_text)
 
-    def db(t):
+    def db(t, end=True, self_=None):
         parts, cur = [], ''
-        t = pack(t, ph)
+        t = pack(t, ph, self_)
         for ch in t:
-            if ch == "'" or ch > '~':
+            if ch == "'" or not ' ' <= ch <= '~':
                 if cur:
                     parts.append("'%s'" % cur)
                     cur = ''
@@ -432,6 +487,8 @@ def build(help_text, setup, board, root=ROOT, where='help.txt'):
                 cur += ch
         if cur:
             parts.append("'%s'" % cur)
+        if not end:
+            return ', '.join(parts)
         parts.append('0')
         return 'db ' + ', '.join(parts)
     for k in order:
@@ -443,8 +500,11 @@ def build(help_text, setup, board, root=ROOT, where='help.txt'):
         if s in schosen:
             out.append('hs_%s: %s' % (s, db(schosen[s]['text'][0])))
     if ph:
-        out.append('hp_tab: dw ' + ', '.join('hp_%d' % n for n in range(len(ph))))
-        out += ["hp_%d: db '%s', 0" % (n, p) for n, p in enumerate(ph)]
+        out.append('hp_tab:')
+        out += ['        db %d, %s' % (len(q), db(p, False, p)) for p, q in zip(ph, phrase_table(ph))]
+        us = ustrings(setup, root)
+        out[1:1] = ['%ifdef HELP_DEFS'] + [x for n, t in us.items() for x in ("%%define UT_%s '%s'" % (n, t), '%%define UP_%s %s' % (n, db(arrows(t), False)))] + ['%else']
+        out.append('%endif')
     stats = dict(items=len(keys), strings=len(refs), longest=max([len(t) for r in list(chosen.values()) + list(schosen.values()) for t in r['text']] or [0]))
     return '\n'.join(out) + '\n', stats
 
@@ -459,7 +519,7 @@ def main(argv=None):
     a = ap.parse_args(argv)
     try:
         text = pathlib.Path(a.help_file).read_bytes().decode('utf-8')
-        src, st = build(text, read_setup(a.setup), a.board, pathlib.Path(a.root), pathlib.Path(a.help_file).name)
+        src, st = build(text, read_setup(a.setup, a.board), a.board, pathlib.Path(a.root), pathlib.Path(a.help_file).name)
     except Refused as e:
         print('mkhelp REFUSED: %s' % e)
         return 1

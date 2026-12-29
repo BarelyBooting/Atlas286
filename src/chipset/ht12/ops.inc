@@ -8,6 +8,7 @@
 
 ; HT12_ID: ZF set = an HT12. Register 17h, read only: bits 7-4 are the identification number, 1; bits 3-0 the revision, 0 = Rev. A (p. 14). Asking takes one write, to
 ; the index register, which is put back as it was. (The book's "Default 1" is the value of the field: Headland's HT22 book prints its own as 0001, 9/91, p. 79.) No stack, no RAM. Changes AX, DX.
+; Exactly 17h is refused: it is the index just written. INFERRED: no HT12 of revision 7 exists; the book names only revision 0, and one would be left alone.
 %macro HT12_ID 0
         mov dx, 0x1ED
         in al, dx
@@ -19,7 +20,10 @@
         xchg al, ah
         mov dx, 0x1ED
         out dx, al
-        and ah, 0xF0
+        cmp ah, 0x17            ; with no HT12 a floating bus can give back the last byte written, the index: not an answer
+        jne %%c
+        mov ah, 0
+%%c:    and ah, 0xF0
         cmp ah, 0x10
 %endmacro
 

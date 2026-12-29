@@ -3,6 +3,7 @@
 ; Three pins set the memory: RSEL2, RSEL1, RSEL0, 256 KB to 640 KB plus 3.4 MB. ROM at 0E0000-0FFFFF and FE0000-FFFFFF (G-2 GC101/GC102 data sheet, November
 ; 1987, p. 7, 9, 21). The book describes no configuration register. HISPEED and IOHALFSP (p. 7, 21) are pins: what drives them is the board's business.
 ; The core flags are the ibm5170's, on purpose: the same core code. No physical board has run this.
+%define ATLAS_BOARD 'G-2 GC101/GC102 (untested)'   ; what this ROM is for, in the title of the POST report (tests/test_m20_ui.py)
 %define ATLAS_M3B_WRITEPATH     ; ATA write path, as every other board
 %define ATLAS_EXT_PROBE         ; extended memory sized in protected mode; the straps have set the memory
 %define ATLAS_BASE_LOCATE       ; less than 640 KB of base memory is a normal strapping, so the private block is found at run time

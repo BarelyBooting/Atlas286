@@ -742,7 +742,34 @@ cmos_post:                      ; RTC init + validity + checksum check at POST; 
         test al, 0x80
         jnz .pw
         or bp, 2
-.pw:    call cmos_load
+.pw:
+%ifndef M19_NO_CENT20
+        test bl, 0x80           ; century 19h with a year 00-79: no clock this BIOS runs on was set in 1900-1979. The machine kept 19h over the year 2000, or
+        jz .cdone               ; its old BIOS never wrote 32h. 20h, before the shadow, INT 1Ah or the day of week read it. 80-99 stay 19xx. (Lost power: the
+        mov al, 0x32            ; date is reset below.) The year counts in the clock's own mode, BCD or binary, and only if it is a real year.
+        call cmos_rd
+        cmp al, 0x19
+        jne .cdone
+        call rtc_uip
+        mov al, 0x0B
+        call cmos_rd
+        mov dl, al
+        mov al, 9
+        call cmos_rd
+        test dl, 4
+        jz .cbcd
+        cmp al, 80
+        jae .cdone
+        jmp short .cset
+.cbcd:  cmp al, 0x80
+        jae .cdone
+        call bcd_ok
+        jc .cdone
+.cset:  mov ax, 0x2032
+        call cmos_wr
+.cdone:
+%endif
+        call cmos_load
         mov si, SHB + 0x10
         mov cx, 0x1E
         call sum_range
@@ -1054,6 +1081,14 @@ cmos_apply:                     ; BDA 40:10 from the equipment byte, NUM LOCK fr
         call cmos_wr_off
 %endif
 %endmacro
+%macro EXT_DRIVE 0              ; F-5170-EXTHOLD (2026-12-28, at.asm a20_test): the selector 0008h, never one of the two patterns, is driven on the data bus between the
+%ifdef ATLAS_EXTHOLD            ; write and the read-back, so a bus that keeps its last word above the last card is not counted as memory. Clobbers AX
+%ifndef M19_NO_EXTHOLD
+        push es
+        pop ax
+%endif
+%endif
+%endmacro
 ext_probe:
         mov al, 0x80            ; NMI off: POST's CMOS reads unmask it, and an NMI in PM (IDT = real IVT) is a triple fault
         out 0x70, al
@@ -1080,6 +1115,12 @@ ext_probe:
 %endif
 %endif
 %ifdef ATLAS_CMOS_VERIFY
+%define PROBE_SHUTCHK
+%endif
+%ifndef M19_NO_DEADCMOS       ; 2026-12-28: on every board. Without it a PB686 or NEAT whose CMOS chip is dead restarted for ever at checkpoint 04h
+%define PROBE_SHUTCHK
+%endif
+%ifdef PROBE_SHUTCHK
 %ifndef BUG_M20_PROBE_NOCHK     ; RED fixture: the probe trusts the shutdown byte unseen
         mov ax, 0x0A0F          ; F-5170-CMOSVFY (2026-12-21): the probe returns from protected mode through a CPU reset, and the reset entry knows it
         CMOS_WR_P            ; only by CMOS 0Fh = 0Ah. A cell that does not give 0Ah back would turn that reset into a cold POST and the probe
@@ -1122,9 +1163,11 @@ ext_probe:
         mov es, ax
         mov si, [es:0]
         mov word [es:0], 0xA55A
+        EXT_DRIVE
         cmp word [es:0], 0xA55A
         jne .d
         mov word [es:0], 0x5AA5
+        EXT_DRIVE
         cmp word [es:0], 0x5AA5
         jne .d
 %ifdef M18_NO_IS13

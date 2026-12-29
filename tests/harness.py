@@ -163,6 +163,7 @@ class Machine:
         self.cards, self.crtc, self.cidx6845, self.extra = (), {}, {}, []
         self.ide = None              # M8: optional modelled IDE channel (tests/atapi_model.py)
         self.ide2 = None             # M18 FD-13: optional SECONDARY channel (170h-177h, 376h), the same models, ports given to it as 1F0h-1F7h / 3F6h; none: reads FFh
+        self.com = None              # set by boot()
         self.cidx = 0
         self.cmos_writes = []        # (reg, value) for every OUT 71h
         self.resets = 0
@@ -386,6 +387,9 @@ class Machine:
         """Reset vector to `until` (linear address). Follows 8042 reset pulses (CPU reset, RAM kept)."""
         uc = self.uc
         self.fake_vga()
+        if self.com is None and 'post_mirror' in self.syms:       # 0.94: every character POST prints, as COM1 gets it (the screen shows some lines as values of the report)
+            self.com = bytearray(); a = 0xF0000 + self.syms['post_mirror']
+            uc.hook_add(UC_HOOK_CODE, lambda u, ad, sz, ud: self.com.append(u.reg_read(UC_X86_REG_AX) & 255), None, a, a)
         for a, b in self.extra:
             uc.mem_write(a, b)
         if self.romsum:
@@ -407,7 +411,7 @@ class Machine:
                 break
         return uc.reg_read(UC_X86_REG_CS), uc.reg_read(UC_X86_REG_EIP)
 
-    def call(self, sym, max_insn=500_000, ret=None):
+    def call(self, sym, max_insn=2_000_000, ret=None):
         """Call a near routine of F000 (real mode, BDA/IVT as left in RAM); stops at the return stub."""
         uc = self.uc
         if ret is None:
@@ -417,7 +421,18 @@ class Machine:
         uc.mem_write(0x300 + 0x100 - 2, (ret).to_bytes(2, "little"))
         uc.reg_write(UC_X86_REG_CS, 0xF000)
         self.reset_req = False
-        uc.emu_start(0xF0000 + self.syms[sym], 0xF0000 + ret, 0, max_insn)
+        w = self.syms.get('int16.rds') if sym == 'setup_main' else None
+        if w is not None:                                     # 0.94: Setup waits for a key that will not come (200 looks at an empty ring): nothing more happens, so do not run out the budget
+            n = [0]
+
+            def waits(uc, addr, size, ud):
+                r = bytes(uc.mem_read(0x41A, 4)); n[0] = n[0] + 1 if r[:2] == r[2:] else 0
+                if n[0] > 200: uc.emu_stop()
+            h = uc.hook_add(UC_HOOK_CODE, waits, None, 0xF0000 + w, 0xF0000 + w)
+        try:
+            uc.emu_start(0xF0000 + self.syms[sym], 0xF0000 + ret, 0, max_insn)
+        finally:
+            if w is not None: uc.hook_del(h)
 
     def add_card(self, base):
         self.cards = self.cards + (base,)
