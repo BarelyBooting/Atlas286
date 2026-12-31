@@ -53,7 +53,7 @@ def scan_text(text, name, syms=frozenset()):
     bad = []
     stack = []                       # True while inside an %ifdef BUG_* block
     for n, raw in enumerate(text.splitlines(), 1):
-        code = raw.split(';')[0]
+        code = re.sub(r'(?i)^\s*\[map\s[^\]]*\]', '', raw.split(';')[0])      # NASM's [map ...] directive is in brackets but is no memory operand: its path named vlsi-200 (2026-12-31)
         s = code.strip()
         if s.startswith('%ifdef') or s.startswith('%ifndef') or s.startswith('%if '):
             stack.append(s.startswith('%ifdef') and 'BUG_' in s)

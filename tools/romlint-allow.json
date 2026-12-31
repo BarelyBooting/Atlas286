@@ -217,6 +217,186 @@
    "reason": "the 8x8 font, codes 00h-7Fh, 1024 bytes at F000:FA6E (src/core/entries.asm TABLE; glyph rows generated from src/core/font/font8x8.txt into build/font8x8.inc)"
   },
   {
+   "board": "86box-neat",
+   "match": "hd_types",
+   "reason": "the fixed-disk type table at F000:E401 (src/storage/hdtypes.inc, dw/db rows): cylinder counts such as 615 = 0267h hold the byte of a 386 prefix (2026-12-28)"
+  },
+  {
+   "board": "86box-scamp",
+   "match": "hd_types",
+   "reason": "the fixed-disk type table at F000:E401 (src/storage/hdtypes.inc, dw/db rows): cylinder counts such as 615 = 0267h hold the byte of a 386 prefix (2026-12-28)"
+  },
+  {
+   "board": "86box-scat",
+   "match": "hd_types",
+   "reason": "the fixed-disk type table at F000:E401 (src/storage/hdtypes.inc, dw/db rows): cylinder counts such as 615 = 0267h hold the byte of a 386 prefix (2026-12-28)"
+  },
+  {
+   "board": "cs8220-untested",
+   "match": "hd_types",
+   "reason": "the fixed-disk type table at F000:E401 (src/storage/hdtypes.inc, dw/db rows): cylinder counts such as 615 = 0267h hold the byte of a 386 prefix (2026-12-28)"
+  },
+  {
+   "board": "fe3400-untested",
+   "match": "hd_types",
+   "reason": "the fixed-disk type table at F000:E401 (src/storage/hdtypes.inc, dw/db rows): cylinder counts such as 615 = 0267h hold the byte of a 386 prefix (2026-12-28)"
+  },
+  {
+   "board": "fe3600-untested",
+   "match": "hd_types",
+   "reason": "the fixed-disk type table at F000:E401 (src/storage/hdtypes.inc, dw/db rows): cylinder counts such as 615 = 0267h hold the byte of a 386 prefix (2026-12-28)"
+  },
+  {
+   "board": "gc103-untested",
+   "match": "hd_types",
+   "reason": "the fixed-disk type table at F000:E401 (src/storage/hdtypes.inc, dw/db rows): cylinder counts such as 615 = 0267h hold the byte of a 386 prefix (2026-12-28)"
+  },
+  {
+   "board": "gc10x-untested",
+   "match": "hd_types",
+   "reason": "the fixed-disk type table at F000:E401 (src/storage/hdtypes.inc, dw/db rows): cylinder counts such as 615 = 0267h hold the byte of a 386 prefix (2026-12-28)"
+  },
+  {
+   "board": "ht12-untested",
+   "match": "hd_types",
+   "reason": "the fixed-disk type table at F000:E401 (src/storage/hdtypes.inc, dw/db rows): cylinder counts such as 615 = 0267h hold the byte of a 386 prefix (2026-12-28)"
+  },
+  {
+   "board": "ht22-untested",
+   "match": "hd_types",
+   "reason": "the fixed-disk type table at F000:E401 (src/storage/hdtypes.inc, dw/db rows): cylinder counts such as 615 = 0267h hold the byte of a 386 prefix (2026-12-28)"
+  },
+  {
+   "board": "ibm5170",
+   "match": "hd_types",
+   "reason": "the fixed-disk type table at F000:E401 (src/storage/hdtypes.inc, dw/db rows): cylinder counts such as 615 = 0267h hold the byte of a 386 prefix (2026-12-28)"
+  },
+  {
+   "board": "poach-untested",
+   "match": "hd_types",
+   "reason": "the fixed-disk type table at F000:E401 (src/storage/hdtypes.inc, dw/db rows): cylinder counts such as 615 = 0267h hold the byte of a 386 prefix (2026-12-28)"
+  },
+  {
+   "board": "suntac-98-untested",
+   "match": "hd_types",
+   "reason": "the fixed-disk type table at F000:E401 (src/storage/hdtypes.inc, dw/db rows): cylinder counts such as 615 = 0267h hold the byte of a 386 prefix (2026-12-28)"
+  },
+  {
+   "board": "suntac-e8-untested",
+   "match": "hd_types",
+   "reason": "the fixed-disk type table at F000:E401 (src/storage/hdtypes.inc, dw/db rows): cylinder counts such as 615 = 0267h hold the byte of a 386 prefix (2026-12-28)"
+  },
+  {
+   "board": "topcat-untested",
+   "match": "hd_types",
+   "reason": "the fixed-disk type table at F000:E401 (src/storage/hdtypes.inc, dw/db rows): cylinder counts such as 615 = 0267h hold the byte of a 386 prefix (2026-12-28)"
+  },
+  {
+   "board": "um82c230-untested",
+   "match": "hd_types",
+   "reason": "the fixed-disk type table at F000:E401 (src/storage/hdtypes.inc, dw/db rows): cylinder counts such as 615 = 0267h hold the byte of a 386 prefix (2026-12-28)"
+  },
+  {
+   "board": "vlsi-100-untested",
+   "match": "hd_types",
+   "reason": "the fixed-disk type table at F000:E401 (src/storage/hdtypes.inc, dw/db rows): cylinder counts such as 615 = 0267h hold the byte of a 386 prefix (2026-12-28)"
+  },
+  {
+   "board": "vlsi-200-untested",
+   "match": "hd_types",
+   "reason": "the fixed-disk type table at F000:E401 (src/storage/hdtypes.inc, dw/db rows): cylinder counts such as 615 = 0267h hold the byte of a 386 prefix (2026-12-28)"
+  },
+  {
+   "board": "86box-neat",
+   "match": "mf_(udef|ft|tyw)",
+   "reason": "number tables of the MFM Setup panel (src/setup/mfmset.inc, db/dw): 615 = 0267h holds the byte of a 386 prefix (2026-12-28)"
+  },
+  {
+   "board": "86box-scamp",
+   "match": "mf_(udef|ft|tyw)",
+   "reason": "number tables of the MFM Setup panel (src/setup/mfmset.inc, db/dw): 615 = 0267h holds the byte of a 386 prefix (2026-12-28)"
+  },
+  {
+   "board": "86box-scat",
+   "match": "mf_(udef|ft|tyw)",
+   "reason": "number tables of the MFM Setup panel (src/setup/mfmset.inc, db/dw): 615 = 0267h holds the byte of a 386 prefix (2026-12-28)"
+  },
+  {
+   "board": "cs8220-untested",
+   "match": "mf_(udef|ft|tyw)",
+   "reason": "number tables of the MFM Setup panel (src/setup/mfmset.inc, db/dw): 615 = 0267h holds the byte of a 386 prefix (2026-12-28)"
+  },
+  {
+   "board": "fe3400-untested",
+   "match": "mf_(udef|ft|tyw)",
+   "reason": "number tables of the MFM Setup panel (src/setup/mfmset.inc, db/dw): 615 = 0267h holds the byte of a 386 prefix (2026-12-28)"
+  },
+  {
+   "board": "fe3600-untested",
+   "match": "mf_(udef|ft|tyw)",
+   "reason": "number tables of the MFM Setup panel (src/setup/mfmset.inc, db/dw): 615 = 0267h holds the byte of a 386 prefix (2026-12-28)"
+  },
+  {
+   "board": "gc103-untested",
+   "match": "mf_(udef|ft|tyw)",
+   "reason": "number tables of the MFM Setup panel (src/setup/mfmset.inc, db/dw): 615 = 0267h holds the byte of a 386 prefix (2026-12-28)"
+  },
+  {
+   "board": "gc10x-untested",
+   "match": "mf_(udef|ft|tyw)",
+   "reason": "number tables of the MFM Setup panel (src/setup/mfmset.inc, db/dw): 615 = 0267h holds the byte of a 386 prefix (2026-12-28)"
+  },
+  {
+   "board": "ht12-untested",
+   "match": "mf_(udef|ft|tyw)",
+   "reason": "number tables of the MFM Setup panel (src/setup/mfmset.inc, db/dw): 615 = 0267h holds the byte of a 386 prefix (2026-12-28)"
+  },
+  {
+   "board": "ht22-untested",
+   "match": "mf_(udef|ft|tyw)",
+   "reason": "number tables of the MFM Setup panel (src/setup/mfmset.inc, db/dw): 615 = 0267h holds the byte of a 386 prefix (2026-12-28)"
+  },
+  {
+   "board": "ibm5170",
+   "match": "mf_(udef|ft|tyw)",
+   "reason": "number tables of the MFM Setup panel (src/setup/mfmset.inc, db/dw): 615 = 0267h holds the byte of a 386 prefix (2026-12-28)"
+  },
+  {
+   "board": "poach-untested",
+   "match": "mf_(udef|ft|tyw)",
+   "reason": "number tables of the MFM Setup panel (src/setup/mfmset.inc, db/dw): 615 = 0267h holds the byte of a 386 prefix (2026-12-28)"
+  },
+  {
+   "board": "suntac-98-untested",
+   "match": "mf_(udef|ft|tyw)",
+   "reason": "number tables of the MFM Setup panel (src/setup/mfmset.inc, db/dw): 615 = 0267h holds the byte of a 386 prefix (2026-12-28)"
+  },
+  {
+   "board": "suntac-e8-untested",
+   "match": "mf_(udef|ft|tyw)",
+   "reason": "number tables of the MFM Setup panel (src/setup/mfmset.inc, db/dw): 615 = 0267h holds the byte of a 386 prefix (2026-12-28)"
+  },
+  {
+   "board": "topcat-untested",
+   "match": "mf_(udef|ft|tyw)",
+   "reason": "number tables of the MFM Setup panel (src/setup/mfmset.inc, db/dw): 615 = 0267h holds the byte of a 386 prefix (2026-12-28)"
+  },
+  {
+   "board": "um82c230-untested",
+   "match": "mf_(udef|ft|tyw)",
+   "reason": "number tables of the MFM Setup panel (src/setup/mfmset.inc, db/dw): 615 = 0267h holds the byte of a 386 prefix (2026-12-28)"
+  },
+  {
+   "board": "vlsi-100-untested",
+   "match": "mf_(udef|ft|tyw)",
+   "reason": "number tables of the MFM Setup panel (src/setup/mfmset.inc, db/dw): 615 = 0267h holds the byte of a 386 prefix (2026-12-28)"
+  },
+  {
+   "board": "vlsi-200-untested",
+   "match": "mf_(udef|ft|tyw)",
+   "reason": "number tables of the MFM Setup panel (src/setup/mfmset.inc, db/dw): 615 = 0267h holds the byte of a 386 prefix (2026-12-28)"
+  },
+  {
    "board": "*",
    "match": "ub_t",
    "reason": "the line-drawing characters of the Setup boxes (src/setup/setup.asm, db): BFh, C4h, DAh and so on, read through CS (2026-12-28)"
@@ -240,6 +420,21 @@
    "board": "*",
    "match": "ps_(tab2?|lines|hints)",
    "reason": "the start-up report tables: string pointers, places and lengths (src/core/postscr.asm, dw/db), read through CS (2026-12-28)"
+  },
+  {
+   "board": "*",
+   "match": "hm_\\d+_\\d+",
+   "reason": "the second line of each Setup help text, generated by tools/mkhelp.py since 0.95 under its own label (packed text and phrase numbers, db '...', 0; or db 1, dw of the hm_ line it repeats): as hl_* (2026-12-31)"
+  },
+  {
+   "board": "86box-neat",
+   "match": "sh_(sys|v16|v32)",
+   "reason": "the register-change lists of the shadow RAM switch (SH_LISTS in src/chipset/neat/ops.inc, db rows of index, AND mask, OR value and an end 0): read through CS:SI by sh_list (src/chipset/shadow.asm), never executed; an index or mask 65h or 0Fh was read as a prefix or opcode (2026-12-31)"
+  },
+  {
+   "board": "86box-scamp",
+   "match": "sh_(sys|v16|v32)",
+   "reason": "the register-change lists of the shadow RAM switch (SH_LISTS in src/chipset/scamp/ops.inc, db rows of index, AND mask, OR value and an end 0): read through CS:SI by sh_list (src/chipset/shadow.asm), never executed; an index or mask 65h or 0Fh was read as a prefix or opcode (2026-12-31)"
   }
  ]
 }

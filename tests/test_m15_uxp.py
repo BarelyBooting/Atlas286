@@ -32,7 +32,6 @@ from harness import *
 import mkhelp
 from screen import setup_any, Screen, CLEAR, setup_attrs, post_attrs
 from setupnav import SetupNav
-NAV = SetupNav('pb686')
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 BOARDS = ('pb686', '86box-neat')
@@ -135,7 +134,7 @@ def mkhelp_out(board, defs, bug=''):
 
 
 def help_strings(inc):
-    return {m.group(1): mkhelp.expand(db_bytes(m.group(2)) or b'') or None for m in re.finditer(r'^(h[ls]_\w+):\s*db\s+(.*)$', inc or '', re.M)}
+    return {m.group(1): mkhelp.expand(db_bytes(m.group(2)) or b'') or None for m in re.finditer(r'^(h[lms]_\w+):\s*db\s+(.*)$', inc or '', re.M)}
 
 
 def u1(board, full_defs, off_defs):
@@ -331,6 +330,7 @@ def u7(board, defs):
 def u8(board, defs):
     b = B(defs, board)
     if b is None: return None
+    NAV = SetupNav(board)                        # per board: since 0.95 the NEAT ROM has a Chipset page before Exit
     ex = setup_run(b[0], b[1], scmos(), [TAB] * NAV.page('Exit'))
     st = setup_run(b[0], b[1], scmos(), [])
     e22, s22 = (x.row_text(NAV.KEYS, setup_any()).strip() for x in (ex, st))

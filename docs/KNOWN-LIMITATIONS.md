@@ -3,30 +3,37 @@
 
 Updated 2026-12-19: the memory requirement, the fixed-disk scope and the line about the published files were added. They describe v0.9.0-rc.1 as released; nothing in the ROM changed.
 
-## Memory: 640 KiB of conventional memory is required
+## Memory: 256 to 640 KiB of conventional memory
 
-This section is about the PB686 pair and the 86Box image. The IBM 5170 pair, added in v0.9.0-rc.2, works with 256 to 640 KiB ([IBM 5170](IBM-5170.md)).
+From v0.95 every Atlas ROM starts with 256 to 640 KiB of conventional (base) memory, in steps of 64 KiB. Extended memory is counted separately and does not make up for missing conventional memory.
 
-The PB686 pair and the 86Box image start only on a machine with a full 640 KiB of conventional (base) memory.
+- Atlas keeps its own working data in the top 1 KiB of the memory it finds. So a machine with 640 KiB reports 639 KB, one with 512 KiB reports 511 KB, and one with 256 KiB reports 255 KB, on the start-up screen, in Setup and in DOS. That reading is correct.
+- Below 256 KiB the machine halts before there is a picture: POST code F6h, two long and four short beeps.
+- Memory between two steps is not used. With 600 KiB, for example, Atlas uses 576.
+- For the PB686 and NEAT ROMs, less than 640 KiB is new in v0.95 and has been checked on a CPU model only. No real PB686 or NEAT board has started Atlas with less than 640 KiB. If you try one, please [tell me how it went](https://github.com/BarelyBooting/Atlas286/issues).
+- An operating system or a program can need more memory than your machine has. Atlas can't change that.
 
-- What the source specifies for a 256 or 512 KiB configuration: POST shows the banner and the memory count, then stops with `Base memory is not 640 KB: system halted. Check the RAM.`, POST code F7h, one long and four short beeps. That halt comes before the Setup prompt, so Setup is not reached. See [POST codes](POST-CODES.md). This describes the memory check, not every board: a machine nobody has tried can stop earlier for reasons of its own.
-- Extended memory does not fill the gap. Memory above 1 MB is counted separately, and only RAM that brings the base up to 640 KiB helps.
-- Why: Atlas keeps its own working data in the top 1 KiB of conventional memory, at a fixed place just under 640 KiB. If that kilobyte is not there, Atlas has nowhere to put it.
-- This is also why a full machine reports 639 KB, on the POST memory line and in Setup. 640 KiB is fitted, Atlas holds 1 KiB, and 639 KiB is what DOS and programs get. That reading is correct.
-
-Both published images carry this check, the PB686 pair and the 86Box test image. In 86Box, give the machine at least 640 KiB. The IBM 5170 pair has its own memory handling, and nothing above describes it.
+Up to and including v0.94, the PB686 and NEAT ROMs needed all 640 KiB. With less they stopped at POST code F7h with `Base memory is not 640 KB: system halted. Check the RAM.`
 
 ## IBM 5170: experimental
 
 The 5170 pair works in 86Box and in the project's CPU model, and it has booted DOS on a real 286, the test PB686. It is waiting for its first real 5170. It replaces the settings the IBM BIOS kept in CMOS. The rest is in [Trying Atlas on an IBM 5170](IBM-5170.md).
 
+## Chipset settings: not tried on a real board
+
+The Chipset page (0.95) was made from the data books. Shadow RAM works in 86Box on its NEAT, SCAT and SCAMP machines. **The wait states and the bus speed of the NEAT ROM are untested on a real NEAT board.** An emulator can't show a setting that is too fast, because its memory and cards never are. What Atlas does when a setting gives wrong data or stops the machine can only be tested on a CPU model. A passed memory test is no guarantee: it runs for seconds, on a cold or a warm machine but not both, and it doesn't test the cards. The disk check that goes with the bus speed and card settings reads one sector of the first hard disk; without a hard disk there is none.
+
+There is no refresh setting: the NEAT data book describes none.
+
 ## Fixed disks
 
-For a fixed disk, use an IDE drive or a CompactFlash card that supports LBA, on a plain IDE or multi-I/O card. Original ST-506/MFM drives and their controllers are not supported. None of this is needed for Setup: the clock, floppy types and boot order can be set with no hard disk fitted.
+For a fixed disk, use an IDE drive or a CompactFlash card that supports LBA, on a plain IDE or multi-I/O card. Old ST-506/MFM drives are supported from 0.95 in simulation only; see [MFM hard disks](#mfm-hard-disks). None of this is needed for Setup: the clock, floppy types and boot order can be set with no hard disk fitted.
 
-IDE drives without LBA (CHS only) are detected but not validated. If the drive identifies itself with a usable geometry, POST shows its size followed by `CHS`, and programs can read it and write to it. POST and Setup do not write to it themselves. Both published images behave this way in the project's CPU model, with modelled drives. No such drive has been qualified on real hardware. Do not connect one that holds data you need. If you are not sure whether your drive supports LBA, treat it as CHS only.
+IDE drives without LBA (CHS only) have had little testing on real hardware. If the drive identifies itself with a usable geometry, POST shows its size followed by `CHS`, and programs can read it and write to it. POST and Setup do not write to it themselves. One such drive has run on a real PC: a 1991 Western Digital WDAC280 (81 MB) in the PB686, in December 2026, with test builds of v0.95. It started DOS and Windows 3.0, and files written to it were read back and compared without a difference. Other models have only been tried as modelled drives. Do not connect one that holds data you need. If you are not sure whether your drive supports LBA, treat it as CHS only.
 
 Corrected 2026-12-22: this section used to say "CHS-only disks are refused on purpose." That was wrong for v0.9.0-rc.1.
+
+Disks that are slow to spin up (from v0.95): at power-on Atlas waits for a disk that is still spinning up, within the same time limit it always had (31 seconds on the first IDE channel, 10 on the second). With two slow disks on one cable, the one that is ready second may be missed at a cold start. A restart, with both already spinning, finds it. Atlas cannot tell a slower second disk from no disk at all, and it does not make every machine with one disk wait to find out. This was worked out on a software model; it has not been measured with two real drives.
 
 ## Our test machine (E1, P1)
 
@@ -87,15 +94,29 @@ The bench PB686 has stopped at power-on with `I/O channel check (IOCHK) - system
 
 - Keys typed during POST are discarded except Del, F10 and F12.
 - Add-in card interrupts (after v0.93): a line that a card's ROM switched on stays on at boot only if its interrupt vector then points outside the BIOS (IRQ3-7, 10-12, 14 and 15). A card ROM that switches a line on and leaves the handler for a later driver finds it off again; a DOS driver normally switches its own line on. The rest of the lines a ROM opened are switched off, so a stray interrupt has nowhere to go. Checked on a CPU model only.
-- No booting from B: as B:. Setup can swap the two floppy drives (from v0.93). Programs that run the floppy controller without the BIOS do not see the swap.
-- Disks partitioned under another BIOS, or under an early Atlas build, may need repartitioning; Atlas uses the disk's own geometry when it is LBA-capable and fits 1024 cylinders and 16 heads.
+- A disk in B: starts as A: (from v0.95, in the boot menu and the boot order), and the drive you call A: is B: until the next restart. Setup can also swap the two drives for good (from v0.93). Programs that run the floppy controller without the BIOS do not see either swap. Starting from B: has been checked on a software model and in the 86Box emulator, not on a real machine.
+- Disks partitioned under another BIOS, or under an early Atlas build: from v0.95 Atlas takes the heads and sectors from the partition table when that and the first FAT partition agree on them. Otherwise it uses the disk's own geometry when it is LBA-capable and fits 1024 cylinders and 16 heads, and such a disk may need repartitioning. That includes disks with 256 heads, partitions that end beyond cylinder 1023, and disks with no FAT partition first. Checked with modelled disks only.
+- The Setup password (from v0.95) only stops casual changes. A line or two in DEBUG clears it, about one wrong password in 2,000 also works, and the ROM monitor on COM1 does not ask for it.
 - CHS calls see at most 8.4 GB of a disk; extended calls see up to 137 GB (LBA28).
 - Disk and diskette buffers above 1 MB (the HMA, FFFF:0010 to FFFF:FFFF): with address bit 20 open (A20) a read or write to such a buffer works on the INT 13h fixed disk, CD-ROM/Zip, El Torito emulated diskette and the diskette itself. A buffer that runs past FFFF:FFFF, or that reaches 100000h while A20 is closed (where a 286 would wrap the address to low memory), is refused before any command: AH=09h, CF set, AL=0, nothing written. A verify has no buffer and is not checked. INT 15h AH=87h uses 24-bit addresses and is not affected.
-- Programs that clear memory up to 640 KB without asking the BIOS can overwrite Atlas's working area in the top 1 KB of base memory.
+- Programs that clear memory up to 640 KB without asking the BIOS can overwrite Atlas's working area in the top 1 KB of base memory. On a machine with less memory, they reach for memory that is not there as well.
+
+## MFM hard disks
+
+New in 0.95, in every ROM except the PB686's: hard disks on a 16-bit controller of the WD1003 type at the primary address (1F0h, IRQ 14). How to set one up is in the [user guide](USER-GUIDE.md#old-mfm-hard-disks).
+
+- No real MFM controller or drive has run it yet; it has only been simulated. The controller model was written from the makers' manuals. Do not connect a disk that holds data you need.
+- The drive type must be set in Setup; Atlas doesn't guess it. Types 1 to 14, 16 to 23 and User (up to 1024 cylinders, 16 heads, 63 sectors) are there. Types 24 to 46 are not.
+- A very old IDE disk that doesn't identify itself looks like an MFM disk once a type is set. Don't set a type for a drive with a single 40-wire cable, and never format one.
+- Not covered: 8-bit XT controllers, a second MFM controller, RLL and ESDI controllers without a ROM of their own. A card with its own BIOS ROM runs its own disks, and Atlas leaves them alone.
+- The step rate is 35 microseconds only when every MFM drive has shown at start-up that it follows it. Otherwise it is 3.5 ms.
+- As on an AT, programs are told one cylinder less than the drive has. The last one can still be read and written.
+- For MFM disks the last byte of the INT 41h or 46h table holds the drive type. On other disks it is 0.
+- `MFMFMT.COM` has been run in a CPU model only.
 
 ## Not included yet
 
-Chipset tuning pages, a password, a logo screen, low-level format tools, ST-506/MFM disks, BIOS Boot Specification boot entries, a POST summary table, further POST checks, other boards.
+Chipset tuning pages, a password for starting the PC, a logo screen, BIOS Boot Specification boot entries, a POST summary table, further POST checks, other boards.
 
 ## Provenance
 

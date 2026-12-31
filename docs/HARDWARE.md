@@ -17,9 +17,9 @@ Superseded text (2026-12-12): "The IBM 5170, Hyundai SUPER-286C and other boards
 
 ## What the PB686 needs
 
-- 640 KiB of conventional memory. The memory check stops a 256 or 512 KiB configuration at POST code F7h, before Setup. Extended memory does not make up for it. See [Known limitations](KNOWN-LIMITATIONS.md#memory-640-kib-of-conventional-memory-is-required).
+- At least 256 KiB of conventional memory (640 KiB up to v0.94). Less than 640 KiB has been checked on a CPU model only. Extended memory does not make up for missing conventional memory. See [Known limitations](KNOWN-LIMITATIONS.md#memory-256-to-640-kib-of-conventional-memory).
 - Two 32 KB ROMs of the 27256 type in 28-pin sockets: **U41 holds the low (even) bytes, U40 the high (odd) bytes**. 27C256 EPROMs and W27E257-class EEPROMs are the matching chip types, and so are two One ROM units. Only the One ROM pair has been used in the tests; burned chips are not qualified yet ([issue #4](https://github.com/BarelyBooting/Atlas286/issues/4)).
-- For a fixed disk, an ATA/IDE or CompactFlash disk on a multi-I/O card. Use one that supports LBA. An IDE drive without LBA (CHS only) is not refused: if it identifies itself, Atlas presents it as a hard disk and programs can write to it. That has been checked with modelled drives only [U], so do not connect a CHS-only drive that holds data you need. ST-506/MFM drives are not supported. Setup works without any hard disk.
+- For a fixed disk, an ATA/IDE or CompactFlash disk on a multi-I/O card. Use one that supports LBA. An IDE drive without LBA (CHS only) is not refused: if it identifies itself, Atlas presents it as a hard disk and programs can write to it. One such drive has been tested on a real PC: a 1991 Western Digital WDAC280 in the PB686 [I]. Others have been checked with modelled drives only [U], so do not connect a CHS-only drive that holds data you need. The PB686 ROM does not support ST-506/MFM drives; the other ROMs do from 0.95, in simulation only. Setup works without any hard disk.
 - Floppy drive types 360 KB, 1.2 MB, 720 KB, 1.44 MB and 2.88 MB are supported; the 2.88 MB type has only been modelled in software.
 - Keep your original BIOS chips. They are how you go back.
 

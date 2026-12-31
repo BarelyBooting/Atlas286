@@ -507,7 +507,8 @@ def fd13_s2c(board, defs):
 
 def fd13_s3(board, defs):
     out = {}
-    for tag, dd in (('fd13', defs), ('no13', defs + NO13)):
+    for tag, dd in (('fd13', defs + ('-DM19_NO_PARTGEO', '-DM19_NO_SMALLHD')), ('no13', defs + NO13)):      # v0.95: part_geo needs FD-13, and reads the primary disk's sector 0: off on both
+        # sides. The short disk calls (HD_SMALL, priv.inc) need FD-13 too and select a unit once a command, not twice: off on both sides as well
         ide, ide2 = LogIde(d13(4096, 1)), LogIde(float_value=0xFF)
         m = m13(board, dd, ide, ide2)
         out[tag] = (m.reached, ide.acc, ide2.acc, ide2.srst_count, t13(m))

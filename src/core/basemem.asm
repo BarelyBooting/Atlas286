@@ -22,11 +22,19 @@ priv_loc:
 %ifndef M19_NO_PRIVLOC
         pushf
         push ds
+%ifdef M19_PACK
+        push bx
+        mov bx, .r
+.find:                          ; the lookup alone, without a stack: BX = where to go on. AX = the segment; DS and the flags change. The resume path comes
+        mov ax, 0x40            ; in here (PSEG_DS_NS, priv.inc)
+        mov ds, ax
+%else
         push word 0x40
         pop ds
+%endif
         mov al, [PRIV_HOME]
 %ifndef BUG_M19_NOVALIDATE      ; RED fixture: the home's bits trusted alone (no junk-bit test, no header: a legal but wrong code is followed into DOS memory)
-        test al, 0x8F           ; a bit outside 6-4: not a code POST wrote
+        test al, HOME_JUNK      ; a bit outside 6-4 (and the hint, bit 0): not a code POST wrote
         jnz .fb
 %endif
         and al, 0x70            ; bits 6-4: the code, still shifted left by 4
@@ -45,6 +53,12 @@ priv_loc:
         cmp word [6], ~PRIV_SIG_HI & 0xFFFF
         jne .fb
 %endif
+%ifdef M19_PACK
+        jmp bx
+.fb:    mov ax, 0xF000 + ((priv_null - $$) >> 4)
+        jmp bx
+.r:     pop bx
+%endif
 %ifdef BUG_M19_PRIVLOC_IRQ70    ; RED fixture: every block access writes port 70h again (RTC index 0Dh, NMI open), as the CMOS locator did after POST
         push ax
         mov al, 0x0D
@@ -54,8 +68,10 @@ priv_loc:
 .x:     pop ds
         POPF_I
         ret
+%ifndef M19_PACK
 .fb:    mov ax, 0xF000 + ((priv_null - $$) >> 4)
         jmp short .x
+%endif
 %else
         pushf
         cli
@@ -96,6 +112,24 @@ priv_loc:
         jmp short .x
 %endif
 
+%ifdef M19_PVCALL
+; priv_pv: what PV and ATP call (priv.inc) instead of `push ds / call priv_ds`: DS = the private block, and the caller's DS left on the stack for the `pop ds`
+; that follows. The return address is moved down a word to make the room. MOV leaves the flags alone and priv_loc keeps them, so they and all else are kept.
+priv_pv:
+        push ax
+        push ax                 ; room: the return address goes here
+        push bp
+        mov bp, sp              ; [bp+2] = AX, [bp+4] = the room, [bp+6] = the return address
+        mov ax, [bp + 6]
+        mov [bp + 4], ax
+        mov [bp + 6], ds
+        call priv_loc
+        mov ds, ax
+        pop bp
+        pop ax
+        ret
+%endif
+
 priv_ds:                        ; DS = the private block (priv_loc); flags and every other register preserved
         push ax
         call priv_loc
@@ -103,10 +137,11 @@ priv_ds:                        ; DS = the private block (priv_loc); flags and e
         pop ax
         ret
 
-; top_put (POST, NMI masked): AX = the top of base memory in KB (256 to 640, a 64 KB step). CMOS 3Bh bits 6-4 = the code; the other bits of 3Bh kept.
+; top_put (POST, NMI masked; only with M19_TOPCODE, priv.inc): AX = the top of base memory in KB (256 to 640, a 64 KB step). CMOS 3Bh bits 6-4 = the code; the other bits of 3Bh kept.
 ; In this build nothing reads those bits back to find the block (priv_home); only the -DM19_NO_PRIVLOC locator does.
 ; The Atlas range checksum (3Eh/3Fh over 38h-3Dh) is recomputed only if the range was valid before (signature A2h/A3h and the stored sum right): an invalid
 ; range stays invalid, so cmos_post still resets it (and the reset keeps bits 6-4: cmos.asm). Every register and the flags preserved.
+%ifdef M19_TOPCODE
 top_put:
         pushf
         pusha
@@ -180,6 +215,7 @@ top_put:
 .x:     popa
         POPF_I
         ret
+%endif
 
 %ifndef M19_NO_PRIVLOC
 ; priv_home (POST only, right after top_put; F-5170-PRIVLOC): AX = the top POST just sized (256 to 640 KB, a 64 KB step). Its code, at bits 6-4, goes into
@@ -211,6 +247,60 @@ priv_home:
         ret
 %endif
 
+%ifdef M19_PACK
+; base_probe: BP = the KB of base memory found from 0 up, CX = where to stop. AX, DX, SI, DI, DS and ES are used, every probed word is put back. One copy of
+; the loop for POST 07h and base_early (BASE_SIZE, src/core/priv.inc). It needs the stack at 0030:0100.
+base_probe:
+        BASE_SIZE cx
+        ret
+
+; base_early (v0.95; POST, as soon as the stack exists, cold and warm): base_floor's check for the boards with ATLAS_BASE_PACKED, and the private block made at
+; once, at the top of the memory that answers now. On the PB686 POST stores in it before anything has been sized: the copy of the 8042 output port (its bit 2 is
+; the CPU speed line), read once and used by every A20 write, and the speed shadow. Until v0.95 the block was at a fixed address, so those stores simply
+; landed. Found through 40:PRIV_HOME, which holds junk at power-on, they would go to the zero block in ROM. Then every A20 call of POST would find no copy and
+; ask the 8042 again (kbc_a20), each time with the keyboard off and its bytes thrown away. tests/test_lowmem.py G1 counts the reads: one.
+; A warm start finds its old block, header and all, and leaves it alone (MT_SAFE is read from it later). Anything else is made new, so a stale MT_SAFE cannot
+; pass for this machine's. POST 07h sizes again after the chipset body and the probe (a NEAT may have more by then), POST 08h writes the home again and
+; priv_create makes the final block; until then the 40:13 written here is only priv_create's pointer. Fewer than 256 KB: F6h, as in base_floor.
+; Every register is kept.
+base_early:
+        pusha
+        push ds
+        push es
+%ifdef M19_NO_EARLYBLK
+        mov cx, 256
+        call base_probe
+        cmp bp, 256
+        jb .lo
+%else
+        mov cx, 640
+        call base_probe
+        cmp bp, 256
+        jb .lo
+        mov ax, bp
+        and ax, 0xFFC0          ; a whole 64 KB step, as POST 08h does
+%ifndef M19_NO_PRIVLOC
+        call priv_home
+%else
+        call top_put
+%endif
+        dec ax
+        push word 0x40
+        pop ds
+        mov [0x13], ax
+        call priv_loc
+        cmp ah, 0xA0            ; at or above A000h: the zero block in ROM, so there is no header yet
+        jb .ok
+        call priv_create
+.ok:
+%endif
+        pop es
+        pop ds
+        popa
+        ret
+.lo:    mov al, 0xF6
+        jmp post_fatal_early
+%else
 ; base_floor (POST, as soon as the stack exists; F-5170-FLOOR, 2026-12-21): are the first 256 KB RAM? 256 KB is the least this board runs on. The probe is
 ; the one POST's sizing loop uses (two patterns at the first word of each KB, another word driven on the bus before each read-back, and from KB 1 up KB 0
 ; compared after a write of its complement, so a KB that is KB 0 seen again is not counted), stopped at 256 KB. Every probed word is put back, so a warm
@@ -259,10 +349,15 @@ base_floor:
         ret
 .lo:    mov al, 0xF6
         jmp post_fatal_early
+%endif
 
         align 16, db 0
 priv_null:                      ; the fallback block: 1 KB of zeros in ROM (no 'ATLP' header, so nothing takes it for a live block)
+%ifdef M19_PACK
+        times PRIV_NULLSZ db 0  ; only the fields that exist (priv.inc PRIV_NULLSZ); the rest as below. Reads of 200h-33Fh (nmi_scan) find the zeros of the glyphs
+%else
         times 0x200 db 0        ; the fields (priv.inc: all below 200h). Code that gets this block writes them too; where F0000h is RAM that takes writes, they stay
+%endif
 %ifndef NO_C1_VIDEO
 %ifndef NO_C1_1F
 c1_1f_empty:                    ; 0.94: the blank INT 1Fh glyphs (int10c1.asm) start at the reserved half, which no code writes on a locator board, and end 512

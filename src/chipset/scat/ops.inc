@@ -60,4 +60,51 @@
 %macro CS_RESET_PRE 0
 %endmacro
 
+; 0.95, shadow RAM and Setup's Chipset page (src/chipset/shadow.asm, src/setup/setup.asm CHIPSET_PAGE).
+; 48h bits 7, 6 = 0: no ROM at F0000h-FFFFFh (p. 69). 49h bits 7, 6 and 0 = 1: F0000h-FFFFFh and C0000h-C7FFFh protected (p. 70). 4Bh bits 0, 1: RAM at C0000h,
+; C4000h (p. 72). 4Ch bits 4-7: RAM at F0000h-FFFFFh (p. 73). ROM off, RAM on, copy, protect: Procedure 1.1 (p. 39).
+%define SH_IX 0x22
+%define SH_DA 0x23
+SH_LEN  equ 10                ; bytes of one list: index, AND, OR per register, and a 0
+%define SH_NAME 'C&T SCAT (82C235)'
+%macro SH_ID 0                  ; CF = 1: this chip did not answer. Uses AX
+        SCAT_RD 0x40            ; bits 7-4 are 0 on an 82C235 (p. 65)
+        cmp al, 0x10
+        cmc
+%endmacro
+%macro SH_ROOM 0                ; CF = 1: no RAM behind A0000h-FFFFFh to use. Uses AX
+        SH_ID
+        jc %%x
+        SCAT_RD 0x4D            ; layouts 0-3 have no RAM left behind A0000h: 0011 gives it to extended memory (p. 74)
+        and al, 0x0F
+        cmp al, 4
+%%x:
+%endmacro
+%macro SH_WAIT 0                ; AL = the wait states of a RAM access. Uses AX
+        SCAT_RD 0x4D            ; bits 6-4: 000 = 0; 001 and 010 = 1 (p. 74)
+        and al, 0x70
+        cmp al, 1
+        sbb al, al
+        inc ax
+%endmacro
+%macro SH_LISTS 0
+sh_sys: db 0x48, 0x3F, 0x00, 0x4C, 0x0F, 0xF0, 0
+        times 3 db 0
+        db 0x49, 0xFF, 0xC0, 0
+        times 6 db 0
+        db 0x48, 0xFF, 0xC0, 0x4C, 0x0F, 0x00, 0x49, 0x3F, 0x00, 0
+sh_v16: db 0x4B, 0xFC, 0x01, 0
+        times 6 db 0
+        db 0x49, 0xFF, 0x01, 0
+        times 6 db 0
+        db 0x4B, 0xFC, 0x00, 0x49, 0xFE, 0x00, 0
+        times 3 db 0
+sh_v32: db 0x4B, 0xFC, 0x03, 0
+        times 6 db 0
+        db 0x49, 0xFF, 0x01, 0
+        times 6 db 0
+        db 0x4B, 0xFC, 0x00, 0x49, 0xFE, 0x00, 0
+        times 3 db 0
+%endmacro
+
 %define ATLAS_CHIPSET_OPS             ; src/core/rom.asm refuses to build without a chipset ops file

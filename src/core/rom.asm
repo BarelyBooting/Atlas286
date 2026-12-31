@@ -46,10 +46,47 @@
 %endif
 %endif
 %endif
+%ifndef M19_NO_POSTWORDS       ; 0.95: the words of the start screen (banner, title, processor, memory test, ports, key line) and of its Setup rows
+%define POSTWORDS_ON
+%endif
+; v0.95 (tools/m19_changes.json): each change with what it stands on. V095_NEEDS in tools/uxpbranch.py repeats these rules for the Setup rows and their help.
+%ifndef M19_NO_BBOOT            ; start from B:, needs the drive exchange, the boot menu's choice and the floppy retries of INT 19h
+%ifndef M19_NO_ABSWAP
+%ifndef M18_NO_FD11
+%ifndef M14_NO_G3
+%define BBOOT_ON
+%endif
+%endif
+%endif
+%endif
+%ifndef M19_NO_PARTGEO          ; the geometry a disk was partitioned with: for units addressed by LBA, on the CMOS shadow FD-06 loads
+%ifndef M19_NO_GEOPACK
+%ifndef M18_NO_FD01
+%ifndef M18_NO_FD06
+%ifndef M18_NO_FD13
+%ifndef M14_NO_A15
+%define PARTGEO_ON
+%endif
+%endif
+%endif
+%endif
+%endif
+%endif
+%ifndef M19_NO_SETUPPW          ; the Setup password. On top of BBOOT_ON: its bits share 39h with the boot order, whose readers mask since then
+%ifdef BBOOT_ON
+%define SETUPPW_ON
+PW_BITS equ 0x3EFC              ; of the word at CMOS 39h: 39h bits 7-2 and 3Ah bits 5-1. All 0 = no password
+%endif
+%endif
 %include "src/core/priv.inc"        ; M9d: every private BDA byte, one table
 %include "src/storage/geometry.inc"
 %include "src/storage/ata.inc"
 %include "src/core/int13.asm"
+%ifdef SHADOW_ON
+%ifndef M19_NO_SPINUP
+%include "src/storage/spinup.inc"      ; a shadow board: the gap at E831 has the chipset's lines (entries.asm)
+%endif
+%endif
 %include "src/storage/floppy.inc"
 %include "src/storage/atapi.inc"
 %include "src/storage/eltorito.inc"
@@ -68,7 +105,7 @@
 %include "src/setup/setup.asm"
 %include "src/core/postscr.asm"     ; 0.94: no byte without POST_SCREEN
 %include "src/core/ivt.asm"         ; M12 (D42): POST stack out of the IVT, IVT settled before the option-ROM scan (lands in the free space after setup, not in post.asm's E05B region)
-%include "src/core/basemem.asm"     ; M19: the block's locator and its ROM fallback (ibm5170 only; no byte on any other board), in the same free space
+%include "src/core/basemem.asm"     ; M19: the block's locator and its ROM fallback (ATLAS_BASE_LOCATE: every board since v0.95), in the same free space
 %include "src/core/post.asm"
 %ifdef E1DIAG
 %include "src/core/e1diag.asm"     ; D232 (AR-52): the E1 diagnostic, test build only

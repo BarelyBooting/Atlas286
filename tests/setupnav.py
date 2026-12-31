@@ -41,5 +41,19 @@ class SetupNav:
         p, i, _ = self.find(label, field)
         return [TAB] * p + [DN] * i
 
+    def checked_keys(self, label, img, syms, cmos):
+        """keys(label), after driving them on `img` and finding the cursor on that row. Keys made for another board's pages land on another item
+        (0.95 put a Chipset page before Exit on 86box-neat), and the rows that follow then pass or fail without testing what they say."""
+        import test_setup as TS                                 # here: test_setup imports this module
+        from screen import Screen, setup_any, setup_attrs
+        k = self.keys(label)
+        m, out = TS.run(img, syms, bytearray(cmos), k)
+        scr = Screen.read(m)
+        sel = [r for r in range(BODY, self.STATUS) if scr.attr(r, 4) == setup_attrs()[1]]
+        got = [scr.row_text(r, setup_any()).strip() for r in sel]
+        if out != 'waiting-for-key' or sel != [self.row(label)] or label not in got[0]:
+            raise RuntimeError('Setup keys for %r landed elsewhere (%s, cursor rows %s: %s): is SetupNav built for the image\'s board?' % (label, out, sel, got))
+        return k
+
     def row(self, label): return BODY + (self.find(label)[2] & 15)
     def value(self, scr, label, attrs): return scr.row_text(self.row(label), attrs)[self.VCOL:78].strip()

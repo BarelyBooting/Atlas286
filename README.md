@@ -3,7 +3,7 @@
 
 **Press Del for Setup.**
 
-Set the clock, choose your floppy drives and change the boot order right in the BIOS. Just want to boot from a floppy this time? Press F10 when the machine starts.
+Set the clock, choose your floppy drives and change the boot order right in the BIOS. Just want to boot from a floppy this time, in A: or in B:? Press F10 when the machine starts.
 
 Atlas 286 is an open-source PC/AT-compatible BIOS, written from scratch. I've been trying it on a Packard Bell PB686. With a plain IDE card and a CompactFlash card, it boots DOS without an XT-IDE ROM.
 
@@ -23,7 +23,7 @@ That was every ROM set of the time on one real 286, which is why I'm excited abo
 
 Atlas is still a preview. The links here always fetch the newest release.
 
-**Before you program a chip**, check for **640 KiB of conventional memory**. The memory check stops a 256 or 512 KiB configuration at POST code F7h, before Setup. For a fixed disk, use IDE or CompactFlash with LBA. An older IDE drive without LBA (CHS only) may be detected and written to, but that has not been validated. Leave one that holds data you need disconnected. Original MFM drives are unsupported. Setup needs no hard disk. Atlas has no rollback. [Read the recovery guide](docs/INSTALL-AND-RECOVERY.md), read each original ROM twice, compare the reads and keep those chips intact. Use spares and verify each by reading it back.
+**Before you program a chip**, check for **at least 256 KiB of conventional memory**. From v0.95 every ROM here works with 256 to 640 KiB. On the PB686 and NEAT, less than 640 KiB has been checked on a CPU model only. For a fixed disk, use IDE or CompactFlash with LBA. An older IDE drive without LBA (CHS only) works too, but only one model has been tested on a real PC, a 1991 Western Digital WDAC280 in the PB686. Copy off any data you need before you connect one. Old MFM drives on a 16-bit controller (WD1003 type) are supported from 0.95, in simulation only so far ([how to set one up](docs/USER-GUIDE.md#old-mfm-hard-disks)); disconnect one that holds data you need. Setup needs no hard disk. Atlas has no rollback. [Read the recovery guide](docs/INSTALL-AND-RECOVERY.md), read each original ROM twice, compare the reads and keep those chips intact. Use spares and verify each by reading it back.
 
 Atlas has booted DOS on my real PB686 from a pair of One ROMs. Nobody has reported it running from burned EPROMs yet, so yours could be the first.
 
@@ -90,7 +90,7 @@ The [qualification report](docs/QUALIFICATION-PUBLIC.md) has the counts and keep
 
 **Still have the setup disk for your IBM AT?** With Atlas you change the battery, press Del and set up the machine right there. In 86Box 6.0's IBM AT model, at 256, 512 and 640 KiB, it starts with its settings lost and no disk in either drive. You can set the clock, floppy types and boot order in Setup, and they are still there after a restart.
 
-There is a [ROM pair for it](#choose-your-roms). Builds of this pair have booted DOS on a real 286, my PB686. What they haven't had yet is a real 5170, so they're still marked experimental, and **the first one could be yours.** Two things to know: Atlas replaces the settings the IBM BIOS kept, and it doesn't support the original MFM hard disk. [Trying Atlas on an IBM 5170](docs/IBM-5170.md) has the steps and the risks.
+There is a [ROM pair for it](#choose-your-roms). Builds of this pair have booted DOS on a real 286, my PB686. What they haven't had yet is a real 5170, so they're still marked experimental, and **the first one could be yours.** Two things to know: Atlas replaces the settings the IBM BIOS kept, and its support for the original MFM hard disk is new in 0.95 and has only been simulated. [Trying Atlas on an IBM 5170](docs/IBM-5170.md) has the steps and the risks.
 
 If you have a 5170 and spare 27256-type chips, I'd love your help. Not ready to program anything? [Tell me which board, ROM chips, memory and disk controller you have](https://github.com/BarelyBooting/Atlas286/issues/15). That helps too.
 
@@ -127,7 +127,7 @@ The details, with the evidence behind each line, are in [Compatibility](docs/COM
 1. Read [Install and recover](docs/INSTALL-AND-RECOVERY.md). Read each original ROM twice, compare the two reads, label the chips and put them away untouched. They are the way back.
 2. Download both PB686 files and [SHA256SUMS](https://github.com/BarelyBooting/Atlas286/releases/latest/download/SHA256SUMS), and [check both files against the list](docs/INSTALL-AND-RECOVERY.md#checking-files-against-sha256sums). Both have to match.
 3. Program the U41 (even) and U40 (odd) files into two spare 27256-type chips or two One ROMs, never over the originals. Read each back and compare, then fit them. The PB686 steps are in [Programming and recovery](docs/PROGRAMMING-AND-RECOVERY.md).
-4. At power-on you should see the Atlas banner, then `Press DEL to enter Setup, F10 for the boot menu`. Setup and the boot menu are described in the [user guide](docs/USER-GUIDE.md).
+4. At power-on you should see the Atlas banner, then `[DEL] Enter Setup      [F10] Boot Menu`. Setup and the boot menu are described in the [user guide](docs/USER-GUIDE.md).
 
 ## Build it yourself
 

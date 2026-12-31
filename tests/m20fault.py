@@ -199,7 +199,7 @@ def block_ok(m, r, top):
     (so the block starts where the reported memory ends: nothing INT 12h hands out overlaps it), the block ends at or below the RAM, the RAM home names it,
     no EBDA word.  -> (ok, text)"""
     want = top - 1
-    ok = (r['b413'] == want and r['hdr'] == [want] and (want + 1) * 1024 <= m.size and r['home'] == ((top - 192) // 64) << 4 and r['b40e'] == 0)
+    ok = (r['b413'] == want and r['hdr'] == [want] and (want + 1) * 1024 <= m.size and r['home'] & 0xFE == ((top - 192) // 64) << 4 and r['b40e'] == 0)      # bit 0 is the redirection hint (priv.inc): CMOS noise can set it, as it can CON_RED
     return ok, '40:13=%d block header at KB %s (want %d) RAM top %d KB home %02X 40:0E=%04X' % (r['b413'], r['hdr'], want, m.size // 1024, r['home'], r['b40e'])
 
 

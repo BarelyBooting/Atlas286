@@ -9,7 +9,10 @@
 ; M15 L0 rules (D79 M15Q-04/-05/-06): (1) this region holds ONLY the items below and FFh fill: the POST body (`entry`, src/core/post.asm) lives below E05B and is reached through `reset_entry`;
 ; (2) an item that cannot be placed at its address is a BUILD ERROR in every build (the M9d macro silently left it out, which is how E6F2, E739, E82E and E987
 ; went missing in M9d-M14); (3) every address is one kind: ENTRY (near JMP), TABLE (the table the service hands out), IRET_AT (CFh) or DEVIATION (Atlas has no
-; such table or service here: FFh fill, recorded in the matrix). tools/fixedmap.py parses these lines for tests/test_m15_entries.py, the iron check R03 and the matrix.
+; such table or service here: FFh fill, recorded in the matrix). 0.95 (D434, the owner, 2026-12-28) changes rule (1): the gaps between the items may also hold
+; declared blocks. BLOCK address, limit, name ... BLOCK_END name: the block starts at its address, and a block that passes its limit stops the build. A board or
+; switch without the block leaves FFh there. tools/fixedmap.py holds the list of blocks and the gaps on offer; any other byte or symbol here still fails
+; tests/test_m15_entries.py. tools/fixedmap.py parses these lines for tests/test_m15_entries.py, the iron check R03 and the matrix.
 %macro FIXED_AT 1               ; pad with FFh to address %1, or stop the build
 %if ($ - $$) > %1
 %error L0: the fixed address %1 cannot be placed: the code before it has passed it (docs/M15-L0-CONTRACT.md rule 2)
@@ -39,12 +42,48 @@
 %endif
         iret
 %endmacro
+%macro BLOCK 3                  ; address, limit (first byte that is not its own), name; the block's bytes follow the macro line
+        FIXED_AT %1
+%3:
+%endmacro
+%macro BLOCK_END 2              ; the same name and limit again
+%2_end:
+%if ($ - $$) > %1
+%error GAP: the block %2 has passed its limit %1 (src/core/entries.asm)
+%endif
+%endmacro
 %macro DEVIATION 2+              ; address, reason: emits nothing (the address stays FFh fill), keeps the inventory in one place
 %endmacro
 
         ENTRY 0xE05B, entry, reset_entry  ; RESET: F000:FFF0 jumps here; the POST body `entry` (src/core/post.asm) runs from below E05B
+%ifdef MFMSET_ON
+        BLOCK 0xE05E, 0xE2C3, mfm_set   ; 0.95: the Setup panel of the MFM hard disks
+%define MFS_PART1
+%include "src/setup/mfmset.inc"
+%undef MFS_PART1
+        BLOCK_END 0xE2C3, mfm_set
+%endif
         ENTRY 0xE2C3, nmi_int           ; NMI_INT (INT 02h)
-        DEVIATION 0xE401, "fixed-disk parameter table: Atlas has no ROM type table: INT 41h points at T41 in the private block, filled from the detected geometry"
+%ifdef MFM_ON
+        BLOCK 0xE2C6, 0xE401, mfm_text  ; 0.95: the MFM hard disk driver, POST's texts and the drive's name
+%define MF_PART3
+%include "src/storage/mfm.inc"
+%undef MF_PART3
+%ifdef MFMSET_ON
+%define MFS_PART2
+%include "src/setup/mfmset.inc"
+%undef MFS_PART2
+%endif
+        BLOCK_END 0xE401, mfm_text
+%endif
+%ifdef HDT_ON
+        BLOCK 0xE401, 0xE6F2, hd_types  ; 0.95: the fixed-disk type table (INT 41h still points at T41 in the private block, which holds the numbers in use)
+%include "src/storage/hdtypes.inc"
+%ifdef BUG_GAP_GROW
+        times 2 db 0                    ; RED fixture: one byte more than the gap holds
+%endif
+        BLOCK_END 0xE6F2, hd_types
+%endif
         ENTRY 0xE6F2, int19             ; BOOT_STRAP
         TABLE 0xE6F5, cfg_table         ; INT 15h C0h configuration table (ES:BX = F000:E6F5); was in svc.asm
         dw 8
@@ -55,17 +94,116 @@
         db 0                            ; RED fixture (L0-R1): one byte pushed into the E739 window must stop the build
 %endif
         ENTRY 0xE739, int14             ; RS232_IO
+%ifdef PARTGEO_ON
+        BLOCK 0xE73C, 0xE82E, part_geo  ; 0.95: the geometry a disk was partitioned with
+%include "src/storage/partgeo.inc"
+%ifdef BUG_GAP_GROW
+        times 0xE82F - ($ - $$) db 0    ; RED fixture: one byte more than the gap holds
+%endif
+        BLOCK_END 0xE82E, part_geo
+%endif
         ENTRY 0xE82E, int16             ; KEYBOARD_IO
+%ifdef SHADOW_ON
+%define E831_USED
+%elifndef M19_NO_SPINUP
+%define E831_USED
+%endif
+%ifdef E831_USED
+        ; 0.95: a shadow board has the lines the switch prints here; every other board the wait for a disk that is still spinning up
+        ; (src/storage/spinup.inc; a shadow board has that after int13.asm, src/core/rom.asm). One block, one name.
+        BLOCK 0xE831, 0xE987, shadow_c
+%ifdef SHADOW_ON
+%define SHADOW_TXT
+%include "src/chipset/shadow.asm"
+%undef SHADOW_TXT
+%define CHIP_PART_6
+%include "src/chipset/timing.asm"
+%undef CHIP_PART_6
+%ifdef TIMING_ON
+%define CHIP_PART_4
+%include "src/chipset/timing.asm"
+%undef CHIP_PART_4
+%define CHIP_PART_5
+%include "src/chipset/timing.asm"
+%undef CHIP_PART_5
+%define CHIP_PART_9
+%include "src/chipset/timing.asm"
+%undef CHIP_PART_9
+%endif
+%else
+%include "src/storage/spinup.inc"
+%endif
+        BLOCK_END 0xE987, shadow_c
+%endif
         ENTRY 0xE987, int09             ; KB_INT
+%ifdef SHADOW_ON
+        BLOCK 0xE98A, 0xEC59, shadow_a  ; 0.95: the switch to shadow RAM, at the end of POST
+%include "src/chipset/shadow.asm"
+%ifdef TIMING_ON
+%define CHIP_PART_2
+%include "src/chipset/timing.asm"
+%undef CHIP_PART_2
+%endif
+%ifdef BUG_SH_GROW
+        times 0xEC5A - ($ - $$) db 0    ; RED fixture: one byte more than the gap holds
+%endif
+        BLOCK_END 0xEC59, shadow_a
+%endif
         ENTRY 0xEC59, int13             ; DISKETTE_IO
 %ifdef ATLAS_FLOPPY
+%ifdef MFM_ON
+        BLOCK 0xEC5C, 0xEF57, mfm_post  ; 0.95: the MFM hard disk driver, the part POST runs
+%define MF_PART2
+%include "src/storage/mfm.inc"
+%undef MF_PART2
+%ifdef MFMSET_ON
+%define MFS_PART3
+%include "src/setup/mfmset.inc"
+%undef MFS_PART3
+%endif
+        BLOCK_END 0xEF57, mfm_post
+%endif
         ENTRY 0xEF57, int0e             ; DISK_INT
+%ifdef SHADOW_ON
+        BLOCK 0xEF5A, 0xEFC7, chip_b    ; 0.95: the INS key that leaves the chipset settings out
+%define CHIP_PART_7
+%include "src/chipset/timing.asm"
+%undef CHIP_PART_7
+%ifdef TIMING_ON
+%define CHIP_PART_8
+%include "src/chipset/timing.asm"
+%undef CHIP_PART_8
+%endif
+        BLOCK_END 0xEFC7, chip_b
+%endif
         TABLE 0xEFC7, fd_dpt_def        ; INT 1Eh default (ivt_settle installs F000:EFC7 before the option-ROM scan; fd_init replaces it only while it is still this):
         DPT SPEC35, 18, 0x1B, FMT144G   ;   a copy of fd_dpt row 0 (1.44 MB defaults); fd_dpt keeps all six rows for the per-type choice (src/storage/floppy.inc)
 %endif
         ENTRY 0xEFD2, int17             ; PRINTER_IO
+%ifdef BBOOT_ON
+        BLOCK 0xEFD5, 0xF065, bboot     ; 0.95: start from drive B:. Only the 86box-neat goes past F045 (tests/test_m15_entries.py: a block may cover a recorded address)
+        BBOOT_CODE                      ; the macro is in src/core/svc.asm, beside INT 19h
+%ifdef MFMSET_ON
+%define MFS_PART6
+%include "src/setup/mfmset.inc"         ; and the head of the MFM Setup panel
+%undef MFS_PART6
+%endif
+%ifdef TIMING_ON
+%define CHIP_PART_11
+%include "src/chipset/timing.asm"       ; and Setup's save of the chipset timing
+%undef CHIP_PART_11
+%endif
+        BLOCK_END 0xF065, bboot
+%endif
         DEVIATION 0xF045, "no table of Atlas is on record for this address"
         ENTRY 0xF065, int10             ; VIDEO_IO  <- the one a VGA BIOS chains to
+%ifdef MFMSET_ON
+        BLOCK 0xF068, 0xF0A4, mfm_str   ; 0.95: two strings of the MFM Setup panel
+%define MFS_PART5
+%include "src/setup/mfmset.inc"
+%undef MFS_PART5
+        BLOCK_END 0xF0A4, mfm_str
+%endif
 %ifndef NO_C1_VIDEO
         TABLE 0xF0A4, c1_vpt_tab        ; the 88-byte INT 1Dh video parameter table (vid_init points INT 1Dh here); was in src/core/int10c1.asm
         db 0x38, 0x28, 0x2D, 0x0A, 0x1F, 0x06, 0x19, 0x1C, 0x02, 0x07, 0x06, 0x07, 0, 0, 0, 0   ; 00h: modes 0,1 (40x25)
@@ -80,9 +218,27 @@
         db 40, 40, 80, 80, 40, 40, 80, 80                                                       ; 48h: columns, modes 0-7
         db 0x2C, 0x28, 0x2D, 0x29, 0x2A, 0x2E, 0x1E, 0x29                                       ; 50h: mode control (3x8h) values, modes 0-7
 %endif
+%ifdef MFM_ON
+        BLOCK 0xF0FC, 0xF841, mfm_drv   ; 0.95: the MFM hard disk driver
+%define MF_PART1
+%include "src/storage/mfm.inc"
+%undef MF_PART1
+%ifdef MFMSET_ON
+%define MFS_PART4
+%include "src/setup/mfmset.inc"
+%undef MFS_PART4
+%endif
+        BLOCK_END 0xF841, mfm_drv
+%endif
         ENTRY 0xF841, int12             ; MEMORY_SIZE_DET
         ENTRY 0xF84D, int11             ; EQUIPMENT
         ENTRY 0xF859, int15             ; SYSTEM SERVICES (CASSETTE_IO on a PC)
+%ifdef SHADOW_ON
+        BLOCK 0xF85C, 0xFA6E, shadow_b  ; 0.95: Setup's Chipset page (the macro is in src/setup/setup.asm, beside the other pages)
+        CHIPSET_PAGE
+        HELP_CHIPSET            ; some of its help texts (tools/mkhelp.py CHIP_ROOM)
+        BLOCK_END 0xFA6E, shadow_b
+%endif
 %ifndef NO_C1_VIDEO
 %ifndef NO_C1_FONT
         TABLE 0xFA6E, c1_font           ; the 8x8 font, codes 00h-7Fh (1024 bytes, exactly FA6E-FE6D); was in src/core/int10c1.asm (the low half)
@@ -90,11 +246,33 @@
 %endif
 %endif
         ENTRY 0xFE6E, int1a             ; TIME_OF_DAY
+%ifdef TIMING_ON
+        BLOCK 0xFE71, 0xFEA5, chip_a    ; 0.95: the chipset timing put in force
+%define CHIP_PART_3
+%include "src/chipset/timing.asm"
+%undef CHIP_PART_3
+        BLOCK_END 0xFEA5, chip_a
+%endif
         ENTRY 0xFEA5, int08             ; TIMER_INT
+%ifdef SHADOW_ON
+        BLOCK 0xFEA8, 0xFF53, chip_d    ; 0.95: the chipset settings before the RAM test
+%define CHIP_PART_1
+%include "src/chipset/timing.asm"
+%undef CHIP_PART_1
+        BLOCK_END 0xFF53, chip_d
+%endif
         DEVIATION 0xFEF3, "vector offset table: Atlas's vec_table (src/core/svc.asm) is a different form, no known caller reads this address"
         IRET_AT 0xFF53, dummy_int       ; D11: the IRET every unused vector points at on an IBM BIOS (was a 3-byte JMP to dummy_int, so FF54 was mid-instruction). M17 B2-05 (D143 T-08): POST's fill now points there (label dummy_int; before, at an IRET in the POST body)
 %ifndef M17_NO_PRTSC
         ENTRY 0xFF54, int05, int05_ent  ; M17 B2-04 (D143 T-08): INT 05h Print Screen; the vector points here (src/core/svc.asm int05). Before: an IRET (the M16 line below)
 %else
         IRET_AT 0xFF54                  ; INT 05h Print Screen address: DEVIATION in the matrix (Atlas has no print-screen service; INT 05h is the default IRET too): a direct far call gets a clean IRET
+%endif
+%ifndef M19_NO_ALARM
+        BLOCK 0xFF57, 0xFFD9, alarm_rtc ; 0.95: the RTC alarm; FFD9h-FFEFh stays closed (programs read it, and the lane balance bytes are there)
+%include "src/core/alarm.inc"
+%ifdef BUG_ALARM_GROW           ; RED fixture: one byte more than the block may hold
+        times 0xFFDA - ($ - $$) db 0
+%endif
+        BLOCK_END 0xFFD9, alarm_rtc
 %endif

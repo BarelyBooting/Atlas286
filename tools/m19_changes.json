@@ -2,7 +2,29 @@
  "schema": 1,
  "what": "the approved byte-changing M19 changes, one M19_NO_* fallback switch each (AR-112 item 2, D305). With every M19_NO_* defined a board builds the M18.1 bytes (b6093b21; tests/test_m19_identity.py); every switch of every family defined is still the M16 configuration. Read by tools/m17cfg.py. Each switch is also its item's RED: the item's test must fail with the switch defined. [release/0.9-prep keeps the 13 board-independent switches of the 0.9 baseline (2026-12-12, D379); the four ibm5170 entries (5170MEM, EARLYUNSUP, ALIAS128FIX, PRIVLOC) came in with the board profile; the FD55AA change is not in this tree.]",
  "base": "b6093b21 (M18.1, smoke baseline 7a61b24c)",
+ "not_taken": [
+  {
+   "what": "speed review item 8: the head settle after a real seek is waited in whole 55 ms timer ticks (55 to 110 ms where the drive table asks 15 ms)",
+   "decision": "left out, agreed with the coordinating session, 2026-12-29. No switch, no code",
+   "reasons": [
+    "timer 0 and 2 latched counts: wrong values on one real board, so not to be built on",
+    "port 61h bit 4 (refresh toggle): Atlas uses it only for a warn-only POST check, never as a clock; its rate is unmeasured on the PB686; with a dead-toggle fallback about 30 bytes, over the 20-byte limit and over NEAT's 15 spare",
+    "counted LOOP: small, but 'never shorter than the table value' would rest on CPU speed (an upgrade processor breaks it) and the emulator cannot prove timing",
+    "RTC wait (INT 15h AH=86h): accurate, but every seek would reprogram the RTC rate and the IRQ 8 mask under the running program; a program that hooks INT 70h without chaining would make each seek slower than today; never benched in this role; the floppy suites' controller models would need the RTC"
+   ],
+   "gain_forgone": "up to about 67 ms per real seek in random access; nothing on in-order whole-track reads, where rotation absorbs it"
+  }
+ ],
  "switches": [
+  {
+   "switch": "M19_NO_PITGAP",
+   "commits": [
+    "0da7355"
+   ],
+   "review": "timer measurements on one PB686, 2026-12-29: a latched count comes back as its high byte twice, on counters 0 and 2, at both speeds",
+   "decision": "0.95 work list (D433): a check must not report a timer that counts",
+   "reason": "the start-up timer check latches twice about 1 ms apart instead of about 64 us, so the high byte alone shows the count moving. No bytes added. RED: tests/test_m18_postchk.py C1 with -DM19_NO_PITGAP"
+  },
   {
    "switch": "M19_NO_CENTURY",
    "commits": [
@@ -456,6 +478,370 @@
    "review": "found by reading and shown on the CPU model, 2026-12-28 (hunt for v0.94): CMOS 32h left at 19h with a year 00-79 shows 19xx, and Setup cannot change the century",
    "decision": "asked for by the coordinating session, 2026-12-28, for v0.94",
    "reason": "cmos_post writes 20h before the date is read; 1980-1999 and a year that is no year are left alone. RED: tests/test_hunt094_cmos.py -DM19_NO_CENT20 H94-CENT"
+  },
+  {
+   "switch": "M19_NO_HDTYPES",
+   "commits": [
+    "678f548"
+   ],
+   "review": "the design note, with its numbers checked against the manuals (internal engineering record, not published)",
+   "decision": "D434 (disk code in the gaps of the fixed region), the owner's go for MFM of 2026-12-28",
+   "reason": "the drive-type table at F000:E401, types 1-14 and 16-23; without it there is no MFM driver either. RED: tests/test_mfm.py -DM19_NO_HDTYPES fails B1"
+  },
+  {
+   "switch": "M19_NO_MFM",
+   "commits": [
+    "678f548"
+   ],
+   "review": "the design note, with its numbers checked against the manuals (internal engineering record, not published)",
+   "decision": "D434 (disk code in the gaps of the fixed region), the owner's go for MFM of 2026-12-28",
+   "reason": "the driver for WD1003 class controllers: a drive with a type set by hand becomes disk 80h or 81h; IDE disks and cards with their own ROM are left as they were. RED: tests/test_mfm.py -DM19_NO_MFM fails B1 and B8"
+  },
+  {
+   "switch": "M19_NO_MFMFMT",
+   "commits": [
+    "678f548"
+   ],
+   "review": "the design note, with its numbers checked against the manuals (internal engineering record, not published)",
+   "decision": "D434 (disk code in the gaps of the fixed region), the owner's go for MFM of 2026-12-28",
+   "reason": "INT 13h AH=05h on an MFM disk: only a whole, valid table on a track of that drive reaches the controller. RED: tests/test_mfm.py -DM19_NO_MFMFMT fails F1"
+  },
+  {
+   "switch": "M19_NO_MFMSET",
+   "commits": [
+    "2cff8b7"
+   ],
+   "review": "the design note, with its numbers checked against the manuals (internal engineering record, not published)",
+   "decision": "D434 (disk code in the gaps of the fixed region), the owner's go for MFM of 2026-12-28",
+   "reason": "Setup's panel 'MFM hard disks': sets the drive types, saved by F10 only. RED: tests/test_mfm.py -DM19_NO_MFMSET fails S1 and S2"
+  },
+  {
+   "switch": "M19_NO_OLDTYPE",
+   "commits": [
+    "2cff8b7"
+   ],
+   "review": "the design note, with its numbers checked against the manuals (internal engineering record, not published)",
+   "decision": "D434 (disk code in the gaps of the fixed region), the owner's go for MFM of 2026-12-28",
+   "reason": "IBM 5170 only: the panel starts at the type number the machine's own BIOS left in CMOS; Atlas does not use it before F10. RED: tests/test_mfm.py -DM19_NO_OLDTYPE fails S3"
+  },
+  {
+   "switch": "M19_NO_CARDDMA",
+   "commits": [
+    "0b1f000"
+   ],
+   "review": "found on the CPU model with a modelled bus-master card, 2026-12-28 (SCSI cards for v0.95): POST masked DMA channels 0-3 after the card ROMs had run, so a card in cascade mode on one of them lost the bus. The AHA-1540B/1542B manual offers channel 0. Not seen on a real card",
+   "decision": "SCSI cards with their own ROM, dispatch 2026-12-28 for v0.95",
+   "reason": "the same mask is written before the scan instead of after it; without a card the state at INT 19h is as before. RED: tests/test_scsi095.py DMA0, DMA3"
+  },
+  {
+   "switch": "M19_NO_SCANIRQ2",
+   "commits": [
+    "0b1f000"
+   ],
+   "review": "found on the CPU model, 2026-12-28 (SCSI cards for v0.95): IRQ 2 was closed while card ROMs ran, so a ROM on IRQ 8-15 that opens only its own line got no interrupt during its init. Not seen on a real card",
+   "decision": "SCSI cards with their own ROM, dispatch 2026-12-28 for v0.95",
+   "reason": "the master mask at a ROM's entry is F8h, was FCh; the slave is all masked there, so nothing else is let in. RED: tests/test_scsi095.py INIT11"
+  },
+  {
+   "switch": "M19_NO_CARD04",
+   "commits": [
+    "3f2ed1b"
+   ],
+   "review": "found by reading, 2026-12-28 (SCSI cards for v0.95): a restart through shutdown code 04h runs INT 19h with the interrupt line of a card's ROM closed",
+   "decision": "SCSI cards with their own ROM, dispatch 2026-12-28 for v0.95",
+   "reason": "opt_irq_open is called there too; the noted lines are kept after POST. DMA channels 0-3 are still masked on that path (known gap). RED: tests/test_scsi095.py S04"
+  },
+  {
+   "switch": "M19_NO_LOWMEM",
+   "commits": [
+    "045bf27b"
+   ],
+   "review": "the pb686 and the 86box-neat kept the private block at 9FC0h and halted at F7h with less than 640 KB of base memory; the other 17 boards had the locator",
+   "decision": "the owner, 2026-12-28: \"we should definitely work hard to eliminate that requirement and support less memory\" (no ROM set may need 640 KB of base memory), for v0.95",
+   "reason": "both profiles define ATLAS_BASE_LOCATE and ATLAS_BASE_PACKED: 256 to 640 KB in 64 KB steps, below 256 KB F6h. With the switch both images are byte-identical to 0.94. RED: tests/test_lowmem.py B2: with the switch every size below 640 KB ends at F7h"
+  },
+  {
+   "switch": "M19_NO_EARLYBLK",
+   "inside": "M19_NO_LOWMEM",
+   "commits": [
+    "045bf27b"
+   ],
+   "review": "POST of the pb686 stores its copy of the 8042 output port and the speed shadow in the block before base memory is sized; with the stock locator those writes would go to the zero block in ROM",
+   "decision": "the owner, 2026-12-28: \"we should definitely work hard to eliminate that requirement and support less memory\" (no ROM set may need 640 KB of base memory), for v0.95",
+   "reason": "base_early sizes base memory and makes the block at the first private write. RED: tests/test_lowmem.py G1: without it a cold start reads the 8042 port again and again instead of once"
+  },
+  {
+   "switch": "M19_NO_PVCALL",
+   "inside": "M19_NO_LOWMEM",
+   "commits": [
+    "045bf27b"
+   ],
+   "review": "space only: 5 bytes more at each of about 70 disk-port loads, with the CD-ROM and Zip code in the ROM",
+   "decision": "the owner, 2026-12-28: \"we should definitely work hard to eliminate that requirement and support less memory\" (no ROM set may need 640 KB of base memory), for v0.95",
+   "reason": "PV and ATP go through priv_pv. No change in behaviour. RED: tools/floorcheck.py on the pb686 release build: G = 2753, under the floor of 3072"
+  },
+  {
+   "switch": "M19_NO_HOMEONLY",
+   "inside": "M19_NO_LOWMEM",
+   "commits": [
+    "045bf27b"
+   ],
+   "review": "the copy of the top in CMOS 3Bh bits 6-4 is read by nothing since F-5170-PRIVLOC",
+   "decision": "the owner, 2026-12-28: \"we should definitely work hard to eliminate that requirement and support less memory\" (no ROM set may need 640 KB of base memory), for v0.95",
+   "reason": "the two boards neither write nor keep that copy; 3Bh bits 6-4 stay as they are. RED: tests/test_lowmem.py D1 (POST writes the bits), and tools/floorcheck.py on the pb686 release build: G = 3009"
+  },
+  {
+   "switch": "M19_NO_SCANTOP",
+   "inside": "M19_NO_LOWMEM",
+   "commits": [
+    "045bf27b"
+   ],
+   "review": "the parity / IOCHK scan of the pb686 (nmi_scan) read ten fixed 64 KB blocks; above a smaller base memory that is open bus, which can raise IOCHK itself",
+   "decision": "the owner, 2026-12-28: \"we should definitely work hard to eliminate that requirement and support less memory\" (no ROM set may need 640 KB of base memory), for v0.95",
+   "reason": "the conventional blocks end at the top POST found. RED: tests/test_lowmem.py S2: without it the scan reads above the top and names a block that is not there"
+  },
+  {
+   "switch": "M19_NO_BBOOT",
+   "commits": [
+    "1402f5f"
+   ],
+   "review": "new function: start from drive B:, in the boot menu and as boot order 3 (CMOS 39h bits 1-0)",
+   "decision": "asked for by the owner for v0.95, passed on by the coordinating session, 2026-12-28",
+   "reason": "a one-time exchange of the drives for that start, because DOS reads drive 0; undone by the next INT 19h and by POST. RED: tests/test_fdboot095.py B (-DM19_NO_BBOOT, -DBUG_BBOOT_STAY), tests/test_m18_boot.py FD11 L1, B1"
+  },
+  {
+   "switch": "M19_NO_PARTGEO",
+   "commits": [
+    "511e89a"
+   ],
+   "review": "new function: an LBA disk partitioned under another BIOS keeps the heads and sectors its partition table and FAT boot sector prove (CMOS 3Bh bit 7 = off)",
+   "decision": "asked for by the owner for v0.95, passed on by the coordinating session, 2026-12-28",
+   "reason": "read-only, POST only, taken only when one pair fits and it is not Atlas's own. RED: tests/test_fdboot095.py G (-DM19_NO_PARTGEO, -DBUG_PGEO_CYL0, -DBUG_PGEO_NOLBA)"
+  },
+  {
+   "switch": "M19_NO_SETUPPW",
+   "commits": [
+    "c6049b6"
+   ],
+   "review": "new function: an optional password for Setup, an 11-bit number in CMOS 39h bits 7-2 and 3Ah bits 5-1 (0 = none)",
+   "decision": "asked for by the owner for v0.95, passed on by the coordinating session, 2026-12-28",
+   "reason": "off by default; any reset of the settings or a lost clock clears it. RED: tests/test_fdboot095.py P (-DM19_NO_SETUPPW, -DBUG_PW_ANY, -DBUG_PW_LPKEEP, -DBUG_PW_MUTE)"
+  },
+  {
+   "switch": "M19_NO_GEOPACK",
+   "commits": [
+    "1402f5f"
+   ],
+   "review": "size only: m3a_translate as a loop instead of nine written-out steps, and m3a_cyls for M19_NO_PARTGEO",
+   "decision": "asked for by the owner for v0.95, passed on by the coordinating session, 2026-12-28",
+   "reason": "the same results; checked size by size against the old code. Check: tests/test_fdboot095.py G7"
+  },
+  {
+   "switch": "M19_NO_V095PACK",
+   "commits": [
+    "1402f5f"
+   ],
+   "review": "size only: the ROM monitor's help keeps its column blanks as one byte, and its CRC is a loop (a little slower)",
+   "decision": "asked for by the owner for v0.95, passed on by the coordinating session, 2026-12-28",
+   "reason": "the same bytes on the wire. Check: tests/test_fdboot095.py K1, tests/test_m12_crc.py"
+  },
+  {
+   "switch": "M19_NO_SHADOW",
+   "commits": [
+    "2e7a3e1"
+   ],
+   "review": "design note v0.95-chipset, 2026-12-28; 86Box's NEAT, SCAT and SCAMP machines act on shadow RAM (own DOS probe, 8 runs)",
+   "decision": "the owner asked for a Chipset page in Setup for 0.95; coordinating session, 2026-12-28; code in the ROM gaps: D434",
+   "reason": "boards with ATLAS_SHADOW: the Chipset page, the switch to shadow RAM after the Setup window and the INS key; other boards keep their bytes. RED: tests/test_chipset095.py -DM19_NO_SHADOW CH-SH"
+  },
+  {
+   "switch": "M19_NO_TIMING",
+   "commits": [
+    "2e7a3e1"
+   ],
+   "review": "design note v0.95-chipset, 2026-12-28: the case against wait states was put to the owner",
+   "decision": "the owner, 2026-12-28: \"Add them in\", with six conditions of the coordinating session",
+   "reason": "boards with ATLAS_TIMING (86box-neat): wait states and bus clock, NEAT data book p. 30, 31, 50, tried under the RAM test before any disk, and one disk sector read twice; back to Auto on an error or a stop. RED: tests/test_chipset095.py -DM19_NO_TIMING CH-TM"
+  },
+  {
+   "switch": "M19_NO_SETTLESKIP",
+   "commits": [
+    "89811bd"
+   ],
+   "review": "speed review of release-0.95 (f12e4e3), item 1, 2026-12-29: every transfer waited for head settle, so a sequential read lost a turn on every track",
+   "decision": "asked for by the owner for v0.95, 2026-12-29: skip the wait only when the cylinder is unchanged since the last completed, error-free transfer on that drive; reliability before speed",
+   "reason": "40:92 marks the drive of the last transfer that completed without error. fd_seek uses it up on every call; a motor start and a recalibrate clear it. A read or verify skips the settle only when the marker names its drive and 40:94+drive holds the cylinder; write and format always wait. With the small size savings beside it. Check and REDs: tests/test_floppy_settle.py. Bench, PB686, 2026-12-29, real drives, run and reported by the coordinating session, on the candidate ROM handed over from this branch (combined sha256 94c31860ad588488f38cf9cd98eb39530d756601ea5acaef7908dda8d1cdb281): cylinders 0 to 39, one track per call, both sides back to back, 1.44 MB 582 to 436 ticks (32.0 to 23.9 s), 1.2 MB 485 to 364 ticks (26.6 to 20.0 s), no failed call, checksums equal to the old floppy code; cold start, step tests and DOS from A: fine; a 73,122-byte file copied to B: (1.2 MB), to A: (1.44 MB) and from A: to B:, each FC with no differences; FORMAT B: /U 127 s, 1,213,952 bytes total, no bad sectors, a file written to the new format compared equal. Not done: FORMAT A:, a disk swap in mid-session"
+  },
+  {
+   "switch": "M19_NO_FPSFAST",
+   "commits": [
+    "232917d"
+   ],
+   "review": "the same speed review, item 4: the cold-start step test waited two tick edges at every cylinder, about 1.3 s for each drive",
+   "decision": "asked for by the owner for v0.95, 2026-12-29: shorten the pauses without lowering what the test can detect",
+   "reason": "one tick edge after each single step down (the wait starts right after the edge that ended the one before it, so at least 40 ms follow the step); two after the recalibrate and after the long step out, as before. Check: tests/test_m17_fps1.py U20 (RED BUG_M19_FPSFAST_ALL, BUG_M17_FPS1_NOSETTLE) and U21"
+  },
+  {
+   "switch": "M19_NO_ATPSTR",
+   "commits": [
+    "75a800b"
+   ],
+   "review": "speed: ATAPI data phases, the packet and IDENTIFY PACKET DEVICE by rep insw / rep outsw, at most 256 words with interrupts off",
+   "decision": "task from the coordinating session for v0.95, 2026-12-29",
+   "reason": "the word-at-a-time loops are slow on a 12 MHz 286. RED: tests/test_m8.py H (-DM19_NO_ATPSTR, -DBUG_ATP_BURST, -DBUG_ATP_PHASE, -DBUG_ATP_OVER, -DBUG_ATP_ODD, -DBUG_ATP_IFOFF)"
+  },
+  {
+   "switch": "M19_NO_ATP1F7",
+   "commits": [
+    "75a800b"
+   ],
+   "review": "ATAPI: Status (1F7h) is read once at every DRQ phase (packet, data blocks, completion, IDENTIFY PACKET DEVICE) and at the end of a failed command",
+   "decision": "bench fact passed on by the coordinating session, 2026-12-29: a 1991 ATA drive holds its next data block until 1F7h is read; applied to ATAPI as a precaution",
+   "reason": "Alternate Status alone does not release such a drive. RED: tests/test_m8.py J (-DM19_NO_ATP1F7, -DBUG_ATP_NOACK, -DBUG_ATP_NOACK_PK, -DBUG_ATP_NOACK_PH, -DBUG_ATP_NOACK_ID)"
+  },
+  {
+   "switch": "M19_NO_ATPPACK",
+   "commits": [
+    "75a800b",
+    "ea4a05f"
+   ],
+   "review": "size only: one ATAPI device-select routine, one exit path in atapi_cmd, a shared exit for AH=00h/0Dh and AH=14h",
+   "decision": "task from the coordinating session for v0.95, 2026-12-29: size-neutral or smaller",
+   "reason": "pays for the two changes above; the same port writes in the same order, CF and AH as before. Check: tests/test_m8.py, tests/test_m12_storage2.py, tests/test_m15_safehw_static.py"
+  },
+  {
+   "switch": "M19_NO_SPINUP",
+   "commits": [
+    "1578eb6"
+   ],
+   "review": "disk probe, POST only: a drive that reads status 00h or DRDY clear with the ATA signature is waited for, within the probe's one budget; no new ATA command",
+   "decision": "asked for by the owner for v0.95, passed on by the coordinating session, 2026-12-29",
+   "reason": "without it a slow 1991 drive is reported absent after a cold start. RED: tests/test_m12_storage.py spin rows (-DM19_NO_SPINUP, -DBUG_SPIN_NOBUDGET, -DBUG_SPIN_NOOTHER, -DBUG_SPIN_NOFLOAT, -DBUG_SPIN_ATPFLOAT, -DBUG_SPIN_ERRBUSY, -DBUG_SPIN_NOSIG)"
+  },
+  {
+   "switch": "M19_NO_MULTI",
+   "commits": [
+    "1ce4d04"
+   ],
+   "review": "INT 13h read, write and verify: one READ/WRITE/VERIFY command for up to 127 sectors, STATUS read once a sector; a failed run of two or more is redone one sector a command, after a channel reset unless the drive reported ERR. Writes reach the same sectors with the same data; a redo writes them again from the start of the run",
+   "decision": "asked for by the owner for v0.95, passed on by the coordinating session, 2026-12-29",
+   "reason": "one sector a command costs about a revolution a sector on a drive with no write cache. RED: tests/test_m12_storage.py multi and stall rows (-DM19_NO_MULTI, -DBUG_MULTI_NOREDO, -DBUG_MULTI_NOADV, -DBUG_MULTI_NOACK, -DBUG_MULTI_NORESET)"
+  },
+  {
+   "switch": "M19_NO_PVONCE",
+   "commits": [
+    "42f7121"
+   ],
+   "review": "INT 13h disk path: DS is loaded with the private data block once at each public entry and the routines under it use it directly, instead of loading the segment for every access. No change in what is sent to the drive or returned to the caller",
+   "decision": "asked for by the owner for v0.95, passed on by the coordinating session, 2026-12-29",
+   "reason": "less BIOS time per disk call. RED: tests/test_m12_storage.py once rows (-DM19_NO_PVONCE; -DBUG_PVONCE_NODS, a routine run without DS set, fails O3)"
+  },
+  {
+   "switch": "M19_NO_DEADCMP",
+   "commits": [
+    "16dffea"
+   ],
+   "review": "m3a_ata_readcmp (read and compare) had no caller and was kept in the ROM as recorded dead code; it is no longer assembled. No change in behaviour",
+   "decision": "asked for by the coordinating session, 2026-12-29, to keep the 86box-neat over its floor",
+   "reason": "about 110 bytes on every board. RED: tests/test_m15_safehw_static.py R17i (-DM19_NO_DEADCMP puts back a routine that nothing reaches)"
+  },
+  {
+   "switch": "M19_NO_TWOMOTOR",
+   "commits": ["d74f0d0"],
+   "review": "speed review of release-0.95 (f12e4e3), item 7: selecting a drive wrote only its own motor bit, so going from A: to B: stopped the other motor and coming back paid for spin-up again (0.7 s read, 1.1 s write)",
+   "decision": "asked for by the owner for v0.95, passed on by the coordinating session, 2026-12-29: keep the change to what two drives need, and the motor time-out must still stop both",
+   "reason": "fd_motor adds this drive's motor bit to the ones running and writes the same to 40:3F and the DOR; INT 08h already stops both, and fd_init leaves a count of 1 so that motors a warm start left running are stopped at the next tick. With one drive in use the port bytes are as before. Two motors can now run together: a supply-current matter for the bench. Check and REDs: tests/test_floppy_motor.py, and row A13 of tests/test_abswap.py"
+  },
+  {
+   "switch": "M19_NO_ENTRYSEG",
+   "commits": [
+    "e78d9ee"
+   ],
+   "review": "INT 13h hard disk dispatch looks up the private data block once and keeps ES on it; get status (AH=01h) is answered after the drive number checks and before the drive is selected; the taskfile routine shares two look-ups. Same results returned to the caller",
+   "decision": "agreed by the coordinating session, 2026-12-30, after the measured cause",
+   "reason": "less BIOS time in short disk calls. RED: tests/test_m12_storage.py entry rows (-DM19_NO_ENTRYSEG fails N3; -DBUG_GETST_FIRST fails N1)"
+  },
+  {
+   "switch": "M19_NO_ALARM",
+   "commits": [
+    "607d545",
+    "1a805dc"
+   ],
+   "review": "CheckIt 3.0 on the PB686, 2026-12-30: 'Test Real-Time Clock alarm' failed, INT 1Ah AH=06h/07h answered CF = 1 and INT 70h never called INT 4Ah",
+   "decision": "asked for for v0.95, passed on by the coordinating session, 2026-12-30",
+   "reason": "the AT's alarm: INT 1Ah AH=06h/07h and INT 4Ah from INT 70h. RED: tests/test_m15_rtccln.py R13-R18 with -DM19_NO_ALARM"
+  },
+  {
+   "switch": "M19_NO_A4WHI",
+   "commits": [
+    "2b3ed9b"
+   ],
+   "review": "80287 probe: each of the four timer waits is 257 count units (about 0.1 ms) longer, so a wait still lasts its time when the timer gives its high byte twice, as one PB686 does. No other change in the probe",
+   "decision": "asked for by the coordinating session, 2026-12-30, on condition of no bytes and a test row",
+   "reason": "on that PB686 the count moves in steps of 257 and the first step can come at once. No bytes. RED: tests/test_m9g_fpu.py H5b (-DM19_NO_A4WHI)"
+  },
+  {
+   "switch": "M19_NO_REDHINT",
+   "commits": [
+    "ebc0d2d"
+   ],
+   "review": "INT 16h and the text output of INT 10h: bit 0 of the RAM home 40:12 clear means that console redirection is off, and the private data block is not looked up; bit 0 set means ask the block, as before. The locator ignores bit 0. Junk in 40:12 can end a redirection, never start one",
+   "decision": "design set by the coordinating session, 2026-12-30: the bit may only save work; the built-in video flag stays out, because a false off would lose the text of an MDA or CGA card",
+   "reason": "INT 16h AH=01h had gone from 36.1 to 64.3 us on a PB686. 0 or 16 bytes less, by board. RED: tests/test_m19_redhint.py (-DM19_NO_REDHINT fails K3; -DBUG_RED_TRUST, a set bit believed without the look-up, fails K6)"
+  },
+  {
+   "switch": "M19_NO_SEEKCMD",
+   "commits": [
+    "d5d8052"
+   ],
+   "review": "seen on a PB686 with a WD drive of 1991, 2026-12-30: a disk benchmark reported 0.2 ms average and track seek, because INT 13h AH=0Ch, 47h and 11h checked the range and the drive's status and sent nothing to the drive",
+   "decision": "asked for by the coordinating session for v0.95, 2026-12-30",
+   "reason": "AH=0Ch and 47h send SEEK (70h), AH=11h sends RECALIBRATE (10h), and wait for BSY clear and DSC. An aborted command and a DSC that never comes (about 0.2-0.25 s) end as success. MFM disks and ATAPI drives keep their own paths. RED: tests/test_m12_storage.py seek rows (-DM19_NO_SEEKCMD fails K1-K4, K8, K9)"
+  },
+  {
+   "switch": "M19_NO_SMALLHD",
+   "commits": [
+    "40d60e8"
+   ],
+   "review": "INT 13h hard disk, the cost of a short call: a unit that shows BSY clear and DRDY set after its select is not selected and waited for a second time; a wait looks at the status once before it saves registers and reads the timer; one look-up of the private block per call; no A20 check for a buffer that lies below E000:0000; HD_CUR is written on the way out only if the unit is not 0. The 400 ns after a select and a command, the order of the task file and the 10 s bound are as they were. Same results returned to the caller",
+   "decision": "asked for by the coordinating session, 2026-12-30: one sector per call at or above the rate of the PB686's own BIOS",
+   "reason": "one sector read: 780 to 388 instructions, 35 to 19 port accesses. RED: tests/test_m12_storage.py small rows (-DM19_NO_SMALLHD fails S1; -DBUG_SMALL_NOBSY, -DBUG_SMALL_NOUNIT and -DBUG_SMALL_HIBUF fail S2 and S3), tests/test_mfm.py R1 (-DBUG_SMALL_MFMCUR)"
+  },
+  {
+   "switch": "M19_NO_CMOSINST",
+   "commits": [
+    "0ce41d2"
+   ],
+   "review": "seen on the PB686 with its Phoenix BIOS put back, 2026-12-30: 'Memory size in CMOS invalid' and a wait for F1. POST stored 40:13 (639, after the private block) in CMOS 15h/16h, where an AT keeps the installed size",
+   "decision": "asked for by the coordinating session for v0.95, 2026-12-30",
+   "reason": "15h/16h = the KB of the private block + 1, the installed size; 40:13 and INT 12h as before; Setup's base memory row reads 40:13. RED: tests/test_m19_cmosinst.py (-DM19_NO_CMOSINST fails A, B, C and D; -DBUG_CMOSINST_BDA fails C)"
+  },
+  {
+   "switch": "M19_NO_DISKMB",
+   "commits": [
+    "e32edf4"
+   ],
+   "review": "seen in 86Box with an 80 GB image, 2026-12-30: 'Hard disk 0: 10783 MB' for 76319 MB. The size in MB was kept in 16 bits and wrapped at 65536",
+   "decision": "found while preparing the 80 GB test drive for v0.95, 2026-12-30",
+   "reason": "POST's disk line and Setup's capacity rows print 17 bits (28-bit LBA ends at 131071 MB). RED: tests/test_m19_diskmb.py (-DM19_NO_DISKMB fails every size from 65536 MB up)"
+  },
+  {
+   "switch": "M19_NO_S09ORDER",
+   "commits": [
+    "5a80b33"
+   ],
+   "review": "OS/2 1.30.1 install disk A hung in 86Box, 2026-12-30: it resets the CPU itself with shutdown code 09h and its frame has DS in the lowest word, ES above it. Atlas popped ES first, so OS/2 came back with the two exchanged, read its saved interrupt mask from the wrong segment and closed IRQ 2; its clock driver then waited for IRQ 8 for ever. A boot-sector probe gets DS first from the emulator's stock AT BIOS too",
+   "decision": "asked for by the coordinating session, 2026-12-30: find the hang, smallest safe fix",
+   "reason": "the shutdown 09h return pops DS, then ES; INT 15h AH=87h, which returns through it, pushes in step. No bytes added. RED: tests/test_m9a.py -DM19_NO_S09ORDER fails R5 and both R5d rows; in 86Box OS/2 1.30.1 hangs again"
+  },
+  {
+    "switch": "M19_NO_POSTWORDS",
+    "commits": [
+      "64d80e7"
+    ],
+    "review": "the owner's wording changes to the start screen, 2026-12-30",
+    "decision": "asked for by the owner for v0.95; a screen 80 columns wide, no new graphics",
+    "reason": "banner \"v0.95-test (commit)\", title without \"ROM for\", \"12 MHz (Fast)\", \"Math coprocessor\", the memory label names the test, value column 18, ports with h, the hard disk line without its comma on screen, the key line; Setup rows and help to match. COM1 changes in the banner of a test build and in the key line only. RED: tests/test_m20_ui.py words of the start screen (-DM19_NO_POSTWORDS)"
   }
  ]
 }

@@ -44,6 +44,12 @@ The PB686 files of `09721f3`, `ee1b8b3`, `b322c5d`, `50ed128` and `5049eff`, and
 
 What it shows: the shared code (POST, the memory test, disks and the BIOS services DOS uses) runs on this real 286 whichever chipset file it is built with, as long as that file leaves an unfamiliar chipset alone. SCAT didn't, and now it does. What it doesn't show yet: any of these ROMs driving its own chipset on a real board. That needs the boards, so if you have one, [say hello](https://github.com/BarelyBooting/Atlas286/issues/new?template=identify-my-286.yml). It is not a reason to fit another board's ROM.
 
+### A hard disk that is slow to spin up
+
+29 December 2026 [I], the same PB686, with a 1991 Western Digital WDAC280 (81 MB, no LBA) as its only disk. Released v0.94 reported `Hard disk 0: none` at both cold starts tried. In one trace the drive was ready 4.9 seconds after Atlas reset it, and until then v0.94 had taken it for no drive. A test ROM with the v0.95 wait (a development build, not a published file) found the disk at 10 of 10 cold starts, with the power off for 8 to 120 seconds before each one: `81 MB, CHS`, DOS from C: every time, 31 to 33 seconds from plugging in to the DOS prompt, and no `no answer` line. Two slow disks on one cable have not been tried yet ([known limitations](KNOWN-LIMITATIONS.md#fixed-disks)).
+
+The same day, the same drive, a test ROM that sends one command for a run of sectors: 5 files, 652 KB, written at 87 KB/s (24 KB/s with one command a sector) and read back at 160 KB/s (110), 0 differences. Calls at track, cylinder and bad-sector edges gave the same answers as the one-sector ROM. A test ROM before it stopped at the second sector of every run: this drive sends the next sector only after its status register is read, which v0.95 now does for every sector.
+
 ## Tier 1: tested on real hardware
 
 | Machine | What is known |
@@ -66,7 +72,7 @@ Corrected 2026-12-19: the E1 line used to say "It also happened once under the o
 
 Status (2026-12-13, owner ruling): E1 is a known issue, owner-accepted, suspected hardware, not proven. It is reopened as a blocker if evidence implicates Atlas or shows corruption or hardware-damage risk. Neither fault is closed. On 2026-12-13 E1 showed up 3 times on this one board (1 on `e6d124b`, 2 on `af60eb3`), cause unattributed. The offline reading of our source found no Atlas defect, which is a limited result: it is reading, not measurement. F000:896E, the address in the final-image reports, is the return of the serial-console poll in the "Press DEL" wait loop and shows where the CPU was waiting. Port 61h bit 6 is the ISA I/O channel check, not parity. A timing interaction is not ruled out and the two images were not compared from the same cold start. If your PB686 shows the same, please report it.
 
-Also needed on the PB686: 640 KiB of conventional memory. The memory check stops a 256 or 512 KiB configuration at POST code F7h, before Setup, and extended memory does not make up for it ([Known limitations](KNOWN-LIMITATIONS.md#memory-640-kib-of-conventional-memory-is-required)). For a fixed disk: an ATA or CompactFlash disk that supports LBA, on a plain IDE or multi-I/O card. An IDE disk without LBA (CHS only) is detected and writable but not validated ([Known limitations](KNOWN-LIMITATIONS.md#fixed-disks)). Setup works without any hard disk. Floppy types 360 KB, 1.2 MB, 720 KB and 1.44 MB are in the tests; 2.88 MB is modelled in software only [U].
+Also needed on the PB686: at least 256 KiB of conventional memory. From v0.95 it works with 256 to 640 KiB; v0.94 and earlier needed all 640. Less than 640 KiB has been checked on the CPU model only [U], not on the real machine and not in 86Box ([Known limitations](KNOWN-LIMITATIONS.md#memory-256-to-640-kib-of-conventional-memory)). For a fixed disk: an ATA or CompactFlash disk that supports LBA, on a plain IDE or multi-I/O card. An IDE disk without LBA (CHS only) is detected and writable but not validated ([Known limitations](KNOWN-LIMITATIONS.md#fixed-disks)). Setup works without any hard disk. Floppy types 360 KB, 1.2 MB, 720 KB and 1.44 MB are in the tests; 2.88 MB is modelled in software only [U].
 
 ## Tier 2: tested in an emulator
 
@@ -76,7 +82,7 @@ Also needed on the PB686: 640 KiB of conventional memory. The memory check stops
 | 86Box `pb286`, the PB686 pair staged as `LB_V332P.BIN` (the U41 LOW / EVEN file) and `HB_V332P.BIN` (the U40 HIGH / ODD file) | The second machine in the same runs [E]: the floppy FORMAT, storage and Windows 3.1 standard-mode rows ran on both machines (`docs/QUALIFICATION-PUBLIC.md` sections 6 and 7). The reset sequence ran on this machine: 100 resets in a row, 99 warm and 1 cold, then a file compare. A separate run made 50 cold boots, in two sets of 25. This is 86Box's model of a Packard Bell 286 and says nothing more about a real PB686 than Tier 1 does. |
 | 86Box `senorscat286` (C&T SCAT, 82C235), board `86box-scat` | Released for 86Box only, from v0.9.0-rc.3. Built from the C&T data book, 2026-12-23 [E]: starts, opens Setup and sizes memory at 512, 640, 1024, 1536, 2048, 3072 and 4096 KB (at 3072 KB, 1 MB goes unused); MS-DOS 6.22 from floppy and IDE disk, HIMEM with DOS=HIGH at 1 MB and 4 MB, warm restart. No ATAPI. Never run on a physical SCAT board. |
 | 86Box `pc7286` (VLSI SCAMP, VL82C311), board `86box-scamp` | Released for 86Box only, from v0.9.0-rc.3. Built from the VLSI data book, 2026-12-23 [E]: starts, opens Setup and sizes memory at 1, 2, 3, 4, 5, 6, 8, 12 and 16 MB (above 16 MB the rest goes unused); MS-DOS 6.22 from floppy, and from IDE disk with a warm restart; HIMEM with DOS=HIGH at 1, 4 and 16 MB. The machine's own disk controller and serial ports need its super I/O chip set up, which Atlas does not do, so the disk runs used a helper floppy. No ATAPI. Never run on a physical SCAMP board. |
-| C&T NEAT (CS8221: 82C211, 82C212, 82C215), board `86box-neat`, file `ATLAS286-NEAT-UNTESTED.BIN` | Released from v0.92, untested. Written from two editions of the C&T data book, 2026-12-26, and run on a CPU model made from the same books. 86Box 6.0 `ami286`, 2026-12-26 [E]: 9 of 9 runs from 640 KB to 8 MB, with DOS from floppy and hard disk, a warm restart and HIMEM. No board with this chipset has run it yet. It needs 640 KB of base memory. One 64 KB file: a board with two ROM chips needs it split. **Experimental, and looking for its first real board: keep the board's own ROMs, they are the way back, and start with a video card and a floppy drive only.** |
+| C&T NEAT (CS8221: 82C211, 82C212, 82C215), board `86box-neat`, file `ATLAS286-NEAT-UNTESTED.BIN` | Released from v0.92, untested. Written from two editions of the C&T data book, 2026-12-26, and run on a CPU model made from the same books. 86Box 6.0 `ami286`, 2026-12-26 [E]: 9 of 9 runs from 640 KB to 8 MB, with DOS from floppy and hard disk, a warm restart and HIMEM. No board with this chipset has run it yet. From v0.95 it works with 256 to 640 KB of base memory (v0.94 and earlier needed 640); less than 640 KB has been checked on the CPU model only [U]. One 64 KB file: a board with two ROM chips needs it split. **Experimental, and looking for its first real board: keep the board's own ROMs, they are the way back, and start with a video card and a floppy drive only.** |
 | VLSI TOPCAT 286 (VL82C320 and VL82C331), board `topcat-untested` | Released from v0.9.0-rc.5, untested. Written from the VLSI data manual, 2026-12-24, and run only on a CPU model made from the same manual. 86Box 6.0 has no 286 machine with this chipset, and no board has run it. **Experimental, and looking for its first real board: keep the board's own ROMs, they are the way back, and start with a video card and a floppy drive only.** |
 | Headland HT12, board `ht12-untested` | Released from v0.9.0-rc.5, untested. Written from the Headland data sheet, 2026-12-24, and run only on a CPU model made from the same data sheet. 86Box 6.0 has no machine with this chipset, and no board has run it. **Experimental, and looking for its first real board: keep the board's own ROMs, they are the way back, and start with a video card and a floppy drive only.** |
 | ZyMOS POACH / Intel 82230 and 82231, board `poach-untested` | Released from v0.9.0-rc.6, untested. The board sets the memory, so Atlas programs nothing. Two 27256-type chips. Written from Intel's data sheet, which does not name ZyMOS. Run on a CPU model, 2026-12-25 [U]. 86Box 6.0 `ibmat`, which has no POACH chips, 2026-12-25 [E]: MS-DOS 6.22 from floppy at 640 KB. **Experimental, and looking for its first real board: keep the board's own ROMs, they are the way back, and start with a video card and a floppy drive only.** |
@@ -121,12 +127,48 @@ Say which emulator version and machine you used when you quote this.
 > - The PB686 pair is not for a 5170. It does not fit what an IBM AT needs from its firmware: it carries the PB686's own keyboard-controller and CMOS handling, and its memory check requires 640 KiB. AT boards also differ in the ROM chips they take, so a pair that fits the sockets is not a reason to try it.
 > - The 640 KiB requirement belongs to the published images. The 5170 development build has its own memory handling and is not published.
 > - The development profile for the 5170 writes CMOS. It keeps its own settings there, and that can replace the fixed-disk configuration the original BIOS stored. After going back to the IBM ROMs, a machine may need to be set up again with IBM's own disk.
-> - Atlas does not drive ST-506/MFM disks. The 5170 work is for machines with an IDE drive or CompactFlash card that supports LBA. Fitting Atlas for a while to configure a machine that will go back to the IBM BIOS and an MFM disk is not a use I recommend: Atlas Setup has no IBM fixed-disk type to choose, and the profile can overwrite the one that was there.
+> - Atlas drives ST-506/MFM disks from 0.95, with a type set in Setup, and has done so on a controller model only [U]. Up to 0.94 it did not. Fitting Atlas for a while to configure a machine that will go back to the IBM BIOS is not a use I recommend: Atlas can overwrite the settings that were there.
 > - Nothing here promises a date, a particular board revision, or a replacement for IBM's diagnostics and adapter utilities.
 >
 > If you have a 5170, the useful details are which board, how much base memory and which disk controller.
 
 </details>
+
+## Disk cards with their own ROM
+
+SCSI host adapters, and some RLL and ESDI controllers, serve their disks from a boot ROM on the card. Atlas starts the ROM and leaves the disk to it. The [User Guide](USER-GUIDE.md#scsi-rll-and-esdi-cards-with-their-own-rom) says what to set.
+
+This has been tested in simulation only, in two ways.
+
+In 86Box, with the C&T NEAT build and the card makers' own ROMs at DC000 [E]:
+
+| Card | Only the SCSI disk | Beside an IDE disk |
+|---|---|---|
+| Adaptec AHA-1540B/1542B | MS-DOS 6.22 starts from it as C: | IDE disk is C:, SCSI disk is D: |
+| Trantor T130B (8-bit) | MS-DOS 6.22 starts from it as C: | IDE disk is C:, SCSI disk is D: |
+
+In all four, DOS FORMAT, copying and comparing files, CHKDSK and a warm start worked. A small test program made the partition, so FDISK itself has not been tried.
+
+On the CPU model, with the PB686 build, a small test ROM written for this project and a modelled card [U]:
+
+- The card's disk starts the machine when there is no IDE disk. Beside an IDE disk it comes second. Two cards work together, with and without an IDE disk.
+- The boot order and the F10 menu choose between the diskette and the card's disk, and diskettes still work once the card has taken over the disk calls.
+- The card keeps its interrupt line, DMA channel 5 and the memory it reserves. Ctrl+Alt+Del finds the same drives again.
+- A ROM with a wrong checksum is skipped. A ROM that takes 33 seconds to start is waited for.
+
+No real SCSI, RLL or ESDI card has been tried [I]. The Seagate ST01 and ST02 have not been tried anywhere, and no RLL or ESDI card's ROM has run with Atlas.
+
+Not every controller of the time has a ROM. This is what the makers' manuals say:
+
+| Controller | Type | ROM on the card |
+|---|---|---|
+| Seagate ST01 | SCSI | Yes, at CA000, C8000, CE000 or DE000 |
+| Adaptec ACB-2320, ACB-2322 | ESDI | Yes, at C8000 or CC000, or switched off |
+| Adaptec ACB-2370, ACB-2372 | RLL | Optional, at C8000 or CC000. The manual asks for drive type 1 in Setup; leave MFM hard disks on Auto in Atlas |
+| Western Digital WD1007A-WAH, WD1007A-WA2 | ESDI | Optional |
+| Western Digital WD1003-RAH, WD1003-RA2 | RLL | No |
+
+A controller with no ROM needs a BIOS that runs it. From v0.95 Atlas runs MFM disks on a 16-bit WD1003 type controller, in every ROM except the PB686's ([user guide](USER-GUIDE.md#old-mfm-hard-disks)). It can't use the disks of an RLL or ESDI controller that has no ROM.
 
 ## Tier 4: untested
 
@@ -134,9 +176,10 @@ Other 286 boards, other chipsets, other IDE adapters and drives. They may work. 
 
 ## Unsupported
 
-- ST-506 and MFM disks, booting from B: without the Setup option that swaps the two floppy drives (from v0.93).
-- CHS-only IDE disks (no LBA) as a tested configuration. Atlas does not refuse them: one that identifies itself is presented as a hard disk and can be written to. This has been checked with modelled drives only [U].
-- Chipset tuning pages, a password, a logo screen, low-level format tools, BIOS Boot Specification entries.
+- MFM disks on the PB686 ROM, on 8-bit controllers, and RLL or ESDI controllers without a ROM of their own. MFM disks on a 16-bit WD1003 type controller are new in 0.95 with the other ROMs, checked with a modelled controller only [U].
+- Booting from a B: that stays B:. A disk in B: starts as A: (from v0.95, checked on a software model [U] and in 86Box, not on a real machine).
+- CHS-only IDE disks (no LBA) as a tested configuration. Atlas does not refuse them: one that identifies itself is presented as a hard disk and can be written to. One has run on the PB686, the WDAC280 described above [I]; the others have been checked with modelled drives only [U].
+- Chipset tuning pages, a password for starting the PC, a logo screen, BIOS Boot Specification entries.
 - 386 and later CPUs. The image must contain only 286 instructions, and a test checks that.
 
 Reports of hardware or software that works or fails are welcome. Use the [hardware compatibility form](https://github.com/BarelyBooting/Atlas286/issues/new?template=hardware-compatibility.yml) or the OS compatibility form on GitHub Issues. If nothing appeared on the screen, "no banner" is a valid report. A working report on an untested board moves it forward only when it comes with the version shown on the screen, the ROM file name and the board details.

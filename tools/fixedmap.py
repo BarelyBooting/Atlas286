@@ -6,19 +6,30 @@ Kinds (docs/M15-L0-CONTRACT.md section 1):
   TABLE 0xADDR, label              the table the service uses starts at ADDR (label defined there)
   IRET_AT 0xADDR                   one IRET byte (CFh) at ADDR
   DEVIATION 0xADDR, "reason"       Atlas does not implement it here: FFh fill, recorded
+  BLOCK 0xADDR, 0xLIMIT, name      0.95 (D434): a declared block in a gap, from label `name` at ADDR to label `name_end`, at most LIMIT; absent on some boards (FFh)
 CONTRACT is the L0 contract's inventory (the plan's V1 list plus E05B), typed once here from docs/M15-L0-CONTRACT.md section 2; the source must declare exactly
 it (tests/test_m15_entries.py checks both directions).  FFF0 (the reset vector) is owned by src/core/reset.asm and is judged separately."""
 import re, pathlib
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 RESET = 0xFFF0
 CONTRACT = {
-    0xE05B: ('ENTRY', 'entry'), 0xE2C3: ('ENTRY', 'nmi_int'), 0xE401: ('DEVIATION', None), 0xE6F2: ('ENTRY', 'int19'), 0xE6F5: ('TABLE', 'cfg_table'),
+    0xE05B: ('ENTRY', 'entry'), 0xE2C3: ('ENTRY', 'nmi_int'), 0xE401: ('BLOCK', 'hd_types'), 0xE6F2: ('ENTRY', 'int19'), 0xE6F5: ('TABLE', 'cfg_table'),
     0xE729: ('TABLE', 'bauddiv'), 0xE739: ('ENTRY', 'int14'), 0xE82E: ('ENTRY', 'int16'), 0xE987: ('ENTRY', 'int09'), 0xEC59: ('ENTRY', 'int13'),
     0xEF57: ('ENTRY', 'int0e'), 0xEFC7: ('TABLE', 'fd_dpt_def'), 0xEFD2: ('ENTRY', 'int17'), 0xF045: ('DEVIATION', None), 0xF065: ('ENTRY', 'int10'),
     0xF0A4: ('TABLE', 'c1_vpt_tab'), 0xF841: ('ENTRY', 'int12'), 0xF84D: ('ENTRY', 'int11'), 0xF859: ('ENTRY', 'int15'), 0xFA6E: ('TABLE', 'c1_font'),
     0xFE6E: ('ENTRY', 'int1a'), 0xFEA5: ('ENTRY', 'int08'), 0xFEF3: ('DEVIATION', None), 0xFF53: ('IRET', None), 0xFF54: ('ENTRY', 'int05'),
 }
-_LINE = re.compile(r'^\s*(ENTRY|TABLE|IRET_AT|DEVIATION)\s+0x([0-9A-Fa-f]+)\b\s*(?:,\s*([^;\n]*?))?\s*(?:;.*)?$', re.M)
+# D434 (the owner, 2026-12-28): the gaps between the fixed addresses, open to declared blocks. {first byte: (first byte after it)}. FFD9-FFEF is not on offer:
+# programs read FFD9h (EISA) and FFE0h-FFEFh (Compaq), and the lane balance bytes (FFECh/FFEDh) are there. FF57h-FFD8h is on offer (2026-12-30; before, all of FF57-FFEF was held back). Who has what: the "ROM gaps" table of the 0.95 claims file.
+GAPS = {0xE05E: 0xE2C3, 0xE2C6: 0xE6F2, 0xE73C: 0xE82E, 0xE831: 0xE987, 0xE98A: 0xEC59, 0xEC5C: 0xEF57, 0xEF5A: 0xEFC7, 0xEFD5: 0xF065, 0xF068: 0xF0A4,
+        0xF0FC: 0xF841, 0xF85C: 0xFA6E, 0xFE71: 0xFEA5, 0xFEA8: 0xFF53,
+        0xFF57: 0xFFD9}
+BLOCKS = {0xE05E: (0xE2C3, 'mfm_set'), 0xE2C6: (0xE401, 'mfm_text'), 0xE401: (0xE6F2, 'hd_types'), 0xE73C: (0xE82E, 'part_geo'),
+          0xE831: (0xE987, 'shadow_c'), 0xE98A: (0xEC59, 'shadow_a'), 0xEC5C: (0xEF57, 'mfm_post'), 0xEF5A: (0xEFC7, 'chip_b'), 0xEFD5: (0xF065, 'bboot'),
+          0xF068: (0xF0A4, 'mfm_str'), 0xF0FC: (0xF841, 'mfm_drv'), 0xF85C: (0xFA6E, 'shadow_b'), 0xFE71: (0xFEA5, 'chip_a'),
+          0xFEA8: (0xFF53, 'chip_d'),
+          0xFF57: (0xFFD9, 'alarm_rtc')}    # every declared block: address -> (limit, name)
+_LINE = re.compile(r'^\s*(ENTRY|TABLE|IRET_AT|DEVIATION|BLOCK)\s+0x([0-9A-Fa-f]+)\b\s*(?:,\s*([^;\n]*?))?\s*(?:;.*)?$', re.M)
 
 
 SWITCHED = ('M17_NO_PRTSC',)      # `%ifndef <name> ... %else ... %endif` blocks in entries.asm: the default build (switch not defined) is the %ifndef branch (M17 B2-04: FF54 is ENTRY int05; the %else branch is the M16 IRET)
@@ -62,6 +73,10 @@ def inventory(text=None):
         elif kind == 'DEVIATION':
             d['reason'] = rest.strip('"') or None
             if not d['reason']: prob.append('DEVIATION %04X has no reason' % a)
+        elif kind == 'BLOCK':
+            lim, d['name'] = [p.strip() for p in rest.split(',')][:2]
+            d['limit'] = int(lim, 16)
+            if not any(g <= a < d['limit'] <= e for g, e in GAPS.items()): prob.append('BLOCK %04X-%04X is not inside one of the offered gaps' % (a, d['limit']))
         inv[a] = d
     return inv, prob
 
@@ -74,7 +89,21 @@ def contract_problems(inv):
         d = inv.get(a)
         if d is None: out.append('%04X: the contract says %s %s, entries.asm does not declare it' % (a, k, n or '')); continue
         if d['kind'] != k or (n is not None and d['name'] != n): out.append('%04X: the contract says %s %s, entries.asm says %s %s' % (a, k, n or '', d['kind'], d['name'] or ''))
-    for a in sorted(set(inv) - set(CONTRACT)): out.append('%04X: declared in entries.asm but not in the L0 contract inventory' % a)
+    got = {a: (d['limit'], d['name']) for a, d in inv.items() if d['kind'] == 'BLOCK'}
+    for a in sorted(set(got) | set(BLOCKS)):
+        if got.get(a) != BLOCKS.get(a): out.append('%04X: BLOCKS says %s, entries.asm says %s' % (a, BLOCKS.get(a), got.get(a)))
+    ends = sorted((a, l) for a, (l, _) in got.items())
+    out += ['blocks at %04X and %04X overlap' % (a, b) for (a, l), (b, _) in zip(ends, ends[1:]) if l > b]
+    for a in sorted(set(inv) - set(CONTRACT) - set(got)): out.append('%04X: declared in entries.asm but not in the L0 contract inventory' % a)
+    return out
+
+
+def gap_use(image):
+    """[(first, bytes, used, largest free run)] per offered gap, from the image's bytes"""
+    out = []
+    for a, e in sorted(GAPS.items()):
+        g = image[a:e]
+        out.append((a, e - a, len(g) - g.count(0xFF), max(len(r) for r in re.findall(rb'\xff*', g))))
     return out
 
 

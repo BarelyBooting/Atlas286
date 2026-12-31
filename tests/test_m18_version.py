@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: MIT
 """The version number and the two banner forms (D426, 2026-12-26; before it D164 item 3 and D228 item 5): python tests/test_m18_version.py
 
-D426: the version is a plain number (0.91, 0.92, ... 1.0).  A release banner is "Atlas 286 BIOS v0.91" and nothing else; a test build adds "test" and its commit.
+D426: the version is a plain number (0.91, 0.92, ... 1.0).  A release banner is "Atlas 286 BIOS v0.91" and nothing else; a test build adds "-test" and its commit in brackets.
 The identity references are older ("M15", "M17") and have a 3-character field in the old banner, so tools/m16_identity.py builds its candidates in the reference's
 form and width: ATLAS_IDENTITY_REFVER, honoured by tools/build.py only beside ATLAS_NASMENV_TESTMODE=1 (D132: that mode is tools/m16_identity.py's alone, and
 tools/verify-build.py refuses any release built in it).  Every build runs in a private clone of the tree; nothing here edits this tree.
@@ -10,7 +10,7 @@ tools/verify-build.py refuses any release built in it).  Every build runs in a p
   V2  RED: "0.9r7", "v0.91", "0.91 " and "M18", each set in a clone, are refused by tools/build.py before anything is written
   V3  a release build of the clone: the banner is "Atlas 286 BIOS v<VERSION>" and nothing more, no "test", the monitor banner says the same version, no file name
       carries the version or the commit, and tools/verify-build.py says VERIFIED (exit 0)
-  V3b a development build of the clone: the banner is "Atlas 286 BIOS v<VERSION> test <commit>"
+  V3b a development build of the clone: the banner is "Atlas 286 BIOS v<VERSION>-test (<commit>)"
   V4  RED: ATLAS_IDENTITY_REFVER without ATLAS_NASMENV_TESTMODE=1 is refused (development build)
   V5  with ATLAS_NASMENV_TESTMODE=1, NASMENV and ATLAS_IDENTITY_REFVER=M15 a development build carries the 3-character "M18"; RED: a reference field of 2
       characters ("M1") is refused; RED: a release built that way is refused by tools/verify-build.py (exit 1)
@@ -128,7 +128,7 @@ try:
         good('V3 tools/verify-build.py says VERIFIED for that release (exit 0)', vr == 0 and 'VERIFIED' in vo, (vr, vo.strip()[-200:]))
 
     rc, out = build(c)
-    good('V3b the development banner is "Atlas 286 BIOS v%s test <commit>"' % V, rc == 0 and b'Atlas 286 BIOS v%s test %s\r\n\0' % (V.encode(), relcheck.head7(c).encode()) in combined(c)[1], out[-200:])
+    good('V3b the development banner is "Atlas 286 BIOS v%s-test (<commit>)"' % V, rc == 0 and b'Atlas 286 BIOS v%s-test (%s)\r\n\0' % (V.encode(), relcheck.head7(c).encode()) in combined(c)[1], out[-200:])
 
     c, _ = m.make_base(ROOT, snap, WORK, 'v4')
     rc, out = build(c, ATLAS_IDENTITY_REFVER='M15')

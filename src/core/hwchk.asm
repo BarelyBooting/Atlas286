@@ -8,7 +8,7 @@
 ;                   D243 item 1 (the owner's AR-61): was 4,096 reads (about 4 ms at 1 us a read, 10 ms on a 12 MHz 286); now about 1.3 ms there, 0.5 ms at the
 ;                   1 us I/O floor (30 toggles or more). BUG_M18_RF_LONG is the RED (65,536 reads)
 ;   M18_NO_TICKCHK  timer tick: 40:6Ch moves within 4 x 65,536 passes, each with a read of port 61h (an ISA cycle: at least about 260 ms on any CPU)  D9h TICKNO
-;   M18_NO_PITCHK   timer 0: latched twice 64 port reads apart, the counts must differ. Counter 1 is the refresh check; counter 2 drives only the
+;   M18_NO_PITCHK   timer 0: latched twice 1,024 port reads apart (0.95; 64 before), the counts must differ. Counter 1 is the refresh check; counter 2 drives only the
 ;                   speaker and is not checked at POST (D240 item 1, the owner's AR-58; E1DIAG's TC2 covers it on the bench)                 DAh PIT-C0
 ;   M18_NO_ROMCS    ROM checksum: the 65,536 bytes at F000:0000 sum to 0 (tools/build.py makes every image so)                            DCh ROM-CS
 ;   M18_NO_RTCRUN   RTC: register 0Ah bit 7 (update in progress, 244 us once a second) seen within 8 x 65,536 reads (over 1 s on any CPU) DEh RTC-ST
@@ -149,9 +149,13 @@ hw_chk: pusha
         in al, 0x40
         xchg al, ah
         ret
-.gap:   push cx                 ; 64 reads of port 61h, about 64 us: about 76 PIT clocks
-        push ax
-        mov cx, 64
+.gap:   push cx                 ; 1,024 reads of port 61h, about 1 ms: mode 3 counts down by about 2,400, so the high byte moves too. A timer that
+        push ax                 ; returns the high byte twice (seen on one PB686, 2026-12-29) still counts and is not reported
+%ifdef M19_NO_PITGAP
+        mov cx, 64              ; 0.94: about 64 us, about 150 counts: the high byte mostly stays
+%else
+        mov cx, 1024
+%endif
 .g:     in al, 0x61
         loop .g
         pop ax
@@ -225,8 +229,8 @@ rtc_fin:                        ; D242: the check's end, before the boot hand-of
 cmos_szchk:                     ; ES = 0: the extended size the last boot stored (shadow 17h/18h, as cmos_load read it) against the value cmos_measured is about
         pusha                   ; to write (30h/31h, the probe and RAM test's count; 0 when unset). Different: "POST check: memory size failed (CMOS n KB,
         mov ax, [es:SHB + 0x30] ; found m KB), continuing", then POST goes on and writes the new value as before. Read only: no CMOS byte is written here
-        cmp ax, 0x3C00          ; (D38/C22 ownership unchanged). Base memory is not compared: a base that is not 640 KB already halts POST (F7h), and 15h
-        jbe .a                  ; holds 639 under Atlas (the private block) against 640 under other BIOSes
+        cmp ax, 0x3C00          ; (D38/C22 ownership unchanged). Base memory is not compared: POST writes what it sized (15h/16h:
+        jbe .a                  ; the installed size, 640 on a full board)
         xor ax, ax
 .a:     mov dx, [es:SHB + 0x17]
         test dx, dx             ; 0 stored: this CMOS never recorded a size (fresh defaults, another BIOS's blank): not a change

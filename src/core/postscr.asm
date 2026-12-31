@@ -26,7 +26,11 @@
 %fatal "the board profile names no ATLAS_BOARD (boards/<b>/profile.inc)"
 %endif
 PSC_L   equ 0                   ; label column, the one POST's lines and DOS start in; the right half is 40 columns on
+%ifndef POSTWORDS_ON
 PSC_V   equ 17                  ; value column
+%else
+PSC_V   equ 18                  ; value column: one blank after the longest label, "Quick memory test"
+%endif
 %ifdef ATLAS_ATAPI
 PS_FREE equ 8                   ; rows kept free under the report: up to three more drives, the key line, the cursor and room for a warning or two
 %else
@@ -51,7 +55,13 @@ PS_WID  equ 62                  ; the longest value shown
 
 ; attributes: 0 title, 1 label, 2 value, 3 warning and keys, 4 stop, 5 box, 6 its choice, 7 a key's name in it
 ps_acol: db 0x1F, 0x0B, 0x0F, 0x0E, 0x4F, 0x70, 0x1F, 0x71
+%ifdef POSTWORDS_ON
+        db 0x0F                 ; 8: the words of the key line
+%endif
 ps_amon: db 0x70, 0x07, 0x0F, 0x0F, 0x70, 0x07, 0x70, 0x0F
+%ifdef POSTWORDS_ON
+        db 0x07
+%endif
 
 ps_in:                          ; -> DS = 0, ES = text segment, CS:BX = the attributes, DI = column 0 of the cursor's row; ZF set = 80-column text on page 0. Uses AX
         cld
@@ -313,6 +323,7 @@ ps_line:                        ; from puts, SI = the string: is it a line with 
 .q:     call ps_val
 .o:     call ps_fld
         pop ax
+%ifndef POSTWORDS_ON
         cmp al, PSP(PSR_MT, 0)  ; the memory test: which one, behind the result
         jne .nm
         mov ax, s_psqk
@@ -324,17 +335,43 @@ ps_line:                        ; from puts, SI = the string: is it a line with 
 .sf:    PV mov [PS_SUF], ax
         jmp short .out
 .nm:
+%else
+        cmp al, PSP(PSR_MT, 0)  ; the memory test: which one, in the label
+        jne .nm
+        mov bp, s_psqk
+        cmp si, s_mtq
+        je .lb
+        mov bp, s_psth
+        cmp si, s_mtt
+        jne .out                ; "Skipped at": the label the count before it left
+.lb:    mov al, 1
+        call ps_attr
+        sub di, (PSC_V - PSC_L) * 2
+        mov si, bp
+        call vstr
+        jmp short .out
+.nm:
+%endif
         cmp al, PSP(PSR_HD, 0)
         jne .out
+%ifndef POSTWORDS_ON
         mov ax, 1               ; a hard disk: its name behind the size
         jmp short .sf
+%else
+        PV mov word [PS_SUF], 1 ; a hard disk: its name behind the size
+%endif
 .out:   jmp ps_out
+%ifndef POSTWORDS_ON
 ps_name:                        ; the end of a line: the text SI, or SI = 1: two blanks and the disk's name, from the IDENTIFY data the driver has just read (words 27-46, byte-swapped)
         dec si
         jz .n
         inc si
         jmp vstr
 .n:     add di, 4
+%else
+ps_name:                        ; the end of a hard disk's line: two blanks and the disk's name, from the IDENTIFY data the driver has just read (words 27-46, byte-swapped)
+        add di, 4
+%endif
         mov si, 0x600 + 54
         mov cx, 20
 .m:     lodsw
@@ -381,6 +418,14 @@ ps_ch:                          ; from putc, AL = the character: CF set = it is 
         pop es
 .c:     cmp al, ' '
         jb .t
+%ifdef POSTWORDS_ON
+        cmp al, ','             ; a hard disk's "81 MB, CHS" reads "81 MB  CHS" here; COM1 keeps the comma
+        jne .nk
+        cmp word [PS_SUF], 1
+        jne .nk
+        mov al, ' '
+.nk:
+%endif
         dec byte [PS_SK]
         mov cl, [PS_SK]
         cmp cl, [PS_W]
@@ -451,12 +496,17 @@ ps_fin:                         ; just before the key line: the values no line o
         call ps_off
         mov bp, ps_tab
 .l:     cmp bp, ps_tab2
+%ifdef POSTWORDS_ON
+%ifndef BUG_M20_RELABEL          ; RED fixture: the last pass writes the first names again, "Memory test" over the longer label ("Memory testy test")
+        jb .nl                  ; the first three groups' names are on the screen already, and the memory test's by now says which test ran
+%endif
+%endif
         jne .g
         call ps_rule            ; the last group: right above the rule, wherever the drives have put it
         jc .e
         sub di, (PS_ROWS - 1) * 160
 .g:     call ps_lab
-        pusha
+.nl:    pusha
         call ps_at2
         mov al, [cs:bp]
         call ps_val
@@ -522,6 +572,9 @@ pv_fd:  mov bx, en_flop
         jmp vval.en
 pv_boot: mov al, 0x39           ; Setup's "Boot order" item as CMOS holds it
         call cmos_rd
+%ifdef BBOOT_ON
+        and al, 3
+%endif
         mov bx, en_boot
         jmp vval.en
 pv_ser: mov si, 0x400           ; the port bases POST left in the BDA: 40:00 COM, 40:08 LPT
@@ -546,6 +599,14 @@ pv_pt:  mov bx, di
         call vch
         loop .h
         pop cx
+%ifdef POSTWORDS_ON
+        mov al, 'h'
+        call vch
+        inc di                  ; two blanks, one with four serial ports: the fourth has no room for a second
+        inc di
+        cmp word [0x406], 0
+        jne .n
+%endif
         inc di
         inc di
 .n:     loop .l
@@ -629,6 +690,10 @@ ps_keys:                        ; the key line has just been printed: DEL and F1
         pusha
         push ds
         push es
+%ifdef POSTWORDS_ON
+        mov al, 8               ; the key line: its words white, then its keys yellow (without colour: normal and bright)
+        call ps_mark
+%endif
         call ps_in
         jne .x
         call ps_at2
@@ -637,12 +702,21 @@ ps_keys:                        ; the key line has just been printed: DEL and F1
         call vstr
         mov al, 3
         call ps_attr
+%ifndef POSTWORDS_ON
         sub di, 160 - 13    ; the attributes of "DEL" at column 6
         call .a
         add di, (26 - 9) * 2    ; "F10" at column 26
         call .a
 .x:     jmp ps_out
 .a:     mov cx, 3
+%else
+        sub di, 160 - 1         ; the attributes of "[DEL]" at column 0
+        call .a
+        add di, (23 - 5) * 2    ; "[F10]" at column 23
+        call .a
+.x:     jmp ps_out
+.a:     mov cx, 5
+%endif
 .a1:    stosb
         inc di
         loop .a1
@@ -888,13 +962,21 @@ ps_lines:
         PSL s_spdlost, PS_NONE, 0       ; (the warning about the settings has its own line)
 %endif
 ps_linese:
+%ifndef POSTWORDS_ON
 s_psbd: db 'ROM for ', ATLAS_BOARD, 0
+%else
+s_psbd: db ATLAS_BOARD, 0
+%endif
 PS_BDL  equ $ - s_psbd - 1
         USTR s_pstag, 'Open-source PC/AT-compatible BIOS, written from scratch'
         USTR s_pscpu, 'Processor'
         USTR s_ps286, '80286'
         USTR s_ps386, '386 or later'
+%ifndef POSTWORDS_ON
         USTR s_psfpu, 'Coprocessor'
+%else
+        USTR s_psfpu, 'Math coprocessor'
+%endif
         USTR s_ps287, '80287'
         USTR s_pscs, 'Chipset'
         USTR s_psbase, 'Base memory'
@@ -914,8 +996,13 @@ PS_BDL  equ $ - s_psbd - 1
         USTR s_pssee, 'See below'
         USTR s_psval, 'Valid'
         USTR s_psok, ', OK'
+%ifndef POSTWORDS_ON
         USTR s_psqk, ' (quick)'
         USTR s_psth, ' (thorough)'
+%else
+        USTR s_psqk, 'Quick memory test'
+        USTR s_psth, 'Thorough test'       ; Setup's word; "Thorough memory test" does not fit the label column
+%endif
         USTR s_htram, 'Switch off, reseat the memory, then try one bank at a time.'
         USTR s_htio, 'Switch off, then take out the cards one at a time.'
 %ifndef NO_EXC_HANDLERS

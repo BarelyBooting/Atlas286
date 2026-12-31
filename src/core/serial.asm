@@ -49,12 +49,23 @@ ser_tx:                         ; AL = byte. Preserves everything but flags. CF 
         pop ds
         ret
 
+; con_red: ZF clear = the console is redirected to COM1. DS = 40h; keeps every register.
+%ifdef RED_HINT
+con_red:
+        test byte [PRIV_HOME], 1        ; the hint (priv.inc): clear = off, and nothing is looked up
+        jz .r
+%ifndef BUG_RED_TRUST           ; RED fixture: the hint is believed alone, so junk in 40:12 starts a redirection
+        PV cmp byte [CON_RED], 0
+%endif
+.r:     ret
+%endif
+
 post_mirror:                    ; from POST putc: AL = char
         push ds
         push ax
         mov ax, 0x40
         mov ds, ax
-        PV cmp byte [CON_RED], 0
+        CON_RED_Q
         je .m
         push ds
         xor ax, ax
@@ -196,8 +207,16 @@ ser_init:                       ; POST, after the BDA exists
         and al, 2
         shr al, 1
         PV mov [CON_RED], al
+%ifdef RED_HINT
+%ifndef BUG_RED_NOHINT          ; RED fixture: the hint is never set, so redirection does not work
+        or [PRIV_HOME], al      ; DS = 40h, AL = 0 or 1
+%endif
+%endif
         mov al, 0x3C
         call cmos_rd
+%ifdef MFM_ON
+        and al, 0x07            ; 0.95: bits 7 and 6 say that a hard disk type was set by hand (src/storage/mfm.inc)
+%endif
         cmp al, 5
         jbe .ok
         xor al, al
@@ -232,7 +251,7 @@ ser_init:                       ; POST, after the BDA exists
         ret
 
 ser_pump:                       ; DS = 40h. Console redirection: COM1 bytes -> keyboard buffer as (char, 0)
-        PV cmp byte [CON_RED], 0
+        CON_RED_Q
         je .r
 %ifndef M19_NO_KBD7
         cli                     ; KBD-7 (issue 11): a keyboard interrupt between reading and writing the ring's tail lost its key. IF = 1 on return (INT 16h's own state)
@@ -548,7 +567,13 @@ mon_window:
         mov al, 0x3A
         call cmos_rd
         mov bx, 5               ; POST quick: about 0.3 s
+%ifdef SETUPPW_ON
+        test al, 1              ; v0.95: 3Ah holds more than the memory test
+%elifdef SHADOW_ON
+        test al, 1              ; 0.95: bits 7, 6 are the shadow RAM settings
+%else
         test al, al
+%endif
         jz .t
         mov bx, 18              ; thorough: about 1 s
 .t:     add bx, [0x6C]
@@ -604,8 +629,21 @@ mputc:  jmp ser_tx
 mputs:  cs lodsb
         test al, al
         jz .e
+%ifndef M19_NO_V095PACK
+        js .sp
+%endif
         call mputc
         jmp mputs
+%ifndef M19_NO_V095PACK
+.sp:    and ax, 0x7F            ; v0.95: 80h + n = n spaces (s_help's columns)
+        push cx
+        xchg ax, cx
+.s:     mov al, ' '
+        call mputc
+        loop .s
+        pop cx
+        jmp mputs
+%endif
 .e:     ret
 mcrlf:  mov al, 13
         call mputc
@@ -1363,8 +1401,8 @@ c_crc:  push ds                 ; M12 (D47): standard CRC-32 (CRC-32/ISO-HDLC, z
         call mcrlf
         clc
         ret
-; crc32_buf: DS:SI = data, CX = byte count (0 = 65536).  Returns DX:AX = CRC-32 (init FFFFFFFF, reflected, xorout FFFFFFFF); SI advances.  Bitwise, 8 unrolled
-; shift/xor steps per byte, no table (about 110 bytes); no port access, no CLI/STI, no stack use: interrupts keep running, and the loop count is fixed, so it cannot hang.
+; crc32_buf: DS:SI = data, CX = byte count (0 = 65536).  Returns DX:AX = CRC-32 (init FFFFFFFF, reflected, xorout FFFFFFFF); SI advances.  Bitwise, 8 shift/xor
+; steps per byte, no table; no port access, no CLI/STI: interrupts keep running, and the loop count is fixed, so it cannot hang.
 CRC_POLY_LO equ 0x8320          ; 0EDB88320h, the reflected form of 04C11DB7h
 CRC_POLY_HI equ 0xEDB8
 %ifdef BUG_CRC_POLY
@@ -1385,9 +1423,17 @@ crc32_buf:
         mov dx, ax
 .b:     xor al, [si]
         inc si
+%ifndef M19_NO_V095PACK
+        push cx
+        mov cx, 8               ; v0.95: a loop, a little slower than the 8 steps written out
+.k:     CRCBIT
+        loop .k
+        pop cx
+%else
 %rep 8
         CRCBIT
 %endrep
+%endif
         loop .b
 %ifndef BUG_CRC_NOXOR
         not ax
@@ -1515,6 +1561,32 @@ s_boot:  db 'booting', 13, 10, 0
 s_sum:   db 'sum F000:0000-FFFF (65536 bytes, plain 16-bit byte sum) = ', 0
 s_crc:   db 'crc32 F000:0000-FFFF (65536 bytes, CRC-32/ISO-HDLC) = ', 0
 s_reset: db 'resetting', 13, 10, 0
+%ifndef M19_NO_V095PACK
+%macro HLP 2                    ; a command, its text from column 26: the blanks between them are one byte (mputs)
+%strlen %%n %1
+        db %1, 0x80 + 26 - %%n, %2, 13, 10
+%endmacro
+s_help:
+        HLP 'help | ?', 'this list'
+        HLP 'db seg:off [n]', 'dump n bytes (hex; a bare offset = segment 0)'
+        HLP 'dw seg:off [n]', 'dump n words'
+        HLP 'eb seg:off v [v..]', 'write bytes, echo the read-back'
+        HLP 'ew seg:off v [v..]', 'write words, echo the read-back'
+        HLP 'i | ib port', 'read a byte from an I/O port'
+        HLP 'iw port', 'read a word from an I/O port'
+        HLP 'o | ob port v', 'write a byte to an I/O port'
+        HLP 'ow port v', 'write a word to an I/O port'
+        HLP 'cmos [dump]', 'dump CMOS 00-7F'
+        HLP 'cmos set reg val', 'write one CMOS byte (checksum NOT updated)'
+        HLP 'regs | bda', 'CS DS ES SP and a BDA summary'
+        HLP 'load seg:off len', 'then len bytes + checksum (-sum); not below 7000h'
+        HLP 'go seg:off', 'far call the loaded program (it returns with retf)'
+        HLP 'sum', '16-bit byte sum of F000:0000-FFFF (the ROM image)'
+        HLP 'crc32', 'CRC-32 of F000:0000-FFFF (takes a while)'
+        HLP 'boot', 'leave the monitor, continue to INT 19h'
+        HLP 'reset', 'warm reset (as Ctrl-Alt-Del)'
+        db 0
+%else
 s_help:  db 'help | ?                  this list', 13, 10
          db 'db seg:off [n]            dump n bytes (hex; a bare offset = segment 0)', 13, 10
          db 'dw seg:off [n]            dump n words', 13, 10
@@ -1533,3 +1605,4 @@ s_help:  db 'help | ?                  this list', 13, 10
          db 'crc32                     CRC-32 of F000:0000-FFFF (takes a while)', 13, 10
          db 'boot                      leave the monitor, continue to INT 19h', 13, 10
          db 'reset                     warm reset (as Ctrl-Alt-Del)', 13, 10, 0
+%endif

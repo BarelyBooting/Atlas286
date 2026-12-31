@@ -26,7 +26,7 @@ import sys, os, collections, pathlib
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 sys.path.insert(0, 'tests')
 from harness import *
-from priv import P, PH
+from priv import P, PH, PRIV_PHYS
 import test_m13_kbc as K13            # the 8042 / keyboard model KM, mk(), post(), int15() (importing runs no test: its main is guarded)
 
 tally = collections.Counter()      # good-build lines only: PASS / FAIL. RED and fallback builds are judged by their own lines (PASS RED / FAIL RED, PASS FALLBACK)
@@ -73,6 +73,9 @@ def mk2(Bd, port=0x49, cmos=None, answer_d0=True):
     m.uc.mem_write(0xF0000 + syms['post_setup_hook'], bytes([0xC3]))
     m.add_card(0x3D4)
     m.syms = syms
+    m.post_com = bytearray()                                  # every POST character, as COM1 gets it
+    a = 0xF0000 + syms['post_mirror']
+    m.uc.hook_add(UC_HOOK_CODE, lambda uc, ad, sz, ud: m.post_com.append(uc.reg_read(UC_X86_REG_AX) & 255), None, a, a)
     return m
 
 def marker_rom():
@@ -129,22 +132,25 @@ def group_S(defs=(), tag='A1'):
     ck('S4', ok4, det)
     # S6 (review A-B1): a COLD boot with garbage in SPD_CUR / SPD_ST (RAM is not zero at power-on; Unicorn's is, so the test preloads it). The extended-memory probe and probe_resume call kbc_a20
     # BEFORE priv_create: every output-port write made before the speed apply must carry the POST copy's bit 2 (nothing has set a speed yet), whatever the garbage said, both directions
+    # 0.95 (M19_NO_LOWMEM, 045bf27): base_early makes the block, zeroed, before any A20 write, unless RAM still holds a block with its header (a reset that kept
+    # DRAM). So each case runs twice: bare garbage, and garbage inside a block whose header survived; only the second one still needs POST's own clearing
     ok6, det6 = True, []
-    for port, junk in ((0x4D, 0x80), (0x49, 0x84), (0x4D, 0x00), (0x49, 0xFF)):
-        m = booted(defs, port=port, cmos=cmos34(0x01 if port & 4 else 0x00), optrom=True, preload=[(PH('SPD_CUR'), [junk]), (PH('SPD_ST'), [0x03])])
+    hdr = [(PRIV_PHYS, b'ATLP' + bytes(x ^ 0xFF for x in b'ATLP'))]
+    for kept, port, junk in [(k, p_, j) for k in (False, True) for p_, j in ((0x4D, 0x80), (0x49, 0x84), (0x4D, 0x00), (0x49, 0xFF))]:
+        m = booted(defs, port=port, cmos=cmos34(0x01 if port & 4 else 0x00), optrom=True, preload=(hdr if kept else []) + [(PH('SPD_CUR'), [junk]), (PH('SPD_ST'), [0x03])])
         n_apply = len(m.d1) - len(after_marker(m))
         pre = m.d1[:n_apply]
         okp = bool(pre) and all((v & 4) == (port & 4) for v in pre) and not sst(m) & 3
         ok6 &= okp
-        det6.append((hex(port), hex(junk), [hex(v) for v in pre[:4]], okp))
-    ck('S6', ok6, 'writes before the apply, per (port, preloaded SPD_CUR): %s' % det6)
+        det6.append((kept, hex(port), hex(junk), [hex(v) for v in pre[:4]], okp))
+    ck('S6', ok6, 'writes before the apply, per (header kept, port, preloaded SPD_CUR): %s' % det6)
     return res
 
 DESC = {
     'S1': 'shadow slow, POST copy fast (bit 2 set): every output-port write made by A20 open and close has bit 2 clear (and bits 0, 6, 7 set)',
     'S2': 'shadow fast, POST copy slow (bit 2 clear): every output-port write has bit 2 set',
     'S3': 'no valid shadow (bit 7 clear): the POST copy still decides bit 2 (the M14 behaviour), whatever bit 2 of SPD_CUR holds',
-    'S6': 'a cold boot with garbage preloaded in SPD_CUR and SPD_ST (RAM at power-on): every write before the speed apply keeps the POST copy speed bit, both directions, and SPD_ST ends clear',
+    'S6': 'a cold boot with garbage preloaded in SPD_CUR and SPD_ST (RAM at power-on, and a block left by a reset): every write before the speed apply keeps the POST copy speed bit, both directions, and SPD_ST ends clear',
     'S4': 'the A20 bit follows the call (open 2, close 0), bits 0, 6, 7 stay set, with the shadow slow and fast',
 }
 
@@ -361,6 +367,9 @@ def after_marker(m):
     return m.d1[n_d1:]
 
 def says(m, text): return Screen.read(m).has(text, 0x07)
+def speeds(m): return [l for l in m.post_com.decode('latin1').split('\r\n') if l.startswith('CPU speed')]      # 0.94: the speed lines, on COM1 only
+SAVED_FAST, SAVED_SLOW = 'CPU speed: fast (12 MHz, saved in CMOS)', 'CPU speed: slow (8 MHz, saved in CMOS)'
+LOST_FAST = 'CPU speed: fast (12 MHz, default: CMOS power lost or checksum bad)'
 
 def group_P(defs=(), tag='A1'):
     res = {}
@@ -368,11 +377,11 @@ def group_P(defs=(), tag='A1'):
     # P1 saved fast (34h = 01), the POST copy says slow (port 49h): the apply makes the line fast and every later write keeps it; silent on screen
     m = booted(defs, port=0x49, cmos=cmos34(0x01), optrom=True)
     w = after_marker(m)
-    ck('P1', spd(m) == 0x84 and w and not w[0] & 2 and all(v & 4 for v in w) and says(m, 'CPU speed: fast (12 MHz, saved in CMOS)') and not says(m, 'CPU speed: slow'), 'SPD_CUR=%02X, writes after the option ROM %s' % (spd(m), [hex(v) for v in w[:4]]))
+    ck('P1', spd(m) == 0x84 and w and not w[0] & 2 and all(v & 4 for v in w) and speeds(m) == [SAVED_FAST], 'SPD_CUR=%02X, writes after the option ROM %s, COM1 %s' % (spd(m), [hex(v) for v in w[:4]], speeds(m)))
     # P2 saved slow (34h = 00), the POST copy says fast (4Dh): the apply makes it slow, every later write keeps it, and POST says so
     m = booted(defs, port=0x4D, cmos=cmos34(0x00), optrom=True)
     w = after_marker(m)
-    ck('P2', spd(m) == 0x80 and w and not w[0] & 2 and all(not v & 4 for v in w) and says(m, 'CPU speed: slow'), 'SPD_CUR=%02X, writes after the option ROM %s' % (spd(m), [hex(v) for v in w[:4]]))
+    ck('P2', spd(m) == 0x80 and w and not w[0] & 2 and all(not v & 4 for v in w) and speeds(m) == [SAVED_SLOW], 'SPD_CUR=%02X, writes after the option ROM %s, COM1 %s' % (spd(m), [hex(v) for v in w[:4]], speeds(m)))
     # P3 only bit 0 counts: 34h = FEh is slow, FFh is fast (bits 7-1 are the board BIOS's)
     ok3, d3 = True, []
     for b34, fast in ((0xFE, False), (0xFF, True), (0x02, False), (0x80, False)):
@@ -382,10 +391,10 @@ def group_P(defs=(), tag='A1'):
     ck('P3', ok3, 'CMOS 34h -> SPD_CUR: %s' % d3)
     # P4 the RTC lost power (34h is outside both checksums and unreliable): fast, whatever 34h holds (here bit 0 clear), and POST says why
     m = booted(defs, port=0x4D, cmos=cmos34(0x00, power=False))
-    ck('P4', spd(m) == 0x84 and says(m, 'CPU speed: fast (12 MHz, default: CMOS power lost'), 'SPD_CUR=%02X, line on screen: %s' % (spd(m), says(m, 'CPU speed: fast (12 MHz, default: CMOS power lost')))
+    ck('P4', spd(m) == 0x84 and speeds(m) == [LOST_FAST], 'SPD_CUR=%02X, COM1 %s' % (spd(m), speeds(m)))
     # P9 (D78 decision 1): the RTC healthy but the standard checksum bad: the same default, fast, whatever bit 0 of 34h holds
     m = booted(defs, port=0x4D, cmos=cmos34(0x00, badsum=True))
-    ck('P9', spd(m) == 0x84 and says(m, 'CPU speed: fast (12 MHz, default: CMOS power lost'), 'SPD_CUR=%02X, line on screen: %s' % (spd(m), says(m, 'CPU speed: fast (12 MHz, default: CMOS power lost')))
+    ck('P9', spd(m) == 0x84 and speeds(m) == [LOST_FAST], 'SPD_CUR=%02X, COM1 %s' % (spd(m), speeds(m)))
     # P10 (D78 decisions 1 and 4): the default is WRITTEN (34h bit 0 = fast, bits 7-1 as they were), so the SECOND boot, with the RTC healthy again and the checksum re-stamped (both signals are one-shot),
     # applies fast, not the garbage bit 0
     ok10, det10 = True, []
@@ -394,7 +403,7 @@ def group_P(defs=(), tag='A1'):
         m = booted(defs, port=0x4D, cmos=c)
         c2 = bytearray(m.cmos); c2[0x0D] = 0x80                  # second boot: the RTC valid-RAM bit reads set again
         m2 = booted(defs, port=0x49, cmos=c2)
-        ok10 &= m.cmos[0x34] == 0xA5 and spd(m2) == 0x84 and not says(m2, 'default: CMOS power lost') and says(m2, 'CPU speed: fast (12 MHz, saved in CMOS)')
+        ok10 &= m.cmos[0x34] == 0xA5 and spd(m2) == 0x84 and speeds(m2) == [SAVED_FAST]
         det10.append((what, hex(m.cmos[0x34]), hex(spd(m2))))
     ck('P10', ok10, 'first boot writes 34h = A5 (was A4), the second boot applies fast from CMOS: %s' % det10)
     # P5 an 8042 that never answers D0h (no POST copy): POST completes, nothing is written to the output port (as M13 K8), the shadow stays invalid, POST says it did not set the speed
@@ -456,7 +465,7 @@ def u_paths(Bd, c0, live_hook=None):
         m.uc.hook_add(UC_HOOK_CODE, lambda uc, a, sz, ud: entry(m), begin=0xF0000 + syms['cmos_commit'], end=0xF0000 + syms['cmos_commit'])
         m.call('setup_main')
         return m
-    SPEED = [TS.TAB, TS.DN, TS.DN, TS.DN]
+    SPEED = SetupNav('pb686').keys('CPU speed')                   # 0.94: found by name, not by a count of keys
     cases = (('POST valid CMOS', lambda c: post(c)),
              ('POST bad checksum', lambda c: post(c)),
              ('POST RTC lost power', lambda c: post(c)),
@@ -513,12 +522,14 @@ def group_U(defs=(), tag='A1'):
     # U4 the row on screen: label, value Slow / Fast from 34h bit 0, toggled by Right; the help of the row
     ok4, det = True, []
     img, syms = Bd
-    for b34, was, then in ((0xA4, 'Slow (8 MHz)', 'Fast (12 MHz)'), (0xA5, 'Fast (12 MHz)', 'Slow (8 MHz)')):
-        m = TS.setup_machine(img, syms, foreign34(b34), [TS.TAB, TS.DN, TS.DN, TS.DN]); m.call('setup_main')
-        r1 = TS.screen_row(m, 7); h1 = TS.screen_row(m, 20)
-        m = TS.setup_machine(img, syms, foreign34(b34), [TS.TAB, TS.DN, TS.DN, TS.DN, TS.RT]); m.call('setup_main')
-        r2 = TS.screen_row(m, 7)
-        ok4 &= 'CPU speed' in r1 and was in r1 and then in r2 and 'Choose Fast (12 MHz) or Slow (8 MHz)' in h1
+    nav = SetupNav('pb686')
+    at, keys = nav.row('CPU speed'), nav.keys('CPU speed')
+    for b34, was, then in ((0xA4, '8 MHz (Slow)', '12 MHz (Fast)'), (0xA5, '12 MHz (Fast)', '8 MHz (Slow)')):
+        m = TS.setup_machine(img, syms, foreign34(b34), keys); m.call('setup_main')
+        r1 = TS.screen_row(m, at); h1 = TS.screen_row(m, nav.HELP)
+        m = TS.setup_machine(img, syms, foreign34(b34), keys + [TS.RT]); m.call('setup_main')
+        r2 = TS.screen_row(m, at)
+        ok4 &= 'CPU speed' in r1 and was in r1 and then in r2 and 'Choose 12 MHz (Fast) or 8 MHz (Slow)' in h1
         det.append((hex(b34), r1.strip()[:50], r2.strip()[:50], h1.strip()[:40]))
     ck('U4', ok4, det)
     return res
@@ -529,7 +540,7 @@ UDESC = {
     'U6': 'with 34h already fast no path writes 34h except a speed edit (the unchanged-bit skip in cmos_commit)',
     'U7': 'Load defaults sets bit 0 of the SHADOW byte 34h and nothing else of it',
     'U3': 'the Setup editor keeps bits 7-1 of 34h in the shadow, and the commit takes bits 7-1 from the byte in CMOS NOW (a stale shadow cannot change them)',
-    'U4': 'the Advanced page row "CPU speed" shows Slow (8 MHz) / Fast (12 MHz) from 34h bit 0, Right toggles it, and its help says "Choose Fast (12 MHz) or Slow (8 MHz)"',
+    'U4': 'the row "CPU speed" shows 8 MHz (Slow) / 12 MHz (Fast) from 34h bit 0, Right toggles it, and its help says "Choose 12 MHz (Fast) or 8 MHz (Slow)"',
 }
 
 # ============================================================================================ group N (byte identity with the M14 baseline: review A-S5)
@@ -820,12 +831,24 @@ def run_group(name, results):
         c = rf['U1'] and not rf['U4'] and not rf['U2'] and not rf['U7']
         print('PASS FALLBACK' if c else 'FAIL FALLBACK', '-DM15_NO_A1: the row is read-only (U4 fails), no speed default (U2, U7 fail), and the narrow C2.2 stays (U1 holds: M15 L0)', rf)
         if not c: missed.append('M15_NO_A1:U')
-        # the neat board: the read-only text, Right does nothing, 34h is left alone
+        # the neat board has no speed line: since 0.94 its Setup has no "CPU speed" row at all (before: a read-only row "n/a (no speed control)").  Every page is drawn
+        # and read, and the keys that reach the row on the PB686 are pressed, changed and saved: 34h keeps its value
         import test_setup as TS
         img, syms = B((), 'neat')
-        m = TS.setup_machine(img, syms, foreign34(0xA4), [TS.TAB, TS.DN, TS.DN, TS.DN, TS.RT]); m.call('setup_main')
-        r7 = TS.screen_row(m, 7)
-        check('U5 [neat] the 86box-neat Setup keeps the read-only row "n/a (no speed control)" (M15 UXP UX-21, CC-T); Right changes nothing', 'n/a (no speed control)' in r7, r7.strip()[:70])
+        nav = SetupNav('86box-neat')
+        # 36h/37h = 0: the chipset settings on Auto. Since 0.95 34h of the NEAT ROM holds the state of those settings and a save with any set writes it (src/chipset/timing.asm)
+        c5 = foreign34(0xA4); c5[0x36] = c5[0x37] = 0; fix_sums(c5)
+        rows, drawn = [], True
+        for p in range(len(nav.pages)):
+            m = TS.setup_machine(img, syms, bytearray(c5), [TS.TAB] * p); m.call('setup_main')
+            page = [TS.screen_row(m, r).strip() for r in range(4, nav.HELP)]
+            drawn &= all(any(l.startswith(lab.strip()) for l in page) for lab, _ in nav.labels(p)[:1])      # the page really was read
+            rows += [l for l in page if l.startswith('CPU speed')]
+        m = TS.setup_machine(img, syms, bytearray(c5), SetupNav('pb686').keys('CPU speed') + [TS.RT] + TS.SAVE); m.call('setup_main')
+        w = [v for r, v in m.cmos_writes if r == 0x34]
+        check('U5 [neat] the 86box-neat Setup has no "CPU speed" row on any page, and a change saved where the PB686 has it leaves the value of CMOS 34h as it was',
+              drawn and not rows and bool(m.cmos_writes) and all(v == 0xA4 for v in w) and m.cmos[0x34] == 0xA4,      # the NEAT ROM owns 34h: its save may write the same value back
+              'pages read %s; CPU speed rows %s; %d CMOS writes, to 34h %s, 34h=%02X' % (drawn, rows, len(m.cmos_writes), w, m.cmos[0x34]))
     return missed
 
 if __name__ == '__main__':

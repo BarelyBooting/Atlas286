@@ -75,7 +75,7 @@ check('W1a warm boot (8042 flag + 40:72 = 1234h): POST completes, ONE CPU entry 
 check('W1b base memory 0000:1000 up to the private block AND all 1 MB of extended memory are byte-identical after the warm POST', d1 == m.before, f'changed regions: {[hex(a) for (a, b), x, y in zip(KEEP, d1, m.before) if x != y]}')
 check('W1c the RAM test and the fill were skipped: verdict 3 (skipped), no "Memory test" line, no "Extended memory initialised" line, no POSTERR', m.snap is not None and m.snap[P['MT_STAT']] == 3 and m.scr.lacks('Memory test (') and m.scr.lacks('initialised') and 'POSTERR' not in bytes(m.com).decode('latin1'), f'MT_STAT={m.snap[P["MT_STAT"]] if m.snap else None}')
 check('W1d the base-memory sizing probe put word 0 of every KB back (the per-KB sentinels survive)', all(rd(m, kb * 1024) == (0xA000 + kb) & 0xFFFF for kb in range(4, PRIV_KB)), '')   # 2026-10-21 (D120): `or d1 == m.before` removed (it made W1d follow from W1b)
-check('W6a what a warm POST redoes: checkpoints 01..0C, IVT (INT 19h vector), BDA (40:13 = 639), private block header ATLP + verdict field', m.p80 == list(range(1, 0x0D)) and rd(m, 0x19 * 4) == m.syms['int19'] and rd(m, 0x413) == 639 and m.snap[:4] == b'ATLP' and m.snap[P['MT_STAT']] == 3, f'p80={[hex(x) for x in m.p80]}')
+check('W6a what a warm POST redoes: checkpoints 01..0C, IVT (INT 19h vector), BDA (40:13 = %d), private block header ATLP + verdict field' % PRIV_KB, m.p80 == list(range(1, 0x0D)) and rd(m, 0x19 * 4) == m.syms['int19'] and rd(m, 0x413) == PRIV_KB and m.snap[:4] == b'ATLP' and m.snap[P['MT_STAT']] == 3, f'p80={[hex(x) for x in m.p80]}')
 # W6b, 2026-10-21 (D120): the check was `m.mem(0x500, 0x100) != bytes(0x100) or True`, which cannot fail, under the text "the first 4 KB of RAM (IVT, BDA, POST
 # scratch, stack) is POST's: it is rewritten" (superseded). Measured on this model the same day: a warm POST rewrites every byte of the BDA 40:00-40:FF, but keeps
 # 246 of 256 bytes of 0000:0500-05FF and 2332 of 2560 of 0600-0FFF. So W6b now checks the BDA only (a sentinel there must not survive), with a control that the
@@ -135,7 +135,7 @@ TRAP = 0x0F80                                    # in the first 4 KB (POST's own
 def resume(m, code, flag=True):
     m.uc.mem_write(TRAP, b'\xEB\xFE')
     wr(m, 0x467, TRAP & 0xF); wr(m, 0x469, TRAP >> 4)
-    fr = 0x0F00                                   # a 09h frame: ES DS POPA(8 words) IP CS FLAGS at 0000:0F00 on SS = 0
+    fr = 0x0F00                                   # a 09h frame: DS ES POPA(8 words) IP CS FLAGS at 0000:0F00 on SS = 0
     m.uc.mem_write(fr, b''.join(w.to_bytes(2, 'little') for w in (0x1111, 0x2222, 1, 2, 3, 4, 5, 6, 7, 8, m.stub, 0xF000, 2)))
     wr(m, 0x467, fr) if code == 9 else wr(m, 0x467, TRAP)
     if code == 9: wr(m, 0x469, 0)

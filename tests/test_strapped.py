@@ -51,7 +51,7 @@ def build(board, rel=None, *edits):
         syms = {m.group(2): int(m.group(1), 16) for m in re.finditer(r'^\s*[0-9A-Fa-f]+\s+([0-9A-Fa-f]+)\s+(\S+)\s*$', (out / 'symbols.map').read_text(), re.M)}
         img = (out / cfg['output']).read_bytes()
         ev, od = (out / cfg['even_name']).read_bytes(), (out / cfg['odd_name']).read_bytes()
-        assert len(img) == 65536 and len(ev) == len(od) == 32768 and img[0::2] == ev and img[1::2] == od, 'the pair does not re-form the image'
+        assert len(img) == 65536 and len(ev) == len(od) == 32768 and img[0::2] == ev and img[1::2] == od, 'the pair does not re-form the image'  # screen-textonly: a ROM image's chip split, not a screen
         return img, syms
     finally:
         shutil.rmtree(d, ignore_errors=True)
@@ -158,7 +158,7 @@ def run(b, size, until=None, **k):
     m.done = (cs << 4) + ip == end and not m.hang
     m.size = int.from_bytes(m.buf[0x413:0x415], 'little'), m.cmos[0x30] | m.cmos[0x31] << 8
     m.same = before == bytes(m.buf)
-    m.text = re.sub(' +', ' ', bytes(m.uc.mem_read(0xB8000, 4000))[::2].decode('latin-1'))
+    m.text = re.sub(' +', ' ', bytes(m.uc.mem_read(0xB8000, 4000))[::2].decode('latin-1'))  # screen-textonly: POST report and notice texts only; no colour is asserted here
     return m
 
 

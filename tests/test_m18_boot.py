@@ -9,11 +9,11 @@
         with an ATA disk, CD-ROM and/or Zip) stopped at post_setup_hook; keys are put in the BDA buffer (no IRQ 1 in the harness), INT 13h is replaced by a
         RAM stub that answers every read with a bootable sector and logs the drive (the CD boots from the modelled drive itself), and POST runs on from
         there to 0:7C00 (or INT 18h, or Setup).  The BDA tick is frozen unless a row says it lives.
-        L1  F10 in the Del window opens the menu: the hint reads "Press DEL to enter Setup, F10 for the boot menu" and the menu lists exactly the devices of
-            the rig (A:, C: = 80h if a fixed disk that is not the Zip, CD-ROM, Zip; B: is not offered, D228 item 11), numbered 1-n, then the prompt
-            the keys (a box since 0.94); three rigs                                                RED -DBUG_M18_FD11_BMENU (B: offered again)
+        L1  F10 in the Del window opens the menu: the hint reads "[DEL] Enter Setup      [F10] Boot Menu" and the menu lists exactly the devices of
+            the rig (A:, B:, C: = 80h if a fixed disk that is not the Zip, CD-ROM, Zip; B: since v0.95, D228 item 11 had taken it out), numbered 1-n, then the prompt
+            the keys (a box since 0.94); three rigs                                                RED -DM19_NO_BBOOT (B: not offered)
         K12 F12 (86h, 101-key only) opens it too                                         RED -DM18_NO_FD11, -DBUG_M18_FD11_NOF12
-        B1  each listed device, chosen, boots: the first read is that drive and 0:7C00 is reached with its DL (A: 00h, B: 01h, C: 80h, CD-ROM E0h, Zip its
+        B1  each listed device, chosen, boots: the first read is that drive and 0:7C00 is reached with its DL (A: 00h, B: 00h too, it starts as A: (tests/test_fdboot095.py), C: 80h, CD-ROM E0h, Zip its
             drive), the normal order of the case boots something else
         C1  ... and, the choice booted, CMOS 39h / 3Dh are unchanged, no OUT 71h to them after the menu   RED -DBUG_M18_FD11_CMOS
         O1  once: the next INT 19h (an INT 18h retry) boots in the normal order          RED -DBUG_M18_FD11_STICKY
@@ -30,7 +30,7 @@ Usage: python tests/test_m18_boot.py [pb686|86box-neat]     exit 1 on a FAIL or 
 import sys, os, collections
 sys.path.insert(0, 'tests')
 from harness import *
-from screen import Screen, CLEAR, LOG
+from screen import Screen, CLEAR, LOG, post_attrs
 
 BOARDS = [a for a in sys.argv[1:] if a in ('pb686', '86box-neat')] or ['pb686', '86box-neat']
 tally = collections.Counter()
@@ -92,10 +92,10 @@ import test_m11_serial as S
 F10, F12, ESC, DEL = 0x4400, 0x8600, 0x011B, 0x5300
 def DIG(n): return (n + 1) << 8 | (0x30 + n)            # '1'-'9': scan 02h-0Ah
 STUB13 = 0x4F0                                            # 40:F0, the inter-application area: the INT 13h stub (IRET)
-HINT_NEW, HINT_OLD = 'Press DEL to enter Setup, F10 for the boot menu', 'Press DEL to enter Setup'
+HINT_NEW, HINT_OLD = '[DEL] Enter Setup      [F10] Boot Menu', 'Press DEL to enter Setup'      # HINT_OLD: the -DM18_NO_FD11 build's
 TITLE = 'One-time boot: choose a device'      # M18.1 relabel (AR-85 D266): s_bmt; 'Boot menu (this boot only)' before (D225 kept it)
-NAME = {'A': 'Floppy A:', 'B': 'Floppy B:', 'C': 'Hard disk C:', 'CD': 'CD-ROM', 'Z': 'Zip'}
-B_IN_MENU = False      # D228 item 11, applied only because the owner's B: boot from the menu failed: B: is not offered (a DOS boot sector on B: reads drive 0; the A/B swap is post-1.0)
+NAME = {'A': 'Floppy A:', 'B': 'Floppy B: (starts as A:)', 'C': 'Hard disk C:', 'CD': 'CD-ROM', 'Z': 'Zip'}
+B_IN_MENU = True       # v0.95: B: is offered again and starts as A:. (D228 item 11 had taken it out: a DOS boot sector on B: reads drive 0, and the drives were not exchanged)
 # the rigs: CMOS 10h, the IDE channel, and the devices the menu must list for them (derived again from the POSTed fields, see population())
 RIGS = {
     'A+B+C+CD': (0x44, lambda: AtaIde(AtaDev(4096), Dev('cd', cd_iso('boot')))),
@@ -251,7 +251,7 @@ def normal_of(order, pop, zip_drv):
 
 
 def drive_of(d, zip_drv):
-    return {'A': 0x00, 'B': 0x01, 'C': 0x80, 'CD': 0xE0, 'Z': zip_drv}[d]
+    return {'A': 0x00, 'B': 0x00, 'C': 0x80, 'CD': 0xE0, 'Z': zip_drv}[d]
 
 
 def fd11_l1(board, defs, key=F10):
@@ -303,7 +303,7 @@ def fd11_esc(board, defs):
 
 def fd11_repeat(board, defs):
     r = Rig(board, defs, 'A+B+C+CD', order=2)
-    at, dl = r.go([F10, F10, F10, DIG(1)])                # 1 = A: (D228 item 11: B: is not offered; this row chose 2 = B: before)
+    at, dl = r.go([F10, F10, F10, DIG(1)])                # 1 = A:
     return at == '7C00' and dl == 0x00, f'{at} DL={dl} (want 00h, A:)'
 
 
@@ -358,12 +358,12 @@ def fd11_nokey(board):
     n = one(())                                           # the 0.94 report needs the menu in the build, so the rows are compared between two plain logs, the rest with the default build too
     a = one(('-DM20_NO_UI',))
     b = one(('-DM18_NO_FD11',))
-    hint_a = [i for i, x in enumerate(a[5]) if x.startswith(HINT_OLD)]
+    hint_a = [i for i, x in enumerate(a[5]) if x.startswith(HINT_NEW)]
     hint_b = [i for i, x in enumerate(b[5]) if x.startswith(HINT_OLD)]
     rest_a = [x for i, x in enumerate(a[5]) if i not in hint_a]
     rest_b = [x for i, x in enumerate(b[5]) if i not in hint_b]
     new_hint = len(hint_a) == 1 and a[5][hint_a[0]] == HINT_NEW and Screen.read(a[0].m).has(HINT_NEW, LOG)
-    new_hint = new_hint and Screen.read(n[0].m).has(HINT_NEW, LOG)
+    new_hint = new_hint and Screen.read(n[0].m).has(HINT_NEW, set(post_attrs()[2:4]))      # 0.95: the report's build colours the line: words white, keys yellow
     same = n[1:5] == a[1:5] == b[1:5] and rest_a == rest_b and hint_a == hint_b
     return new_hint and same, (f'boot {a[1]} DL={a[2]} vs {b[1]} DL={b[2]}; reads {[hex(x) for x in a[3]]} vs {[hex(x) for x in b[3]]}; CMOS writes equal={a[4] == b[4]}; '
                                f'other rows equal={rest_a == rest_b}; hint row {hint_a} {a[5][hint_a[0]] if hint_a else None!r}')
@@ -381,8 +381,8 @@ for board in BOARDS:
     check(f'FD11 L1 [{board}] F10 in the Del window: the hint "{HINT_NEW}", the menu lists exactly the devices POST found, numbered 1-n, then the prompt', ok, msg)
     ok, msg = fd11_l1(board, NO)
     red(f'FD11 L1 [{board}] -- fails with -DM18_NO_FD11', not ok, msg)
-    ok, msg = fd11_l1(board, ('-DBUG_M18_FD11_BMENU',))
-    red(f'FD11 L1 [{board}] -- fails with -DBUG_M18_FD11_BMENU (B: offered again; D228 item 11 took it out)', not ok, msg)
+    ok, msg = fd11_l1(board, ('-DM19_NO_BBOOT',))
+    red(f'FD11 L1 [{board}] -- fails with -DM19_NO_BBOOT (B: not offered)', not ok, msg)
     for defs, rd in (((), False), (NO, True), (('-DBUG_M18_FD11_NOF12',), True)):
         ok, msg = fd11_l1(board, defs, key=F12)
         (red if rd else check)(f'FD11 K12 [{board}{" " + defs[0] if defs else ""}] F12 opens the menu too (D223 item 2)' + (' -- must fail' if rd else ''), (not ok) if rd else ok, msg)
@@ -391,6 +391,8 @@ for board in BOARDS:
     check(f'FD11 C1 [{board}] ... and with the choice booted, CMOS 39h / 3Dh are unchanged and never written after the menu', c1, '(the B1 runs)')
     b1n, c1n, msg = fd11_boot_each(board, NO)
     red(f'FD11 B1 [{board}] -- fails with -DM18_NO_FD11', not b1n, msg)
+    b1n, c1n, msg = fd11_boot_each(board, ('-DM19_NO_BBOOT', '-DBUG_M18_FD11_BMENU'))
+    red(f'FD11 B1 [{board}] -- fails with -DM19_NO_BBOOT -DBUG_M18_FD11_BMENU (B: offered and started with DL = 01h)', not b1n, msg)
     b1b, c1b, msg = fd11_boot_each(board, ('-DBUG_M18_FD11_CMOS',))
     red(f'FD11 C1 [{board}] -- fails with -DBUG_M18_FD11_CMOS (the choice written to 39h)', not c1b, msg)
     for fn, tag, what, bug in ((fd11_once, 'O1', 'the choice is taken once: the next INT 19h boots in the normal order', 'BUG_M18_FD11_STICKY'),

@@ -30,7 +30,8 @@ from atapi_model import Ide, Dev
 tally = collections.Counter()
 # Instruction budgets (Unicorn runs 0.5-2 M instructions a second with the port hooks). Each is about 2-3x what the FIXED code needs to finish its worst case
 # (65,536 stalled passes of 20-45 instructions; 2 x 65,536 passes of 6 for fd_delay; 4096 DRQ phases of about 25), so a hang is a budget spent, not a slow pass.
-BUDGET_DEL, BUDGET_MON, BUDGET_GETC, BUDGET_SPIN, BUDGET_ATAPI = 9_000_000, 5_000_000, 2_500_000, 3_000_000, 3_000_000
+# BUDGET_DEL is 14 M since 0.95: with IRQ 0 dead the Del window needs 9 to 12 M on pb686; the planted hang still runs out of it.
+BUDGET_DEL, BUDGET_MON, BUDGET_GETC, BUDGET_SPIN, BUDGET_ATAPI = 14_000_000, 5_000_000, 2_500_000, 3_000_000, 3_000_000
 RESULTS = {}                                    # check id -> bool, filled while a build is judged
 def check(cid, name, ok, msg=''):
     RESULTS[cid] = bool(ok)

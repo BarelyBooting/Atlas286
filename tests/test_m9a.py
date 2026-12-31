@@ -5,7 +5,7 @@ modelled as `OUT 64h,FEh -> CPU reset to F000:FFF0, RAM and CMOS kept`; the RTC 
 IRQ8 + cascade are unmasked; A20 is modelled by aliasing 100000h-10FFEFh onto 0 while the gate is closed. Not a real 8042/RTC/286."""
 import sys, subprocess, tempfile, os, pathlib; sys.path.insert(0, 'tests')
 from harness import *
-from priv import P, PH, PRIV_PHYS
+from priv import P, PH, PRIV_PHYS, m19_basemem, m19_seed
 defs = tuple(a for a in sys.argv[1:] if a.startswith('-D'))
 board = os.environ.get('M9A_BOARD', '86box-neat')
 img, syms = build(defs, board=board)
@@ -238,17 +238,20 @@ check('R4 code 04 (M14 A24): INT 19h reached with POST stack (SS=0030), byte cle
 
 def frame09(a20flag, a20on):
     def pre(m):
-        # stack frame for shutdown 09h: ES DS DI SI BP SP BX DX CX AX IP CS FLAGS, at 2000:0800, SS:SP in 40:69 / 40:67
+        # stack frame for shutdown 09h: DS ES DI SI BP SP BX DX CX AX IP CS FLAGS, at 2000:0800, SS:SP in 40:69 / 40:67
         regs = [0x1111, 0x2222, 0x3333, 0x4444, 0x5555, 0, 0x6666, 0x7777, 0x8888, 0x9999, 0x5200, 0x0000, 0x0203]
         m.uc.mem_write(0x20000 + 0x800, b''.join(v.to_bytes(2, 'little') for v in regs))
         wr(m, 0x469, 0x2000); wr(m, 0x467, 0x800)
+        if m19_basemem(board): m19_seed(m, PRIV_PHYS >> 4)        # v0.95: the block is found by its code and header, so the flag needs a whole block around it, as POST leaves it
         wr(m, PH('A20_FLG'), a20flag, 1)
         m.a20 = a20on
     return pre
 m, at = rboot(9, 0x5200, pre=frame09(0, True))
 g = {k: R(m, v) for k, v in (('es', UC_X86_REG_ES), ('ds', UC_X86_REG_DS), ('di', UC_X86_REG_DI), ('si', UC_X86_REG_SI), ('bp', UC_X86_REG_BP), ('bx', UC_X86_REG_BX),
                              ('dx', UC_X86_REG_DX), ('cx', UC_X86_REG_CX), ('ax', UC_X86_REG_AX), ('ss', UC_X86_REG_SS), ('sp', UC_X86_REG_SP))}
-check('R5 code 09: SS:SP from 40:69/67, ES DS POPA IRET restore the frame, byte cleared', at == 0x5200 and g == dict(es=0x1111, ds=0x2222, di=0x3333, si=0x4444, bp=0x5555, bx=0x6666, dx=0x7777, cx=0x8888, ax=0x9999, ss=0x2000, sp=0x800 + 26) and m.cmos[0x0F] == 0,
+# 0.95: DS is the lowest word, ES the next (S09_POP in src/core/at.asm). Until 0.94 Atlas had them the other way round and this check asserted it, so OS/2 1.30.1
+# hung: it resets the CPU itself with exactly this frame. RED: -DM19_NO_S09ORDER fails R5 and both R5d rows.
+check('R5 code 09: SS:SP from 40:69/67, DS ES POPA IRET restore the frame, byte cleared', at == 0x5200 and g == dict(ds=0x1111, es=0x2222, di=0x3333, si=0x4444, bp=0x5555, bx=0x6666, dx=0x7777, cx=0x8888, ax=0x9999, ss=0x2000, sp=0x800 + 26) and m.cmos[0x0F] == 0,
       f'at={at:X} {g}')
 check('R5b code 09, no A20 request pending: A20 left as found (on), no 8042 traffic, PIC quiet', m.a20 and not m.w((0x64, 0x60)) and not pic_prog(m), f'a20={m.a20} kbc={m.w((0x64, 0x60))}')
 m, at = rboot(9, 0x5200, pre=frame09(1, True))
@@ -263,6 +266,7 @@ _f09 = [0x1111, 0x2222, 0x3333, 0x4444, 0x5555, 0, 0x6666, 0x7777, 0x8888, 0x999
 def direct09(a20on):
     def pre(m):
         m.uc.mem_write(PRIV_PHYS, _priv)
+        if m19_basemem(board): m19_seed(m, PRIV_PHYS >> 4)
         m.uc.mem_write(0x20000 + 0x800, b''.join(v.to_bytes(2, 'little') for v in _f09))
         wr(m, 0x469, 0x2000); wr(m, 0x467, 0x800)
         m.a20 = a20on
@@ -273,7 +277,7 @@ for _on in (True, False):
                                  ('dx', UC_X86_REG_DX), ('cx', UC_X86_REG_CX), ('ax', UC_X86_REG_AX))}
     check('R5d SV-10 (D252) direct 09h entry, no 87h, private block as POST left it (A20_FLG %d), A20 %s: frame restored, A20 left %s, no 8042 traffic, the frame in memory untouched'
           % (_priv[P['A20_FLG']], 'on' if _on else 'off', 'on' if _on else 'off'),
-          _priv[P['A20_FLG']] == 0 and at == 0x5200 and g == dict(es=0x1111, ds=0x2222, di=0x3333, si=0x4444, bp=0x5555, bx=0x6666, dx=0x7777, cx=0x8888, ax=0x9999)
+          _priv[P['A20_FLG']] == 0 and at == 0x5200 and g == dict(ds=0x1111, es=0x2222, di=0x3333, si=0x4444, bp=0x5555, bx=0x6666, dx=0x7777, cx=0x8888, ax=0x9999)
           and m.a20 == _on and not m.w((0x64, 0x60)) and m.mem(0x20800, 2 * len(_f09)) == b''.join(v.to_bytes(2, 'little') for v in _f09),
           f'flag={_priv[P["A20_FLG"]]} at={at:X} a20={m.a20} kbc={m.w((0x64, 0x60))} {g}')
 
@@ -296,13 +300,13 @@ SRC, DST = 0x20000, 0x110000
 m.uc.mem_write(SRC, pat(0x4000, 1)); m.uc.mem_write(DST, bytes([0xEE]) * 0x4000)
 table(m, 0x2000, SRC, DST)
 m.pw = []; r0 = m.resets
-r = go(m, 0x15, ax=0x8700, bx=0xBEEF, cx=0x2000, dx=0xD00D, si=TBL, di=0x1234, bp=0x4321, ds=0x0777)
+r = go(m, 0x15, ax=0x8700, bx=0xBEEF, cx=0x2000, dx=0xD00D, si=TBL - 0x700, di=0x1234, bp=0x4321, ds=0x0777, es=0x0070)      # DS and ES differ: 87h pushes its frame in the order the 09h return pops it
 check('B1 87h valid: AH=0, CF=0, data above 1 MB equals the source, source intact', r['ax'] >> 8 == 0 and not r['fl'] & 1 and m.mem(DST, 0x4000) == pat(0x4000, 1) and m.mem(SRC, 0x4000) == pat(0x4000, 1),
       f"ax={r['ax']:04X} fl={r['fl']:X}")
 check('B1b 87h: one CPU reset through the 8042 (FEh), registers/DS/ES/stack as before, A20 closed again, 40:A1 clear, shutdown byte clear',
-      m.resets == r0 + 1 and 0xFE in m.w((0x64,)) and (r['bx'], r['cx'], r['dx'], r['si'], r['di'], r['bp'], r['ds'], r['sp'], r['ss']) == (0xBEEF, 0x2000, 0xD00D, TBL, 0x1234, 0x4321, 0x777, 0xFA + 6, 0x30)
+      m.resets == r0 + 1 and 0xFE in m.w((0x64,)) and (r['bx'], r['cx'], r['dx'], r['si'], r['di'], r['bp'], r['ds'], r['es'], r['sp'], r['ss']) == (0xBEEF, 0x2000, 0xD00D, TBL - 0x700, 0x1234, 0x4321, 0x777, 0x70, 0xFA + 6, 0x30)
       and not m.a20 and rd(m, PH('A20_FLG'), 1) == 0 and m.cmos[0x0F] == 0,
-      f"resets={m.resets - r0} regs={[hex(r[k]) for k in ('bx','cx','dx','si','di','bp','ds','sp')]} a20={m.a20} cmos0F={m.cmos[0x0F]:02X}")
+      f"resets={m.resets - r0} regs={[hex(r[k]) for k in ('bx','cx','dx','si','di','bp','ds','es','sp')]} a20={m.a20} cmos0F={m.cmos[0x0F]:02X}")
 check('B1c 87h: no PIC programming or mask write, 40:67/69 hold the 09h stack pointer only', not pic_prog(m) and not m.w((0x21, 0xA1)), f'pic={pic_prog(m)}')
 check('B1d 87h: CMOS shutdown byte written 09h then cleared (and nothing else)', m.cmos_writes[-2:] == [(0x0F, 9), (0x0F, 0)] and all(i == 0x0F for i, _ in m.cmos_writes[-2:]), str(m.cmos_writes[-3:]))
 # source above 1 MB, destination below

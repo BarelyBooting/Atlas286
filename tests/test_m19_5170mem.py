@@ -8,7 +8,7 @@ Written first (2026-11-05): before the change every size below 640 KB halts, so 
 the fixed block there instead (no locator in the image, POST leaves the CMOS code alone, every base below 640 KB halts); B0 and N0 check the image against the profile."""
 import sys, os, pathlib; sys.path.insert(0, 'tests')
 from harness import *
-from priv import PRIV_KB, PRIV_PHYS, m19_basemem, m19_labels, m19_lookup, m19_home
+from priv import PRIV_KB, PRIV_PHYS, m19_basemem, m19_topcode, m19_labels, m19_lookup, m19_home
 HOME = m19_home()      # F-5170-PRIVLOC (2026-11-07): the RAM home the run-time locator reads (None on a source without one)
 
 defs = tuple(a for a in sys.argv[1:] if a.startswith('-D'))
@@ -26,6 +26,9 @@ def check(name, ok, msg=''):
 
 def rd(m, a, n=2): return int.from_bytes(m.mem(a, n), 'little')
 def code_of(top): return (top - 192) // 64     # 256 -> 1 ... 640 -> 7 (design note section 1)
+TOPC = m19_topcode(board, defs)    # v0.95: the pb686 and the 86box-neat find the block without CMOS and do not write the code there at all
+def want(top, was=0): return code_of(top) if TOPC else was      # 3Bh bits 6-4 after POST: the code, or on those two boards what was there before
+WR = '' if TOPC else ' (this board leaves these CMOS bits alone)'
 def R(m, r): return m.uc.reg_read(r)
 
 def go(m, n, until=None, ip=None, cs=0xF000, flags=2, max_insn=4_000_000, **regs):
@@ -93,8 +96,8 @@ if not M19:
     m, reached, at = post(640, stale)
     c = m.cmos; h = bytes(m.mem(PRIV_PHYS, 8))
     s = dict(b413=rd(m, 0x413), c1516=c[0x15] | c[0x16] << 8, hdr=(h[:4] == SIG and h[4:8] == SIGC), code=(c[LK['index']] & LK['mask']) >> LK['shift'], sums=sums_ok(c), b40e=rd(m, 0x40E)) if reached else {}
-    check('N1 640 KB base, CMOS %02Xh holding the code %d: POST reaches INT 19h, 40:13 = CMOS 15h/16h = %d, the block header at PRIV_PHYS %05Xh, the code left as it was (POST does not write it here), both checksums valid, 40:0E = 0'
-          % (LK['index'], code_of(512), PRIV_KB, PRIV_PHYS), bool(reached) and s['b413'] == PRIV_KB and s['c1516'] == PRIV_KB and s['hdr'] and s['code'] == code_of(512) and s['sums'] and s['b40e'] == 0,
+    check('N1 640 KB base, CMOS %02Xh holding the code %d: POST reaches INT 19h, 40:13 = %d, CMOS 15h/16h one more (installed), the block header at PRIV_PHYS %05Xh, the code left as it was (POST does not write it here), both checksums valid, 40:0E = 0'
+          % (LK['index'], code_of(512), PRIV_KB, PRIV_PHYS), bool(reached) and s['b413'] == PRIV_KB and s['c1516'] == PRIV_KB + 1 and s['hdr'] and s['code'] == code_of(512) and s['sums'] and s['b40e'] == 0,
           'at=%s %s' % (at, s))
     for kb in TOPS[:-1] + [600]:
         m, reached, at = post(kb)
@@ -105,15 +108,15 @@ if not M19:
           'code or locator to check. Not run, not counted as a PASS.' % board)
     print('%d passed, %d failed, 7 groups not applicable (board %s, defs %s)' % (tally['PASS'], tally['FAIL'], board, defs))
     sys.exit(1 if tally['FAIL'] else 0)
-check('B0 %s (defs %s) builds M19_BASEMEM, and the image has every basemem.asm label %s' % (board, defs, ' '.join(m19_labels())), _labs == m19_labels(), 'labels in the image: %s' % _labs)
+check('B0 %s (defs %s) builds M19_BASEMEM, and the image has every basemem.asm label %s' % (board, defs, ' '.join(m19_labels(board, defs))), _labs == m19_labels(board, defs), 'labels in the image: %s' % _labs)
 
 # ======================================================================= B1: every legal top, cold
 for top in TOPS:
     m, reached, at = post(top)
     s = state(m, top) if reached else {}
-    ok = bool(reached) and s['b413'] == top - 1 and s['c1516'] == top - 1 and s['hdr'] and s['code'] == code_of(top) and s['sums'] and s['b40e'] == 0
-    check('B1 %d KB base: POST reaches INT 19h; 40:13 = CMOS 15h/16h = %d; the block header at %05Xh; 3Bh bits 6-4 = %d; both checksums valid; 40:0E = 0'
-          % (top, top - 1, (top - 1) * 1024, code_of(top)), ok, 'at=%s %s' % (at, s))
+    ok = bool(reached) and s['b413'] == top - 1 and s['c1516'] == top and s['hdr'] and s['code'] == want(top) and s['sums'] and s['b40e'] == 0
+    check('B1 %d KB base: POST reaches INT 19h; 40:13 = %d, CMOS 15h/16h one more (installed); the block header at %05Xh; 3Bh bits 6-4 = %d; both checksums valid; 40:0E = 0'
+          % (top, top - 1, (top - 1) * 1024, want(top)), ok, 'at=%s %s' % (at, s))
 
 # ======================================================================= B2: below 256 KB halts; a size between steps rounds down
 for kb in (128, 192):
@@ -121,14 +124,14 @@ for kb in (128, 192):
     check('B2 %d KB base (below the 256 KB minimum): POST halts before INT 19h' % kb, reached is False, 'at=%s 40:13=%d' % (at, rd(m, 0x413)))
 m, reached, at = post(600)
 s = state(m, 576) if reached else {}
-check('B2 600 KB base (not a 64 KB step): POST reaches INT 19h with the top rounded down to 576 (40:13 = 575, the block at 575 KB, code %d)' % code_of(576),
-      bool(reached) and s['b413'] == 575 and s['hdr'] and s['code'] == code_of(576), 'at=%s %s' % (at, s))
+check('B2 600 KB base (not a 64 KB step): POST reaches INT 19h with the top rounded down to 576 (40:13 = 575, the block at 575 KB, code %d)' % want(576),
+      bool(reached) and s['b413'] == 575 and s['hdr'] and s['code'] == want(576), 'at=%s %s' % (at, s))
 
 # ======================================================================= B3: POST writes the code on every boot, cold (stale CMOS) and warm
 stale = cmos_default(); stale[0x3B] = (stale[0x3B] & 0x8F) | (code_of(640) << 4); fix_sums(stale)
 m, reached, at = post(512, stale)
 s = state(m, 512) if reached else {}
-check('B3 cold boot on 512 KB with a stale code for 640 in 3Bh: POST writes %d' % code_of(512), bool(reached) and s['code'] == code_of(512) and s['sums'], 'at=%s %s' % (at, s))
+check('B3 cold boot on 512 KB with a stale code for 640 in 3Bh: it holds %d after POST%s' % (want(512, code_of(640)), WR), bool(reached) and s['hdr'] and s['code'] == want(512, code_of(640)) and s['sums'], 'at=%s %s' % (at, s))
 if reached:
     m.cmos[0x3B] = (m.cmos[0x3B] & 0x8F) | (code_of(384) << 4); fix_sums(m.cmos)
     m.uc.mem_write(0x472, (0x1234).to_bytes(2, 'little'))      # the warm-boot flag
@@ -137,7 +140,7 @@ if reached:
     except Exception as e:
         r2, at2 = None, repr(e)[:80]
     s2 = state(m, 512) if r2 else {}
-    check('B3 warm boot after the code was changed to %d: POST writes %d again' % (code_of(384), code_of(512)), bool(r2) and s2['code'] == code_of(512) and s2['sums'], 'at=%s %s' % (at2, s2))
+    check('B3 warm boot after the code was changed to %d: it holds %d after POST%s, and the block is found' % (code_of(384), want(512, code_of(384)), WR), bool(r2) and s2['hdr'] and s2['code'] == want(512, code_of(384)) and s2['sums'], 'at=%s %s' % (at2, s2))
 else:
     check('B3 warm boot after the code was changed: POST writes it again', False, 'the cold boot did not reach INT 19h, so the warm boot could not run (counted as FAIL here, not a pass)')
 
@@ -145,7 +148,7 @@ else:
 bad = cmos_default(); fix_sums(bad); bad[0x3E] ^= 0x55
 m, reached, at = post(448, bad, max_insn=60_000_000)   # a range reset turns the floppy step test on (3Dh bit 6, M17 FPS-1): its bounded IRQ 6 waits need ~5x the budget (measured 2026-11-05: the M19_NO_5170MEM build at 640 KB stops at 12M too, reaches INT 19h at 60M)
 s = state(m, 448) if reached else {}
-check('B4 448 KB, Atlas range checksum bad (range reset by POST): code %d and valid sums after POST' % code_of(448), bool(reached) and s['code'] == code_of(448) and s['sums'], 'at=%s %s' % (at, s))
+check('B4 448 KB, Atlas range checksum bad (range reset by POST): code %d and valid sums after POST' % want(448), bool(reached) and s['code'] == want(448) and s['sums'], 'at=%s %s' % (at, s))
 
 # ======================================================================= B5: a corrupt code after POST never writes RAM outside the true block
 TOP = 512
@@ -203,7 +206,7 @@ else:
         except Exception as e:
             err = repr(e)[:60]
         s = state(m, 512)
-        check('B6 %s keeps 3Bh bits 6-4 = %d with both checksums valid' % (name, code_of(512)), not err and s['code'] == code_of(512) and s['sums'], 'err=%s %s' % (err, s))
+        check('B6 %s keeps 3Bh bits 6-4 = %d with both checksums valid' % (name, want(512)), not err and s['code'] == want(512) and s['sums'], 'err=%s %s' % (err, s))
 
 # ======================================================================= B7: NMI after a block access: the access leaves port 70h alone, good locator or fallback
 # Superseded 2026-11-07 (F-5170-PRIVLOC): B7 asked that a block access after POST leave 70h with NMI unmasked on a good CMOS and masked on the

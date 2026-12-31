@@ -12,6 +12,10 @@ drive, and it proves nothing about timing or about how a particular controller o
         ghost=True : there is NO slave, but the channel answers for it as some bridges do: status, commands and the data port are those
                      of the master, only the task-file registers 1F2-1F5 do not latch (reads give the master's values, writes are dropped).
                      The register read-back test is what tells this from a real slave.
+    SEEK (70h) and RECALIBRATE (10h) are recorded in ide.seeks as (unit, cmd, address as the drive reads it, drive/head with DEV); after BSY the status reads
+    with DSC (bit 4) clear for seek_us of ide.clock() (inf: DSC never comes). seek_err: the Error register the command ends with (04h = aborted, a drive
+    without it); seek_hang: BSY never ends (until a reset). d.acked: the STATUS register (1F7h, not 3F6h) was read after the drive had finished.
+    ide.cmd_log: every byte written to 1F7h, whatever sits there.
     ide.log  : ('ata-cmd', unit, cmd, lba, count)  for every command written to an ATA disk (cmd 20h/30h/40h = data commands, ECh = IDENTIFY)
                ('ata-chs-only-lba', unit, cmd)     an LBA data command arrived at a CHS-only disk (it answers ERR)
     ide.data_cmds: (unit, cmd, lba, count) of every 20h/30h/40h that reached an ATA disk
@@ -38,6 +42,8 @@ class AtaDev:
         self.strict_drq = strict_drq         # a command written while a data block is still offered is ignored and logged (cmd-while-drq)
         self.power_dh = power_dh             # drive/head register after a reset (a real CHS drive's power-up task file read DH 00h)
         self.bit6 = 0
+        self.seek_us, self.seek_err, self.seek_hang = 0, None, False
+        self.dsc_at, self.acked = 0.0, False
         self.bad = set(bad)                  # M14 A16/A15: sectors (LBA) whose read answers UNC (ERR, Error 40h)
         self.unc_drq = unc_drq               # ... and still offers the data block (status 59h, DRQ set), as a real CHS drive was recorded doing
         self.lba = lba
@@ -122,6 +128,7 @@ class AtaIde(Ide):
         self.polls = 0
         self.busy_cmds = []                 # (unit, cmd) of every command written while that unit was still BSY (M12, D60 F12)
         self.data_cmds = []
+        self.seeks, self.cmd_log = [], []
         self.wire = []                      # (unit, cmd, drive/head register as written incl. the DEV bit) of every data command
         self.atapi_ec = None                # None; 'sig' = an ATAPI device that ANSWERS ECh with ATA-looking IDENTIFY data (word 0 bit 15 clear, LBA);
                                             # 'w0' = the same with word 0 bit 15 set. In both the 14h/EBh signature stays.
@@ -184,6 +191,7 @@ class AtaIde(Ide):
                 d.cur, d.regs[1], d.status, d.state = hs, 0, 0x50, 'idle'
             return
         d.regs[1] = 0
+        d.dsc_at, d.acked = 0.0, False
         n = d.regs[2] or 256
         d.busy = self.busy_reads
         if cmd == 0x90:                                         # EXECUTE DEVICE DIAGNOSTIC: both devices run it
@@ -208,6 +216,16 @@ class AtaIde(Ide):
                 return
             d.out, d.state, d.status = bytearray(d.identify()), 'dout', 0x58
             d.pend = None
+        elif cmd in (0x70, 0x10):
+            self.log.append(('ata-cmd', unit, cmd, 0, 0))
+            self.seeks.append((unit, cmd, self._lba(d) if cmd == 0x70 else None, d.head | (0x10 if unit else 0)))
+            d.pend, d.state = None, 'idle'
+            if d.seek_hang:
+                d.stuck_busy = d.hang_till_srst = True
+            elif d.seek_err is not None:
+                d.status, d.regs[1] = 0x51, d.seek_err
+            else:
+                d.status, d.dsc_at = 0x50, self.clock() + d.seek_us
         elif cmd in (0x20, 0x30, 0x40):
             lbamode = bool(d.head & 0x40)
             lba = self._lba(d)
@@ -260,7 +278,10 @@ class AtaIde(Ide):
             if d.busy:
                 d.busy -= 1
                 return 0x80
-            return d.status
+            done = not (d.status == 0x50 and self.clock() < d.dsc_at)
+            if done and port == 0x1F7:
+                d.acked = True
+            return d.status if done else 0x40
         if port == 0x1F0:
             if d.state != 'dout' or not d.out:
                 return 0
@@ -288,6 +309,8 @@ class AtaIde(Ide):
     def wr(self, port, val, size):
         if port == 0x3F6:
             return super().wr(port, val, size)
+        if port == 0x1F7:
+            self.cmd_log.append(val & 255)
         if port == 0x1F7 and val == 0xEC and self.atapi_ec and isinstance(self.dev[self.sel], Dev):
             import struct as _s
             w = [0] * 256

@@ -3,13 +3,12 @@
     python tests/test_m17_ramends.py [pb686|86box-neat|both]
 
 Before this suite the Unicorn sizes in use were 640 KB to 4 MB (plan section T2-3, MEASURED there); test_b3 R4 alone had a 512 KB board, for the F7h text.
-Atlas's documented policy (src/core/priv.inc, src/core/post.asm .keepsz / .privok, docs/M9d2.md): the private block is a build constant at the top of 640 KB
-(PRIV_SEG); a board with less base RAM keeps its MEASURED size in 40:13 and POST halts after the banner with RAM-SM (F7h). It is never relocated.
+Atlas's policy since v0.95 (src/core/priv.inc, src/core/basemem.asm): the private block is the last KB of the base memory that is there, 256 to 640 KB.
+Until v0.94 these two boards had it at the top of 640 KB and halted at F7h with less; S1 checked that, and the -DM19_NO_LOWMEM build still does it (RED S1-R).
 
-Rows (both boards; each RED is a copy of the built image patched in memory, never the source):
-  S1  256 KB and 512 KB base boards: 40:13 = the measured size (not PRIV_KB), INT 12h returns 40:13, POST enters the fatal path (`post_fatal`) with F7h the last checkpoint, and no
-      private-block header ('ATLP' at a paragraph) lies anywhere in the RAM that exists (the block is not relocated into it)
-      RED S1-R: the `jb .keepsz` after `cmp ax, PRIV_KB + 1` NOPped (a small board reports PRIV_KB and POST goes on)
+Rows (both boards; S1-R is a build with the switch, each other RED a copy of the built image patched in memory):
+  S1  256 KB and 512 KB base boards: INT 19h reached, 40:13 = INT 12h = the size less 1, and exactly one private-block header ('ATLP' at a paragraph) in RAM, in the last KB
+      RED S1-R: -DM19_NO_LOWMEM (v0.94): the measured size in 40:13, post_fatal with F7h, no header
   S2  control, 640 KB: 40:13 = INT 12h = PRIV_KB, the header at PRIV_PHYS, INT 19h reached
   E1  15 MB extended (16 MB board), a functional cold POST to INT 19h: CMOS 30h/31h = 15360, INT 15h 88h = 15360 with CF clear, CMOS 17h/18h agree (cmos_measured), 40:13 = INT 12h = PRIV_KB
       RED E1-R1: INT 15h 88h's `cmp ax, 3C00h` limit made 3BFFh (an off-by-one at the 15 MB end: 88h reports 0)
@@ -74,7 +73,7 @@ def small(m, kb, syms):
     except UcError as e: i12 = None
     hdr = [a for a in range(0, kb * 1024, 16) if m.mem(a, 4) == SIG]
     last = m.p80[-1] if m.p80 else None
-    ok = bda == kb and i12 == kb and m.halted and last == 0xF7 and not hdr
+    ok = bda == i12 == kb - 1 and m.reached and last != 0xF7 and hdr == [(kb - 1) * 1024]
     return ok, '40:13=%d INT12h=%s halted=%s last checkpoint=%s headers in RAM at %s' % (bda, i12, m.halted, '%02X' % last if last is not None else None, ['%05X' % a for a in hdr][:4])
 
 
@@ -97,9 +96,9 @@ def main():
         try: img, syms = build((), board=board)
         except SystemExit as e: cnr('%s build' % board, str(e)[-200:]); continue
         for kb in (256, 512):
-            m = run(img, syms, base_kb=kb, until='post_fatal', max_insn=60_000_000)
+            m = run(img, syms, base_kb=kb, max_insn=60_000_000)
             ok, ev = small(m, kb, syms)
-            check('S1 %s %d KB base board: 40:13 = INT 12h = %d (measured, not PRIV_KB %d), POST enters post_fatal with F7h, no private-block header in the RAM that exists' % (board, kb, kb, PRIV_KB), ok, ev)
+            check('S1 %s %d KB base board: INT 19h reached, 40:13 = INT 12h = %d, the only private-block header in the last KB' % (board, kb, kb - 1), ok, ev)
         m = run(img, syms)
         bda = rd(m, 0x413); i12 = m.int(0x12)['ax']
         check('S2 %s 640 KB control: 40:13 = INT 12h = PRIV_KB %d, header ATLP at PRIV_PHYS %05X, INT 19h reached' % (board, PRIV_KB, PRIV_PHYS),
@@ -110,17 +109,10 @@ def main():
         check('E1 %s 15 MB extended, functional cold POST: CMOS 30h/31h = INT 15h 88h = 17h/18h = 15360, 40:13 = INT 12h = PRIV_KB (%.0f s)' % (board, time.time() - t), ok, ev)
         if board != boards[0]: continue
         # ---- RED fixtures: copies of the image patched in memory (the worktree's src is not touched)
-        k = syms['entry.keepsz']
-        jb = None
-        for back in range(2, 12):
-            a = k - back
-            if img[a] == 0x72 and (a + 2 + (img[a + 1] if img[a + 1] < 128 else img[a + 1] - 256)) == k: jb = a; break
-        if jb is None: cnr('S1-R %s' % board, 'the jb to entry.keepsz was not found in the image')
-        else:
-            bimg = bytearray(img); bimg[jb:jb + 2] = b'\x90\x90'
-            m = run(bytes(bimg), syms, base_kb=256, until='post_fatal', max_insn=20_000_000, max_resets=6)   # it goes on past F7h and resets in a loop: bounded
-            ok, ev = small(m, 256, syms)
-            red('S1-R %s jb .keepsz NOPped at F000:%04X: a 256 KB board fails S1' % (board, jb), not ok, ev)
+        io, so = build(('-DM19_NO_LOWMEM',), board=board)
+        m = run(io, so, base_kb=256, until='post_fatal', max_insn=60_000_000)
+        ok, ev = small(m, 256, so)
+        red('S1-R %s -DM19_NO_LOWMEM: a 256 KB board halts at F7h with 40:13 = 256, as in v0.94' % board, not ok and m.halted and m.p80[-1:] == [0xF7] and rd(m, 0x413) == 256, ev)
         b1 = find_patch(img, syms['int15.m88'], syms['int15.m88ok'], b'\x3D\x00\x3C', b'\x3D\xFF\x3B')
         b2 = find_patch(img, syms['cmos_measured'], syms['cmos_measured.ok'], b'\x3D\x00\x3C', b'\x3D\xFF\x3B')
         for tag, bi, what in (('E1-R1', b1, 'INT 15h 88h limit 3C00h -> 3BFFh'), ('E1-R2', b2, 'cmos_measured limit 3C00h -> 3BFFh')):

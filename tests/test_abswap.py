@@ -19,14 +19,17 @@ On pb686 and ibm5170 (whose private block is found at run time), first = 1.44 MB
   A10 INT 19h: swap on boots the second drive's disk with DL=0, off the first's; again after a warm restart
   A11 a 360 KB drive second, swap on: the step test runs it as A: (0-8) and the other as B: (0-10)
   A12 a bad standard checksum: the defaults, swap off; a bad Atlas checksum: swap off too; the drive types and the sums afterwards as without the swap
+  A13 both motors running (two motors, M19_NO_TWOMOTOR), swap on and off: a read, a write and a verify on one drive, right after the other was used, never
+      select, step, read or write the other. A4 and A8 stop the motors first, because a motor bit left on would count as a touch; this row is the case they leave out
 Setup (pb686):
-  P1  every page is the -DM19_NO_ABSWAP build's but for the swap's own three rows, and nothing is drawn over the status line
+  P1  every page is the -DM19_NO_ABSWAP build's but for the swap's own three rows and (v0.95) the help of "Boot order" and the Setup password, and nothing is drawn over the status line
   P2  the three rows are on the Drives page, and not there without the swap; P3 the bar and Tab go round four pages
   P4  the row is Off; Right turns it On, the rows of A: and B: then show the exchanged types; F10 saves 3Bh bit 3 and nothing else, sums good
   P5  the same rows with one drive set: not exchanged, as the driver does; P6 Load defaults turns it Off
   P7  the help of every row of every page reads as in help.txt, though it is packed in the ROM
 REDs: -DM19_NO_ABSWAP; -DBUG_ABSWAP_UNIT (the step test compares the FDC's unit number with the drive number: the first version of this change); the image with
-the two-drive rule taken out of fd_swapt; the image with one row too many on the Advanced page; two phrase pointers exchanged."""
+the two-drive rule taken out of fd_swapt; the image with one row too many on the Advanced page; two phrase pointers exchanged;
+-DBUG_M19_MOTOR_SEL (with both motors on, the DOR selects the other drive: A13 fails and A4, A8 hold)."""
 import sys, pathlib, collections
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / 'tests'))
@@ -158,6 +161,36 @@ def settled_read(m, dl, **k):
     return read(m, dl, **k) if a[0] == 6 else a
 
 
+def motors_off(m):
+    """the INT 08h time-out: since M19_NO_TWOMOTOR a motor stays on when the other drive is used, and touched() counts motor bits"""
+    m.uc.mem_write(0x440, b'\x01'); m.int(0x08); m.clear()
+
+
+def both_motors(im):
+    """A13: (ok, detail).  The other drive is read first, so its motor runs and it is the one selected when the measured accesses start."""
+    out, ok = [], True
+    for sw in (True, False):
+        m = post(im, cmos(0x42, sw)); settled_read(m, 0); settled_read(m, 1)
+        for dl in (0, 1):
+            phys = dl ^ sw
+            settled_read(m, dl ^ 1)
+            other = {k: dict(v) for k, v in m.drives[phys ^ 1].trk.items()}
+            ah, d = read(m, dl, c=1, r=3)                               # read() clears the record: from here on it holds this drive's accesses only
+            new = bytes([0x30 + dl + 2 * sw]) * 512
+            m.uc.mem_write(0x7C00, new)
+            w = m.int(0x13, ax=0x0301, cx=2 << 8 | 5, dx=1 << 8 | dl, bx=0x7C00, es=0, max_insn=20_000_000)['ax'] >> 8
+            v = m.int(0x13, ax=0x0401, cx=2 << 8 | 5, dx=1 << 8 | dl, bx=0, es=0x1000, max_insn=20_000_000)['ax'] >> 8
+            dors = [e[2] for e in m.ev if e[0] == 'dor']
+            ops = {op for op, _, _ in m.used}
+            selected = {x & 3 for x in dors} | {x & 3 for _, _, x in m.used}
+            units = {u for _, u, _ in m.used}
+            good = ((ah, w, v) == (0, 0, 0) and d == sector(0xA1 + phys, 1, 0, 3) and m.drives[phys].trk[(2, 1)][5] == new and m.drives[phys ^ 1].trk == other
+                    and bool(dors) and all(x & 0x30 == 0x30 for x in dors) and {0x46, 0x45} <= ops and ops & {0x07, 0x0F} and selected == {phys} and units == {phys})
+            ok &= bool(good)
+            out.append(f'swap {int(sw)} DL={dl}: AH {ah:02X}/{w:02X}/{v:02X}, selected {sorted(selected)}, command units {sorted(units)}, DOR {sorted({hex(x) for x in dors})}')
+    return ok, '; '.join(out)
+
+
 def suite(im):
     img, syms = im
     res = {}
@@ -177,7 +210,7 @@ def suite(im):
             res['A6'] = (b3f == 0x12 and off == [0x0D] and m.mem(0x43F, 1)[0] & 0x0F == 0, f'40:3F {b3f:02X}, INT 08h wrote the DOR {[hex(v) for v in off]}')
     m = post(im, cmos(0x42, False)); r = []
     for dl in (0, 1):
-        ah, d = settled_read(m, dl); r.append((ah, d == sector(0xA1 + dl, 0, 0, 1), m.touched() == {dl}))
+        motors_off(m); ah, d = settled_read(m, dl); r.append((ah, d == sector(0xA1 + dl, 0, 0, 1), m.touched() == {dl}))
     flag = m.mem(PH('FD_SWAP'), 1)[0] if board_fixed(syms) else 0
     res['A4'] = (r == [(0, True, True)] * 2 and flag == 0, f'(AH, own data, own select line) {r}, FD_SWAP {flag}')
     r = {}
@@ -194,6 +227,7 @@ def suite(im):
     res['A7'] = (c1 == 0 and c0 == 6 and r[0][0] == 6 and r[1] == (0, sector(0xEE, 0, 0, 1)), f'AH=16h: DL=1 {c1:02X}, DL=0 {c0:02X}; reads of DL=0 {[x[0] for x in r]}')
     m = post(im, cmos(0x42, True)); settled_read(m, 0); settled_read(m, 1)
     keep = {k: dict(v) for k, v in m.drives[0].trk.items()}
+    motors_off(m)
     s18 = m.int(0x13, ax=0x1800, cx=79 << 8 | 15, dx=0)['ax'] >> 8
     m.uc.mem_write(0x600, b''.join(bytes([2, 0, i, 2]) for i in range(1, 16))); m.clear()
     f = m.int(0x13, ax=0x050F, cx=2 << 8 | 1, dx=0, bx=0x600, es=0, max_insn=20_000_000)['ax'] >> 8
@@ -273,6 +307,8 @@ def setup_suite(im, ref):
     for keys in ([], [TAB], DRV, [TAB] * 3, [UP, RT], [UP, RT, RT, RT], [TAB, DN, DN]):
         a, b = setup_run(im, base(), keys)[1], setup_run(ref, base(), keys)[1]
         new = {NAV.row(x) for x in SWAP} if keys == DRV else set()     # the swap's own rows
+        if keys == [TAB]: new = {NAV.HELP, NAV.HELP + 1}               # v0.95: "Boot order" is selected, and its help names B:, which needs the swap's code (BBOOT_ON)
+        if NAV.row('Setup password') == 8 and '[Exit]' in a[2]: new = {8}      # v0.95: the password needs BBOOT_ON too
         diffs += [(r, a[r].strip()[:40], b[r].strip()[:40]) for r in range(2, 25) if a[r] != b[r] and r not in new]
         st.append(a[NAV.STATUS].strip())
     res['P1'] = (not diffs and st == [''] * len(st), f'rows that differ (row, this build, without the swap) {diffs[:2]}; status line {st}')
@@ -324,12 +360,15 @@ def patched(im, at, old, new):
 
 for board in ('pb686', 'ibm5170'):
     for k, v in suite(image(board)).items(): check(f'{k} [{board}]', *v)
+    check(f'A13 [{board}]', *both_motors(image(board)))
 ref = image('pb686', SETUP_DEFS + ('-DM19_NO_ABSWAP',))
 good = image('pb686', SETUP_DEFS)
 for k, v in setup_suite(good, ref).items(): check(k, *v)
 for k, v in help_rows(good, ref).items(): check(k, *v)
 if REDS:
     red('-DM19_NO_ABSWAP', suite(image('pb686', ('-DM19_NO_ABSWAP',))), ('A1', 'A2', 'A3', 'A6', 'A7', 'A8', 'A10', 'A11'), ('A4', 'A5', 'A9', 'A12'))
+    bad = image('pb686', ('-DBUG_M19_MOTOR_SEL',))
+    red('-DBUG_M19_MOTOR_SEL', dict(suite(bad), A13=both_motors(bad)), ('A13',), ('A4', 'A8'))
     red('-DBUG_ABSWAP_UNIT', suite(image('pb686', ('-DBUG_ABSWAP_UNIT',))), ('A9', 'A11'), ('A1', 'A2', 'A3', 'A10'))
     im = image('pb686'); at = im[1]['fd_swapt']; im1 = im
     for _ in range(2):                                                 # both `jae .n` become NOPs: any types are exchanged

@@ -694,3 +694,10 @@ neat_report:
 .p:     jmp puts
 s_neat_yes: db 'Chipset: C&T NEAT, 82C212 revision ', 0
 s_neat_no:  db 'Chipset: no NEAT found, chipset registers left alone', 13, 10, 0
+
+; 0.95: the rest of src/chipset/timing.asm, what the gaps between the entry points have no room for
+%ifdef TIMING_ON
+%define CHIP_PART_10
+%include "src/chipset/timing.asm"
+%undef CHIP_PART_10
+%endif

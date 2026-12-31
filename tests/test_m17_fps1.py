@@ -23,10 +23,13 @@ THE MODEL (class FP below), on a virtual clock that advances one BDA tick (54.92
     SENSE INTERRUPT STATUS popping that queue (80h when empty), SENSE DRIVE STATUS (ST3 with TRK0 of the selected drive), reset polling statuses
     (plain 765: one; 82077: four, optionally the fourth 400 ms late with its own IRQ), and a log of every command (CONFIGURE included).
 Times are judged WORST CASE: an interval between two events counted in ticks is (ticks - 1) x 54.925 ms (the first tick edge can come at once).
+One refinement since 0.95 (M19 FPSFAST), used by U20 for the settle only: a step command written before any further tick after a fd_delay ended starts
+just after a tick edge (1 ms is allowed for the instructions between), so k further fd_delay edges before the ST3 are at least k x 54.925 - 1 ms after
+the COMMAND, of which the step itself takes n x SRT. Where that does not hold, or the wait has no such edge, the rule above stands alone.
 
 ROWS (U = the spec's 11.1 unit rows; GREEN on the full build; the fallback -DM17_NO_FPS1 must FAIL every row marked [D] (discriminating); rows
 marked [H] hold on the fallback too and are driven the other way by a negative-control fixture or a BUG_M17_FPS1_* mutant:
-NOSETTLE (U20), IC01 (A2), DSR (A3)):
+NOSETTLE (U20), IC01 (A2), DSR (A3); FPSFAST_ALL of 0.95 (U20, U21)):
   U1  healthy 80-track, 3 ms, head at 0: PASS_RANGE(10), exactly 20 step pulses, head at 0, BDA 40:90 media unknown, 40:94 = 0          [D]
   U2  healthy 40-track type 1: PASS_RANGE(8), 16 pulses                                                                                  [D]
   U3  instant-step emulator, 256 cylinders: PASS_RANGE                                                                                   [D]
@@ -49,6 +52,7 @@ NOSETTLE (U20), IC01 (A2), DSR (A3)):
       the third half (the first INT 13h read re-establishes the media) is PHASE 2 / not modelled here: DEFERRED
   U19 a CCR write precedes every SPECIFY, and a CCR write of 250 kbps every RECALIBRATE and SEEK of the test; SRT >= 12 ms (82077)       [D]
   U20 >= 25 ms between the last outward pulse and the first inward one; >= 20 ms between the last pulse and every ST3                    [H, mutant]
+  U21 0.95: two tick edges after the recalibrate and after the long step out, one after each single step down: 20 fewer for two drives  [H, mutant]
   F1-F4 the other failure classes: STUCK_FALSE_AT_0, LATE_TRK0, WRONG_DRIVE (attribution by ST0 drive bits), the head left at 0 after a failure  [D]
   V1-V3 variations: option Off (no pulse, no FDC access, no line: D154 I4), unknown CMOS type ("type unknown, not tested"), no "seek OK"      [D]
       (V1 is [H, control: option On] since 2026-10-24: the M16 code was silent with the option Off too, so it holds on the fallback)
@@ -142,6 +146,7 @@ class FP(Machine):
         s.dor = 0; s.ccr = 0; s.srt = 0x0; s.cmd = []; s.res = []; s.ist = []; s.pcn = [0, 0, 0, 0]
         s.vt = 0; s.ev = []; s.sched = []; s.irqs = 0; s.cmds = []; s.steps = []      # steps: dict per SEEK/RECAL
         s.scr = []; s.ser = []
+        s.edges = 0; s.edge_vt = None                    # fd_delay loop passes (tick edges a delay saw), and the tick the last one was
         super().__init__(image, sy, cmos, **k)
         for sym, op in (('fd_delay', b'\xa1\x6c\x00'), ('fd_wait', b'\xf6\x06\x3e\x00\x80')):
             lo = sy[sym]; blk = bytes(image[lo:lo + 32]); a0 = lo + (blk.find(op) if sym == 'fd_wait' else blk.find(op, blk.find(op) + 1))
@@ -155,6 +160,7 @@ class FP(Machine):
     def _tick(s, uc, a, sz, ud):
         if a - 0xF0000 == s.wait_top and s.mem(0x43E, 1)[0] & 0x80: return
         s.vt += 1
+        if a - 0xF0000 != s.wait_top: s.edges += 1; s.edge_vt = s.vt
         uc.mem_write(0x46C, ((int.from_bytes(s.mem(0x46C, 2), 'little') + 1) & 0xFFFF).to_bytes(2, 'little'))
         s._due()
     def _due(s):
@@ -219,12 +225,12 @@ class FP(Machine):
             us = c[1] & 3; d = s.sel()
             t0 = d is not None and s.drives[d].trk0() and not s.drives[d].st3_dead
             s.res = [0x20 | (0x10 if t0 else 0) | (c[1] & 7)]
-            s.ev.append(('st3', s.vt, us, t0))
+            s.ev.append(('st3', s.vt, us, t0, s.edges))
         elif op == 0x10: s.res = [0x90 if s.ctl != '765' else 0x80]
         elif op in (0x07, 0x0F): s.step(c)
     def step(s, c):
         op, us = c[0], c[1] & 3; d = s.sel(); drv = s.drives[d] if d is not None else None
-        t0 = s.ms(); srt = s.srt_ms(); rec = dict(op=op, us=us, tick=s.vt, rate=s.ccr, srt=srt, n=0, dirs=[], drive=d)
+        t0 = s.ms(); srt = s.srt_ms(); rec = dict(op=op, us=us, tick=s.vt, rate=s.ccr, srt=srt, n=0, dirs=[], drive=d, edges=s.edges, aligned=s.edge_vt == s.vt)
         s.steps.append(rec)
         if s.wrong_status:                                # a stale status of the OTHER drive, Seek End set, arrives first (spec 1.2 WRONG_DRIVE)
             s.wrong_status = False; s.post(0x20 | (us ^ 1), 0, 'other drive')
@@ -466,6 +472,15 @@ def a6(defs):
         res.append((dt, ok, evs[si][2] if si is not None else None, bytes(dpt).hex(), rate, m.ccr))
     return all(r[1] for r in res), f'(type, ok, last SPECIFY, fd_dpt bytes, normal rate, CCR at the end)={res}'
 
+EDGE_SLACK_MS = 1.0
+def edges_per_st3(m, us):
+    """for each ST3 of one drive: the tick edges a delay saw since the step command before it"""
+    out = []
+    for e in m.ev:
+        if e[0] != 'st3' or e[2] != us: continue
+        prev = [r for r in m.steps if r['us'] == us and 'done' in r and r['done'] <= e[1]]
+        if prev: out.append(e[4] - prev[-1]['edges'])
+    return out
 def u20_measure(m):
     worst_settle, worst_rev, n_st3, n_rev = None, None, 0, 0
     steps = [r for r in m.steps if 'done' in r]
@@ -473,7 +488,10 @@ def u20_measure(m):
         if e[0] != 'st3': continue
         prev = [r for r in steps if r['us'] == e[2] and r['done'] <= e[1]]
         if not prev: continue
-        n_st3 += 1; v = max(0, e[1] - prev[-1]['done'] - 1) * TICK_MS
+        last = prev[-1]
+        n_st3 += 1; v = max(0, e[1] - last['done'] - 1) * TICK_MS
+        k = e[4] - last['edges']                        # 0.95: see the module text (the refinement of the worst-case rule)
+        if last['aligned'] and k >= 1: v = max(v, k * TICK_MS - EDGE_SLACK_MS - last['n'] * last['srt'])
         worst_settle = v if worst_settle is None else min(worst_settle, v)
     for a, b in zip(steps, steps[1:]):
         if a['us'] == b['us'] and a['dirs'] and b['dirs'] and a['dirs'][-1] != b['dirs'][0]:
@@ -485,6 +503,14 @@ def u20(defs):
     m = fixture(defs)
     s, r, n3, nr = u20_measure(m)
     return n3 >= 2 and nr >= 1 and s is not None and s >= 20 and r is not None and r >= 25, f'ST3 reads={n3} worst settle={s} ms; reversals={nr} worst reversal={r} ms'
+
+@row('U21 0.95: two tick edges after the recalibrate and after the step out to N, one after each step down: 20 ticks saved on two 80-track drives', 'H')
+def u21(defs):
+    m = fixture(defs); old = fixture(defs + ('-DM19_NO_FPSFAST',))
+    got = [edges_per_st3(m, d) for d in (0, 1)]
+    saved = old.edges - m.edges
+    want = [2, 2] + [1] * 10
+    return got == [want, want] and saved == 20 and m.flines() == old.flines(), f'edges per ST3={got} saved={saved} lines={m.flines()}'
 
 @row('F1 recalibrate says Seek End but SENSE DRIVE STATUS never shows TRK0: STUCK_FALSE_AT_0')
 def f1(defs):
@@ -634,6 +660,12 @@ if REDS:
         if kind == 'H' and rid in MUT:
             ok, msg = fn((MUT[rid][0],))
             check(f'RED {rid} fails on the {MUT[rid][0][2:]} mutant ({MUT[rid][1]})', not ok, msg)
+        for r_, define, why in (('U20', '-DBUG_M19_FPSFAST_ALL', 'one tick after the recalibrate and after the long step out too'),
+                                ('U21', '-DBUG_M19_FPSFAST_ALL', 'one tick after the recalibrate and after the long step out too'),
+                                ('U21', '-DM19_NO_FPSFAST', 'two ticks at every cylinder, as before 0.95')):
+            if kind == 'H' and rid == r_:
+                ok, msg = fn((define,))
+                check(f'RED {rid} fails on the {define[2:]} build ({why})', not ok, msg)
         if kind == 'H':
             ok, msg = fn(NO)
             out('INFO', name.split(' ')[0] + ' on -DM17_NO_FPS1 (holds on the fallback: the M16 code met it too)', f'{"holds" if ok else "does not hold"}: {msg}')

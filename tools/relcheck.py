@@ -4,7 +4,7 @@ and tools/verify-build.py (the independent verifier).  Nothing here trusts a man
 
 derive(image_bytes, board, root) -> dict:
     stamp       the one banner string in the image and its parts (version, commit, tokens) and the BIOS date at F000:FFF5.  D426: a release reads
-                'Atlas 286 BIOS v0.91', a test build 'Atlas 286 BIOS v0.91 test b322c5d' and its switches; releases before 0.91 'Atlas 286 (universal) ...'
+                'Atlas 286 BIOS v0.91', a test build 'Atlas 286 BIOS v0.95-test (b322c5d)' with its switches inside the brackets ('... v0.94 test b322c5d' before 0.95); releases before 0.91 'Atlas 286 (universal) ...'
     cmos_rel    the def_rel table found in the image (after def_tab + def_drv, both taken from src/core/cmos.asm)
     rel_sites   how many `mov si, def_rel` instructions (BE lo hi, then `call def_apply`) in the image point at that table (0 = the release defaults are never applied)
     monitor     'On' / 'Off': 3Dh bit 0 after def_tab (+ def_rel when it is applied) -- what Load defaults / POST defaults produce
@@ -16,7 +16,7 @@ ROOT = pathlib.Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / 'tools'))
 import mkhelp
 
-BANNER = re.compile(rb'Atlas 286 BIOS v(\d+\.\d+)(?: test ([0-9a-z]{4,}\+?)((?: [A-Za-z0-9_]+)*))?(?=\r\n\0)')      # D426
+BANNER = re.compile(rb'Atlas 286 BIOS v(\d+\.\d+)(?:(?: test |-test (?P<paren>\())([0-9a-z]{4,}\+?)((?: [A-Za-z0-9_]+)*)(?(paren)\)))?(?=\r\n\0)')      # D426; 0.95: "v0.95-test (commit)"
 BANNER_OLD = re.compile(rb'Atlas 286 \(universal\) (\S+ *) \((\d{4}-\d\d-\d\d) ([0-9a-z]{4,}\+?)((?: [A-Za-z0-9_]+)*)\)')      # D228 item 5: the version is the whole VERSION field, padding included ("M18  ")
 BANNER_ANY = re.compile(rb'Atlas 286 (?:BIOS v\d[^\r\0]*|\(universal\) [^)\0]*\))')      # the bytes of either form, for tools that only have to find or mask the banner
 RELEASE_MARK = 'RELEASE'          # what stamp_of reports for a release build made by `build.py --release` (before 0.91 it was a word in the banner)
@@ -174,6 +174,8 @@ def balance_lanes(img, legacy=False):
         free[m.start():m.end()] = b'\x01' * (m.end() - m.start())
     if img[0] == 0xFF and img[1] == 0xFF:
         free[0] = free[1] = 1
+    if bytes(img[0xFFD9:0xFFF0]) == b'\xff' * 23:   # 0.95: closed to every block (tools/fixedmap.py GAPS), so FFECh/FFEDh stay reserved although the run is short
+        free[0xFFEC] = free[0xFFED] = 1
     used = []
     for pad, quad in LANE_PADS:
         want = pad
@@ -208,9 +210,9 @@ def stamp_of(img):
         bd = re.fullmatch(rb'(\d\d)/(\d\d)/(\d\d)', bytes(img[-11:-3]))
         if not bd: raise Refused('no MM/DD/YY BIOS date at F000:FFF5: %r' % bytes(img[-11:-3]))
         mm, dd, yy = (x.decode() for x in bd.groups())
-        c = (m.group(2) or b'').decode()
+        c = (m.group(3) or b'').decode()
         return dict(text=m.group(0).decode()[len('Atlas 286 BIOS '):], version=m.group(1).decode(), date='%s%s-%s-%s' % ('19' if yy >= '80' else '20', yy, mm, dd),
-                    commit=c, dirty=c.endswith('+'), tokens=(m.group(3) or b'').decode().split() if c else [RELEASE_MARK], banner_len=len(m.group(0)))
+                    commit=c, dirty=c.endswith('+'), tokens=(m.group(4) or b'').decode().split() if c else [RELEASE_MARK], banner_len=len(m.group(0)))
     m = old[0]
     toks = m.group(4).decode().split()
     return dict(text=m.group(0).decode()[len('Atlas 286 (universal) '):], version=m.group(1).decode(), date=m.group(2).decode(),

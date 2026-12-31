@@ -93,7 +93,7 @@ def run_vm(machine, rom, name, extra_cfg='', files=(), secs=90, done=lambda t: F
         while time.time() < t_end:
             got += ep.read(0.5)
             t = got.decode('latin1', 'replace')
-            if done(t) or 'No bootable' in t or 'Press DEL' in t and 'Starting' in t: break
+            if done(t) or 'No bootable' in t or '[DEL] Enter' in t and 'Starting' in t: break
     finally:
         p.kill()
     return got.decode('latin1', 'replace').replace('\r', '')
@@ -106,7 +106,7 @@ def sc_is03(machine, defs):
     if KROM is None:
         b = bytearray(nasm(ROOT / 'tests' / 'fixtures' / 'm18' / 'kbdrom.asm').read_bytes()); b[-1] = (-sum(b[:-1])) & 255; KROM = bytes(b)
     t = run_vm(machine, image(BOARD[machine], defs), 'is03-%s-%d' % (machine, len(defs)), extra_cfg='\n[Storage controllers]\nhdc = xtide_at\n',
-               files=[('roms/hdd/xtide/ide_at.bin', KROM)], done=lambda t: 'KTEST GOT' in t and 'Press DEL' in t)
+               files=[('roms/hdd/xtide/ide_at.bin', KROM)], done=lambda t: 'KTEST GOT' in t and '[DEL] Enter' in t)
     got = [l for l in t.split('\n') if 'KTEST' in l]
     ok = any(l.strip() == 'KTEST GOT 1C0D' for l in got) and 'OPT-WD' not in t
     return ok, f'{got}; watchdog line {"OPT-WD" in t}'

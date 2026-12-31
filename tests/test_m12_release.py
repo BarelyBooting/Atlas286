@@ -106,7 +106,7 @@ def run_all(clone):
     ck('P3 development file names are the unchanged CANDIDATE-NOT-BURNED names',
        files(clone, B, '*.BIN') == ['ATLAS286-PB686-CANDIDATE-NOT-BURNED-COMBINED.BIN', 'ATLAS286-PB686-CANDIDATE-NOT-BURNED-U40-HIGH-ODD.BIN', 'ATLAS286-PB686-CANDIDATE-NOT-BURNED-U41-LOW-EVEN.BIN'], files(clone, B, '*.BIN'))
     ck('P4 development stamp is "v<version> test <commit>"; monitor default On, help On',
-       d.get('stamp') == 'v%s test %s' % (ver, sh) and d.get('mode') == 'development' and d.get('monitor_default') == 'On' and d.get('help_default') == 'On', d.get('stamp'))
+       d.get('stamp') == 'v%s-test (%s)' % (ver, sh) and d.get('mode') == 'development' and d.get('monitor_default') == 'On' and d.get('help_default') == 'On', d.get('stamp'))
     ck('P5 manifest numbers are re-computed here from the files (sizes, plain 16-bit sum, sha256) and the clean flag, defs, board are right',
        d and all(f['size'] == (clone / 'build' / B / f['name']).stat().st_size and f['sum16'] == '%04X' % (sum((clone / 'build' / B / f['name']).read_bytes()) & 0xFFFF)
                  and f['sha256'] == hashlib.sha256((clone / 'build' / B / f['name']).read_bytes()).hexdigest() for f in d['files']) and d['clean'] is True and d['defs'] == [] and d['board'] == B and len(d['files']) == 3,

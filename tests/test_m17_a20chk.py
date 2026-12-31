@@ -472,7 +472,7 @@ def stuck_rows(res, defs, board, tag):
 def verdict_rows(res, m, rid, mode, tag):
     """D150: the stuck-gate verdict line, and FAULT, RAM fault and RAM-EX absent (COM1 and screen)"""
     line = VERDICT % (mode, m.v['kb'])
-    want = '%d KB tested, extended not tested (A20) (%s)' % (m.v['kb'], mode.lower()); shown = m.scr.report('Memory test', 63)      # 0.94: the verdict is a value of the report on the screen, the whole line on COM1
+    want = '%d KB tested, extended not tested (A20)' % m.v['kb']; shown = m.scr.report('Quick memory test' if mode == 'Quick' else 'Thorough test', 62)      # 0.94: the verdict is a value of the report on the screen, the whole line on COM1; 0.95: the label says which test
     gone = [w for w in ('FAULT', 'RAM fault', 'RAM-EX') if w in m.serial or not m.scr.lacks(w)]
     check(res, '%s %s stuck gate, RAM test (%s): verdict line "%s" on COM1 and screen; no FAULT, RAM fault or RAM-EX' % (rid, tag, mode, line),
           m.reached and m.v['stat'] == MT_STUCK and m.v['mode'] == (mode == 'Thorough') and line + '\r\n' in m.serial and shown == want and not gone,

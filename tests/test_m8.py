@@ -1,7 +1,12 @@
 # SPDX-License-Identifier: MIT
 """M8 under Unicorn: ATAPI packet sequencing against a MODELLED device, El Torito catalog parsing, floppy-emulation INT 13h,
 Zip as a BIOS disk, CD INT 13h extensions, boot order. Logic only (tests/atapi_model.py is not a real drive).
-Usage: python tests/test_m8.py [-DBUG_NOCSUM | -DBUG_NO55AA | -DBUG_NOREDIRECT | -DBUG_NOSKIP]   (each RED build must FAIL tests, see docs/M8.md)"""
+Section H: the data phases as `rep insw` / `rep outsw`: exact bytes, at most one 512-byte burst with interrupts off, registers and IF kept.
+Usage: python tests/test_m8.py [-DBUG_NOCSUM | -DBUG_NO55AA | -DBUG_NOREDIRECT | -DBUG_NOSKIP]   (each RED build must FAIL tests, see docs/M8.md)
+Section H's REDs: -DBUG_ATP_BURST (no 512-byte limit), -DBUG_ATP_PHASE (a burst runs past its DRQ block), -DBUG_ATP_OVER (one word past the caller's bytes),
+-DBUG_ATP_ODD (the odd last byte is not stored), -DBUG_ATP_IFOFF (IF not given back).  -DM19_NO_ATPSTR (the word loops) must fail the string I/O rows.
+Section J: a drive that holds its next phase until Status (1F7h) is read.  REDs: -DBUG_ATP_NOACK (no read at all), -DBUG_ATP_NOACK_PK (not at the packet
+phase), -DBUG_ATP_NOACK_PH (not at the data phases and the completion), -DBUG_ATP_NOACK_ID (not at IDENTIFY PACKET DEVICE); -DM19_NO_ATP1F7 fails J."""
 import sys, struct; sys.path.insert(0, 'tests')
 from harness import *
 from setupnav import SetupNav
@@ -340,6 +345,146 @@ check('G2 Left from Off wraps to Last (3Dh bits 3-2 = 2) and leaves the serial b
 c = cmos_default(); c[0x3D] = 0x03; fix_sums(c)
 m = setup_run(c, SetupNav().keys('Boot from CD-ROM (ATAPI)') + [RT_] + TS.SAVE)
 check('G3 existing 3Dh serial bits (monitor Off, redirection On = 03h) survive an edit of the CD field', c[0x3D] == 0x07, f'3Dh={c[0x3D]:02X}')
+
+# =============================================================================== H. string I/O in the data phases (atapi_cmd called directly)
+from unicorn.x86_const import UC_X86_REG_EFLAGS, UC_X86_REG_CS, UC_X86_REG_IP, UC_X86_REG_AX, UC_X86_REG_BX, UC_X86_REG_CX, UC_X86_REG_DX, \
+    UC_X86_REG_SI, UC_X86_REG_DI, UC_X86_REG_BP, UC_X86_REG_DS, UC_X86_REG_ES
+
+class Probe(Ide):
+    """the model, counting for every data port word how it was moved: by a string instruction or one IN/OUT, and how many in a row with IF = 0"""
+    m = None
+    def arm(self, m):
+        self.m, self.str_in, self.str_out, self.one, self.off, self.longest = m, 0, 0, 0, 0, 0
+    def _seen(self, port):
+        if port != 0x1F0 or self.m is None or self.state == 'pkt': return
+        uc = self.m.uc
+        at = uc.mem_read((uc.reg_read(UC_X86_REG_CS) << 4) + uc.reg_read(UC_X86_REG_IP), 3)
+        op = bytes(at[:2])
+        if op == b'\xF3\x6D': self.str_in += 1
+        elif op == b'\xF3\x6F': self.str_out += 1
+        else: self.one += 1
+        if not uc.reg_read(UC_X86_REG_EFLAGS) & 0x200:
+            self.off += 1; self.longest = max(self.longest, self.off)
+    def rd(self, port, size):
+        self._seen(port); return super().rd(port, size)
+    def wr(self, port, val, size):
+        self._seen(port); super().wr(port, val, size)
+
+H = bootm(Ide(Dev('cd', None)))
+def on_ins(uc, addr, size, ud):
+    if H.ide is not None and getattr(H.ide, 'm', None) is not None and uc.reg_read(UC_X86_REG_EFLAGS) & 0x200:
+        H.ide.off = 0                                      # interrupts are on at this instruction: a pending one is taken here
+H.uc.hook_add(UC_HOOK_CODE, on_ins, None, 0xF0000, 0xFFFFF)
+
+def rd10(lba, n): return struct.pack('>BBIBHBH', 0x28, 0, lba, 0, n, 0, 0)
+def wr10(lba, n): return struct.pack('>BBIBHBH', 0x2A, 0, lba, 0, n, 0, 0)
+
+def acmd(dev, packet, cx, es=0x2000, di=0, dh=0, iflag=True, buf=None, span=None):
+    """atapi_cmd on a fresh Probe: the buffer's surroundings pre-filled with A5h (or buf at ES:DI).  -> (probe, ok-so-far dict, bytes from 16 before ES:DI)"""
+    ide = Probe(dev)
+    ide.arm(None)
+    H.ide = ide
+    lin = es * 16 + di
+    span = (cx if span is None else span) + 64
+    H.uc.mem_write(lin - 16, b'\xA5' * (span + 16))
+    if buf is not None:
+        H.uc.mem_write(lin, buf)
+    H.uc.mem_write(0x340, packet)                          # SS:SI (call() sets SS = 30h)
+    regs = {UC_X86_REG_DS: 0x40, UC_X86_REG_ES: es, UC_X86_REG_DI: di, UC_X86_REG_SI: 0x40, UC_X86_REG_CX: cx,
+            UC_X86_REG_DX: dh << 8, UC_X86_REG_BX: 0x1234, UC_X86_REG_BP: 0x5678}
+    for r, v in regs.items():
+        H.uc.reg_write(r, v)
+    H.uc.reg_write(UC_X86_REG_EFLAGS, 0x202 if iflag else 2)
+    ide.arm(H)
+    H.call('atapi_cmd', max_insn=12_000_000)
+    ide.m = None
+    cf = H.uc.reg_read(UC_X86_REG_EFLAGS) & 1
+    ax = H.uc.reg_read(UC_X86_REG_AX)
+    lost = [n for n, r in (('DS', UC_X86_REG_DS), ('ES', UC_X86_REG_ES), ('DI', UC_X86_REG_DI), ('SI', UC_X86_REG_SI), ('CX', UC_X86_REG_CX),
+                           ('DX', UC_X86_REG_DX), ('BX', UC_X86_REG_BX), ('BP', UC_X86_REG_BP)) if H.uc.reg_read(r) != regs[r]]
+    now_if = bool(H.uc.reg_read(UC_X86_REG_EFLAGS) & 0x200)
+    st = dict(cf=cf, ah=ax >> 8, lost=lost, ifok=now_if == iflag, bad=ide.bad_data)
+    return ide, st, H.mem(lin - 16, span + 16)
+
+def good(st): return not st['cf'] and st['ah'] == 0 and not st['lost'] and st['ifok'] and not st['bad']
+def shows(ide, st): return f'{st} str_in={ide.str_in} str_out={ide.str_out} single={ide.one} longest_if0={ide.longest}'
+def framed(data, total): return b'\xA5' * 16 + data + b'\xA5' * (total - len(data))
+
+cdm = b''.join(pat(s, 2048, 11) for s in range(24))
+whole = cdm[2 * 2048:10 * 2048]                            # 8 sectors = 16 KB
+def rcase(label, cx, mb=0xFFFE, di=3, dh=0, expect=None, iflag=True, es=0x2000, packet=None, strw=None, src=None):
+    ide, st, got = acmd(Dev('cd', bytearray(cdm), maxblk=mb), packet or rd10(2, 8), cx, es=es, di=di, dh=dh, iflag=iflag)
+    exp = (src if src is not None else whole)[dh * 512:][:cx] if expect is None else expect
+    ok = good(st) and got == framed(exp, len(got) - 16) and (strw is None or ide.str_in == strw) and (not iflag or ide.longest <= 256)
+    check(label, ok, shows(ide, st) + f' data={got[16:16 + len(exp)] == exp} around={got[:16] == bytes([0xA5]) * 16 and got[16 + len(exp):] == bytes([0xA5]) * (len(got) - 16 - len(exp))}')
+    return ide
+
+ide = rcase('H1 READ(10) 16 KB in one DRQ block into an odd offset: exact bytes, all 8192 words by rep insw', 16384, strw=8192)
+check('H1b ... and with interrupts off for one 512-byte burst at most (the string words are moved with IF = 0)', ide.longest == 256, f'longest run of words with IF = 0: {ide.longest}')
+rcase('H2 the same in DRQ blocks of 1500 bytes (each split into bursts): exact, no access past a block, all words by rep insw', 16384, mb=1500, strw=8192)
+rcase('H3 an odd caller count (4095): 4095 bytes stored, not one more; the rest of the data phase is read away', 4095, strw=2047)
+rcase('H3b one byte wanted', 1, strw=0)
+rcase('H3c no byte wanted (verify): nothing stored, the data phase is read out', 0, strw=0)
+rcase('H4 a longer data phase than the caller wants (1000 of 16384 bytes): the excess is discarded', 1000, strw=500)
+one = rd10(2, 1)
+rcase('H5 DH = 1: the first 512 bytes of a sector are discarded, the next 512 stored', 512, dh=1, packet=one, strw=256)
+rcase('H5b DH = 3, DRQ blocks of 300 bytes (the discard crosses blocks): the last quarter', 512, mb=300, dh=3, packet=one, strw=256)
+rcase('H6 a caller with interrupts off keeps them off, data exact', 4096, iflag=False)
+rcase('H7 a buffer that ends at its segment\'s last byte (ES:F800, 2048 bytes): exact, nothing past it', 2048, di=0xF800, packet=one, strw=1024)
+
+zimg = zip_image(64)
+src = bytes((i * 13 + 7) & 255 for i in range(2048))
+def wcase(label, cx, mb=0xFFFE, di=5, iflag=True, strw=None):
+    dev = Dev('zip', bytearray(zimg), maxblk=mb)
+    ide, st, got = acmd(dev, wr10(8, 4), cx, di=di, iflag=iflag, buf=src, span=2048)
+    sent = cx & ~1                                          # an odd last byte is not sent: its word goes out as zero, as before string I/O
+    exp = src[:sent] + bytes(2048 - sent)
+    have = bytes(dev.media[8 * 512:12 * 512])
+    ok = (good(st) and have == exp and bytes(dev.media[:8 * 512]) == zimg[:8 * 512] and bytes(dev.media[12 * 512:]) == zimg[12 * 512:]
+          and got[16:16 + 2048] == src and (strw is None or ide.str_out == strw) and (not iflag or ide.longest <= 256))
+    check(label, ok, shows(ide, st) + f' media={have == exp}')
+    return ide
+
+ide = wcase('H8 WRITE(10) 2048 bytes from an odd offset: the media holds them, all 1024 words by rep outsw', 2048, strw=1024)
+check('H8b ... one 512-byte burst at most with interrupts off', ide.longest == 256, f'longest run of words with IF = 0: {ide.longest}')
+wcase('H9 the same in DRQ blocks of 700 bytes: exact, no access past a block', 2048, mb=700, strw=1024)
+wcase('H10 the caller has 1000 bytes of a 2048-byte data phase: the rest is zero-filled', 1000, mb=700, strw=500)
+wcase('H11 an odd caller count (1001): 500 words, then zeros', 1001, strw=500)
+wcase('H12 a caller with interrupts off keeps them off, media exact', 2048, iflag=False, strw=1024)
+
+pk_ide = Probe(Dev('cd', bytearray(cdm))); pk_ide.arm(None); H.ide = pk_ide
+words = []
+orig_wr = pk_ide.wr
+def pk_wr(port, val, size):
+    if port == 0x1F0 and pk_ide.state == 'pkt':
+        uc = H.uc
+        words.append(bytes(uc.mem_read((uc.reg_read(UC_X86_REG_CS) << 4) + uc.reg_read(UC_X86_REG_IP), 2)))
+    orig_wr(port, val, size)
+pk_ide.wr = pk_wr
+H.uc.mem_write(0x340, rd10(2, 1))
+for r, v in ((UC_X86_REG_DS, 0x40), (UC_X86_REG_ES, 0x2000), (UC_X86_REG_DI, 0), (UC_X86_REG_SI, 0x40), (UC_X86_REG_CX, 2048), (UC_X86_REG_DX, 0)):
+    H.uc.reg_write(r, v)
+H.call('atapi_cmd', max_insn=12_000_000)
+check('H13 the 12-byte packet goes out as six words by rep outsw, intact', words == [b'\xF3\x6F'] * 6 and [e[2] for e in pk_ide.log if e[0] == 'pkt'] == [rd10(2, 1)], f'{words}')
+
+# =============================================================================== J. a drive that holds its next phase until Status (1F7h) is read
+def held_dev(kind, media, **kw): return Dev(kind, media, hold_1f7=True, **kw)
+jm = bootm(Ide(held_dev('cd', bytearray(cdm)), held_dev('zip', bytearray(zimg))))
+check('J1 POST finds a holding CD-ROM and Zip (IDENTIFY PACKET DEVICE answers only after a 1F7h read)', (bda(jm, 'AT_T0'), bda(jm, 'AT_T1'), bda(jm, 'ZIP_DRV')) == (1, 2, 0x80),
+      f'T0={bda(jm, "AT_T0")} T1={bda(jm, "AT_T1")} zip={bda(jm, "ZIP_DRV"):02X}')
+
+def jcase(label, dev, packet, cx, ok_extra, buf=None, span=None):
+    ide, st, got = acmd(dev, packet, cx, buf=buf, span=span)
+    check(label, ok_extra(ide, st, got) and not st['lost'] and st['ifok'] and not st['bad'] and not ide.held and ('reset', 0) not in ide.log,
+          shows(ide, st) + f' held={ide.held} tail={[e[0] for e in ide.log][-3:]}')
+
+jcase('J2 packet, four data blocks and the completion of a holding drive: READ(10) exact', held_dev('cd', bytearray(cdm), maxblk=4096), rd10(2, 8), 16384,
+      lambda i, st, got: good(st) and got == framed(whole, len(got) - 16))
+wdev = held_dev('zip', bytearray(zimg), maxblk=512)
+jcase('J3 the same for WRITE(10) in four 512-byte blocks: the media holds the data', wdev, wr10(8, 4), 2048,
+      lambda i, st, got: good(st) and bytes(wdev.media[8 * 512:12 * 512]) == src, buf=src, span=2048)
+jcase('J4 a holding drive that ends in CHECK CONDITION: AH=20h with the sense key, no timeout, no reset', held_dev('cd', None), bytes(12), 0,
+      lambda i, st, got: st['cf'] and st['ah'] == 0x20 and H.uc.reg_read(UC_X86_REG_AX) & 255 == 2)
 
 print(f'{"FAILED" if fails else "ALL PASS"}: {fails} failing')
 sys.exit(1 if fails else 0)

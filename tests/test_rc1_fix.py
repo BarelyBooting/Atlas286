@@ -228,6 +228,9 @@ def hd_case(tag, es, bx, n, expect, fn=2, closed=False):
     m = post(AtaIde(S.disk(8192, 1)))
     if closed:
         close_a20(m)
+    m.uc.mem_write(0x7C00, bytes(0x400))        # v0.95: POST reads the disk's first sector here for its geometry (part_geo); only what THIS call moves may be found
+    if closed:
+        m.uc.mem_write(0x107C00, bytes(0x400))    # and the copy under the alias close_a20 made of it
     lin = (es << 4) + bx
     want = bytes(m.ide.dev[0].media[0:512 * n])
     if fn == 3:
@@ -245,6 +248,10 @@ def hd_case(tag, es, bx, n, expect, fn=2, closed=False):
         return
     if fn == 2:
         judge('HD ' + tag, r, anywhere(m, want, n, 512), lin, n, expect)
+        if expect == 'ok':                      # judge() places the first sector only: every byte of the request must be there
+            got = bytes(m.mem(lin, 512 * n))
+            check('RC1-R1 HD %s: all %d bytes are in the buffer' % (tag, 512 * n), got == want,
+                  'first wrong byte at offset %s' % next((i for i in range(len(want)) if got[i] != want[i]), None))
     else:
         after = bytes(m.ide.dev[0].media)
         wrote = after[0:512 * n] == want

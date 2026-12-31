@@ -61,7 +61,8 @@ M3A_ATA_LBA2        equ 0x1F5
 M3A_ATA_DRVHEAD     equ 0x1F6
 M3A_ATA_STATUS      equ 0x1F7          ; reading this CLEARS a pending interrupt
 M3A_ATA_CMD         equ 0x1F7
-M3A_ATA_ALTSTAT     equ 0x3F6          ; reading this does NOT. All polls use it.
+M3A_ATA_STAT        equ 0x3F6          ; reading this does NOT. All polls use it, but an MFM controller's are at 1F7h (ATP STAT)
+M3A_ATA_ALTSTAT     equ 0x3F6          ; the same port, to write
 
 M3A_ST_ERR          equ 0x01
 M3A_ST_DRQ          equ 0x08
@@ -120,20 +121,81 @@ M3A_RSN_MISMATCH    equ 0x08           ; 2026-09-29 (P5-04): a sector read back
                                        ; different from what was written -> 20h
 
 ; M18 FD-13 (D177, D222, D223; tools/m18_changes.json): ATP X loads DX with the task-file port M3A_ATA_X of the channel of the unit HD_CUR (bit 1 set,
-; units 2-3: the secondary, 170h-177h / 376h; else the primary). With -DM18_NO_FD13 it is the M17 `mov dx, M3A_ATA_X`. The ATAPI code (atapi.inc)
+; units 2-3: the secondary, 170h-177h / 376h; else the primary). ATP ALTSTAT is for writing 3F6h, ATP STAT for reading the status there (0.95: an MFM
+; controller may have nothing to read at 3F6h; ata_pSTAT, src/storage/mfm.inc, gives 1F7h for it). With -DM18_NO_FD13 it is the M17 `mov dx, M3A_ATA_X`. The ATAPI code (atapi.inc)
 ; keeps its own primary-only loads; it shares settle and wait, so HD_CUR is 0 whenever it runs (hd_init ends with 0, INT 13h sets it back on exit).
 %macro ATP 1
 %ifdef M18_NO_FD13
         mov dx, M3A_ATA_%1
 %elifdef M19_BASEMEM            ; base-locate boards (ibm5170): the channel tail below reads HD_CUR through DS, and DS is pointed at the private block HERE,
+%ifdef M19_PVCALL
+        call priv_pv            ; as below, with the push inside priv_pv
+%else
         push ds                 ; at the call site. On this board the block is found by a call (priv_ds), and a call inside the channel tail is what the
         call priv_ds            ; SAFEHW channel-tail rule (tools/safehw_scan.py chan_tail) does not allow: with the call out here the tail is the same
+%endif
         call ata_p%1            ; bare test as on every other board and the scanner resolves every task-file port (2026-12-21; until then the tail
         pop ds                  ; called priv_ds itself and the scanner rule had been relaxed to let it)
 %else
         call ata_p%1
 %endif
 %endmacro
+; v0.95: one look-up per entry. The INT 13h data path found the private block again at every access (38 times for one sector,
+; about two thirds of the BIOS's own time in the call, counted on the CPU model). Now a routine marked ONCE finds it at its public
+; entry and keeps DS on it for its whole body. Its body (label .bdy) assumes DS = the private block: inside it the ports are loaded
+; with ATPD and private fields are touched with PVD (no look-up), and it calls other such bodies as INNER(name). The public names
+; work from any DS as before. m3a_ata_read, _write and _verify and hd_tf have no public wrapper: their callers (xfer,
+; part_geo) hold DS on the block already. M19_NO_PVONCE: a look-up at every access, the code of before.
+%ifdef M19_NO_PVONCE
+%define INNER(x) x
+%define SETTLE_BODY m3a_ata_settle
+%define DEVSEL_BODY m3a_ata_devsel
+%else
+%define INNER(x) x %+ .bdy
+%define SETTLE_BODY m3a_ata_settle_body
+%define DEVSEL_BODY m3a_ata_devsel_body
+%endif
+; The argument is the body's label. m3a_ata_settle and m3a_ata_devsel name a global one: hd_srst keeps DX across a call to it, and tools/safehw_scan.py can prove that only
+; through calls to global routines (the bytes are the same either way).
+%macro ONCE 0-1 .bdy
+%ifndef M19_NO_PVONCE
+        push ds
+%ifndef BUG_PVONCE_NODS          ; RED fixture: the body runs on the caller's DS
+        PDS
+%endif
+        call %1
+        pop ds
+        ret
+%1:
+%endif
+%endmacro
+%macro ATPD 1                   ; ATP with DS = the private block already
+%ifdef M19_NO_PVONCE
+        ATP %1
+%elifdef M18_NO_FD13
+        ATP %1
+%else
+        call ata_p%1
+%endif
+%endmacro
+%macro ATA_BEGIN 0              ; the unit selected and ready for a command, or .fail with the reason (DS = the private block)
+%ifdef HD_SMALL
+        call    INNER(ata_begin)
+%else
+        call    INNER(m3a_ata_present)
+        jc      .fail
+        call    INNER(m3a_ata_select)
+%endif
+        jc      .fail
+%endmacro
+%macro PVD 1+                   ; PV with DS = the private block already
+%ifdef M19_NO_PVONCE
+        PV %1
+%else
+        %1
+%endif
+%endmacro
+
 %ifndef M18_NO_FD13
 ; ata_pX: DX := port X of the channel of HD_CUR. Each loads the primary port, then ata_pch moves it to the secondary for units 2-3. Flags and all else kept.
 ; Reached only through ATP (on a base-locate board they need DS = the private block, which ATP sets).
@@ -158,6 +220,9 @@ ata_pLBA2:
 ata_pDRVHEAD:
         mov dx, M3A_ATA_DRVHEAD
         jmp short ata_pch
+%ifndef MFM_ON
+ata_pSTAT:
+%endif
 ata_pALTSTAT:
         mov dx, M3A_ATA_ALTSTAT
         jmp short ata_pch
@@ -244,6 +309,59 @@ m3a_pit_charge:
 ; loop keep its pointer and its counter in registers across the wait.
 ; ---------------------------------------------------------------------------
 m3a_ata_wait:
+        ONCE
+%ifdef HD_SMALL
+; 0.95: the first look at the status comes before anything else. The registers and the PIT baseline (four port accesses) are for a unit that is BSY.
+        push    dx
+        ATPD    STAT
+        in      al, dx
+        test    al, al                  ; BSY is bit 7
+        js      .slow
+.nb:    test    al, M3A_ST_ERR          ; BSY is clear, so ERR is meaningful now and not before
+        jnz     .err
+        push    ax
+        and     al, ah
+        cmp     al, ah
+        pop     ax
+        je      .x                      ; every bit demanded is there (CF clear), AL = the status
+        mov     ah, M3A_RSN_NODRQ       ; accepted, no error and no data phase: not a timeout
+        jmp     short .f
+.slow:  push    cx
+        push    si
+        push    di
+        push    bp
+        mov     di, ax
+        call    m3a_pit_read
+        xchg    ax, di                  ; DI = PIT baseline, AH = the bits again
+        mov     si, ATAW_WRAPS          ; SI = wrap budget
+        mov     bp, ATAW_OUTER          ; BP = outer iteration budget
+.outer: mov     cx, ATAW_INNER
+.inner: in      al, dx
+        test    al, al
+        jns     .rdy
+        loop    .inner
+        call    m3a_pit_charge          ; charge BOTH bounds; either may end this
+        jnc     .nx
+        cmp     bp, ATAW_OUTER - ATAW_MIN
+        jbe     .to
+        inc     si                      ; the wraps are spent, the least number of reads is not
+.nx:    dec     bp
+        jnz     .outer
+.to:    stc
+.rdy:   pop     bp                      ; (CF clear from the TEST)
+        pop     di
+        pop     si
+        pop     cx
+        jnc     .nb
+        mov     ah, M3A_RSN_TIMEOUT
+        jmp     short .f
+.err:   ATPD    ERROR
+        in      al, dx                  ; the REASON, not merely the fact
+        mov     ah, M3A_RSN_ERR
+.f:     stc
+.x:     pop     dx
+        ret
+%else
         push    bx
         push    cx
         push    dx
@@ -269,9 +387,9 @@ m3a_ata_wait:
         mov     cx, M3A_TMO_INNER
 %endif
 .inner:
-        ATP     ALTSTAT
+        ATPD     STAT
 %else
-        ATP     ALTSTAT                 ; M18 FD-13: the channel's Alternate Status, loaded once (m3a_pit_charge keeps DX)
+        ATPD     STAT                 ; M18 FD-13: the channel's Alternate Status, loaded once (m3a_pit_charge keeps DX)
 .outer:
 %ifndef M19_NO_ATAWT
         mov     cx, ATAW_INNER
@@ -317,7 +435,7 @@ m3a_ata_wait:
         mov     ah, M3A_RSN_NODRQ
         jmp     .fail
 .err:
-        ATP     ERROR
+        ATPD     ERROR
         in      al, dx                  ; the REASON, not merely the fact
         mov     ah, M3A_RSN_ERR
         jmp     .fail
@@ -346,6 +464,8 @@ m3a_ata_wait:
         clc
         ret
 
+%endif
+
 ; ---------------------------------------------------------------------------
 ; m3a_ata_present -- the float test. MUST run before anything is written.
 ;   out  CF clear = something is answering
@@ -357,12 +477,21 @@ m3a_ata_wait:
 ; this turns it into an immediate answer.
 ; ---------------------------------------------------------------------------
 m3a_ata_present:
+        ONCE
         push    dx
-        call    m3a_ata_devsel          ; M12 (D45): the unit under test is selected FIRST, so the status read below is ITS status
-        ATP     DRVHEAD                 ; (a slave-only channel has nothing at the master's address; the old code read whatever was selected last)
+        call    DEVSEL_BODY          ; M12 (D45): the unit under test is selected FIRST, so the status read below is ITS status
+        ATPD     DRVHEAD                 ; (a slave-only channel has nothing at the master's address; the old code read whatever was selected last)
         out     dx, al
-        call    m3a_ata_settle
-        ATP     ALTSTAT
+%ifdef HD_SMALL
+        ATPD    STAT
+        in      al, dx                  ; the 400 ns, four reads as in m3a_ata_settle, written out (one after the other they are 800 ns on a 25 MHz 286
+        in      al, dx                  ; with no wait state at all); the fifth counts
+        in      al, dx
+        in      al, dx
+%else
+        call    SETTLE_BODY
+        ATPD     STAT
+%endif
         in      al, dx
         pop     dx
         cmp     al, 0xFF
@@ -385,11 +514,12 @@ m3a_ata_present:
 ;   (LBA mode, LBA[27:24] = 0). out AL.  Clobbers AL only.  HD_CUR is 0 (master) at rest; hd_init and INT 13h (hd_sel) set it.
 ; ---------------------------------------------------------------------------
 m3a_ata_devsel:
+        ONCE m3a_ata_devsel_body
 %ifndef M14_NO_A15
         ; M14 A15: bit 6 (LBA) only for a unit POST exposed as an LBA disk (HD_ST 1, PH_HDS 0). Every other select, IDENTIFY and the probe
         ; included, is A0h | unit << 4, so a drive without LBA never sees bit 6.
         push    bx
-        PV      mov bl, [HD_CUR]
+        PVD      mov bl, [HD_CUR]
         xor     bh, bh
 %ifdef BUG_UNIT0
         xor     bl, bl                  ; RED (M12): every command goes to the master
@@ -397,9 +527,9 @@ m3a_ata_devsel:
         mov     al, bl
         shl     al, 4
         or      al, 0xA0
-        PV      cmp byte [bx + HD_ST], 1
+        PVD      cmp byte [bx + HD_ST], 1
         jne     .chs
-        PV      cmp byte [bx + PH_HDS], 0
+        PVD      cmp byte [bx + PH_HDS], 0
         jne     .chs
 %ifndef BUG_A15_NOBIT6
         or      al, 0x40
@@ -411,7 +541,7 @@ m3a_ata_devsel:
         pop     bx
         ret
 %else
-        PV      mov al, [HD_CUR]
+        PVD      mov al, [HD_CUR]
 %ifdef BUG_UNIT0
         xor     al, al                  ; RED (M12): every command goes to the master
 %endif
@@ -439,21 +569,55 @@ m3a_ata_devsel:
 ; else, so a stale ERR is now accepted here; a TIMEOUT still fails. The ERR
 ; test inside m3a_ata_wait is unchanged, and it is right for the waits that
 ; follow a command.
+;
+; 0.95, ata_begin: m3a_ata_present and this in one, what every data command starts with. present has selected the unit, waited its 400 ns and read its status:
+; BSY clear and DRDY set there is all that the waits below could find, so the unit is not selected a second time. Anything else goes the whole way. AX clobbered.
+%ifdef HD_SMALL
+ata_begin:
+        ONCE
+        call    INNER(m3a_ata_present)
+        jc      .out
+%ifndef BUG_SMALL_NOBSY                 ; RED fixture: a unit that is still BSY is taken for ready
+        and     al, M3A_ST_BSY | M3A_ST_DRDY
+        cmp     al, M3A_ST_DRDY
+        je      .out                    ; (CF clear)
+%else
+        clc
+        jmp     short .out
+%endif
+        xor     ah, ah
+        call    INNER(m3a_ata_wait)     ; BSY clear BEFORE we select
+        jnc     .c1
+        cmp     ah, M3A_RSN_ERR         ; a stale ERR, as above
+        jne     .fail
+.c1:    call    DEVSEL_BODY
+        ATPD    DRVHEAD
+        out     dx, al
+        call    SETTLE_BODY
+        xor     ah, ah
+        call    INNER(m3a_ata_wait)     ; and again AFTER
+        jnc     .out
+        cmp     ah, M3A_RSN_ERR
+        je      .out
+.fail:  stc
+.out:   ret
+%else
 m3a_ata_select:
+        ONCE
         push    cx
         push    dx
         xor     ah, ah
-        call    m3a_ata_wait            ; BSY clear BEFORE we select
+        call    INNER(m3a_ata_wait)            ; BSY clear BEFORE we select
         jnc     .clear1
         cmp     ah, M3A_RSN_ERR         ; a stale ERR: BSY is clear, which
         jne     .fail                   ; is all this wait is for
 .clear1:
-        call    m3a_ata_devsel          ; M12: LBA mode, the unit HD_CUR, LBA[27:24] = 0 (was the constant E0h = master)
-        ATP     DRVHEAD
+        call    DEVSEL_BODY          ; M12: LBA mode, the unit HD_CUR, LBA[27:24] = 0 (was the constant E0h = master)
+        ATPD     DRVHEAD
         out     dx, al
-        call    m3a_ata_settle
+        call    SETTLE_BODY
         xor     ah, ah
-        call    m3a_ata_wait            ; and again AFTER
+        call    INNER(m3a_ata_wait)            ; and again AFTER
         jnc     .out
         cmp     ah, M3A_RSN_ERR
         jne     .fail
@@ -467,6 +631,8 @@ m3a_ata_select:
         pop     dx
         pop     cx
         ret
+
+%endif
 
 ; ---------------------------------------------------------------------------
 ; m3a_ata_settle -- the mandatory 400 ns delay, as four Alt Status reads.
@@ -487,16 +653,33 @@ m3a_ata_select:
 ; the one status port that does not clear a pending interrupt (see the header).
 ; ---------------------------------------------------------------------------
 m3a_ata_settle:
+        ONCE m3a_ata_settle_body
         push    cx
         push    dx
         mov     cx, 4
-        ATP     ALTSTAT
+        ATPD     STAT
 .spin:
         in      al, dx
         loop    .spin
         pop     dx
         pop     cx
         ret
+
+%ifndef M19_NO_MULTI
+; ---------------------------------------------------------------------------
+; ata_ack -- v0.95: one read of the STATUS register (1F7h / 177h), then DX = the data port. Clobbers AL, DX.
+; A WD WDAC280 (1991) sends the first sector of a READ of several and holds the next one until the STATUS register is read, which
+; acknowledges its interrupt; Alternate Status does not release it (measured on the drive, 2026-12-29). The standard asks the same of a
+; host for every data block. BUG_MULTI_NOACK: without the read.
+; ---------------------------------------------------------------------------
+ata_ack:
+        ATPD     STATUS
+%ifndef BUG_MULTI_NOACK
+        in      al, dx
+%endif
+        and     dl, 0xF8                ; 1F7h -> 1F0h, 177h -> 170h
+        ret
+%endif
 
 ; ---------------------------------------------------------------------------
 ; m3a_ata_read -- READ SECTORS into the CALLER'S buffer.
@@ -523,39 +706,36 @@ m3a_ata_read:
         ja      .badcount
         mov     cl, al                  ; CL = count; survives every OUT below
 
-        call    m3a_ata_present
-        jc      .fail
-        call    m3a_ata_select
-        jc      .fail
+        ATA_BEGIN
 
 %ifndef M14_NO_A15
         call    hd_tf                   ; M14 A15: the task file by the unit's mode (LBA28, or physical CHS)
 %else
         ; --- the task file: 28 bits across four registers plus a nibble.
-        ATP     SECCNT
+        ATPD     SECCNT
         mov     al, cl
         out     dx, al                  ; sector count
 
         mov     ax, di
-        ATP     LBA0
+        ATPD     LBA0
         out     dx, al                  ; LBA[7:0]  = DI low
 
         mov     ax, di
         mov     al, ah
-        ATP     LBA1
+        ATPD     LBA1
         out     dx, al                  ; LBA[15:8] = DI high
 
         mov     ax, si
-        ATP     LBA2
+        ATPD     LBA2
         out     dx, al                  ; LBA[23:16] = SI low
 
         mov     ax, si
         mov     al, ah
         and     al, 0x0F                ; LBA[27:24] only -- 28-bit, not 32
         mov     ah, al
-        call    m3a_ata_devsel          ; M12: LBA mode and the unit HD_CUR (was the constant E0h = master)
+        call    DEVSEL_BODY          ; M12: LBA mode and the unit HD_CUR (was the constant E0h = master)
         or      al, ah
-        ATP     DRVHEAD
+        ATPD     DRVHEAD
         out     dx, al
 %endif
 
@@ -564,14 +744,14 @@ m3a_ata_read:
         mov     si, cx                  ; SI = sectors remaining
         mov     di, bx                  ; ES:DI = the caller's buffer
 
-        ATP     CMD
+        ATPD     CMD
         mov     al, M3A_CMD_READ
         out     dx, al
-        call    m3a_ata_settle          ; status is not valid for 400 ns
+        call    SETTLE_BODY          ; status is not valid for 400 ns
 
 .sector_loop:
         mov     ah, M3A_ST_DRQ
-        call    m3a_ata_wait            ; preserves SI and DI
+        call    INNER(m3a_ata_wait)            ; preserves SI and DI
 %ifndef M14_NO_A15
         jc      .drain
 %else
@@ -584,7 +764,11 @@ m3a_ata_read:
         pushf
         cli
         mov     cx, 256
-        ATP     DATA
+%ifdef M19_NO_MULTI
+        ATPD     DATA
+%else
+        call    ata_ack                 ; v0.95: STATUS once a sector, after DRQ and before the data; DX = the data port
+%endif
         cld
         rep     insw                    ; 186+ block input; the target is a 286
         POPF_I                          ; DI has advanced by 512
@@ -594,7 +778,11 @@ m3a_ata_read:
 
         ; The ONE deliberate 1F7h read: end-of-command, the read that is
         ; supposed to clear a pending interrupt.
-        ATP     STATUS
+%ifdef HD_SMALL
+        or      dl, 7                   ; the data port -> STATUS (1F7h, 177h)
+%else
+        ATPD     STATUS
+%endif
         in      al, dx
 
         xor     ah, ah
@@ -605,15 +793,15 @@ m3a_ata_read:
         jne     .fail                   ; and the Error register (AL) are what the caller gets.
 %ifndef BUG_A15_NODRAIN
         push    ax
-        ATP     ALTSTAT
+        ATPD     STAT
         in      al, dx
         test    al, M3A_ST_DRQ
         jz      .dr1
         mov     cx, 256
-        ATP     DATA
+        ATPD     DATA
 .drw:   in      ax, dx
         loop    .drw
-        ATP     STATUS
+        ATPD     STATUS
         in      al, dx                  ; end of the command
 .dr1:   pop     ax
 %endif
@@ -656,9 +844,13 @@ m3a_ata_identify:
         push    si
         push    di
 
+%ifdef HD_SMALL
+        call    ata_begin
+%else
         call    m3a_ata_present
         jc      .fail
         call    m3a_ata_select
+%endif
         jc      .fail
 
         ATP     CMD
@@ -721,24 +913,24 @@ m3a_ata_taskfile:
 %ifndef M14_NO_A15
         jmp     hd_tf                   ; M14 A15: by the unit's mode (LBA28, or physical CHS)
 %endif
-        ATP     SECCNT
+        ATPD     SECCNT
         mov     al, cl
         out     dx, al
         mov     ax, di
-        ATP     LBA0
+        ATPD     LBA0
         out     dx, al
         mov     al, ah
-        ATP     LBA1
+        ATPD     LBA1
         out     dx, al
         mov     ax, si
-        ATP     LBA2
+        ATPD     LBA2
         out     dx, al
         mov     al, ah
         and     al, 0x0F
         mov     ah, al
-        call    m3a_ata_devsel          ; M12: the unit HD_CUR
+        call    DEVSEL_BODY          ; M12: the unit HD_CUR
         or      al, ah
-        ATP     DRVHEAD
+        ATPD     DRVHEAD
         out     dx, al
         ret
 
@@ -765,24 +957,21 @@ m3a_ata_write:
         ja      .badcount
         mov     cl, al
 
-        call    m3a_ata_present
-        jc      .fail
-        call    m3a_ata_select
-        jc      .fail
+        ATA_BEGIN
         call    m3a_ata_taskfile        ; CL, SI:DI -> the task file
 
         xor     ch, ch
         mov     di, cx                  ; DI = sectors remaining
         mov     si, bx                  ; SI = source offset in ES
 
-        ATP     CMD
+        ATPD     CMD
         mov     al, M3A_CMD_WRITE
         out     dx, al
-        call    m3a_ata_settle
+        call    SETTLE_BODY
 
 .sector_loop:
         mov     ah, M3A_ST_DRQ
-        call    m3a_ata_wait            ; preserves SI and DI
+        call    INNER(m3a_ata_wait)            ; preserves SI and DI
         jc      .fail
 
         ; `rep outsw` reads DS:SI, so DS IS THE CALLER'S BUFFER SEGMENT for
@@ -791,11 +980,24 @@ m3a_ata_write:
         ; it (design s6/s7). Interrupts off across the burst only.
         pushf
         cli
+%ifndef M19_NO_PVONCE           ; DX first: the port load reads the private block, so it comes before DS leaves it
+%ifdef M19_NO_MULTI
+        ATPD    DATA
+%else
+        call    ata_ack
+%endif
+%endif
         push    ds
         push    es
         pop     ds
         mov     cx, 256
+%ifdef M19_NO_PVONCE
+%ifdef M19_NO_MULTI
         ATP     DATA
+%else
+        call    ata_ack
+%endif
+%endif
         cld
         rep     outsw                   ; gate: ds-is-caller-buffer
         pop     ds
@@ -806,11 +1008,11 @@ m3a_ata_write:
 
         ; After the last sector: BSY clear, then ERR (via the wait) or DF.
         xor     ah, ah
-        call    m3a_ata_wait
+        call    INNER(m3a_ata_wait)
         jc      .fail
         test    al, M3A_ST_DF
         jnz     .df
-        ATP     STATUS                  ; the one deliberate 1F7h read
+        ATPD     STATUS                  ; the one deliberate 1F7h read
         in      al, dx
         xor     ah, ah
         jmp     .done
@@ -851,19 +1053,16 @@ m3a_ata_verify:
         cmp     al, 128
         ja      .badcount
         mov     cl, al
-        call    m3a_ata_present
-        jc      .fail
-        call    m3a_ata_select
-        jc      .fail
+        ATA_BEGIN
         call    m3a_ata_taskfile
-        ATP     CMD
+        ATPD     CMD
         mov     al, M3A_CMD_VERIFY
         out     dx, al
-        call    m3a_ata_settle
+        call    SETTLE_BODY
         xor     ah, ah
-        call    m3a_ata_wait            ; BSY clear; ERR -> AL = Error reg
+        call    INNER(m3a_ata_wait)            ; BSY clear; ERR -> AL = Error reg
         jc      .err
-        ATP     STATUS
+        ATPD     STATUS
         in      al, dx
         xor     ah, ah
         pop     dx
@@ -896,6 +1095,8 @@ m3a_ata_verify:
 ; source word, the differences ORed into one accumulator, so a mismatch
 ; anywhere in the request is seen and nothing but the caller's buffer is
 ; touched. Interrupts off across each 256-word burst only, as the read.
+; 0.95: m3a_ata_readcmp (read and compare, never called) is no longer assembled. M19_NO_DEADCMP puts it back.
+%ifdef M19_NO_DEADCMP
 ; ---------------------------------------------------------------------------
 m3a_ata_readcmp:
         push    bx
@@ -908,27 +1109,28 @@ m3a_ata_readcmp:
         cmp     al, 128
         ja      .badcount
         mov     cl, al
-        call    m3a_ata_present
-        jc      .fail
-        call    m3a_ata_select
-        jc      .fail
+        ATA_BEGIN
         call    m3a_ata_taskfile        ; CL, SI:DI -> the task file
         xor     ch, ch
         mov     di, cx                  ; DI = sectors remaining
         mov     si, bx                  ; SI = source offset in ES
         xor     bx, bx                  ; BX = the accumulated difference
-        ATP     CMD
+        ATPD     CMD
         mov     al, M3A_CMD_READ
         out     dx, al
-        call    m3a_ata_settle
+        call    SETTLE_BODY
 .sector_loop:
         mov     ah, M3A_ST_DRQ
-        call    m3a_ata_wait            ; preserves SI and DI (and BX)
+        call    INNER(m3a_ata_wait)            ; preserves SI and DI (and BX)
         jc      .fail
         pushf
         cli
         mov     cx, 256
-        ATP     DATA
+%ifdef M19_NO_MULTI
+        ATPD     DATA
+%else
+        call    ata_ack
+%endif
 .word:
         in      ax, dx
         xor     ax, [es:si]
@@ -938,7 +1140,7 @@ m3a_ata_readcmp:
         POPF_I
         dec     di
         jnz     .sector_loop
-        ATP     STATUS                  ; the one deliberate 1F7h read
+        ATPD     STATUS                  ; the one deliberate 1F7h read
         in      al, dx
         or      bx, bx
         jnz     .mismatch
@@ -965,4 +1167,5 @@ m3a_ata_readcmp:
         pop     bx
         clc
         ret
+%endif
 %endif ; ATLAS_M3B_WRITEPATH

@@ -8,13 +8,15 @@ Each call goes through the real dispatcher (the vector is read from the IVT POST
 the source as it stands at 52acb2a (no src change in this suite):
   INT 15h  the dispatcher falls to its "unsupported" exit: AH = 86h, CF = 1, retf 2   (src/core/svc.asm int15, the last lines before .ok)
   INT 13h  fixed disk 80h, AH = 05h/06h/07h: the .unsup exit, AH = 0Ch, CF = 1, and the last-status byte 40:74 = 0Ch   (src/core/int13.asm .hd, .unsup, .fail)
-  INT 1Ah  AH = 06h/07h (alarm set/reset): AH is returned as it came, CF = 1   (src/core/svc.asm int1a; docs/M9d.md F3o: documented CF = 1 stubs)
+  INT 1Ah  AH = 08h: AH is returned as it came, CF = 1   (src/core/svc.asm int1a). 06h/07h are the RTC alarm since v0.95 (rows U4a-U4d, ALARM below)
 
 Rows, each on both boards (after a real POST with an IDE master):
   U1  INT 15h AX=8400h (joystick), C100h (EBDA), C200h (pointing device)                  AH = 86h, CF = 1
   U2  INT 15h AX=E801h, E820h, E881h (memory map, 386+)                                   AH = 86h, CF = 1
   U3  INT 13h AX=0500h/0600h/0700h, DL = 80h (fixed disk format and bad-track forms)       AH = 0Ch, CF = 1, 40:74 = 0Ch
-  U4  INT 1Ah AX=0600h and 0700h (RTC alarm set and reset)                                 AH = 06h / 07h as entered, CF = 1
+  U3x INT 1Ah AX=0800h (not an AT function)                                                 AH = 08h as entered, CF = 1
+  U4  INT 1Ah AH=06h, 06h again, 07h, 06h (the RTC alarm, v0.95; was CF = 1 stubs until 2026-12-30)  CF = 0, 1, 0, 0; AH and the registers unchanged
+      (what the alarm does: tests/test_m15_rtccln.py R13-R18; under -DM19_NO_ALARM U4a, U4c and U4d must FAIL)
   C1  control, INT 15h AX=8800h (supported): CF = 0.  C2  control, INT 13h AX=1500h DL=80h (supported): CF = 0.  (The probe can see a clear CF.)
 Checks per row (every answer is asserted, nothing is accepted by default):
   - the AH answer above; CF = 1; AL unchanged; BX, CX, DX, SI, DI, BP, DS, ES unchanged (the values put in); SS:SP = entry SP + 6 (the far return dropped the flags word)
@@ -135,9 +137,11 @@ UNSUPPORTED = (
     ('U3a INT 13h AH=05h DL=80h format track', 0x13, 0x0500, DL80, 0x0C, 1, True),
     ('U3b INT 13h AH=06h DL=80h format and set bad flags', 0x13, 0x0600, DL80, 0x0C, 1, True),
     ('U3c INT 13h AH=07h DL=80h format drive', 0x13, 0x0700, DL80, 0x0C, 1, True),
-    ('U4a INT 1Ah AH=06h RTC alarm set', 0x1A, 0x0600, 0x0000, None, 1, False),
-    ('U4b INT 1Ah AH=07h RTC alarm reset', 0x1A, 0x0700, 0x0000, None, 1, False),
+    ('U3x INT 1Ah AH=08h', 0x1A, 0x0800, 0x0000, None, 1, False),
 )
+# the RTC alarm, in this order on one machine: (row, AX, CF)
+ALARM = (('U4a INT 1Ah AH=06h RTC alarm set', 0x0600, 0), ('U4b AH=06h again while it is on', 0x0600, 1), ('U4c AH=07h RTC alarm reset', 0x0700, 0),
+         ('U4d AH=06h after 07h', 0x0600, 0))
 # (row, vector, AX input, DX input, the AH a supported call returns, CF = 0 expected)
 CONTROLS = (
     ('C1 control INT 15h AX=8800h (supported)', 0x15, 0x8800, 0x0000, 0x00),
@@ -150,7 +154,7 @@ def rows(m, board):
         r = probe(m, vec, ax, dx)
         bad = answer(r, ah, cf, want_ah_is_entry=ah is None, check_df=vec != 0x13)
         if bda and r['st74'] != 0x0C: bad.append('40:74=%02X (want 0C, the last-status byte of the .fail exit)' % r['st74'])
-        check('U-UNSUP %s %s: AH=%s, CF=1, nothing else changed' % (board, name, '06h/07h as entered' if ah is None else '%02Xh' % ah), not bad,
+        check('U-UNSUP %s %s: AH=%s, CF=1, nothing else changed' % (board, name, 'as entered' if ah is None else '%02Xh' % ah), not bad,
               'AX=%04X FL=%04X' % (r['ax'], r['fl']) if not bad else '; '.join(bad))
         if vec == 0x13:   # D144 (fix-unsupif): the contract says nothing on DF for INT 13h; recorded, not asserted
             info('U-UNSUP-DF-INFO %s %s DF on return (no assertion)' % (board, name), 'entry DF=%d observed DF=%d' % (bool(LIVE & DF), bool(r['fl'] & DF)))
@@ -161,6 +165,10 @@ def rows(m, board):
                       flags_if(ri) == bool(caller_if), 'caller IF=%d return IF=%d' % (caller_if, flags_if(ri)))
         else:             # INT 13h and INT 1Ah: recorded, not asserted
             info('U-UNSUP-IF-INFO %s %s IF on return (no assertion)' % (board, name), 'entry IF=%d observed IF=%d' % (bool(LIVE & IF), flags_if(r)))
+    for name, ax, cf in ALARM:
+        r = probe(m, 0x1A, ax, 0x0000)
+        bad = answer(r, None, cf, want_ah_is_entry=True)
+        check('U-ALARM %s %s: CF=%d, AH and the registers unchanged' % (board, name, cf), not bad, 'AX=%04X FL=%04X' % (r['ax'], r['fl']) if not bad else '; '.join(bad))
     for name, vec, ax, dx, want in CONTROLS:
         r = probe(m, vec, ax, dx)
         ok = (r['fl'] & CF) == 0 and (r['ax'] >> 8) == want and r['ss'] == 0x30 and r['sp'] == SP0 + 6

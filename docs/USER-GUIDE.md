@@ -12,7 +12,7 @@ Atlas 286 is an open-source PC/AT-compatible BIOS, written from scratch. It is q
 
 There are also experimental files for the IBM 5170, which no real 5170 has run ([Trying Atlas on an IBM 5170](IBM-5170.md)), images for 86Box's C&T SCAT and VLSI SCAMP machines, and untested ROMs for more chipsets ([Compatibility](COMPATIBILITY.md)). Other boards are not supported yet.
 
-On the PB686 and on 86Box's `ami286` and `pb286` machines, Atlas needs 640 KiB of conventional memory. With less it stops during POST before Setup; see "First start" below.
+Atlas needs at least 256 KiB of conventional memory and uses up to 640 KiB. On the PB686 and NEAT that is new in v0.95, and less than 640 KiB there has been checked on a CPU model only.
 
 ## The download
 
@@ -67,7 +67,7 @@ These names were checked against the 86Box 6.0 source ([`src/machine/m_at_286.c`
 | `senorscat286` (C&T SCAT) | `ATLAS286-SCAT-86BOX.BIN` | `roms/machines/senor286/AMI-DSC2-1115-061390-K8.rom` |
 | `pc7286` (VLSI SCAMP) | `ATLAS286-SCAMP-86BOX.BIN`, joined to itself (see below) | `roms/machines/pc7286/PC7286 BIOS (AM27C010@DIP32).BIN` |
 
-86Box loads the `pb286` pair as two interleaved halves, so that machine takes the two PB686 files and not the `COMBINED` file. The `ami286` machine loads one 64 KB file. Those names already hold other files in a normal ROM set, so move the existing files somewhere safe first and put them back when you are done. Give the machine at least 640 KiB of memory.
+86Box loads the `pb286` pair as two interleaved halves, so that machine takes the two PB686 files and not the `COMBINED` file. The `ami286` machine loads one 64 KB file. Those names already hold other files in a normal ROM set, so move the existing files somewhere safe first and put them back when you are done. Give the machine at least 640 KiB of memory: that is what the 86Box tests of these files used.
 
 The SCAT and SCAMP files are for 86Box only. **Don't program them into a chip.** Neither has run on a board with its own chipset yet, and a wrong memory setup leaves a board dead until its own ROM goes back in.
 
@@ -81,7 +81,7 @@ The NEAT file runs in 86Box. No real NEAT board has run it yet, so its name says
 
 ## First start
 
-When the machine starts, Atlas draws a report and fills it in as it goes, in four groups: processor, coprocessor and chipset; memory; drives; ports, boot order and whether the saved settings are good. Everything in it was found or measured during this start, except the floppy types and the boot order, which come from Setup, and the chipset on boards like the PB686, where a program cannot read it: there the report names the chipset the ROM was made for. The title line names the Atlas version and what the ROM was made for. "Untested" there means nobody has run that ROM on a real board yet.
+When the machine starts, Atlas draws a report and fills it in as it goes, in four groups: processor, math coprocessor and chipset; memory; drives; ports, boot order and whether the saved settings are good. Everything in it was found or measured during this start, except the floppy types and the boot order, which come from Setup, and the chipset on boards like the PB686, where a program cannot read it: there the report names the chipset the ROM was made for. The title line names the Atlas version and what the ROM was made for. "Untested" there means nobody has run that ROM on a real board yet.
 
 - "OK" beside a floppy drive means the drive moved its head and found track 0. It says nothing about the disk in it or the head's alignment.
 - A second hard disk, a CD-ROM and a Zip drive are listed only when there is one.
@@ -90,21 +90,32 @@ When the machine starts, Atlas draws a report and fills it in as it goes, in fou
 
 Then you see:
 
-    Press DEL to enter Setup, F10 for the boot menu
+    [DEL] Enter Setup      [F10] Boot Menu
 
 You have about 1.5 seconds. Press Del for Setup, or F10 (or F12 on a 101-key keyboard) for the boot menu. To read the report in peace, hold a Shift key: the screen waits until you let go, for a minute at most. The report stays on the screen when the boot begins and scrolls away as DOS prints.
 
 COM1 gets the plain start-up text, line by line, with a few more details than the screen shows.
 
-If the machine instead stops with `Base memory is not 640 KB: system halted. Check the RAM.` (POST code F7h, one long and four short beeps), the memory check found less than 640 KiB of conventional memory. That is what the source does with a 256 or 512 KiB configuration, and the halt comes before the Setup prompt. Extended memory does not help; only RAM that brings base memory up to 640 KiB does.
+If the machine instead stops with `Memory fault at the top of base memory: system halted. Check the RAM.` (POST code F7h, one long and four short beeps), check the RAM and the video card. Two long and four short beeps with no picture (POST code F6h) mean less than 256 KiB of working conventional memory.
 
 On the very first start, or after the CMOS battery has been flat, Atlas loads its defaults and says so. Go into Setup, check the date, time, drives and boot order, and save with F10.
 
 On a cold start you can press Esc during the memory test to skip the rest of it. A skipped test doesn't count as a clean one, so RAM parity checking stays off for that boot.
 
+### The memory numbers
+
+On a PC with 640 KB and no memory above 1 MB the report reads `Base memory 639 KB` and `Quick memory test 635 KB OK`. Neither number means a fault.
+
+- 1 KB, at the very top of the 640, is Atlas's own working area. DOS gets the other 639.
+- 4 KB, at the very bottom, hold the interrupt table, the BIOS data and the stack. The memory test leaves them alone because they are in use while it runs.
+
+So 635 KB are tested. **The first 4 KB and the top 1 KB are not memory-tested**, by Quick or by Thorough. At start-up Atlas only writes and reads back a few single words there. Memory above 1 MB is added to the tested figure.
+
+Quick tests a sample: one word in eight, plus the address and data lines. It can miss a single bad cell. If you are looking for a bad chip, set Memory test to Thorough in Setup (the report then says `Thorough test`), and remember that a fault in those 5 KB won't show in either. No test runs on a warm restart (Ctrl-Alt-Del).
+
 ## Setup
 
-Setup has four pages: Standard, Advanced, Drives and Exit. Bright values can be changed; grey ones are only shown. The two lines under the page explain the selected row, and the last line of the screen lists the keys that work right now.
+Setup has four pages: Standard, Advanced, Drives and Exit. The NEAT, SCAT and SCAMP ROMs have a fifth, Chipset, before Exit. Bright values can be changed; grey ones are only shown. The two lines under the page explain the selected row, and the last line of the screen lists the keys that work right now.
 
 Keys:
 
@@ -118,20 +129,20 @@ Standard page:
 
 - Date and time. If you change them, F10 sets the clock to what is shown. The time on screen doesn't tick.
 - Floppy drives A: and B:. Choose the drive types. Default: A: 1.44 MB, B: None. A wrong type makes disks fail.
-- Fixed disks. Read-only. Atlas finds IDE and CF disks itself and shows the model, size and geometry. There is no way to type a geometry.
-- Base and extended memory. Read-only and measured. 639 KB base memory is right on a 640 KB machine, because Atlas keeps the top 1 KB for itself. The POST memory line shows the same 639. That reserved kilobyte is also why 640 KiB has to be fitted: see [Known limitations](KNOWN-LIMITATIONS.md#memory-640-kib-of-conventional-memory-is-required).
+- Fixed disks. Read-only. Atlas finds IDE and CF disks itself and shows the model, size and geometry. Only an old MFM disk needs its type set, on the Drives page. "LBA28, as partitioned" means the disk keeps the heads and sectors it was set up with in another PC.
+- Base and extended memory. Read-only and measured. 639 KB base memory is right on a 640 KB machine, and 511 KB on a 512 KB one, because Atlas keeps the top 1 KB for itself. The start-up screen shows the same number. More in [Known limitations](KNOWN-LIMITATIONS.md#memory-256-to-640-kib-of-conventional-memory).
 
 Advanced page:
 
-- Boot order: C: then A:, A: then C:, or C: only.
-- Memory test: Quick tests a sample at a cold start; Thorough tests every cell.
+- Boot order: C: then A:, A: then C:, C: only, or B: then C:. For the last one, see [Starting from B:](#starting-from-b).
+- Memory test: Quick tests a sample at a cold start; Thorough tests every cell, except in the first 4 KB and the top 1 KB ([the memory numbers](#the-memory-numbers)).
 - NUM LOCK at boot: On or Off.
 - Beep after POST: one short beep when the boot starts.
 - Serial POST mirror: copies the start-up text to COM1 at the speed you pick (8N1).
 - ROM monitor on COM1: a debugging aid that listens briefly on COM1 before booting. It can change memory and CMOS. A release image has it Off by default.
 - Console redirection to COM1: keys from COM1 reach DOS and BIOS text goes to COM1. Not with an EGA or VGA card, and Setup itself can't be used over COM1.
 - RAM parity check: On halts the machine on a parity error and says so. Default: Off.
-- CPU speed (PB686 only): Fast (12 MHz) or Slow (8 MHz). Ctrl+Alt+keypad minus switches it until the next start.
+- CPU speed (PB686 only): 12 MHz (Fast) or 8 MHz (Slow). Ctrl+Alt+keypad minus switches it until the next start.
 - Video: read-only, Colour or Monochrome 80x25.
 
 Drives page:
@@ -141,8 +152,36 @@ Drives page:
 - Drive A: and drive B: after the reboot. Read-only. They show which type of drive will answer to each letter.
 - Primary IDE channel: Auto, or None to leave the channel to a card with its own ROM (an XT-IDE or SCSI card, for example).
 - Boot from CD-ROM and Boot from Zip: First, Last or Off.
+- Geometry from partition table: On or Off. Default: On. See [Disks from another PC](#disks-from-another-pc).
+- MFM hard disks: Enter opens a box for the drive types of [old MFM disks](#old-mfm-hard-disks). The PB686 ROM doesn't have it.
 
-Exit page: save and reboot, leave without saving, or load the defaults. Loading the defaults puts them on screen only; they are saved when you press F10. The date and time are kept.
+Chipset page (NEAT, SCAT and SCAMP ROMs only):
+
+- System BIOS in shadow RAM, Video BIOS in shadow RAM: On copies that BIOS from ROM to RAM just before the boot, and it runs faster from there. Default: Off. It needs RAM that the chipset can put there; the "Shadow RAM" row says whether there is any. Some video cards don't work with it. If DOS then fails, start again, press DEL and set it to Off: Setup always runs from ROM.
+- RAM wait states (SCAT and SCAMP): read-only.
+- Wait states for RAM, ROM, 16-bit cards and 8-bit cards, and Card bus speed (NEAT only): Auto is the chipset's own value. Any other value shows "(changed)". Fewer wait states are faster. Card bus speed can be doubled, or taken from a crystal of its own if the board has one.
+
+**Wait states and bus speed can stop the PC or damage files on disk.** Change one at a time, and have a backup. This is what Atlas does to limit the risk:
+
+- The first start with a new value tests every memory cell and also checks that memory keeps its contents for a moment, before any disk is touched. You can't skip that test with Esc, and it can take a minute. If it finds an error, Atlas goes back to Auto, clears the settings and says so.
+- If the PC stops, switch it off and on. The next start is at Auto, the settings are cleared, and Atlas says so. Switching the PC off during such a start counts as a stop too.
+- Hold INS while the PC starts, or tap it a few times, and Atlas leaves out all chipset settings for that start, shadow RAM included. They stay saved.
+- "Restore all defaults" and a flat battery give Auto and Off.
+
+The memory test can't tell whether add-in cards keep up with a faster bus. So with a changed bus speed or card setting, Atlas also reads the first sector of the first hard disk twice at every start, once with your setting and once with Auto, and compares. If they differ, or the disk gives an error, the PC restarts at Auto and says so. That is one sector of one disk: it says little about other cards, and nothing about writing. Passing these checks is no guarantee.
+
+Exit page: save and reboot, leave without saving, load the defaults, or set a [Setup password](#setup-password). Loading the defaults puts them on screen only; they are saved when you press F10. The date and time are kept.
+
+### SCSI, RLL and ESDI cards with their own ROM
+
+Atlas has no SCSI driver. A card such as the Seagate ST01 or the Adaptec AHA-1542B brings its own in a boot ROM, and Atlas starts that ROM. This has been tested in simulation only: MS-DOS 6.22 ran from a SCSI disk in the 86Box emulator with the ROMs of an Adaptec AHA-1542B and a Trantor T130B. No real card has been tried with Atlas yet, so please [tell me](https://github.com/BarelyBooting/Atlas286/issues/new?template=hardware-compatibility.yml) how yours does. [Compatibility](COMPATIBILITY.md#disk-cards-with-their-own-rom) says what has been tested.
+
+- Switch on the ROM on the card, at an address between C8000 and DFFFF that no other card uses.
+- With no IDE disk in the machine, set Primary IDE channel to None on the Drives page. Do the same for an RLL or ESDI card, because it uses the addresses of the IDE channel.
+- With an IDE disk as well, leave it on Auto. The IDE disk is C: and starts the machine. The card's disk comes after it.
+- With no IDE disk, the card's disk is C:. The boot order and the F10 menu call it C: or "Hard disk C:".
+- If the card's manual asks for a drive type in Setup, such as "type 1" or "not installed", skip that step and leave MFM hard disks on Auto. The types there are for disks that Atlas runs itself. A card that depends on type 1 may not work.
+- Give the card an interrupt and a DMA channel of its own. A diskette controller on the card must be off if the machine already has one.
 
 ### Swapping A: and B:
 
@@ -156,27 +195,114 @@ DOS starts from floppy drive A: only. If your boot disk fits the drive you have 
 
 This option has run on a software model and in the 86Box emulator, where DOS 6.22 started from the second drive. It has not run on a real machine yet, and FORMAT has not been tried in DOS.
 
+### Starting from B:
+
+To start from the disk in B: once, press F10 at start-up and choose `Floppy B: (starts as A:)`. To do it at every start, set Boot order to "B: then C:". If the disk in B: doesn't start, the menu goes on with the normal boot order, and "B: then C:" goes on with C:.
+
+DOS always starts from the drive it calls A:, so the two drives change letters for that start. The drive you started from is A:, and the other one is B:, until the next restart. Mind that before you write to a disk or format one: `FORMAT A:` then means the drive you normally call B:. Nothing is saved, and Ctrl+Alt+Del puts the letters back.
+
+With Swap floppy drives On, B: here means the drive that Setup shows as B: after the swap. Programs that run the floppy controller themselves still see the drives as they are cabled, as with the swap.
+
+This has been checked on a software model only.
+
+### Disks from another PC
+
+A BIOS presents a hard disk as so many cylinders, heads and sectors, and not every BIOS picks the same numbers for the same disk. DOS writes the numbers into the partition when the disk is set up, and won't start if the next PC counts differently.
+
+Atlas looks at the partition table and at the first DOS partition when it starts. If both name one and the same number of heads and sectors, and it isn't the one Atlas would pick, Atlas uses theirs. It only reads, and it changes nothing on the disk. Setup then shows "LBA28, as partitioned" for the first disk.
+
+- If anything doesn't add up, Atlas uses its own numbers, as earlier versions always did. That happens with a disk that isn't partitioned, partitions that aren't FAT, a partition that ends beyond cylinder 1023, and tables made with 256 heads.
+- To switch it off, set Geometry from partition table to Off on the Drives page.
+- It works for IDE disks and cards that support LBA.
+- If you repartition such a disk, the new partitions are made with the numbers Atlas used at that start.
+
+Back up a disk before you move it between computers. This has been checked with modelled disks only.
+
+### Setup password
+
+On the Exit page, choose Setup password, type up to ten characters and press Enter. You can see what you type here. Press Enter with nothing typed for no password. Then save with F10. From the next start, Setup asks for the password before it shows anything. If it is not the right one, Setup says "Wrong password." and you can simply type it again. Capital and small letters count as the same. The PC itself starts without a password.
+
+It only keeps people from changing settings by accident or out of curiosity. Anyone who can start DOS can clear it, and because Atlas keeps just a small number made from the password, about one wrong guess in 2,000 works too. Don't use a password you use anywhere else.
+
+If you forget it, start DOS, run `DEBUG`, and type these three lines. The first character is the letter O:
+
+    o 70 38
+    o 71 0
+    q
+
+Then restart. Atlas finds that its settings are no longer valid, goes back to the defaults and says so. Set up the drives and the boot order again, and save. Taking out the battery, or a battery that runs flat, clears the password too. So does "Restore all defaults" followed by F10.
+
+This has been checked on a software model only.
+
+### Old MFM hard disks
+
+New in 0.95, in every ROM except the PB686's. No real MFM controller or drive has run it yet; it has only been simulated. Don't connect a disk that holds data you need.
+
+This is for the hard disks before IDE: the drive has two flat cables, a wide one with 34 wires and a narrow one with 20, and they go to a 16-bit controller card such as the Western Digital WD1003-WA2 or the one IBM fitted in the AT. Such a drive can't say what it is, so you set its type:
+
+1. In Setup, open Drives, go to MFM hard disks and press Enter. The box has a column for each disk: disk 0 is the first drive on the controller, disk 1 the second.
+2. Up and Down pick a value. On Type, Left and Right go through Auto, the numbered types 1 to 14 and 16 to 23, and User. The box shows the cylinders, heads and sectors of the type.
+3. If no number fits your drive, choose User and type the numbers from its label or manual. "Write precompensation from" is a cylinder number, or None.
+4. Press Esc to close the box, then F10 to save.
+
+After the restart the report shows, for example, `20 MB  Type 2, 615/4/17`. If the drive doesn't answer, Atlas says so and goes on without it.
+
+- Leave the type on Auto for an IDE disk or CompactFlash card, and for a controller card with its own BIOS ROM. If an IDE disk is found, Atlas uses what the disk says and not the type.
+- The type must be the one the disk was formatted with. With a wrong type the disk seems empty or gives errors: don't write to it, correct the type.
+- On an IBM 5170 the number the IBM BIOS kept is still in the settings if the battery held. Press Right on Auto and the box starts at that number. Check it against the drive. Nothing is saved until F10.
+- Atlas moves the heads slowly, 3.5 ms for each track, unless every MFM drive shows at start-up that it can follow fast steps.
+- Primary IDE channel: None switches MFM disks off too.
+
+### Low-level format with MFMFMT
+
+An MFM disk that comes from another controller, or gives many read errors, usually needs a low-level format. This is not the FORMAT command of DOS: it writes the sectors themselves. **Everything on the disk is lost.** Atlas has no format in Setup. It comes as a small DOS program, `MFMFMT.COM`, which works only with MFM disks that Atlas itself runs. It refuses IDE disks, disks on a card with its own ROM, and any other BIOS.
+
+1. Set the drive type in Setup as above and save.
+2. Download [MFMFMT.COM](https://github.com/BarelyBooting/Atlas286/releases/latest/download/MFMFMT.COM), a file of its own in the [latest release](https://github.com/BarelyBooting/Atlas286/releases/latest). Copy it with `FDISK` and `FORMAT` to a DOS boot floppy. Don't load SMARTDRV or another disk cache.
+3. Write down the bad tracks from the label on the drive. They are pairs of cylinder and head.
+4. Mount the drive the way it will be used and let it run for half an hour. The sectors then sit where they will be read.
+5. Start from the floppy and type `MFMFMT`. It lists drive 0 and drive 1 with their type and size.
+6. Answer its questions: the drive, the interleave, and the bad tracks one on a line, such as `123,4`. Enter alone ends the list.
+7. Check the drive it names, then type `FORMAT 0` (or `FORMAT 1`). Any other answer leaves without writing anything.
+
+It formats every track, reads it back, and marks a track bad when it is on your list or doesn't read back. The bad tracks are listed at the end. Then restart from the floppy and run FDISK and FORMAT as on a new disk; DOS skips the marked tracks.
+
+- Interleave is how many places on the track lie between one sector number and the next. 3 is the default. A WD1003-WA2 manages 2 at best and a WD1006 can do 1. If the number is too low for the machine, the disk gets much slower, not faster.
+- Esc stops between two cylinders. The disk is then only partly formatted, so run MFMFMT again.
+- Eight bad tracks in a row stop it. Look at the cables, the controller and the type first.
+- If track 0,0 is bad, DOS can't use the disk.
+
+Other DOS programs can format through the same BIOS call, INT 13h AH=05h. Atlas refuses that call for an IDE disk.
+
 ## The F10 boot menu
 
-Press F10 (or F12) while `Press DEL...` is showing. The menu opens over the report and lists what POST found, numbered from 1: `Floppy A:`, `Hard disk C:`, `CD-ROM`, `Zip`.
+Press F10 (or F12) while `[DEL] Enter Setup` is showing. The menu opens over the report and lists what POST found, numbered from 1: `Floppy A:`, `Floppy B: (starts as A:)`, `Hard disk C:`, `CD-ROM`, `Zip`.
 
 - Press a number to boot that device once, or pick it with Up and Down and press Enter. The choice isn't saved.
 - Esc uses the normal boot order. So does waiting: the menu counts down 10 seconds, and starts again when you press Up or Down.
 - If the chosen device doesn't boot, Atlas carries on with the normal boot order.
-- B: isn't offered. A DOS disk in B: can't boot from B:, so put a boot floppy in A:, or swap the drives in Setup.
+- A disk you start from B: runs as A:, and your A: drive is B: until the next restart. See [Starting from B:](#starting-from-b).
 
 Inside Setup, F10 means save and reboot. During POST it opens this menu.
 
+## If DOS is slow in a folder with many files
+
+DOS reads a folder from the start each time it looks for a file, and it keeps only a few sectors in memory. A higher `BUFFERS` number in `CONFIG.SYS` lets it keep more:
+
+    BUFFERS=40
+
+On the test PB686, looking up ten files in a folder of 282 took 52 clock ticks (just under 3 seconds) and 251 disk reads with `BUFFERS=20`. With `BUFFERS=40` it took 7 ticks (under half a second) and 26 reads. Each buffer takes a little over 512 bytes of memory, so 20 more cost about 10 KB.
+
 ## Known issues and limits
 
-- 640 KiB of conventional memory is required. The memory check stops a 256 or 512 KiB configuration at POST code F7h, before Setup.
-- A fixed disk must be an IDE drive or CompactFlash card with LBA. Setup itself needs no hard disk.
+- At least 256 KiB of conventional memory is required. On the PB686 and NEAT, less than 640 KiB has been checked on a CPU model only.
+- A fixed disk should be an IDE drive or CompactFlash card with LBA. Support for old MFM disks is new and has only been simulated. Setup itself needs no hard disk.
 - First boot after power-on on the test PB686 can stop with `I/O channel check (IOCHK) - system halted`. The next cold start is normally fine. It looks like that machine's own hardware, and the cause is not tracked down ([issue #6](https://github.com/BarelyBooting/Atlas286/issues/6)). The same board has a separate RAM parity fault ([issue #7](https://github.com/BarelyBooting/Atlas286/issues/7)). Details are in [Known limitations](KNOWN-LIMITATIONS.md).
 - Keys typed during POST are thrown away. Only Del, F10 and F12 are read. Type commands once the DOS prompt is up. Planned for 1.x.
-- No booting from B: as B:. Swap floppy drives in Setup makes that drive A:.
-- Disks partitioned under another BIOS may need repartitioning, because Atlas doesn't read a partition table to copy the old geometry. A disk partitioned under an earlier Atlas build may be affected too. Back it up first.
+- A disk in B: starts as A:. DOS can't start from a drive it calls B:.
+- Most DOS disks partitioned under another BIOS should start as they are, but some may still need repartitioning. See [Disks from another PC](#disks-from-another-pc). Back up the disk first.
 - Disk sizes: programs that use CHS calls see at most 8.4 GB of a disk. Programs that use the extended calls see up to 137 GB (LBA28). A FAT16 partition holds at most 2 GiB, which is a DOS limit.
 - Programs that clear memory up to 640 KB without asking the BIOS how much there is (some 1986-87 Xenix releases, for example) can overwrite Atlas's working area, and BIOS services may then misbehave until a restart.
 - CD-ROM booting and the secondary IDE channel are tested in 86Box only.
 - An XT-IDE card with XUB in an IBM 5170 hasn't been tried.
-- Not included: chipset settings, a password, a logo screen, low-level format tools, ST-506/MFM disks, and BIOS Boot Specification boot entries.
+- Not included: chipset settings, a password for starting the PC, a logo screen, and BIOS Boot Specification boot entries.

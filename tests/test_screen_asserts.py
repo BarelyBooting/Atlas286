@@ -69,7 +69,9 @@ NOATTR = re.compile(r'\.(?:text|bytes|rows)_noattr\(\s*(?:(?P<q>[\'"])(?P<r>.*?)
 # ROM-image even/odd chip splits are not screens: the files that do them, with the reason (they never mention video memory; checked below)
 ROM_SPLIT_FILES = {'test_m12_release.py': 'splits a combined ROM image into its even (U41) and odd (U40) chip files',
                    'test_m14_t6r.py': 'splits a combined ROM image into its even (U41) and odd (U40) chip files, and sums the lanes of a PB686 image',
-                   'test_m16_bench.py': 'splits a forged ROM image into the even (U41) and odd (U40) files of a fake burn folder (D120 bench lane, added 2026-10-22)'}
+                   'test_m16_bench.py': 'splits a forged ROM image into the even (U41) and odd (U40) files of a fake burn folder (D120 bench lane, added 2026-10-22)',
+                   'test_newboard_identity.py': 'checks that the even and odd files of a built ROM re-form the combined image',
+                   'test_romsplit.py': 'feeds tools/romsplit.py ROM images and checks which bytes go to which chip file'}
 
 
 def scan_text(src, name):

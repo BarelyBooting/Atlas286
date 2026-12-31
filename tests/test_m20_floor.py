@@ -144,8 +144,8 @@ def main():
         return 2
     img, syms = build(defs, board=BOARD)
     print('INFO board %s defs %s; evidence kind INJECTED FAULT (CPU model)' % (BOARD, defs or 'none'))
-    check('G0 %s builds M19_BASEMEM and the image has base_floor and a postcond_tab row for F6h' % BOARD, 'base_floor' in syms and beep_of(img, syms, 0xF6) is not None,
-          'base_floor %s, F6 beeps %s' % ('base_floor' in syms, beep_of(img, syms, 0xF6)))
+    check('G0 %s builds M19_BASEMEM and the image has the floor check (base_floor, or base_early on a packed board) and a postcond_tab row for F6h' % BOARD, ('base_floor' in syms or 'base_early' in syms) and beep_of(img, syms, 0xF6) is not None,
+          'base_floor %s, base_early %s, F6 beeps %s' % ('base_floor' in syms, 'base_early' in syms, beep_of(img, syms, 0xF6)))
 
     # ---------------------------------------------------------------- S: what the old POST did below 256 KB
     io, so = build(defs + (NO_FLOOR,), board=BOARD)

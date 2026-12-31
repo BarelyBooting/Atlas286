@@ -7,6 +7,24 @@
 ; Media is detected on first use per drive by READ ID at each candidate rate (see fd_media / fd_cand) and again when the
 ; disk-change line (3F7 bit 7) is set. 86Box-only evidence until a real PB686 floppy is exercised.
 %ifdef ATLAS_FLOPPY
+; ---- 0.95 head settle (-DM19_NO_SETTLESKIP rebuilds the older behaviour: every transfer waits for head settle).
+; 40:92 is the settle marker, in the BDA's diskette work area: 0 or 1 = the last transfer that completed without error was on that drive, and nothing
+; since has put its head in doubt; any other value = nothing is known. A read or verify skips the settle wait only when the marker names its drive AND
+; 40:94+drive already holds the cylinder asked for. A write or a format always waits: a program that drives the controller itself can move a head
+; without the BIOS knowing, and a write must not start before that head has settled.
+;   set      flop13, after a transfer command that ended without error
+;   used up  fd_seek, on every call, whatever follows (a failed transfer, a media probe, a format, a disk change: nothing sets it again)
+;   cleared  fd_motor when it starts a motor (first use, after a controller reset or a motor time-out, or after the other drive); fd_recal
+;   RED knobs, one each (tests/test_floppy_settle.py): BUG_M19_SKIP_CYL, _DRIVE, _WRITE, _USED, _MOTOR, _RECAL, and BUG_M19_SEEK_CX
+; ---- 0.95 two motors (-DM19_NO_TWOMOTOR rebuilds the older behaviour: selecting a drive stops the other drive's motor, and going back waits for spin-up).
+; fd_motor keeps a running motor on; the INT 08h time-out, a controller reset and fd_init (at its next tick) stop both.
+;   RED knobs (tests/test_floppy_motor.py): BUG_M19_MOTOR_SEEN, _BOTH, _WARM here, BUG_M19_MOTOR_TMO in the time-out (src/core/svc.asm);
+;   BUG_M19_MOTOR_SEL here (tests/test_abswap.py A13)
+%ifndef M19_NO_TWOMOTOR
+%ifndef M18_NO_FL10
+%define M19_TWOMOTOR
+%endif
+%endif
 ; ---- M9g switches. Everything below is ON by default; define the NO_G_* name on the nasm command line (ATLAS_NASM_DEFS="-DNO_G_SPIN") for an A/B build:
 ;   NO_G_SPIN    spin-up wait 1.0 s (write/format) / 0.625 s (read/verify/media probe), from the motor-start stamp, instead of 10 ticks inside fd_motor
 ;   NO_G_SETTLE  head settle 15 ms (caller's INT 1Eh table when sane) after a seek AND a recalibrate that moved the head, instead of one tick edge after a seek only
@@ -82,6 +100,15 @@
 %elifdef BUG_M15_FDS_WIPE
 %define FD_WIPES
 %endif
+%macro FD_BLSI 0                ; SI = the drive in BL (0 or 1), AH = 0
+        mov al, bl
+%ifdef M19_NO_SETTLESKIP
+        xor ah, ah
+%else
+        cbw                     ; 0.95: one byte less (the flags are not used after it at any of its places)
+%endif
+        mov si, ax
+%endmacro
 %macro FD_SAVE90 0
 %ifdef FD_WIPES
         push word [0x90]
@@ -144,6 +171,10 @@ fd_mdpt:                                ; M14 (A11): the table of each MEDIUM, i
 %endif
 
 fd_init:                                ; POST: types from CMOS 10h, INT 1Eh, BDA state. Touches no FDC port.
+%ifdef BBOOT_ON
+        xor cx, cx
+.o:                                     ; v0.95: from fd_once (svc.asm, INT 19h) with CL = 1: the two drives exchanged once more, for this start only
+%endif
         mov al, 0x10
         call cmos_rd
 %ifdef BUG_FDSWAP
@@ -158,6 +189,11 @@ fd_init:                                ; POST: types from CMOS 10h, INT 1Eh, BD
         call fd_swapt
         mov dl, 0
         adc dl, dl
+%ifdef BBOOT_ON
+        xor dl, cl
+        shl cl, 2
+        rol al, cl
+%endif
         PV mov [FD_SWAP], dl
 %endif
         mov ah, al
@@ -185,7 +221,13 @@ fd_init:                                ; POST: types from CMOS 10h, INT 1Eh, BD
         PV mov byte [FD_INIT], 0
         mov byte [0x3E], 0
         mov byte [0x3F], 0
+%ifndef M19_TWOMOTOR
         mov byte [0x40], 0
+%elifdef BUG_M19_MOTOR_WARM
+        mov byte [0x40], 0      ; RED: a motor a warm start left running is never switched off
+%else
+        mov byte [0x40], 1      ; 0.95: a warm start can leave motors running and nothing here writes the DOR: the next tick switches them off
+%endif
         mov byte [0x90], 0
         mov byte [0x91], 0
         mov word [0x94], 0xFFFF
@@ -716,6 +758,7 @@ fd_spt:                        ; M18 FL-01: BL drive, run locals -> AL = the las
         pop es
         ret
 %endif
+; 0.95 (-DM19_NO_TWOMOTOR rebuilds the older behaviour: selecting a drive stops the other drive's motor, and going back to it waits for spin-up again).
 fd_motor:                       ; motor on + drive select + DMA/IRQ enable; waits for spin-up if it was off. 40:40 = FFh until the caller ends.
         push bx
         mov cl, bl
@@ -724,6 +767,34 @@ fd_motor:                       ; motor on + drive select + DMA/IRQ enable; wait
         shl ah, cl
         mov byte [0x40], 0xFF
         mov al, [0x3F]
+%ifdef M19_TWOMOTOR
+        mov bh, al
+%ifndef BUG_M19_MOTOR_SEEN
+        and bh, ah              ; BH <> 0: THIS drive's motor is already running
+%else
+        and bh, 3               ; RED: any running motor counts as this one (no spin-up wait for the second drive)
+%endif
+%ifndef BUG_M19_MOTOR_BOTH
+        or al, ah               ; 0.95: this drive's motor, and the other one stays on if it runs (the INT 08h time-out stops both)
+%else
+        or al, 3                ; RED: both motors start
+%endif
+        and al, 3
+        mov ah, FD_SEL
+        shl ah, 4
+        or al, ah
+        mov [0x3F], al          ; 40:3F = the motor bits, and in bits 4-5 the selected drive
+        ror al, 4               ; the same as the DOR has them: motors in bits 4-5, the select in bits 0-1
+        or al, 0x0C
+%ifdef BUG_M19_MOTOR_SEL
+        cmp al, 0x3C            ; RED (tests/test_abswap.py A13): with both motors on, the DOR selects the other drive
+        jb .sel
+        xor al, 1
+.sel:
+%endif
+        mov dx, 0x3F2
+        out dx, al
+%else
         and al, ah
         mov bh, al              ; BH <> 0: already running
 %ifndef M18_NO_FL10
@@ -740,15 +811,19 @@ fd_motor:                       ; motor on + drive select + DMA/IRQ enable; wait
         or al, FD_SEL
         mov dx, 0x3F2
         out dx, al
+%endif                          ; M19_TWOMOTOR
         test bh, bh
         jnz .on
+%ifndef M19_NO_SETTLESKIP
+%ifndef BUG_M19_SKIP_MOTOR
+        mov [0x92], al          ; 0.95: a motor starts: forget the settle marker (AL = the DOR byte just written, 1Ch or 2Dh: never a drive number)
+%endif
+%endif
 %ifdef NO_G_SPIN
         mov cx, 10
         call fd_delay
 %else
-        mov al, bl              ; M9g: remember WHEN this drive's motor started (BDA tick count, one word per drive); fd_spin waits just before the data command
-        xor ah, ah
-        mov si, ax
+        FD_BLSI                 ; M9g: remember WHEN this drive's motor started (BDA tick count, one word per drive); fd_spin waits just before the data command
         shl si, 1
         mov ax, [0x6C]
         PV mov [si + FD_MST], ax
@@ -855,6 +930,11 @@ fd_recal:                       ; BL; CF = failed (two tries: the FDC gives up a
 %else
         mov bh, 2
 %endif
+%ifndef M19_NO_SETTLESKIP
+%ifndef BUG_M19_SKIP_RECAL
+        mov [0x92], bh          ; 0.95: a recalibrate forgets the settle marker (BH = 4 or 2: never a drive number)
+%endif
+%endif
 .t:
 %ifndef M14_NO_G4
         call fd_prestep         ; M14 B1/B2: SPECIFY, rate, then the step
@@ -880,45 +960,74 @@ fd_recal:                       ; BL; CF = failed (two tries: the FDC gives up a
 .f:     pop bx
 %ifndef M15_NO_FDSTATE
 %ifndef BUG_M15_FDS_RECAL
-        mov al, bl              ; M15 FDSTATE (3) F-FDS-1: a failed recalibrate leaves the head where no one knows (fd_clrchg after its seek to 1 left the cache at 1)
-        xor ah, ah
-        mov si, ax
+        FD_BLSI                 ; M15 FDSTATE (3) F-FDS-1: a failed recalibrate leaves the head where no one knows (fd_clrchg after its seek to 1 left the cache at 1)
         mov byte [si + 0x94], 0xFF
 %endif
 %endif
         stc
         ret
 .ok:    pop bx
-        mov al, bl
-        xor ah, ah
-        mov si, ax
+        FD_BLSI
 %ifndef NO_G_SETTLE
         cmp byte [si + 0x94], 0 ; M9g: the head moved unless it was known to be on track 0 already: settle before the next command
         je .st
         call fd_settle
-        mov al, bl
+%ifdef M19_NO_SETTLESKIP
+        mov al, bl              ; (not needed: fd_settle keeps SI)
         xor ah, ah
         mov si, ax
+%endif
 .st:
 %endif
         mov byte [si + 0x94], 0
         clc
         ret
-fd_seek:                        ; BL drive, BH head, CH physical cylinder; CF = failed
+fd_seek:                        ; BL drive, BH head, CH physical cylinder; CF = failed. Changes BH
+%ifdef M19_NO_SETTLESKIP
         mov al, ch
         xor ah, ah
         mov di, ax
         mov al, bl
         xor ah, ah
         mov si, ax
+%else
+        FD_BLSI
+%endif
         cmp byte [si + 0x94], 0xFF
         jne .k
-        call fd_recal
+%ifdef M19_NO_SETTLESKIP
+        call fd_recal           ; (leaves SI = the drive)
+%else
+%ifndef BUG_M19_SEEK_CX
+        push cx                 ; 0.95: CH still holds the cylinder, and fd_recal uses CX
+%endif
+        call fd_recal           ; (leaves SI = the drive)
+%ifndef BUG_M19_SEEK_CX
+        pop cx                  ; (the flags stay)
+%endif
+%endif
         jc .r
-.k:     mov al, bl
+.k:
+%ifdef M19_NO_SETTLESKIP
+        mov al, bl
         xor ah, ah
         mov si, ax
         mov ax, di
+%else
+        mov al, ch
+        mov ah, 0x80
+%ifdef BUG_M19_SKIP_USED
+        mov ah, [0x92]          ; RED: the marker is read and left, so a failed transfer keeps it
+%else
+        xchg ah, [0x92]         ; 0.95: use the settle marker up: only a transfer that completes without error sets it again
+%endif
+%ifndef BUG_M19_SKIP_DRIVE
+        xor ah, bl
+%else
+        and ah, 0xFE            ; RED: either drive's transfer counts
+%endif
+        mov di, ax              ; DI = the cylinder; high byte 0 when the marker names this drive
+%endif
 %ifdef M18_NO_FL15
         cmp [si + 0x94], al
         je .ok
@@ -956,16 +1065,37 @@ fd_seek:                        ; BL drive, BH head, CH physical cylinder; CF = 
         mov ax, di
         cmp [0x43], al
         jne .bad
+%ifdef M19_NO_SETTLESKIP
         mov ah, al
         mov al, bl
         mov dl, ah
         xor ah, ah
         mov si, ax
         mov [si + 0x94], dl
+%else
+        mov bh, 0               ; BX = the drive
+        xchg al, [bx + 0x94]    ; store the cylinder, AL = the one before
+%ifndef BUG_M19_SKIP_CYL
+        sub al, [bx + 0x94]     ; 0: the head did not move
+%else
+        xor al, al              ; RED: the cylinder is not compared
+%endif
+%endif
 %ifdef NO_G_SETTLE
         mov cx, 1               ; head settle (M6: one tick edge, 0 to 55 ms)
         call fd_delay
 %else
+%ifndef M19_NO_SETTLESKIP
+        or al, ah               ; 0: and the last transfer that completed was on this drive
+        jnz .st
+%ifndef BUG_M19_SKIP_WRITE
+        test byte [bp - 1], 1   ; 0.95: the command of this request: 45h write and 4Dh format always wait, 46h read and verify may skip
+        jz .ok
+%else
+        jmp short .ok           ; RED: a write skips too
+%endif
+.st:
+%endif
         call fd_settle          ; M9g: at least the table's settle time (15 ms)
 %endif
 .ok:    clc
@@ -975,10 +1105,16 @@ fd_seek:                        ; BL drive, BH head, CH physical cylinder; CF = 
 .r:                             ; M15 FDSTATE (3) N2-SEEK: every failure exit (recalibrate failed, a byte refused, no interrupt, no SENSE) leaves the head where no one knows
 %endif
 %endif
-.bad:   mov al, bl
+.bad:
+%ifdef M19_NO_SETTLESKIP
+        mov al, bl
         xor ah, ah
         mov si, ax
         mov byte [si + 0x94], 0xFF
+%else
+        mov bh, 0
+        mov byte [bx + 0x94], 0xFF
+%endif
 %ifdef M15_NO_FDSTATE
 .r:
 %elifdef BUG_M15_FDS_SEEK
@@ -1944,7 +2080,11 @@ flop13:
         mov al, [cs:si + 1]
 %endif
         cmp [bp - 8], al
+%ifdef M19_NO_SETTLESKIP
         ja .nf
+%else
+        ja short .nf            ; 0.95: it reaches; left to itself NASM keeps the 5-byte form once the marker write below is in the loop
+%endif
         mov cl, al
         sub cl, [bp - 8]
         inc cl                  ; sectors left on this track
@@ -1973,6 +2113,9 @@ flop13:
 %endif
         call fd_run
         jc .xfail
+%ifndef M19_NO_SETTLESKIP
+        mov [0x92], bl          ; 0.95: the settle marker: this drive's last transfer completed without error
+%endif
 .adv:   mov al, [bp - 5]
         add [bp - 4], al
         xor ah, ah
@@ -2647,7 +2790,18 @@ fps_step:                       ; AL = 07h RECALIBRATE / 0Fh SEEK, BL = drive, C
         ret
 fps_st3:                        ; settle, then a fresh SENSE DRIVE STATUS (D153 A1). AL = ST3; CF set: SI = s_fptmo (no answer) or s_fpwd (ST3 of another unit)
 %ifndef BUG_M17_FPS1_NOSETTLE
+%ifdef M19_NO_FPSFAST
         mov cx, 2               ; two tick edges = at least 54.9 ms: >= 20 ms settle, and >= 25 ms on the reversal after cylinder N
+%else
+        mov ax, [bp - 2]        ; 0.95: AL = the cylinder now, AH = N. After the recalibrate and after the long step out: two tick edges, as before (at least
+        cmp al, ah              ; 54.9 ms, so the reversal keeps its 25 ms). Each single step down starts right after the tick edge that ended the wait before
+        mov cx, 2               ; it and is over within 12 ms (SRT Ah at 250 kbps), so the next edge is at least 40 ms after the step: one edge is enough there
+%ifndef BUG_M19_FPSFAST_ALL
+        sbb cl, ch              ; CX = 1 below cylinder N, else 2
+%else
+        mov cl, 1               ; RED: one edge everywhere, the recalibrate and the long step out included
+%endif
+%endif
         call fd_delay
 %endif
         mov si, s_fptmo

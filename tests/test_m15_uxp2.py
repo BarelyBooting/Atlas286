@@ -54,12 +54,15 @@ CHANGES = [
     ('UX-S-09', None, 'help', 'Choose the year, 00 to 99. The century never changes, even at 99 to 00.', 'Choose the year. Only the last two digits change; the century stays.'),
     ('UX-S-10', None, 'help', 'Set the floppy drives and boot order, then F10. Every start? Check battery.', 'Set the drives and boot order, then F10. If this recurs, check the battery.'),
     ('UX-S-11', None, 'help', 'Asks first if anything was changed. Start-up uses the saved settings.', 'Asks first if anything was changed. The boot goes on with saved settings.'),
-    ('UX-S-12', None, 'help', 'Each is tried in turn; one that will not boot passes on. C: only: no A:.', 'Each is tried in turn until one boots. C: only never tries A:.'),
+    # v0.95 (BBOOT_ON): the finding's words stand in the first line now, and the second one tells what `B: then C:` does; both lines differ from the switch-off record
+    ('UX-S-12', None, 'help', 'Each is tried in turn; one that will not boot passes on. C: only: no A:.', 'Choose the disks to boot from. Each is tried in turn until one boots.'),
+    ('UX-S-12', None, 'help', 'Choose the disks to boot from, in order: C: then A:, A: then C:, C: only.', 'B: then C: starts drive B: as A:, and A: is B: until the next restart.'),
     ('UX-P-01', ('pb686',), 'str', None, b'CMOS settings valid; Atlas options invalid, defaults loaded. Check Setup.\r\n\0'),      # AR-96 (D281): s_cmos_at
     ('UX-P-02', None, 'str', b'8042 system flag: NOT held (warm resumes for DOS programs will cold-boot)\r\n\0', b'8042 system flag: NOT held (286 programs that reset the CPU will reboot)\r\n\0'),
     ('UX-P-03', None, 'str', b': IDENTIFY word 0 bit 15 set (packet device), not a fixed disk\r\n\0', b': packet (ATAPI) device, not a fixed disk\r\n\0'),
     ('UX-P-04', None, 'str', b'h did not finish in time (POST watchdog): skipped\r\n\0', b'h did not finish in time (POST watchdog): stopped\r\n\0'),
-    ('UX-P-05', None, 'str', b'Base memory is not 640 KB: check the RAM. System halted.\r\n\0', b'Base memory is not 640 KB: system halted. Check the RAM.\r\n\0'),
+    # 0.95 (M19_NO_LOWMEM, 045bf27): both boards take 256 to 640 KB, so the halt no longer says "not 640 KB"; the finding's order (the halt, then the remedy) stays
+    ('UX-P-05', None, 'str', b'Base memory is not 640 KB: check the RAM. System halted.\r\n\0', b'Memory fault at the top of base memory: system halted. Check the RAM.\r\n\0'),
     ('UX-P-06', None, 'str', b'CMOS check failed: defaults restored\r\n\0', b'CMOS check failed: defaults restored. See Setup.\r\n\0'),
     ('UX-P-06', None, 'str', b'RTC lost power - defaults loaded, clock reset\r\n\0', b'RTC lost power - defaults loaded, clock reset. Check Setup.\r\n\0'),
 ]
@@ -175,8 +178,8 @@ def mkhelp_out(board, defs, bug=''):
 
 
 def help_lines(inc):
-    """every text line of a help.inc (labelled or continuation), as bytes with its NUL"""
-    return [mkhelp.expand(db_bytes(m.group(1))) for m in re.finditer(r'^(?:h[ls]_\w+:)?\s+db\s+(.*)$', inc or '', re.M) if db_bytes(m.group(1))]
+    """every text line of a help.inc (hl_ first lines, hm_ second lines since 0.95, hs_ strings, unlabelled continuations), as bytes with its NUL"""
+    return [mkhelp.expand(db_bytes(m.group(1))) for m in re.finditer(r'^(?:h[lms]_\w+:)?\s+db\s+(.*)$', inc or '', re.M) if db_bytes(m.group(1))]
 
 
 def x2(board):

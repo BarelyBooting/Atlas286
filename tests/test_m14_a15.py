@@ -148,9 +148,11 @@ def run_all(root, defs=()):
         c, rem = divmod(lba0, Hl * Sl)
         h, s0 = divmod(rem, Sl)
         a, cf, r = read(m, c, h, s0 + 1, n=3)
-        ck('R5-%s a 3-sector read from LBA %d crosses sector, head and cylinder boundaries of the drive: 3 commands, data = LBA %d, %d, %d' % (tag, lba0, lba0, lba0 + 1, lba0 + 2),
+        one = '-DM19_NO_MULTI' in defs          # v0.95: one command for the run (the drive counts on in the geometry 91h gave it); before, one a sector
+        want = [tf_expect(lba0 + i, H, Sp) for i in range(3)] if one else [tf_expect(lba0, H, Sp)[:2] + (3,) + tf_expect(lba0, H, Sp)[3:]]
+        ck('R5-%s a 3-sector read from LBA %d crosses sector, head and cylinder boundaries of the drive: one command of 3 from the start CHS, data = LBA %d, %d, %d' % (tag, lba0, lba0, lba0 + 1, lba0 + 2),
            a == 0 and [m.mem(0x20000 + 512 * i, 4) for i in range(3)] == [(lba0 + i).to_bytes(4, 'little') for i in range(3)] and
-           ide.tf[-3:] == [tf_expect(lba0 + i, H, Sp) for i in range(3)], f'a={a:02X} tf={ide.tf[-3:]}')
+           ide.tf[-len(want):] == want, f'a={a:02X} tf={ide.tf[-3:]}')
         # AH=08h / 15h / 48h / 41h agree with the logical geometry
         a8, _, r8 = S.i13(m, ax=0x0800, dx=0x80)
         t15 = S.i13(m, ax=0x1500, dx=0x80)[2]
@@ -170,7 +172,7 @@ def run_all(root, defs=()):
         r42 = m.int(0x13, ax=0x4200, dx=0x80, ds=0, si=0x520, max_insn=10_000_000)
         ck('G1-%s AH=42h LBA 100 x2 on the CHS unit: success, data of LBA 100 and 101, sent as physical CHS' % tag,
            not r42['fl'] & 1 and m.mem(0x30000, 4) == (100).to_bytes(4, 'little') and m.mem(0x30200, 4) == (101).to_bytes(4, 'little') and
-           lt(ide) == tf_expect(101, H, Sp), f'ah={r42["ax"]>>8:02X} {lt(ide)}')
+           lt(ide) == (tf_expect(101, H, Sp) if '-DM19_NO_MULTI' in defs else tf_expect(100, H, Sp)[:2] + (2,) + tf_expect(100, H, Sp)[3:]), f'ah={r42["ax"]>>8:02X} {lt(ide)}')
         # L6: out of range never reaches the drive
         n0 = len(ide.log)
         a1 = read(m, Cl, 0, 1)[0] if Cl < 1024 else 4          # (cylinder 1024 cannot be expressed in CX: only the sector is tried then)
@@ -199,8 +201,9 @@ def run_all(root, defs=()):
     # R4 the other way: an LBA disk still gets E0h on its data commands
     ide = AtaIde(S.disk(8192, 1))
     m = boot(ide)
+    n0 = len(ide.tf)                                      # v0.95: POST reads sector 0 and what its first entry names (part_geo); this disk's entries are filler, so that address is any
     read(m, 0, 0, 1)
-    ck('R4-LBA an LBA disk: its data commands carry E0h (bit 6 set), no 91h is sent to it', ide.tf and all(t[6] == 0xE0 for t in ide.tf) and
+    ck('R4-LBA an LBA disk: its data commands carry E0h (bit 6 set), no 91h is sent to it', ide.tf[n0:] and all(t[6] == 0xE0 for t in ide.tf[n0:]) and all(t[6] & 0xF0 == 0xE0 for t in ide.tf) and
        not [e for e in ide.log if e[0] == 'ata-cmd' and e[2] == 0x91], f'{ide.tf[-1:]}')
 
     # ---------------------------------------------------------------- R6: counts (decision 13), on an LBA disk and a CHS unit
@@ -212,8 +215,9 @@ def run_all(root, defs=()):
             n0 = len(ide.data_cmds)
             r = m.int(0x13, ax=0x0200 | al, bx=bx, cx=1, dx=0x80, es=es, max_insn=80_000_000)
             got[name] = (r['ax'] >> 8, len(ide.data_cmds) - n0)
-        ck('R6-%s AL=0: 01h; AL=129: 09h; AL=128 at BX=0010h: success, 128 commands; AL=128 at BX=0001h: 09h; no command for a refused count' % kind,
-           got == {'0': (1, 0), '129': (9, 0), '128@10': (0, 128), '128@1': (9, 0)}, f'{got}')
+        full = 128 if '-DM19_NO_MULTI' in defs else 2            # v0.95: runs of 127 at most
+        ck('R6-%s AL=0: 01h; AL=129: 09h; AL=128 at BX=0010h: success, two commands (127 + 1); AL=128 at BX=0001h: 09h; no command for a refused count' % kind,
+           got == {'0': (1, 0), '129': (9, 0), '128@10': (0, full), '128@1': (9, 0)}, f'{got}')
 
     # ---------------------------------------------------------------- AL on error (decision 14); L4 drain; L5 error register
     blob = fixtures().get('wdac280')

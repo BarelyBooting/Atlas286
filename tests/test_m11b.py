@@ -237,7 +237,7 @@ def release_checks(img, syms, board, release, tag='', defs=GOOD_DEFS):
     base = cmos_default(); base[0x08] = 0x01; base[0x39] = 2; base[0x3D] = 0x5A; fix_sums(base)
     # Load defaults + save
     c = bytearray(base)
-    m, out = run(img, syms, c, SetupNav().keys('Restore all defaults') + [ENT, KY] + SAVE)
+    m, out = run(img, syms, c, SetupNav(board).keys('Restore all defaults') + [ENT, KY] + SAVE)      # by board: 0.95 put a Chipset page before Exit on NEAT
     got_ld = c[0x3D]
     res['R1 [%s] %s build: Load defaults + save leaves CMOS 3Dh = %02X (ROM monitor %s), checksums valid%s' % (board, k, want3d, 'Off' if release else 'On', tag)] = (
         out == 'save-reset' and got_ld == want3d and sums_ok(c), f'{out} 3Dh={got_ld:02X} sums={sums_ok(c)}')
@@ -351,11 +351,11 @@ def foreign_fixture():
     return c
 
 
-def cmos_after(img, syms):
+def cmos_after(img, syms, board):
     """-> {'ld': Load defaults + save, 'post': POST with a bad checksum, 'meas': POST with a valid CMOS (the measured-values path), 'edit': only floppy A: edited + save}, each as a 128-byte list"""
     out = {}
     c = foreign_fixture()
-    run(img, syms, c, SetupNav().keys('Restore all defaults') + [ENT, KY] + SAVE)
+    run(img, syms, c, SetupNav(board).keys('Restore all defaults') + [ENT, KY] + SAVE)
     out['ld'] = list(c)
     c = foreign_fixture(); c[0x2F] ^= 0xFF                          # bad standard checksum
     mm = Machine(img, syms, c, ram_kb=640); mm.boot(0xF0000 + syms['post_setup_hook'])
@@ -364,7 +364,7 @@ def cmos_after(img, syms):
     mm = Machine(img, syms, c, ram_kb=640); mm.boot(0xF0000 + syms['post_setup_hook'])
     out['meas'] = list(c)
     c = foreign_fixture()
-    run(img, syms, c, SetupNav().keys('Floppy A: drive type') + [RT] + SAVE)                       # floppy A: only
+    run(img, syms, c, SetupNav(board).keys('Floppy A: drive type') + [RT] + SAVE)                  # floppy A: only
     out['edit'] = list(c)
     return out
 
@@ -429,7 +429,7 @@ def golden_ar9(gold, board, defs):
 def ownership_checks(img, syms, board, golden, defs=GOOD_DEFS):
     res = {}
     fx = foreign_fixture()
-    aft = cmos_after(img, syms)
+    aft = cmos_after(img, syms, board)
     own = owned(board)
     notown = (set([0x0E]) | set(range(0x10, 0x40))) - own
     for k, nm in (('ld', 'Load defaults + save'), ('post', 'POST defaults (bad checksum)'), ('meas', 'POST measured values (valid CMOS)'), ('edit', 'an edit of floppy A: only + save')):
@@ -598,7 +598,7 @@ def text_checks(help_text, tag=''):
     # M15 UXP2 UX-S-12 (D98, CC-T): the D36 meaning in new words; the uxp2=off record (and a help.txt older than UXP2) keeps the M11b words
     uxp2 = not uxp2_off_rec(named.get('Boot order'))
     res['T3 Q2: the item Boot order no longer says A: is not tried after a C: with no boot sector%s' % tag] = (
-        'is not tried' not in r10 and (('until one boots' in r10 and 'C: only never tries A:' in r10) if uxp2 else ('passes on' in r10 and 'C: only: no A:' in r10)), repr(r10))
+        'is not tried' not in r10 and (('until one boots' in r10 and ('C: only never tries A:' in r10 or 'B: then C: starts drive B: as A:' in r10)) if uxp2 else ('passes on' in r10 and 'C: only: no A:' in r10)), repr(r10))
     lab = tuple((item.get('%d.%d' % (NAV.page('Exit'), i)) or {}).get('label') for i in (0, 1))
     res['T4 Q4: the Exit-page rows are "%s" and "%s"%s' % (EXPECT['q4'][0], EXPECT['q4'][1], tag)] = (lab == EXPECT['q4'], repr(lab))
     bar = L(string.get('bar'))
@@ -698,7 +698,7 @@ def main():
         out = {}
         for board in ('pb686', '86box-neat'):
             img, syms = build(('-DATLAS_EXT_PROBE',), board=board)
-            out[board] = cmos_after(img, syms)
+            out[board] = cmos_after(img, syms, board)
         pathlib.Path(args[1]).write_text(json.dumps(out))
         print('wrote', args[1])
         return 0

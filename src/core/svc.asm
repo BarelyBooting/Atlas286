@@ -110,6 +110,9 @@ int08:
 %else
         mov al, 0x0C
 %endif
+%ifdef BUG_M19_MOTOR_TMO
+        or al, 0x20             ; RED (tests/test_floppy_motor.py): the time-out leaves drive B's motor on
+%endif
         out dx, al
 .nm:
 %endif
@@ -1573,7 +1576,15 @@ int1a:
         cmp ah, 5
         je .st5
 %endif
-        stc                     ; 06h/07h (alarm set/reset), 08h-0Fh: not supported, CF = 1 (documented in docs/M9d.md)
+%ifndef M19_NO_ALARM
+%ifndef BUG_NO_1A_SET
+        cmp ah, 7               ; what is left below 8 is 06h (set the alarm: CH:CL:DH) and 07h (alarm off)
+        ja .no
+        jmp near alarm_1a       ; in the gap after FF57h (src/core/alarm.inc)
+.no:
+%endif
+%endif
+        stc                     ; 08h-0Fh: not supported, CF = 1 (documented in docs/M9d.md)
         retf 2
 .st3:   call rtc_settime        ; M9d: set RTC time (CF = bad value)
         retf 2
@@ -1856,6 +1867,9 @@ int19:
         sti
         mov al, 0x39            ; Atlas boot order: 0 C: then A:, 1 A: then C:, 2 C: only
         call cmos_rd
+%ifdef BBOOT_ON
+        and al, 3               ; v0.95: 3 = B: then C:. The other bits of 39h are not the boot order's (cmos.asm, the map)
+%endif
         PV mov [BOOT_ORD], al      ; (BX is clobbered by every INT 13h read below, so the order lives in the BDA)
 %ifndef M18_NO_FD11
         xor ax, ax              ; M18 FD-11 (D176, D223; tools/m18_changes.json): the boot menu's choice (BOOT_SEL), taken once; CMOS is not touched.
@@ -1863,6 +1877,15 @@ int19:
         PV mov al, [BOOT_SEL]   ; RED fixture: the choice is kept for the next INT 19h
 %else
         PV xchg al, [BOOT_SEL]
+%endif
+%ifdef BBOOT_ON
+%ifndef BUG_BBOOT_STAY          ; RED fixture: the drives stay exchanged for a later INT 19h
+        test al, al             ; 80h: the last INT 19h started B: as A: (bboot). The drives as Setup has them again, first of all
+        jns .bs1
+        call fd_straight
+        xor ax, ax
+.bs1:
+%endif
 %endif
 %ifdef ATLAS_ATAPI
         cmp al, 4
@@ -1876,6 +1899,16 @@ int19:
 %endif
         dec ax                  ; 0 A:, 1 B:, 2 C:; FFFFh = no choice
         js .bsx
+%ifdef BBOOT_ON
+        jz .bsf
+        cmp al, 1
+        mov al, 0x80
+        jne .bsf
+        call bboot
+        jmp short .bsx
+.bsf:   xchg ax, dx             ; DX = the drive
+        call .try
+%else
         cmp al, 2
         jb .bsf
         mov al, 0x80
@@ -1887,6 +1920,7 @@ int19:
         cmp word [0x7DFE], 0xAA55
         jne .bsx
         jmp 0x0000:0x7C00
+%endif
 .bsx:
 %endif
 %ifdef ATLAS_ATAPI
@@ -1896,6 +1930,31 @@ int19:
         mov cl, 1
         call boot_extra
 %endif
+%ifdef BBOOT_ON
+; v0.95: the boot order, a list of ATTEMPTS (M11b, D36): what can't be read or has no 55AAh passes on to the next. 0 C: A:, 1 A: C:, 2 C:, 3 B: C:. C: gets three
+; reads. The same order of reads as the code below (M19_NO_BBOOT), written once per drive instead of once per case
+        PV mov al, [BOOT_ORD]
+        cmp al, 3
+        jne .o1
+        call bboot
+        jmp short .hd
+.o1:    cmp al, 1
+        jne .hd
+        call .ta
+.hd:    mov si, 3
+.c1:    mov dx, 0x0080
+        call .try
+%ifdef BUG_NOBOOT_NEXT
+        jnc .nb
+%else
+        jnc .c2
+%endif
+        dec si
+        jnz .c1
+.c2:    PV cmp byte [BOOT_ORD], 0
+        jne .nb
+        call .ta
+%else
         PV cmp byte [BOOT_ORD], 1
         jne .hd
         xor dx, dx
@@ -1912,12 +1971,27 @@ int19:
 .ta:    xor dx, dx              ; M11b (D36): C: first and C: would not boot (unreadable, or readable with no 55AAh): A: is the next attempt
         call .rd
         jnc .gotA
+%endif
 .nb:
 %ifdef ATLAS_ATAPI
         mov cl, 2
         call boot_extra
 %endif
         int 0x18
+%ifdef BBOOT_ON
+.ta:    xor dx, dx              ; A:
+.try:   push dx                 ; start drive DL. Comes back only when it did not: CF set = not read, CF clear = read, but no 55AAh
+        call .rd
+        pop dx
+        jc .tr
+        cmp word [0x7DFE], 0xAA55
+        jne .tn
+        mov sp, 0x7C00
+        jmp 0x0000:0x7C00
+.tn:    clc
+.tr:    ret
+
+%endif
 .rd:
 %ifndef M14_NO_G3
         test dl, dl             ; M14 (A9): a floppy read is tried up to 4 times with a reset between (stopping at once on 80h, no disk or a dead drive). The first read after power-on may
@@ -1942,6 +2016,7 @@ int19:
         mov cx, 1
         int 0x13
         ret
+%ifndef BBOOT_ON
 .gotA:  cmp word [0x7DFE], 0xAA55
         jne .abad
         xor dl, dl
@@ -1958,6 +2033,30 @@ int19:
         jmp .nb
 .bootc: mov dl, 0x80
         jmp 0x0000:0x7C00
+%else
+
+; bboot: start the disk in drive B:, as drive A: with DL = 0. A DOS boot sector reads drive 0 whatever DL says, and DOS takes drive 0 for its A:, so the two drives
+; change places for this start (as Setup's "Swap floppy drives" does for good; on top of it when that is on). CMOS is not written. BOOT_SEL = 80h while it lasts:
+; the next INT 19h puts them back, and so does every POST. Comes back when B: did not start, the drives as they were. DS = ES = 0, in and out.
+%macro BBOOT_CODE 0             ; in the gap at F000:EFD5 (src/core/entries.asm, which has the label bboot)
+        mov cl, 1
+        call fd_once
+        PV mov byte [BOOT_SEL], 0x80
+        call int19.ta
+fd_straight:                    ; the drives as Setup has them
+        PV mov byte [BOOT_SEL], 0
+        xor cx, cx
+fd_once:                        ; CL = 1: exchanged against Setup's order; 0: Setup's order
+        cmp word [0x1E * 4 + 2], 0xF000 ; INT 1Eh still ours: fd_init picks the table of the new A:
+        jne .f
+        mov word [0x1E * 4], fd_dpt_def
+.f:     call fd_init.o
+        xor ax, ax
+        mov ds, ax
+        mov byte [0x440], 1     ; fd_init forgets a running motor (40:3F, 40:40): the next tick switches it off
+        ret
+%endmacro
+%endif
 
 %ifndef M17_NO_PRTSC
 ; M17 B2-04 (D143 T-08): INT 05h Print Screen (kb/bios-anatomy/prior-art-m17-print-screen.md). 50:00 = 00h idle / last print ok, 01h printing, FFh last print failed.

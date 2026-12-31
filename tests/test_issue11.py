@@ -10,7 +10,7 @@ I11-POST1 on ibm5170 as well (its private block moves).
              whose change line stays set after a step (no disk), still answer 80h.
   I11-I153   INT 15h AH=89h keeps CX and DX over the switch to protected mode (A20 closed at the call).
   I11-POST1  A ROM at C000h-C7FFh that lowers 40:13 by 1 KB: POST boots, keeps the lowered size and leaves the reserved KB alone.  CTL: an ordinary ROM; a ROM
-             that raises 40:13, and a machine with 512 KB on a 640 KB board, still halt at F7h.
+             that raises 40:13, still halts at F7h; a pb686 with 512 KB starts (v0.95; F7h until v0.94).
   I11-RTC4   INT 15h AH=86h: the last IRQ 8 arrives as interrupts come on.  The call must not then sleep until the next timer tick.
   I11-KBD2   A program changes Num Lock in 40:17: the next INT 16h brings the LED into line.  CTL: nothing is sent when nothing changed, or to a silent keyboard.
   I11-KBD3   40:97 bit 4 = acknowledge received, bit 5 = resend received, for a program that talks to the keyboard itself; bit 5 stays 0 during an ordinary update.
@@ -221,7 +221,7 @@ def t_post1():
     for board in ('pb686', 'ibm5170'):
         B = D.get_build((), board)
 
-        def run(rom, kb=640):
+        def run(rom, kb=640, B=B):
             m = D.M(B, rom_c0=rom)
             if kb != 640:
                 m.uc.mem_unmap(kb * 1024, (640 - kb) * 1024)
@@ -238,7 +238,9 @@ def t_post1():
         check('I11-POST1-CTL2 [%s] a ROM that raises 40:13: halt at F7h' % board, not ok and m.last_post == 0xF7, 'reached=%s last=%02X' % (ok, m.last_post))
         if board == 'pb686':
             m, ok = run(D.RETROM, 512)
-            check('I11-POST1-CTL3 [pb686] 512 KB of RAM on a 640 KB board: halt at F7h', not ok and m.last_post == 0xF7, 'reached=%s last=%02X' % (ok, m.last_post))
+            check('I11-POST1-CTL3 [pb686] 512 KB of RAM on a 640 KB board: POST boots with 511 KB', ok and rd(m, 0x413) == 511, 'reached=%s last=%02X 40:13=%d' % (ok, m.last_post, rd(m, 0x413)))
+            m, ok = run(D.RETROM, 512, D.get_build(('-DM19_NO_LOWMEM',), board))
+            check('I11-POST1-CTL4 [pb686] the same with -DM19_NO_LOWMEM (the block at its fixed place, not there): halt at F7h', not ok and m.last_post == 0xF7, 'reached=%s last=%02X' % (ok, m.last_post))
 
 
 def irq_rom(hook=None, open_=None, hang=False):
@@ -405,7 +407,7 @@ def t_kbd7():
     at = [i.address for i in Cs(CS_ARCH_X86, CS_MODE_16).disasm(m.mem(0xF0000 + a, e - a), a) if i.mnemonic == 'mov' and i.op_str == 'word ptr [bx], ax']
     if len(at) != 1:
         cnr('I11-KBD7', 'the store of ser_pump was not found: %s' % at); return
-    wr(m, 0x400, 0x3F8); wr(m, PH('CON_RED'), 1, 1)
+    wr(m, 0x400, 0x3F8); wr(m, PH('CON_RED'), 1, 1); wr(m, 0x412, m.mem(0x412, 1)[0] | 1, 1)      # the flag and its hint (priv.inc)
 
     def call(stop):
         rx[:] = [ord('s')]
@@ -502,7 +504,7 @@ def t_vid6():
     com1(VI()['CM'])
     m = vm()
     m.rx = []
-    wr(m, PH('CON_RED'), 1, 1); wr(m, 0x400, 0x3F8)
+    wr(m, PH('CON_RED'), 1, 1); wr(m, 0x412, m.mem(0x412, 1)[0] | 1, 1); wr(m, 0x400, 0x3F8)
     wr(m, 0x5000, ord('X'), 1)
     at, hit = 0xF0000 + m.syms['ser_tx'], [1]
     m.uc.hook_add(UC_HOOK_CODE, lambda uc, a, s, d: None if hit else (hit.append(1), uc.emu_stop()), None, at, at)
