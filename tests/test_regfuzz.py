@@ -14,7 +14,7 @@ is pointed at them, then the world is snapshotted again; the clean side restores
   RED-KEEP   INT 12h  XOR SI,SI, then AX = 40:13; IRET            I-KEEP
   RED-TF     INT 12h  sets TF in the caller's flags word; IRET    I-TF
   RED-CFAH   INT 13h  STC; MOV AH,0; RETF 2                       I-CFAH
-  RED-CONV   INT 1Ah  CLC; RETF 2 (AH as entered, CF clear)      I-CONV   (contract: 06h-0Fh and every AH above 05h return CF=1)
+  RED-CONV   INT 1Ah  CLC; RETF 2 (AH as entered, CF clear)      I-CONV   (contract: 08h-0Fh and every AH above 07h return CF=1)
   RED-HLT    INT 15h  STI; HLT, explicit AX=8600h, caller IF=0    I-CONV   (R25: the 86h wait HLTs only for a caller with IF = 1)
   RED-F1     -DNO_F1_13H09 (src/core/int13.asm): INT 13h AH=05h/06h/07h DL=80h fall through to AH=01h   I-CONV (contract: AH=0Ch CF=1)
 The stub REDs and RED-F1 run on --board only: they drive the fuzzer's judge with a harness stub, not board code.

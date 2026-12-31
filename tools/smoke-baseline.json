@@ -18,7 +18,8 @@
   {"date": "2026-10-25", "by": "hand edit, M18 (D176), not a --freeze", "changed": ["s0/test_m14_g2 {passed 214, failed 57} -> {passed 224, failed 58}"], "why": "M18 SV-12 (D172): A3's REDs are now -DM14_NO_G2 (drain, 287, late), -DM18_NO_SV12 (R1b, mask, irq0) and the old BUG_REINIT_PIC_ON_05 fixture. Measured with the SV-12 source in a scratch worktree: grep -c '^PASS' prints 224, grep -c '^FAIL' 58 (all RED-build lines), exit 0. The next --freeze regenerates the row and drops this key"},
   {"date": "2026-10-26", "by": "hand edit, M18, not a --freeze", "changed": ["s0/test_m12_d59 {passed 45, failed 27} -> {passed 49, failed 23}"], "why": "FD-18 (51bd6ff, D176): hd_init adds to 40:75, so in the RED builds BUG_D59_HD_LATE and BUG_D59_ONESCAN (a late hd_init) the disk ROM's count now survives and the four D1 rows of those builds pass; both REDs are still caught by their other rows (REDs missed none). Measured: 27 FAIL / 45 PASS at 51bd6ff^, 23 / 49 after. The next --freeze regenerates the row and drops this key"},
   {"date": "2026-10-28", "by": "hand edit, M18 D238-D240 (the POST checks), not a --freeze", "changed": ["s0/test_m13_iochk {passed 13, failed 3} -> {passed 16, failed 4}", "s0/test_m17_beep {passed 174, failed 108} -> {passed 170, failed 112}"], "why": "test_m13_iochk gains RED BUG_M18_HWCHK_LATE61 (D240 item 3; b1fd83b): one more RED run whose I3 must FAIL, its I1/I2 PASS lines and the caught line. test_m17_beep is unchanged (D239 item 2: expectations not edited), but tests/harness.py now reads port 61h bits 0-1 back as last written, as on an AT (b1fd83b): its RED build BUG_M17_BEEP_NORESTORE (the speaker left on) now also FAILs BP8 and BP9 on both boards, because the beep window never closes; good builds 0 FAIL, REDs missed none. Measured on f6d3e72 in the fast run 20261028-211541: grep -c '^PASS' / '^FAIL' of each suite's log."},
-  {"date": "2026-12-28", "by": "hand edit, issue 12, not a --freeze", "changed": ["s0/test_m14_g5 {passed 120, failed 37} -> {passed 121, failed 36}"], "why": "cmos_rd turns interrupts off itself since the issue 12 fix (4c52b6a), so in the -DM14_NO_G5 build an AH=02h clock read now has a short IF = 0 span (24 instructions, before 0) and A20-7 passes there. A20-7 is not one of that build's named REDs (RED_EXPECT), and all of those are still caught. Measured: A20-7 fails with -DM14_NO_G5 -DM19_NO_CMOSIF and passes with -DM14_NO_G5; no other row of A17 to A23 differs. The next --freeze regenerates the row and drops this entry"}
+  {"date": "2026-12-28", "by": "hand edit, issue 12, not a --freeze", "changed": ["s0/test_m14_g5 {passed 120, failed 37} -> {passed 121, failed 36}"], "why": "cmos_rd turns interrupts off itself since the issue 12 fix (4c52b6a), so in the -DM14_NO_G5 build an AH=02h clock read now has a short IF = 0 span (24 instructions, before 0) and A20-7 passes there. A20-7 is not one of that build's named REDs (RED_EXPECT), and all of those are still caught. Measured: A20-7 fails with -DM14_NO_G5 -DM19_NO_CMOSIF and passes with -DM14_NO_G5; no other row of A17 to A23 differs. The next --freeze regenerates the row and drops this entry"},
+  {"date": "2026-12-31", "by": "hand edit by the coordinating session for v0.95, not a --freeze", "changed": ["s0/test_setup {passed 256, failed 29} -> {passed 298, failed 28}"], "why": "0.95 has a password row below 'Restore all defaults', so in the -DBUG_DNSTOP build Down after Y still moves and N10's message goes away as it should: N10 no longer fails there as a side effect. That build is still caught by N7, and N10's own fault (-DBUG_NODIRTY) by N10. Counted in the log of GitHub run 52940749260"}
  ],
  "rows": {
   "s0/test_b1": {
@@ -760,8 +761,8 @@
    "cnr": 0
   },
   "s0/test_setup": {
-   "passed": 256,
-   "failed": 29,
+   "passed": 298,
+   "failed": 28,
    "rc": 0,
    "cnr": 0
   },

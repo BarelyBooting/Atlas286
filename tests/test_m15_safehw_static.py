@@ -13,7 +13,7 @@ the bytes (BAh, B0h, B8h), routines come from the symbols.map address ranges.  T
 SH-4: the PB686 profile (derived: defines in boards/pb686/ (board.asm + profile.inc since M16 K0a) not in boards/86box-neat/, files only pb686 includes, global labels only pb686 has) must be absent from the neat build:
 its modules not in the neat include tree or listing, its labels not in the neat symbols.map or listing, no neat instruction referencing them, no pb686-only emitter in the neat view.
 REDs (each in a scratch copy, never in src/): see RED_* below.  Counts are derived from the source, never typed."""
-import sys, os, re, json, shutil, subprocess, pathlib, tempfile, collections
+import sys, os, re, json, shutil, subprocess, pathlib, tempfile, collections, concurrent.futures
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / 'tools'))
 import safehw_scan as S
@@ -698,6 +698,16 @@ def listing_chan_rows():
     return rows
 
 
+def red_job(mutations, with_build, boards, ledger, scan_defs):
+    """One RED in its own scratch copy, in a process of its own -> the parts of full_run's answer that can be sent back"""
+    tree = scratch_copy(mutations)
+    try:
+        r = full_run(tree, with_build=with_build, boards=boards, ledger=ledger, scan_defs=scan_defs)
+    finally:
+        shutil.rmtree(tree, ignore_errors=True)
+    return dict(findings=r['findings'], built=r['built'])
+
+
 def main():
     print('SAFEHW static: boards %s; ledger %s; NASM %s' % (BOARDS, LEDGER_PATH.name, 'present' if nasm_ok() else 'ABSENT'))
     check('SH-2', 'S0 boards derived from the tree are exactly the %d this ledger covers (board_profiles)' % len([k for k in LEDGER['board_profiles'] if k != 'note']), BOARDS == sorted(k for k in LEDGER['board_profiles'] if k != 'note'), BOARDS)      # M16 K0a: the ledger's board_profiles keys, not two typed names (same answer today)
@@ -774,15 +784,25 @@ def main():
               all(lk[b] and db[b] is not None and all(v['transfers'] == 0 for v in db[b].values()) and set(db[b]) == set(dead_names) for b in BOARDS)
               and not [f for f in dead_f if f[0].startswith('LST-')], dead_f[:3])
     # ---- REDs
+    # Each RED scans (and often builds) every board in a scratch copy of its own, so they run side by side (SAFEHW_JOBS processes, at most 4 by default).
+    # red() starts one and returns its future; settle() reports them all, in the order in which they were started.
     reds = collections.OrderedDict()
+    pool = concurrent.futures.ProcessPoolExecutor(int(os.environ.get('SAFEHW_JOBS') or min(4, os.cpu_count() or 1)))
+    pending = []
 
     def red(gate, name, mutations=(), expect=(), with_build=True, ledger=None, scan_defs=None, boards=BOARDS, note='', must=()):
         """must: substrings that one expected finding's message must all contain (so the RED is caught for the planted reason, not by a neighbour)"""
-        tree = scratch_copy(mutations)
-        try:
-            r = full_run(tree, with_build=with_build, boards=boards, ledger=ledger, scan_defs=scan_defs)
-        finally:
-            shutil.rmtree(tree, ignore_errors=True)
+        fut = pool.submit(red_job, list(mutations), with_build, list(boards), ledger, scan_defs)
+        pending.append((fut, gate, name, expect, note, must))
+        return fut
+
+    def settle():
+        for a in pending:
+            red_report(*a)
+        pool.shutdown()
+
+    def red_report(fut, gate, name, expect, note, must):
+        r = fut.result()                        # an error in the job is raised here: never a quiet pass
         got = codes(r['findings'])
         hit = [c for c in got if any(c == e or c.startswith(e) for e in expect)]
         if must:
@@ -794,7 +814,6 @@ def main():
         cnr = False
         check(gate, 'RED %s: caught by %s%s%s' % (name, ','.join(hit) or 'NOTHING (gate is blind to this)', (' [source]' if a_hit else ''), (' [binary]' if b_hit else '')) + (' ' + note if note else ''), ok,
               [m for c, m in r['findings'] if c in hit][:2] or got)
-        return r
     CMDOUT = '        mov dx, M3A_ATA_CMD\n        mov al, %s\n        out dx, al\n'
     red('SH-2', 'R1 a new OUT to the ATA command register in an unledgered routine (READ 20h)',
         [('src/storage/ata.inc', None, '\nred_new_ata_cmd:\n' + CMDOUT % '0x20' + '        ret\n')], ['ATA-UNLEDGERED', 'LST-ATA-UNLEDGERED', 'LST-MISMATCH'])
@@ -900,7 +919,7 @@ def main():
     check('SH-2', 'R17 control: the planted dead routine, referenced by nothing, raises no dead-code finding', not [c for c, _ in r['findings'] if 'DEAD' in c], [f for f in r['findings'] if 'DEAD' in f[0]][:3])
     r = red('SH-2', 'R17 a new routine CALLS the dead routine %s (direct call; source and bytes)' % dn,
             [(ATA, None, plant + '\nred_dead_call:\n        call %s\n        ret\n' % dn)], ['DEAD-REFERENCED', 'LST-DEAD-REFERENCED'], ledger=led)
-    got = codes(r['findings'])
+    got = codes(r.result()['findings'])
     if nobuild:
         check('SH-2', 'R17-bin the bytes view catches the call on its own (LST-DEAD-REFERENCED)', False, 'no NASM', cnr=True)
     else:
@@ -923,6 +942,7 @@ def main():
         ['DEAD-EMITTER', 'LST-DEAD-EMITTER'], ledger=led2, must=('red_dead_emit',))
     red('SH-2', 'R17i the removed compare routine back in the image (-DM19_NO_DEADCMP)', [], ['DEAD-EMITTER', 'LST-DEAD-EMITTER'],
         with_build=False, scan_defs={b: ('M19_NO_DEADCMP',) for b in BOARDS}, must=('m3a_ata_readcmp',))
+    settle()
     # ---- RED roll-up per gate
     for gate in ('SH-2', 'SH-4'):
         pass

@@ -31,7 +31,8 @@ SCRATCH_DECL = {
 }
 # equ lines whose value lies in 200h-3FFh but which are NOT private-block offsets (I/O ports and the like); each needs a reason, and the test needs the line to exist
 SCRATCH_NOT_PRIVATE = {'NSZ_LO': 'low memory 0300h in segment 0000h, used while the NEAT code sizes the banks (src/chipset/neat/neat.asm), not the private block',
-                       'M3A_ATA_ALTSTAT': 'ATA alternate-status port 3F6h (src/storage/ata.inc)',
+                       'M3A_ATA_STAT': 'ATA alternate-status port 3F6h (src/storage/ata.inc)',
+                       'M3A_ATA_ALTSTAT': 'the same port, for writes (src/storage/ata.inc)',
                        'POST_SP': 'POST stack pointer 0200h in segment 0000h (src/core/ivt.asm), not the private block'}
 _EQU_RE = re.compile(r'^\s*([A-Za-z_][A-Za-z0-9_]*)\s+equ\s+0x([0-9A-Fa-f]+)\b', re.M)
 

@@ -843,14 +843,14 @@ Dispatch source: `src/core/svc.asm` from `int1a:` to `int18:`; constants found: 
 | 05h | set RTC date | **implemented** | `src/core/cmos.asm:rtc_setdate` | `tests/test_m9d.py:F3j`; `tests/test_m9d.py:F3l` |  |  |
 | 06h | set alarm | **not implemented** |  | `tests/test_m17_unsupported.py:U-UNSUP` |  | documented unsupported: AH returned as entered (06h), CF=1, every other register unchanged (tests/test_m17_unsupported.py U-UNSUP). CF=1 (documented stub, tests/test_m9d.py F3o); roadmap F4: INT 4Ah alarm only with a caller |
 | 07h | reset alarm | **not implemented** |  | `tests/test_m17_unsupported.py:U-UNSUP` |  | documented unsupported: AH returned as entered (07h), CF=1, every other register unchanged (tests/test_m17_unsupported.py U-UNSUP). CF=1 (F3o); F4 |
-| 08h | (not defined for the AT) | **not implemented** |  | none |  | CF=1, AH unchanged (src/core/svc.asm int1a: 'stc / retf 2' for every AH above 05h); added to the matrix 2026-10-19, audit 1.23 item 14 |
-| 09h | (not defined for the AT) | **not implemented** |  | none |  | CF=1, AH unchanged (src/core/svc.asm int1a: 'stc / retf 2' for every AH above 05h); added to the matrix 2026-10-19, audit 1.23 item 14 |
-| 0Ah | (not defined for the AT) | **not implemented** |  | none |  | CF=1, AH unchanged (src/core/svc.asm int1a: 'stc / retf 2' for every AH above 05h); added to the matrix 2026-10-19, audit 1.23 item 14 |
-| 0Bh | (not defined for the AT) | **not implemented** |  | none |  | CF=1, AH unchanged (src/core/svc.asm int1a: 'stc / retf 2' for every AH above 05h); added to the matrix 2026-10-19, audit 1.23 item 14 |
-| 0Ch | (not defined for the AT) | **not implemented** |  | none |  | CF=1, AH unchanged (src/core/svc.asm int1a: 'stc / retf 2' for every AH above 05h); added to the matrix 2026-10-19, audit 1.23 item 14 |
-| 0Dh | (not defined for the AT) | **not implemented** |  | none |  | CF=1, AH unchanged (src/core/svc.asm int1a: 'stc / retf 2' for every AH above 05h); added to the matrix 2026-10-19, audit 1.23 item 14 |
-| 0Eh | (not defined for the AT) | **not implemented** |  | none |  | CF=1, AH unchanged (src/core/svc.asm int1a: 'stc / retf 2' for every AH above 05h); added to the matrix 2026-10-19, audit 1.23 item 14 |
-| 0Fh | (not defined for the AT) | **not implemented** |  | none |  | CF=1, AH unchanged (src/core/svc.asm int1a: 'stc / retf 2' for every AH above 05h); added to the matrix 2026-10-19, audit 1.23 item 14 |
+| 08h | (not defined for the AT) | **not implemented** |  | none |  | CF=1, AH unchanged (src/core/svc.asm int1a: 'stc / retf 2' for every AH above 07h; above 05h until 0.95); added to the matrix 2026-10-19, audit 1.23 item 14 |
+| 09h | (not defined for the AT) | **not implemented** |  | none |  | CF=1, AH unchanged (src/core/svc.asm int1a: 'stc / retf 2' for every AH above 07h; above 05h until 0.95); added to the matrix 2026-10-19, audit 1.23 item 14 |
+| 0Ah | (not defined for the AT) | **not implemented** |  | none |  | CF=1, AH unchanged (src/core/svc.asm int1a: 'stc / retf 2' for every AH above 07h; above 05h until 0.95); added to the matrix 2026-10-19, audit 1.23 item 14 |
+| 0Bh | (not defined for the AT) | **not implemented** |  | none |  | CF=1, AH unchanged (src/core/svc.asm int1a: 'stc / retf 2' for every AH above 07h; above 05h until 0.95); added to the matrix 2026-10-19, audit 1.23 item 14 |
+| 0Ch | (not defined for the AT) | **not implemented** |  | none |  | CF=1, AH unchanged (src/core/svc.asm int1a: 'stc / retf 2' for every AH above 07h; above 05h until 0.95); added to the matrix 2026-10-19, audit 1.23 item 14 |
+| 0Dh | (not defined for the AT) | **not implemented** |  | none |  | CF=1, AH unchanged (src/core/svc.asm int1a: 'stc / retf 2' for every AH above 07h; above 05h until 0.95); added to the matrix 2026-10-19, audit 1.23 item 14 |
+| 0Eh | (not defined for the AT) | **not implemented** |  | none |  | CF=1, AH unchanged (src/core/svc.asm int1a: 'stc / retf 2' for every AH above 07h; above 05h until 0.95); added to the matrix 2026-10-19, audit 1.23 item 14 |
+| 0Fh | (not defined for the AT) | **not implemented** |  | none |  | CF=1, AH unchanged (src/core/svc.asm int1a: 'stc / retf 2' for every AH above 07h; above 05h until 0.95); added to the matrix 2026-10-19, audit 1.23 item 14 |
 
 ### INT10-C1  INT 10h built-in driver (while VID_BI=1)
 
