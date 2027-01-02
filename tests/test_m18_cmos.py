@@ -65,8 +65,12 @@ def setup(board, defs, c, keys):
     return m
 
 
-LD = SetupNav().keys('Restore all defaults') + [TS.ENT, TS.KY] + TS.SAVE
-FLOPPY = SetupNav().keys('Floppy A: drive type') + [TS.RT] + TS.SAVE
+def ld_keys(board, defs):               # the Exit page's place differs by board (86box-neat has a Chipset page before it)
+    img, syms = B(board, defs)
+    return SetupNav(board).checked_keys('Restore all defaults', img, syms, fixture()) + [TS.ENT, TS.KY] + TS.SAVE
+
+
+FLOPPY = SetupNav().keys('Floppy A: drive type') + [TS.RT] + TS.SAVE      # the Standard page: the same keys on both boards
 
 
 def c1(defs):
@@ -92,7 +96,7 @@ def c4(defs):
     m, r = post('86box-neat', defs, c)
     after_post = m.cmos[0x0E]
     c = bytearray(m.cmos); c[0x0D] |= 0x80          # the next read of 0Dh sees the valid-RAM bit again
-    m2 = setup('86box-neat', defs, c, LD)
+    m2 = setup('86box-neat', defs, c, ld_keys('86box-neat', defs))
     w = [v for i, v in m2.cmos_writes if i == 0x0E]
     return r and after_post & 0xC0 == 0x80 and m2.cmos[0x0E] & 0xC0 == 0x80 and bool(w), \
         f'reached={r} 0Eh after POST={after_post:02X}, after Load defaults + save={m2.cmos[0x0E]:02X} (writes to 0Eh: {["%02X" % v for v in w]})'
@@ -109,7 +113,7 @@ def c5(defs):
         w = [v for i, v in m.cmos_writes if i == 0x0E]
         seen.append(r and not w and m.cmos[0x0E] == E and len(m.cmos_writes) > 0)
         det.append(f'{name}: reached={r} writes={len(m.cmos_writes)} to 0Eh={["%02X" % v for v in w]} 0Eh={m.cmos[0x0E]:02X}')
-    for name, keys in (('Setup Load defaults + save', LD), ('Setup floppy edit + save', FLOPPY)):
+    for name, keys in (('Setup Load defaults + save', ld_keys('pb686', defs)), ('Setup floppy edit + save', FLOPPY)):
         c = fixture(E)
         m = setup('pb686', defs, c, keys)
         w = [v for i, v in m.cmos_writes if i == 0x0E]

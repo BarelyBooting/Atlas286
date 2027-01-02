@@ -61,6 +61,12 @@
      "date": "2026-12-28",
      "reason": "version 0.94: the new start-up report, Setup layout and boot menu; an adapter ROM's own interrupt line stays open; ten seconds for a busy disk; AL after an error on emulated floppies; century 19h with a year 00-79; a CMOS chip that takes no write; each fix behind its M19_NO_ switch (tools/m19_changes.json). And: a held data bus above 1 MB (M19_NO_EXTHOLD), and A20 open before Setup's reset (M19_NO_RSTA20)",
      "by": "asked for by the coordinating session, 2026-12-28, for v0.94"
+    },
+    {
+     "commit": "f022232",
+     "date": "2026-12-31",
+     "reason": "version 0.95: the items under 0.95 in CHANGELOG.md, each behind its switch in tools/m19_changes.json; with every switch added since 0.94 defined, this board builds the 0.94 bytes (b6d9394) outside the stamp",
+     "by": "asked for by the coordinating session, 2026-12-31, for v0.95"
     }
    ]
   },
@@ -123,6 +129,12 @@
      "date": "2026-12-28",
      "reason": "version 0.94: the new start-up report, Setup layout and boot menu; an adapter ROM's own interrupt line stays open; ten seconds for a busy disk; AL after an error on emulated floppies; century 19h with a year 00-79; a CMOS chip that takes no write; each fix behind its M19_NO_ switch (tools/m19_changes.json)",
      "by": "asked for by the coordinating session, 2026-12-28, for v0.94"
+    },
+    {
+     "commit": "f022232",
+     "date": "2026-12-31",
+     "reason": "version 0.95: the items under 0.95 in CHANGELOG.md, each behind its switch in tools/m19_changes.json; with every switch added since 0.94 defined, this board builds the 0.94 bytes (b6d9394) outside the stamp",
+     "by": "asked for by the coordinating session, 2026-12-31, for v0.95"
     }
    ]
   },
@@ -161,6 +173,12 @@
      "date": "2026-12-28",
      "reason": "version 0.94: the new start-up report, Setup layout and boot menu; an adapter ROM's own interrupt line stays open; ten seconds for a busy disk; AL after an error on emulated floppies; century 19h with a year 00-79; a CMOS chip that takes no write; each fix behind its M19_NO_ switch (tools/m19_changes.json)",
      "by": "asked for by the coordinating session, 2026-12-28, for v0.94"
+    },
+    {
+     "commit": "f022232",
+     "date": "2026-12-31",
+     "reason": "version 0.95: the items under 0.95 in CHANGELOG.md, each behind its switch in tools/m19_changes.json; with every switch added since 0.94 defined, this board builds the 0.94 bytes (b6d9394) outside the stamp",
+     "by": "asked for by the coordinating session, 2026-12-31, for v0.95"
     }
    ]
   },
@@ -199,6 +217,12 @@
      "date": "2026-12-28",
      "reason": "version 0.94: the new start-up report, Setup layout and boot menu; an adapter ROM's own interrupt line stays open; ten seconds for a busy disk; AL after an error on emulated floppies; century 19h with a year 00-79; a CMOS chip that takes no write; each fix behind its M19_NO_ switch (tools/m19_changes.json)",
      "by": "asked for by the coordinating session, 2026-12-28, for v0.94"
+    },
+    {
+     "commit": "f022232",
+     "date": "2026-12-31",
+     "reason": "version 0.95: the items under 0.95 in CHANGELOG.md, each behind its switch in tools/m19_changes.json; with every switch added since 0.94 defined, this board builds the 0.94 bytes (b6d9394) outside the stamp",
+     "by": "asked for by the coordinating session, 2026-12-31, for v0.95"
     }
    ]
   },
@@ -237,6 +261,12 @@
      "date": "2026-12-28",
      "reason": "version 0.94: the new start-up report, Setup layout and boot menu; an adapter ROM's own interrupt line stays open; ten seconds for a busy disk; AL after an error on emulated floppies; century 19h with a year 00-79; a CMOS chip that takes no write; each fix behind its M19_NO_ switch (tools/m19_changes.json). And: 17h read back from register 17h is not taken for an HT12",
      "by": "asked for by the coordinating session, 2026-12-28, for v0.94"
+    },
+    {
+     "commit": "f022232",
+     "date": "2026-12-31",
+     "reason": "version 0.95: the items under 0.95 in CHANGELOG.md, each behind its switch in tools/m19_changes.json; with every switch added since 0.94 defined, this board builds the 0.94 bytes (b6d9394) outside the stamp",
+     "by": "asked for by the coordinating session, 2026-12-31, for v0.95"
     }
    ]
   },
@@ -275,6 +305,12 @@
      "date": "2026-12-28",
      "reason": "version 0.94: the new start-up report, Setup layout and boot menu; an adapter ROM's own interrupt line stays open; ten seconds for a busy disk; AL after an error on emulated floppies; century 19h with a year 00-79; a CMOS chip that takes no write; each fix behind its M19_NO_ switch (tools/m19_changes.json)",
      "by": "asked for by the coordinating session, 2026-12-28, for v0.94"
+    },
+    {
+     "commit": "f022232",
+     "date": "2026-12-31",
+     "reason": "version 0.95: the items under 0.95 in CHANGELOG.md, each behind its switch in tools/m19_changes.json; with every switch added since 0.94 defined, this board builds the 0.94 bytes (b6d9394) outside the stamp",
+     "by": "asked for by the coordinating session, 2026-12-31, for v0.95"
     }
    ]
   },
@@ -313,6 +349,12 @@
      "date": "2026-12-28",
      "reason": "version 0.94: the new start-up report, Setup layout and boot menu; an adapter ROM's own interrupt line stays open; ten seconds for a busy disk; AL after an error on emulated floppies; century 19h with a year 00-79; a CMOS chip that takes no write; each fix behind its M19_NO_ switch (tools/m19_changes.json)",
      "by": "asked for by the coordinating session, 2026-12-28, for v0.94"
+    },
+    {
+     "commit": "f022232",
+     "date": "2026-12-31",
+     "reason": "version 0.95: the items under 0.95 in CHANGELOG.md, each behind its switch in tools/m19_changes.json; with every switch added since 0.94 defined, this board builds the 0.94 bytes (b6d9394) outside the stamp",
+     "by": "asked for by the coordinating session, 2026-12-31, for v0.95"
     }
    ]
   },
@@ -351,6 +393,12 @@
      "date": "2026-12-28",
      "reason": "version 0.94: the new start-up report, Setup layout and boot menu; an adapter ROM's own interrupt line stays open; ten seconds for a busy disk; AL after an error on emulated floppies; century 19h with a year 00-79; a CMOS chip that takes no write; each fix behind its M19_NO_ switch (tools/m19_changes.json)",
      "by": "asked for by the coordinating session, 2026-12-28, for v0.94"
+    },
+    {
+     "commit": "f022232",
+     "date": "2026-12-31",
+     "reason": "version 0.95: the items under 0.95 in CHANGELOG.md, each behind its switch in tools/m19_changes.json; with every switch added since 0.94 defined, this board builds the 0.94 bytes (b6d9394) outside the stamp",
+     "by": "asked for by the coordinating session, 2026-12-31, for v0.95"
     }
    ]
   },
@@ -389,6 +437,12 @@
      "date": "2026-12-28",
      "reason": "version 0.94: the new start-up report, Setup layout and boot menu; an adapter ROM's own interrupt line stays open; ten seconds for a busy disk; AL after an error on emulated floppies; century 19h with a year 00-79; a CMOS chip that takes no write; each fix behind its M19_NO_ switch (tools/m19_changes.json)",
      "by": "asked for by the coordinating session, 2026-12-28, for v0.94"
+    },
+    {
+     "commit": "f022232",
+     "date": "2026-12-31",
+     "reason": "version 0.95: the items under 0.95 in CHANGELOG.md, each behind its switch in tools/m19_changes.json; with every switch added since 0.94 defined, this board builds the 0.94 bytes (b6d9394) outside the stamp",
+     "by": "asked for by the coordinating session, 2026-12-31, for v0.95"
     }
    ]
   },
@@ -427,6 +481,12 @@
      "date": "2026-12-28",
      "reason": "version 0.94: the new start-up report, Setup layout and boot menu; an adapter ROM's own interrupt line stays open; ten seconds for a busy disk; AL after an error on emulated floppies; century 19h with a year 00-79; a CMOS chip that takes no write; each fix behind its M19_NO_ switch (tools/m19_changes.json)",
      "by": "asked for by the coordinating session, 2026-12-28, for v0.94"
+    },
+    {
+     "commit": "f022232",
+     "date": "2026-12-31",
+     "reason": "version 0.95: the items under 0.95 in CHANGELOG.md, each behind its switch in tools/m19_changes.json; with every switch added since 0.94 defined, this board builds the 0.94 bytes (b6d9394) outside the stamp",
+     "by": "asked for by the coordinating session, 2026-12-31, for v0.95"
     }
    ]
   },
@@ -465,6 +525,12 @@
      "date": "2026-12-28",
      "reason": "version 0.94: the new start-up report, Setup layout and boot menu; an adapter ROM's own interrupt line stays open; ten seconds for a busy disk; AL after an error on emulated floppies; century 19h with a year 00-79; a CMOS chip that takes no write; each fix behind its M19_NO_ switch (tools/m19_changes.json)",
      "by": "asked for by the coordinating session, 2026-12-28, for v0.94"
+    },
+    {
+     "commit": "f022232",
+     "date": "2026-12-31",
+     "reason": "version 0.95: the items under 0.95 in CHANGELOG.md, each behind its switch in tools/m19_changes.json; with every switch added since 0.94 defined, this board builds the 0.94 bytes (b6d9394) outside the stamp",
+     "by": "asked for by the coordinating session, 2026-12-31, for v0.95"
     }
    ]
   },
@@ -503,6 +569,12 @@
      "date": "2026-12-28",
      "reason": "version 0.94: the new start-up report, Setup layout and boot menu; an adapter ROM's own interrupt line stays open; ten seconds for a busy disk; AL after an error on emulated floppies; century 19h with a year 00-79; a CMOS chip that takes no write; each fix behind its M19_NO_ switch (tools/m19_changes.json)",
      "by": "asked for by the coordinating session, 2026-12-28, for v0.94"
+    },
+    {
+     "commit": "f022232",
+     "date": "2026-12-31",
+     "reason": "version 0.95: the items under 0.95 in CHANGELOG.md, each behind its switch in tools/m19_changes.json; with every switch added since 0.94 defined, this board builds the 0.94 bytes (b6d9394) outside the stamp",
+     "by": "asked for by the coordinating session, 2026-12-31, for v0.95"
     }
    ]
   },
@@ -553,6 +625,12 @@
      "date": "2026-12-28",
      "reason": "version 0.94: the new start-up report, Setup layout and boot menu; an adapter ROM's own interrupt line stays open; ten seconds for a busy disk; AL after an error on emulated floppies; century 19h with a year 00-79; a CMOS chip that takes no write; each fix behind its M19_NO_ switch (tools/m19_changes.json)",
      "by": "asked for by the coordinating session, 2026-12-28, for v0.94"
+    },
+    {
+     "commit": "f022232",
+     "date": "2026-12-31",
+     "reason": "version 0.95: the items under 0.95 in CHANGELOG.md, each behind its switch in tools/m19_changes.json; with every switch added since 0.94 defined, this board builds the 0.94 bytes (b6d9394) outside the stamp",
+     "by": "asked for by the coordinating session, 2026-12-31, for v0.95"
     }
    ]
   },
@@ -591,6 +669,12 @@
      "date": "2026-12-28",
      "reason": "version 0.94: the new start-up report, Setup layout and boot menu; an adapter ROM's own interrupt line stays open; ten seconds for a busy disk; AL after an error on emulated floppies; century 19h with a year 00-79; a CMOS chip that takes no write; each fix behind its M19_NO_ switch (tools/m19_changes.json)",
      "by": "asked for by the coordinating session, 2026-12-28, for v0.94"
+    },
+    {
+     "commit": "f022232",
+     "date": "2026-12-31",
+     "reason": "version 0.95: the items under 0.95 in CHANGELOG.md, each behind its switch in tools/m19_changes.json; with every switch added since 0.94 defined, this board builds the 0.94 bytes (b6d9394) outside the stamp",
+     "by": "asked for by the coordinating session, 2026-12-31, for v0.95"
     }
    ]
   },
@@ -629,6 +713,12 @@
      "date": "2026-12-28",
      "reason": "version 0.94: the new start-up report, Setup layout and boot menu; an adapter ROM's own interrupt line stays open; ten seconds for a busy disk; AL after an error on emulated floppies; century 19h with a year 00-79; a CMOS chip that takes no write; each fix behind its M19_NO_ switch (tools/m19_changes.json)",
      "by": "asked for by the coordinating session, 2026-12-28, for v0.94"
+    },
+    {
+     "commit": "f022232",
+     "date": "2026-12-31",
+     "reason": "version 0.95: the items under 0.95 in CHANGELOG.md, each behind its switch in tools/m19_changes.json; with every switch added since 0.94 defined, this board builds the 0.94 bytes (b6d9394) outside the stamp",
+     "by": "asked for by the coordinating session, 2026-12-31, for v0.95"
     }
    ]
   },
@@ -667,6 +757,12 @@
      "date": "2026-12-28",
      "reason": "version 0.94: the new start-up report, Setup layout and boot menu; an adapter ROM's own interrupt line stays open; ten seconds for a busy disk; AL after an error on emulated floppies; century 19h with a year 00-79; a CMOS chip that takes no write; each fix behind its M19_NO_ switch (tools/m19_changes.json)",
      "by": "asked for by the coordinating session, 2026-12-28, for v0.94"
+    },
+    {
+     "commit": "f022232",
+     "date": "2026-12-31",
+     "reason": "version 0.95: the items under 0.95 in CHANGELOG.md, each behind its switch in tools/m19_changes.json; with every switch added since 0.94 defined, this board builds the 0.94 bytes (b6d9394) outside the stamp",
+     "by": "asked for by the coordinating session, 2026-12-31, for v0.95"
     }
    ]
   },
@@ -705,6 +801,12 @@
      "date": "2026-12-28",
      "reason": "version 0.94: the new start-up report, Setup layout and boot menu; an adapter ROM's own interrupt line stays open; ten seconds for a busy disk; AL after an error on emulated floppies; century 19h with a year 00-79; a CMOS chip that takes no write; each fix behind its M19_NO_ switch (tools/m19_changes.json)",
      "by": "asked for by the coordinating session, 2026-12-28, for v0.94"
+    },
+    {
+     "commit": "f022232",
+     "date": "2026-12-31",
+     "reason": "version 0.95: the items under 0.95 in CHANGELOG.md, each behind its switch in tools/m19_changes.json; with every switch added since 0.94 defined, this board builds the 0.94 bytes (b6d9394) outside the stamp",
+     "by": "asked for by the coordinating session, 2026-12-31, for v0.95"
     }
    ]
   }

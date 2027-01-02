@@ -132,6 +132,15 @@ mt_afull:
 .w:     stosw
         inc ax
         loop .w
+%ifdef TIMING_ON
+%ifndef BUG_TM_NOHOLD           ; RED fixture: the pattern is read back at once
+        test bl, 2              ; 0.95, the first start with a new chipset setting: only the refresh keeps this window for about 0.1 s (2 x 65536 LOOPs)
+        jz .nh
+        loop $                  ; (CX = 0)
+        loop $
+.nh:
+%endif
+%endif
         xor si, si
         mov cx, bp
         mov dx, 0x1357
@@ -301,6 +310,13 @@ mt_walk:
 ; M18 UX-08: INT 09h is live during the real-mode parts of the test and fills the BDA ring. Esc (011Bh) at the head of the ring is taken out and
 ; MT_ESC set; any other key stays for whoever reads keys next, as in M17. No wait. DS = PRIV_SEG. ZF clear = Esc seen (now or before). Uses AX, BX
 mt_esc:
+%ifdef TIMING_ON
+        test byte [CHIP_F], 2   ; 0.95: the first test of a chipset setting is not cut short
+        jz .go
+        cmp al, al              ; ZF = 1: no Esc
+        ret
+.go:
+%endif
         xor ax, ax
         push ds
         push 0x40
@@ -536,9 +552,16 @@ memtest_post:
         PSEGA
         mov ds, ax
         mov byte [MT_STAT], 3                   ; skipped, until proved otherwise (a warm boot stays here)
+%ifdef TIMING_ON
+        test byte [CHIP_F], 2                   ; 0.95: a chipset setting nobody has tried is tested on a warm start too
+        jnz .tmgo
+%endif
 %ifndef BUG_B1_WARM_TEST
         cmp byte [WARM_FLG], 0
         jne .out
+%endif
+%ifdef TIMING_ON
+.tmgo:
 %endif
 %ifdef NO_B1_TEST
         jmp .out
@@ -565,7 +588,13 @@ memtest_post:
         mov al, 0x3A
         call cmos_rd
         and al, 1
-.md:    mov [MT_MODE], al
+.md:
+%ifdef TIMING_ON
+        mov ah, [CHIP_F]
+        and ah, 3
+        or al, ah
+%endif
+        mov [MT_MODE], al
 %ifdef UX08_ON
         call kb_on45                            ; M18 UX-08: keyboard interface on (drain, 45h), IRQ 1 alone open, IF = 1: INT 09h keeps every key
         mov al, 0xFD
@@ -808,6 +837,17 @@ memtest_post:
         jmp .xs
         ; ---- the verdict
 .fin:
+%ifdef TIMING_ON
+        test byte [CHIP_F], 4                   ; 0.95: an error with a chipset setting in force: the chip's own values, then the whole test again
+        jz .tmok
+        cmp byte [MT_BADN], 0
+        je .tmok
+%ifndef BUG_TM_NOBACK           ; RED fixture: the error is reported and the setting stays
+        call tm_fail
+        jmp .tmgo
+%endif
+.tmok:
+%endif
 %ifdef UX08_ON
         cli                                     ; M18 UX-08: POST's state again: IF = 0, every IRQ masked, the keyboard interface off (M14 B5)
         mov al, 0xFF

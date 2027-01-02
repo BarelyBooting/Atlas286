@@ -356,7 +356,7 @@ def run(b, fitted, until=None, **k):
     cs, ip = m.boot(stop, max_insn=120_000_000, max_resets=40)
     m.done = (cs << 4) + ip == stop and not m.hang
     m.size = int.from_bytes(m.peek(0x413, 2), 'little'), m.cmos[0x30] | m.cmos[0x31] << 8
-    m.text = bytes(m.uc.mem_read(0xB8000, 4000))[::2].decode('latin-1')
+    m.text = bytes(m.uc.mem_read(0xB8000, 4000))[::2].decode('latin-1')  # screen-textonly: POST report and notice texts only; no colour is asserted here
     m.same = before == m.snap()
     return m
 

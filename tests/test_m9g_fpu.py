@@ -27,12 +27,15 @@ def pit_setup(pw):
             div = d[0] | d[1] << 8 if len(d) == 2 else None
     return mode, div
 class MT(M):
+    hi, phase = False, 0                             # hi: a latched count comes back as its high byte twice, as on one PB686 (2026-12-29); phase: us already run at fpu_init
+    us = 1                                           # us an instruction takes (H5: 0.4, about five clocks at 12 MHz, the PB686)
     pt = None                                        # None: the harness PIT; else the probe's model time in us
     def _in(self, uc, port, size, ud):
         if self.pt is not None and port == 0x40:
             if not getattr(self, 'rq', None):
                 n = self.div or 65536
                 v = self.lat if getattr(self, 'lat', None) is not None else (n - (2 if self.mode == 3 else 1) * int(self.pt * PIT_HZ / 1e6)) % n
+                if self.hi: v = (v >> 8) * 257
                 self.rq, self.lat = [v & 255, v >> 8], None
             return self.rq.pop(0)
         return super()._in(uc, port, size, ud)
@@ -57,8 +60,8 @@ def fpu_model(m):
         st['n'] += 1
         if addr == lo:
             m.imr[0xA1] = 0x00                           # on entry to fpu_init the slave mask is 'everything open' (POST had closed it), so the probe's own masking is visible
-            if m.pt is None: m.mode, m.div = pit_setup(m.pw); m.pt = 0.0
-        if m.pt is not None: m.pt = float(st['n'])
+            if m.pt is None: m.mode, m.div = pit_setup(m.pw); m.pt = 0.0; st['t0'] = st['n']
+        if m.pt is not None: m.pt = st['n'] * m.us + m.phase
         b = bytes(uc.mem_read(addr, 2)); fl = uc.reg_read(UC_X86_REG_EFLAGS)
         if b == b'\xdb\xe3':
             st['init'] = dict(n=st['n'], IF=bool(fl & 0x200), masked=bool(m.imr[0xA1] & 0x20), f1=any(p == 0xF1 for p, v in m.pw))
@@ -66,7 +69,7 @@ def fpu_model(m):
             st['events'].append(('cw' if b[0] == 0xD9 else 'sw', st['n'] - st['init']['n'] if st['init'] else None, bool(fl & 0x200), bool(m.imr[0xA1] & 0x20)))
     m.uc.hook_add(UC_HOOK_CODE, hk, None, lo, hi)
     def hp(uc, addr, size, ud):                      # M15 A4W: m3a_pit_read's instructions are probe time too (only while the probe runs)
-        if m.pt is not None: st['n'] += 1; m.pt = float(st['n'])
+        if m.pt is not None: st['n'] += 1; m.pt = st['n'] * m.us + m.phase
     m.uc.hook_add(UC_HOOK_CODE, hp, None, 0xF0000 + syms['m3a_pit_read'], 0xF0000 + syms['m3a_pit_charge'] - 1)
     sb = 0xF0000 + syms['scan_begin']                 # M15 OROMCLN: the end of each scan phase now masks the whole slave, so 'restored as found' is read where the probe hands over: the first scan_begin
     def hs(uc, a, s_, u):
@@ -148,6 +151,34 @@ RED(f'H1 the M9g probe with the post-FNINIT settle ({kind}) reads the control wo
 # The sites are derived from the image: the OUT F0h,AL instructions between fpu_init and fpu_unmask, in address order; exactly two are required (the M9g probe).  A build where
 # that does not hold (e.g. -DNO_G_287, one F0h write) cannot carry the patch: COULD-NOT-RUN, never PASS.
 cnr = 0
+# ---- H5 (v0.95): a timer whose latched count comes back as its high byte twice, as measured on one PB686 (2026-12-29). The count read there moves in steps of
+# 257 units (about 107 us), and the first step can come at once. Each of the four waits must still last its time in the A4 table (256, 256, 32, 32 us), wherever in a step it starts.
+NEED = (256, 256, 32, 32)
+def waits(image_syms, hi):
+    global img, syms
+    keep, least = (img, syms), []
+    img, syms = image_syms
+    try:
+        for phase in range(0, 108, 6):
+            m = mk(); m.hi, m.phase, m.us = hi, phase, 0.4
+            st = fpu_model(m); t = []
+            a = 0xF0000 + syms['fpu_wt']
+            m.uc.hook_add(UC_HOOK_CODE, lambda uc, ad, sz, ud: t.append([st['n'], None, rd(m, (R(m, UC_X86_REG_SS) << 4) + R(m, UC_X86_REG_SP), 2)]), None, a, a)
+            def back(uc, ad, sz, ud):
+                if t and t[-1][1] is None and ad - 0xF0000 == t[-1][2]: t[-1][1] = st['n']
+            m.uc.hook_add(UC_HOOK_CODE, back, None, 0xF0000 + syms['fpu_init'], a - 1)
+            m.boot(0xF0000 + syms['post_scratch_clear'], max_insn=6_000_000)
+            least.append([round(((e or s) - s) * m.us) for s, e, _ in t])
+    finally:
+        img, syms = keep
+    return [min(c) for c in zip(*least)] if all(len(x) == 4 for x in least) else []
+ge = lambda w: len(w) == 4 and all(a >= b for a, b in zip(w, NEED))
+if 'fpu_wt' not in syms_g:
+    cnr += 1; print('COULD-NOT-RUN H5: no fpu_wt in this build')
+else:
+    w = waits((img_g, syms_g), False); check('H5a an ordinary timer: the four waits last at least 256, 256, 32 and 32 us', ge(w), 'shortest of 18 starts: %s' % w)
+    w = waits((img_g, syms_g), True); check('H5b a timer that gives the high byte twice: the same', ge(w), 'shortest of 18 starts: %s' % w)
+    w = waits(build(defs + ('-DM19_NO_A4WHI',), board=board), True); RED('H5b without the 257 units (-DM19_NO_A4WHI) a wait can be too short', len(w) == 4 and not ge(w), 'shortest of 18 starts: %s' % w)
 lo_, hi_ = syms_g['fpu_init'], syms_g['fpu_unmask']
 sites = [lo_ + i for i in range(hi_ - lo_ - 1) if img_g[lo_ + i:lo_ + i + 2] == bytes.fromhex('e6f0')]
 if len(sites) != 2:

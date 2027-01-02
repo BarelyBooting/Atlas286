@@ -80,4 +80,45 @@
 %macro CS_READBACK_SAVE 0
 %endmacro
 
+; 0.95, shadow RAM and Setup's Chipset page (src/chipset/shadow.asm, src/setup/setup.asm CHIPSET_PAGE).
+; Two bits per block: 00 = slot or ROM, 11 = RAM, 10 = RAM, writes go to the slot. 0Fh bits 1-0 and 3-2: C0000h, C4000h; 11h bits 5-4 and 7-6: F0000h, F8000h (p. 29).
+%define SH_IX 0xEC
+%define SH_DA 0xED
+SH_LEN  equ 4                ; bytes of one list: index, AND, OR per register, and a 0
+%define SH_NAME 'VLSI SCAMP (VL82C311)'
+%macro SH_ID 0                  ; CF = 1: this chip did not answer. Uses AX
+        call scamp_id
+        je %%y                  ; (equal: CF = 0)
+        stc
+%%y:
+%endmacro
+%macro SH_ROOM 0                ; CF = 1: no RAM behind A0000h-FFFFFh to use. Uses AX
+        SH_ID
+        jc %%x
+        SCAMP_RD 0x03           ; bit 4: the 384 KB have been moved up, and then there is no shadow RAM (p. 27, 29); map 0000 is 512 KB (p. 19)
+        and al, 0x1F
+        cmp al, 1
+        jc %%x
+        test al, 0x10
+        jz %%x
+        stc
+%%x:
+%endmacro
+%macro SH_WAIT 0                ; AL = the wait states of a RAM access. Uses AX
+        SCAMP_RD 0x05           ; bit 4 (p. 24)
+        shr al, 4
+        and al, 1
+%endmacro
+%macro SH_LISTS 0
+sh_sys: db 0x11, 0x0F, 0xF0, 0
+        db 0x11, 0x0F, 0xA0, 0
+        db 0x11, 0x0F, 0x00, 0
+sh_v16: db 0x0F, 0xFC, 0x03, 0
+        db 0x0F, 0xFC, 0x02, 0
+        db 0x0F, 0xFC, 0x00, 0
+sh_v32: db 0x0F, 0xF0, 0x0F, 0
+        db 0x0F, 0xF0, 0x0A, 0
+        db 0x0F, 0xF0, 0x00, 0
+%endmacro
+
 %define ATLAS_CHIPSET_OPS             ; src/core/rom.asm refuses to build without a chipset ops file

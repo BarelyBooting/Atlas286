@@ -107,6 +107,13 @@ try:
     r = subprocess.run([sys.executable, str(LINT), str(tmp / 'dirty.asm')], capture_output=True, text=True)
     last = r.stdout.strip().splitlines()[-1]
     check('UX-T-22 lint_bda on a violating file: exit 1, the last line ends : VIOLATIONS and smoke.py regex reads 1 violation in 1 path', r.returncode == 1 and last == 'lint_bda: 1 violation(s) in 1 path(s) : VIOLATIONS' and SMOKE_RE.search(last).groups() == ('1', '1'), '%d %s' % (r.returncode, r.stdout.strip()))
+    # 2026-12-31: a [map ...] directive is bracketed but is no memory operand (the 200 in build/vlsi-200-untested was read as one).  Both directions: the directive alone is
+    # CLEAN, and the same number as an operand, on its own line or behind the directive, is still a violation.
+    for name, text, want in (('mapdir.asm', '[map symbols build/vlsi-200-untested/symbols.map]\n', 0), ('mapop.asm', '        mov al, [200]\n', 1),
+                             ('mapboth.asm', '[map symbols build/vlsi-200-untested/symbols.map] mov al, [200]\n', 1)):
+        (tmp / name).write_text(text, encoding='utf-8')
+        r = subprocess.run([sys.executable, str(LINT), str(tmp / name)], capture_output=True, text=True)
+        check('lint_bda %s: %d violation(s), exit %d' % (name, want, want), r.returncode == want and '%d violation(s)' % want in r.stdout, '%d %s' % (r.returncode, r.stdout.strip()))
     # the live image: built here by the tool's own default path; report, do not pin
     b = subprocess.run([sys.executable, str(ROOT / 'tools' / 'build.py'), 'boards/pb686'], cwd=ROOT, capture_output=True, text=True, env={k: v for k, v in os.environ.items() if k not in ('ATLAS_NASM_DEFS', 'MKBUILD_BUG', 'ATLAS_STAMP_PLAIN')})
     live = subprocess.run([sys.executable, str(TOOL)], capture_output=True, text=True, cwd=ROOT)

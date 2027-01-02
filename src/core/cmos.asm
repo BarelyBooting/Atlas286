@@ -3,8 +3,9 @@
 ; Map: 0Eh diag, 0Fh shutdown, 10h floppy A/B nibbles (0 none,1 360K,2 1.2M,3 720K,4 1.44M,5 2.88M), 12h/19h/1Ah HDD type,
 ; 14h equipment, 15-16h base KB, 17-18h ext KB (config), 1Bh-23h drive-47 table, 2Eh/2Fh checksum (hi,lo) over 10h-2Dh,
 ; 30-31h ext KB measured by POST (outside checksum), 32h century.
-; ATLAS EXTENDED RANGE 38h-3Fh (docs/M3.md): 38h signature A2h, 39h boot order (0 C:,A: / 1 A:,C: / 2 C: only),
-; 3Ah POST (0 quick / 1 thorough), 3Bh NUM LOCK at boot, 3Ch-3Dh reserved, 3Eh/3Fh checksum (hi,lo) over 38h-3Dh.
+; ATLAS EXTENDED RANGE 38h-3Fh (docs/M3.md): 38h signature A2h, 39h bits 1-0 boot order (0 C:,A: / 1 A:,C: / 2 C: only /
+; 3 B:,C:), 3Ah bit 0 POST (0 quick / 1 thorough), 39h bits 7-2 and 3Ah bits 5-1 the Setup password (setup.asm, 0 = none), 3Bh bit 0 NUM LOCK at boot, bit 1 beep,
+; bit 2 IDE channel, bit 3 floppy swap, bits 6-4 top of base memory, bit 7 = 1 no geometry from the partition table (partgeo.inc), 3Ch-3Dh reserved, 3Eh/3Fh checksum (hi,lo) over 38h-3Dh.
 ; All edits go through a RAM shadow of the 128 bytes at 0000:0800 and are written back only by cmos_commit.
 SHB     equ 0x800
 %macro DMOFF 0                  ; RED-case switch: a build that ignores the RTC data-mode bit
@@ -298,7 +299,7 @@ cmos_defaults:                  ; shadow 0Eh,10h-3Fh to defaults; keeps the meas
         mov al, [es:SHB + 0x3B]         ; RED fixture (M18 FD-06): 3Bh bit 2 (Primary IDE channel None) kept through the defaults
         push ax
 %endif
-%ifdef M19_BASEMEM
+%ifdef M19_TOPCODE
         mov al, [es:SHB + 0x3B]         ; M19: 3Bh bits 6-4 are the top of base memory, POST's, kept through the defaults
         push ax
 %endif
@@ -359,7 +360,7 @@ cmos_defaults:                  ; shadow 0Eh,10h-3Fh to defaults; keeps the meas
         mov si, def_rel
         call def_apply
 %endif
-%ifdef M19_BASEMEM
+%ifdef M19_TOPCODE
         pop ax
 %ifndef BUG_M19_DEFAULTS_DROP           ; RED fixture: Load defaults clears the top of base memory (3Bh bits 6-4)
         and al, 0x70
@@ -427,7 +428,20 @@ cmos_measured:                  ; fold what POST measured into the shadow (needs
         mov ds, ax
         xor ax, ax
         mov es, ax
+; 15h/16h = the INSTALLED base memory, as on an AT: 640 on a full board, where 40:13 (= INT 12h) is 639 for the private block. Another BIOS compares these
+; bytes with what it finds (the IBM and Phoenix BIOS ask for F1 on a difference). Nothing in Atlas takes them as usable memory. The private block is the last
+; installed KB, so its place gives the size: a card ROM that keeps memory for itself by lowering 40:13 does not change it.
+%ifdef M19_NO_CMOSINST          ; RED fixture: the 0.94 form, 40:13 itself (639)
         mov ax, [0x13]
+%elifdef BUG_CMOSINST_BDA       ; RED fixture: from 40:13, rounded up to even: wrong once a card ROM has lowered it
+        mov ax, [0x13]
+        inc ax
+        and al, 0xFE
+%else
+        PSEGA                   ; AX = the private block's segment
+        shr ax, 6               ; its KB (639 on a full board)
+        inc ax
+%endif
         mov [es:SHB + 0x15], ax
         mov ax, [es:SHB + 0x30]
         cmp ax, 0x3C00          ; unset NVR reads FFFFh
@@ -699,7 +713,7 @@ cmos_vfy:
 %ifdef ATLAS_CMOS_VERIFY
 ; cmos_unif (ES = 0; F-5170-LOSTPWR, D390 item 7): SI = start, CX = count of shadow bytes. ZF set = every byte is the same. A chip that came up all 00h can carry
 ; a sum that fits (a sum of zeros is zero), so a range of one repeated value is never taken for saved settings. No range Atlas writes looks like that: 15h/16h hold
-; the base memory size (two different bytes) and 38h is the signature, which no legal value of 39h repeats. Clobbers AL, CX, SI.
+; the base memory size (two different bytes) and 38h is the signature, which 3Ah cannot repeat (its bit 7 is not used on these boards; 39h can, since v0.95). Clobbers AL, CX, SI.
 cmos_unif:
         mov al, [es:si]
 .l:     cmp al, [es:si]
@@ -821,7 +835,7 @@ cmos_post:                      ; RTC init + validity + checksum check at POST; 
 %endif
         test bp, 4
         jz .nofa
-%ifdef M19_BASEMEM
+%ifdef M19_TOPCODE
         mov al, [es:SHB + 0x3B]         ; M19: the range reset keeps 3Bh bits 6-4 (the top of base memory, written by POST this boot)
         and al, 0x70
         push ax
@@ -833,7 +847,7 @@ cmos_post:                      ; RTC init + validity + checksum check at POST; 
         inc di
         loop .fa
         mov byte [es:SHB + 0x38], 0xA2
-%ifdef M19_BASEMEM
+%ifdef M19_TOPCODE
         pop ax
         or [es:SHB + 0x3B], al
 %endif
@@ -885,7 +899,13 @@ cmos_post:                      ; RTC init + validity + checksum check at POST; 
 %ifdef ATLAS_CMOS_VERIFY
         test bp, 0x10
         jz .nortc
-.keptm: and bp, ~2              ; from here on as for valid settings (the size check runs, nothing is reset to defaults)
+.keptm:
+%ifdef SETUPPW_ON
+%ifndef BUG_PW_LPKEEP           ; RED fixture: the password stays
+        and word [es:SHB + 0x39], ~PW_BITS & 0xFFFF     ; v0.95: a clock that lost power means no Setup password, though the settings are kept
+%endif
+%endif
+        and bp, ~2              ; from here on as for valid settings (the size check runs, nothing is reset to defaults)
         push bx
         mov bx, pc_rtclp        ; the RTC-LP row's checkpoint and serial line, then this board's own text (the table text says "defaults loaded")
         mov al, [cs:bx]
@@ -939,16 +959,30 @@ cmos_post:                      ; RTC init + validity + checksum check at POST; 
         call cmos_szchk
 .nosz:
 %endif
+%ifdef MFM_ON
+        call mf_meas            ; 0.95: cmos_measured, but a disk type set by hand stays
+%else
         call cmos_measured
+%endif
         call cmos_commit
 %ifdef ATLAS_CMOS_VERIFY
         call cmos_vfy           ; F-5170-CMOSVFY: POST has just written its settings; a chip that does not give them back gets a line of its own
         jne .nheld              ; (CMOS-W, checkpoint DFh), after whatever the checksum line said above
-%ifdef M19_BASEMEM
+%ifdef M19_TOPCODE
 %ifndef M19_NO_PRIVLOC
         mov al, [es:SHB + 0x3B] ; ... and so does a 3Bh that does not hold the code top_put wrote this boot (the one POST keeps in the RAM home). This
-        and al, 0x70            ; build does not use those bits, so nothing is lost: the line is there because the chip is failing
+%ifdef RED_HINT                 ; build does not use those bits, so nothing is lost: the line is there because the chip is failing
+%ifdef BUG_RED_CMOSCMP          ; RED fixture: the hint bit is compared too, so a machine with redirection on gets the line at every start
+        and al, 0x70
         cmp al, [es:0x400 + PRIV_HOME]
+%else
+        xor al, [es:0x400 + PRIV_HOME]
+        test al, 0x70           ; the code only, not the hint in bit 0
+%endif
+%else
+        and al, 0x70
+        cmp al, [es:0x400 + PRIV_HOME]
+%endif
         jne .nheld
 %endif
 %endif

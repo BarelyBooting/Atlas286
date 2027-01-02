@@ -21,6 +21,7 @@ help.txt format (plain ASCII; a line starting with '#' is a comment, blank lines
                                              tools/m16_identity.py reaches NASM through NASMENV), so the switch rebuilds the old help bytes; combines with the others.
     ... | fd06=on  or   ... | fd06=off       M18 FD-06: the same for -DM18_NO_FD06 (the "Primary IDE channel" row), ATLAS_NASM_DEFS and NASMENV as beep=.
     ... | relabel=on  or  ... | relabel=off  M18.1 relabel (AR-79 D262): the same for -DM18_NO_RELABEL (relabel=off: the M18 labels), ATLAS_NASM_DEFS and NASMENV as fd06=.
+    ... | timing=on  or   ... | timing=off   0.95: the same for the wait states on the Chipset page (ATLAS_TIMING in the board's profile.inc, -DM19_NO_TIMING).
     $ <id>                                   one Setup string (status line, dialog, legend ...), then EXACTLY one text line.  <id> must be used by
     $ <id> | board=a,b                       setup.asm as hs_<id>, and every hs_<id> setup.asm uses must be defined.
     = "<phrase>"                             a phrase that many texts repeat. The ROM holds it once (hp_<n>) and a text names it by the byte 80h + n, which vstr in
@@ -39,6 +40,7 @@ import argparse, os, pathlib, re, sys, functools
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 import uxpbranch
+CHIP_ROOM = {False: 265, True: 139}      # 0.95: bytes of help text the block shadow_b (src/core/entries.asm) has room for, without and with the wait states
 HELP_LINE_MAX = 75          # THE one constant: columns 3-77 of the Setup screen (docs/M10-setup-ux-review.md section 3). Emitted into help.inc as HELP_LINE_MAX.
 BUGS = set(filter(None, os.environ.get('MKHELP_BUG', '').split(',')))
 
@@ -92,6 +94,11 @@ def abswap_off():
     return uxpbranch.abswap_off(os.environ.get('ATLAS_NASM_DEFS', '').split() + nasmenv_opts())
 
 
+def v095():
+    """v0.95: the changes this build has (uxpbranch.V095_NEEDS), whichever way NASM gets its switches"""
+    return uxpbranch.v095_on(os.environ.get('ATLAS_NASM_DEFS', '').split() + nasmenv_opts())
+
+
 def fd06_off():
     """M18 FD-06: this build leaves the "Primary IDE channel" Setup item out (-DM18_NO_FD06 in ATLAS_NASM_DEFS or in NASMENV)"""
     return uxpbranch.fd06_off(os.environ.get('ATLAS_NASM_DEFS', '').split() + nasmenv_opts())
@@ -126,9 +133,35 @@ def speed_ctl(board, root=ROOT):
     return p.exists() and re.search(r'^\s*%define\s+ATLAS_SPEED_CTL\b', p.read_text(encoding='utf-8'), re.M) is not None
 
 
+def timing_on(board, root=ROOT):
+    """0.95: the Chipset page has the wait states and the bus clock (ATLAS_TIMING in the board's profile.inc, and no -DM19_NO_TIMING)"""
+    p = pathlib.Path(root) / 'boards' / board / 'profile.inc'
+    return shadow_on(board, root) and '-DM19_NO_TIMING' not in os.environ.get('ATLAS_NASM_DEFS', '').split() + nasmenv_opts() and \
+        re.search(r'^\s*%define\s+ATLAS_TIMING\b', p.read_text(encoding='utf-8'), re.M) is not None
+
+
+def shadow_on(board, root=ROOT):
+    """0.95: the board has the Chipset page (its profile.inc defines ATLAS_SHADOW, and this build has no -DM19_NO_SHADOW)"""
+    p = pathlib.Path(root) / 'boards' / board / 'profile.inc'
+    return '-DM19_NO_SHADOW' not in os.environ.get('ATLAS_NASM_DEFS', '').split() + nasmenv_opts() and p.exists() and \
+        re.search(r'^\s*%define\s+ATLAS_SHADOW\b', p.read_text(encoding='utf-8'), re.M) is not None
+
+
+def mfmset_off(board, root=ROOT):
+    """0.95: this build has no "MFM hard disks" row. The conditions are read from src/core/priv.inc, the %ifdef / %ifndef nest around %define MFMSET_ON"""
+    m = re.search(r'^%ifdef ATLAS_OWN_CMOS\s*\n(?:(?!^%endif).*\n)*?%define MFMSET_ON\b', (ROOT / 'src/core/priv.inc').read_text(encoding='utf-8'), re.M)
+    if not m:
+        raise Refused('src/core/priv.inc: the conditions of MFMSET_ON were not found')
+    defs = {d[2:].split('=')[0] for d in os.environ.get('ATLAS_NASM_DEFS', '').split() + nasmenv_opts() if d.startswith('-D')}
+    p = pathlib.Path(root) / 'boards' / board / 'profile.inc'
+    if p.exists():
+        defs |= set(re.findall(r'^\s*%define\s+(\w+)', p.read_text(encoding='utf-8'), re.M))
+    return not all((name in defs) == (kind == 'ifdef') for kind, name in re.findall(r'^%(ifdef|ifndef)\s+(\w+)', m.group(0), re.M))
+
+
 def read_setup(path, board='pb686'):
     """-> dict(pages=[(label, [FLD,...])], labels={u_x: text}, enums={name: [labels]}, text=<source>)"""
-    text = uxpbranch.assembled_text(pathlib.Path(path).read_text(encoding='utf-8'), uxp_off(), uxp2_off(), beep_off(), fps1_off(), fd06_off(), relabel_off(), abswap_off(), not speed_ctl(board))     # M15 UXP, UXP2, M17 B2-16, FPS-1, M18 FD-06: only what this build assembles
+    text = uxpbranch.assembled_text(pathlib.Path(path).read_text(encoding='utf-8'), uxp_off(), uxp2_off(), beep_off(), fps1_off(), fd06_off(), relabel_off(), abswap_off(), not speed_ctl(board), mfmset_off(board), v095(), not shadow_on(board), not timing_on(board))     # M15 UXP, UXP2, M17 B2-16, FPS-1, M18 FD-06: only what this build assembles
     lines = text.splitlines()
     labels = {}
     for ln in lines:
@@ -208,7 +241,7 @@ def def_table(cmos_text, name='def_tab'):
 
 def enum_default(setup, deftab, label_name):
     fld = [f for _, rows in setup['pages'] for f in rows if f[0] == label_name][0]
-    reg, mask, en = int(fld[2], 0), int(fld[3], 0), fld[5]
+    reg, mask, en = int(fld[2], 0), 0x07 if fld[3] == 'SMIR_M' else int(fld[3], 0), fld[5]     # SMIR_M: 0.95, 07h or FFh by board; the default value is the same
     shift = (mask & -mask).bit_length() - 1
     v = (deftab.get(reg, 0) & mask) >> shift
     return setup['labels'][setup['enums'][en][v]]
@@ -247,7 +280,8 @@ def facts(setup, root):
     # M15 A1: the PB686 CPU speed row is an editable field (CMOS 34h bit 0) unless the build leaves the speed group out (-DM15_NO_A1, the M14 read-only text)
     noa1 = '-DM15_NO_A1' in os.environ.get('ATLAS_NASM_DEFS', '').split()
     f['SPD_LD3'] = "Only Atlas's own CMOS bytes change. The board's disk-type bytes stay." if noa1 else "Only Atlas's own CMOS bytes and CPU speed (Fast) change. Disk types stay."
-    f['SPD_H1'] = "This BIOS does not set the CPU speed. The board's own speed is kept." if noa1 else 'Choose Fast (12 MHz) or Slow (8 MHz). Used at every start-up, cold or warm.'
+    f['SPD_H1'] = "This BIOS does not set the CPU speed. The board's own speed is kept." if noa1 else ('Choose 12 MHz (Fast) or 8 MHz (Slow). Used at every start-up, cold or warm.' if 'POSTWORDS_ON' in v095() else
+                                                                                                        'Choose Fast (12 MHz) or Slow (8 MHz). Used at every start-up, cold or warm.')
     # M15 UXP2 (UX-S-06): the chord is spelled Ctrl-Alt-..., as POST and the monitor write Ctrl-Alt-Del; -DM15_NO_UXP2 keeps the old spelling
     f['SPD_H2'] = 'Read-only. There is nothing to change here.' if noa1 else ('Saved with F10. Ctrl+Alt+keypad minus switches it until the next start-up.' if uxp2_off() else
                                                                              'Saved with F10. Ctrl-Alt-keypad minus switches it until the next start-up.')
@@ -274,9 +308,13 @@ def parse_help(text, where='help.txt'):
             continue
         if ln[0] in '@$' and (len(ln) == 1 or ln[1] == ' '):
             parts = [p.strip() for p in ln[1:].split('|')]
-            boards, uxp, uxp2, beep, fps1, fd06, relabel, abswap = None, None, None, None, None, None, None, None
+            boards, uxp, uxp2, beep, fps1, fd06, relabel, abswap, timing, mfm = (None,) * 10
+            has = {}
+            while parts and re.fullmatch(r'(has|not)=(%s)' % '|'.join(uxpbranch.V095_NEEDS), parts[-1]):      # v0.95: `| has=BBOOT_ON` / `| not=BBOOT_ON`, last on the line
+                k, _, v = parts.pop().partition('=')
+                has[v] = k == 'has'
             while parts and (parts[-1].startswith('board=') or parts[-1].startswith('uxp=') or parts[-1].startswith('uxp2=') or parts[-1].startswith('beep=') or parts[-1].startswith('fps1=')
-                             or parts[-1].startswith('fd06=') or parts[-1].startswith('relabel=') or parts[-1].startswith('abswap=')):
+                             or parts[-1].startswith('fd06=') or parts[-1].startswith('relabel=') or parts[-1].startswith('abswap=') or parts[-1].startswith('timing=') or parts[-1].startswith('mfm=')):
                 q = parts.pop()
                 if q.startswith('board='):
                     boards = set(q[6:].split(','))
@@ -288,22 +326,26 @@ def parse_help(text, where='help.txt'):
                     beep = q[5:]
                 elif q in ('fps1=on', 'fps1=off'):
                     fps1 = q[5:]
+                elif q in ('timing=on', 'timing=off'):
+                    timing = q[7:]
                 elif q in ('fd06=on', 'fd06=off'):
                     fd06 = q[5:]
                 elif q in ('relabel=on', 'relabel=off'):
                     relabel = q[8:]
                 elif q in ('abswap=on', 'abswap=off'):
                     abswap = q[7:]
+                elif q in ('mfm=on', 'mfm=off'):
+                    mfm = q[4:]
                 else:
                     raise Refused('%s:%d: bad qualifier `%s` (want uxp=on, uxp=off, uxp2=on, uxp2=off, beep=on, beep=off, fps1=on or fps1=off)' % (where, n, q))
             if ln[0] == '@':
-                if len(parts) != 2 or not re.fullmatch(r'\d+\.(\d+|\*)', parts[0]):
+                if len(parts) != 2 or not re.fullmatch(r'(\d+|C)\.(\d+|\*)', parts[0]):
                     raise Refused('%s:%d: bad item header (want `@ <page>.<row> | <label>`)' % (where, n))
-                cur = dict(kind='@', key=parts[0], label=parts[1], boards=boards, uxp=uxp, uxp2=uxp2, beep=beep, fps1=fps1, fd06=fd06, relabel=relabel, abswap=abswap, lines=[], lineno=n)
+                cur = dict(mfm=mfm, kind='@', key=parts[0], label=parts[1], boards=boards, uxp=uxp, uxp2=uxp2, beep=beep, fps1=fps1, fd06=fd06, relabel=relabel, abswap=abswap, timing=timing, has=has, lines=[], lineno=n)
             else:
                 if len(parts) != 1 or not re.fullmatch(r'[a-z][a-z0-9_]*', parts[0]):
                     raise Refused('%s:%d: bad string header (want `$ <id>`, lower case letters, digits, _)' % (where, n))
-                cur = dict(kind='$', key=parts[0], label=None, boards=boards, uxp=uxp, uxp2=uxp2, beep=beep, fps1=fps1, fd06=fd06, relabel=relabel, abswap=abswap, lines=[], lineno=n)
+                cur = dict(mfm=mfm, kind='$', key=parts[0], label=None, boards=boards, uxp=uxp, uxp2=uxp2, beep=beep, fps1=fps1, fd06=fd06, relabel=relabel, abswap=abswap, timing=timing, has=has, lines=[], lineno=n)
             recs.append(cur)
         else:
             if cur is None:
@@ -330,7 +372,7 @@ def arrows(t):
 def ustrings(setup, root=ROOT):
     """0.94: the `USTR name, 'text'` lines of setup.asm (as this build assembles it) and of the POST screen: texts drawn by vstr, so they can be packed too"""
     p = pathlib.Path(root) / 'src/core/postscr.asm'
-    src = setup['text'] + '\n' + (p.read_text(encoding='utf-8') if p.exists() else '')
+    src = setup['text'] + '\n' + (uxpbranch.assembled_text(p.read_text(encoding='utf-8'), False, v095=v095()) if p.exists() else '')      # 0.95: the POST screen's words as this build has them
     return dict(re.findall(r"^\s+USTR\s+(\w+)\s*,\s*'([^']*)'", src, re.M))
 
 
@@ -398,11 +440,18 @@ def resolve(help_text, setup, board, root=ROOT, where='help.txt'):
     state5 = 'off' if fd06_off() else 'on'
     state6 = 'off' if relabel_off() else 'on'
     state7 = 'off' if abswap_off() else 'on'
+    state8 = 'off' if mfmset_off(board) else 'on'
     recs = [r for r in recs if r.get('uxp') in (None, state) and r.get('uxp2') in (None, state2) and r.get('beep') in (None, state3) and r.get('fps1') in (None, state4)
-            and r.get('fd06') in (None, state5) and r.get('relabel') in (None, state6) and r.get('abswap') in (None, state7)]          # M15 UXP, UXP2, M17 B2-16, FPS-1: a record for the other switch state belongs to the other build
+            and r.get('timing') in (None, 'on' if timing_on(board, root) else 'off') and r.get('fd06') in (None, state5) and r.get('relabel') in (None, state6) and r.get('abswap') in (None, state7) and r.get('mfm') in (None, state8) and all((n in v095()) == w for n, w in r.get('has', {}).items())]          # M15 UXP, UXP2, M17 B2-16, FPS-1: a record for the other switch state belongs to the other build
     items = item_list(setup)
     fl = facts(setup, root)
     keys = {'%d.%d' % (p, r): (lab, fld) for p, r, lab, fld in items}
+    chp = [p for p, (lab, _) in enumerate(setup['pages']) if lab == 'u_pc']
+    for rec in recs:                                # 0.95: the page number counts the pages every board has; C is the Chipset page, which stands before Exit where there is one
+        if rec['kind'] == '@':
+            pg, row = rec['key'].split('.')
+            rec['key'] = ('%d.%s' % (chp[0], row) if chp else None) if pg == 'C' else '%d.%s' % (int(pg) + bool(chp and int(pg) >= chp[0]), row)
+    recs = [r for r in recs if r['key'] is not None]
     refs = sorted(set(re.findall(r'\bhs_([a-z][a-z0-9_]*)\b', setup['text'])))
     for rec in recs:                                # `<page>.*`: the row is the item of that page with this label
         if rec['kind'] == '@' and rec['key'].endswith('.*'):
@@ -491,11 +540,26 @@ def build(help_text, setup, board, root=ROOT, where='help.txt'):
             return ', '.join(parts)
         parts.append('0')
         return 'db ' + ', '.join(parts)
+    chp = next((str(p) for p, (lab, _) in enumerate(setup['pages']) if lab == 'u_pc'), None)
+    line2, both = {}, {}
+    gap, room = [], CHIP_ROOM[timing_on(board, root)]
     for k in order:
         if k in chosen:
             r = chosen[k]
-            out.append('hl_%s: %s' % (k.replace('.', '_'), db(r['text'][0])))
-            out.append('       %s' % db(r['text'][1]))
+            if shadow_on(board, root) and tuple(r['text']) in both:         # 0.95: the same two lines as an item before it: the same bytes
+                out.append('hl_%s equ %s' % (k.replace('.', '_'), both[tuple(r['text'])]))
+                continue
+            both[tuple(r['text'])] = 'hl_%s' % k.replace('.', '_')
+            size, lab2 = [len(pack(t, ph, None)) + 1 for t in r['text']], 'hm_%s' % k.replace('.', '_')
+            again = shadow_on(board, root) and size[1] > 3 and line2.get(r['text'][1])      # 0.95: the ROMs with the Chipset page keep a repeated second line once
+            line2.setdefault(r['text'][1], lab2)
+            two = ['hl_%s: %s' % (k.replace('.', '_'), db(r['text'][0])), '       db 1\n       dw %s' % again if again else '%s: %s' % (lab2, db(r['text'][1]))]
+            size = size[0] + (3 if again else size[1])
+            if k.split('.')[0] == chp and size <= room:     # 0.95: what fits of the Chipset page's texts goes into its block (src/core/entries.asm shadow_b)
+                gap += two
+                room -= size
+            else:
+                out += two
     for s in refs:
         if s in schosen:
             out.append('hs_%s: %s' % (s, db(schosen[s]['text'][0])))
@@ -503,7 +567,7 @@ def build(help_text, setup, board, root=ROOT, where='help.txt'):
         out.append('hp_tab:')
         out += ['        db %d, %s' % (len(q), db(p, False, p)) for p, q in zip(ph, phrase_table(ph))]
         us = ustrings(setup, root)
-        out[1:1] = ['%ifdef HELP_DEFS'] + [x for n, t in us.items() for x in ("%%define UT_%s '%s'" % (n, t), '%%define UP_%s %s' % (n, db(arrows(t), False)))] + ['%else']
+        out[1:1] = ['%ifdef HELP_DEFS'] + [x for n, t in us.items() for x in ("%%define UT_%s '%s'" % (n, t), '%%define UP_%s %s' % (n, db(arrows(t), False)))] + ['%macro HELP_CHIPSET 0'] + gap + ['%endmacro', '%else']
         out.append('%endif')
     stats = dict(items=len(keys), strings=len(refs), longest=max([len(t) for r in list(chosen.values()) + list(schosen.values()) for t in r['text']] or [0]))
     return '\n'.join(out) + '\n', stats

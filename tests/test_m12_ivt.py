@@ -332,6 +332,27 @@ def monitor_v05(B, tag, suite):
             check(f'M1z [{tag}] fixture: all of 60h-67h at the default (the M17 form) passes the V05 rule', okd, whyd)
     return ok
 
+def probe_restores(board):
+    """A1b: the probe the A1 rule names puts back every word it writes (first call of a cold POST). RED: its two `mov [0], si` NOPed in a copy of the image."""
+    B = get_build((), board)
+    if 'base_probe' not in B['syms']:
+        cnr(f'A1b [{board}] base_probe puts back every word it probes', 'no base_probe symbol in this build'); return
+    lo, ret = B['syms']['base_probe'], B['syms']['base_probe.sized'] + 4
+    at = [i for i in range(lo, ret) if B['img'][-0x10000:][i:i + 4] == bytes([0x89, 0x36, 0, 0])]
+    def changed(img):
+        m = M12(dict(B, img=img), cmos_default())
+        before = []
+        read = lambda: [bytes(m.uc.mem_read(k * 1024, 2)) for k in range(640)]
+        m.uc.hook_add(UC_HOOK_CODE, lambda uc, ad, sz, ud: before or before.append(read()), None, 0xF0000 + lo, 0xF0000 + lo)
+        m.boot(0xF0000 + ret)
+        return [k for k, (a, b) in enumerate(zip(before[0], read())) if a != b] if before else None
+    good = changed(B['img'])
+    check(f'A1b [{board}] base_probe puts back every word it probes, 0 to 639 KB', len(at) == 2 and good == [], f'restores found {len(at)}; KB changed: {good if good is None else good[:6]}')
+    bad = bytearray(B['img'])
+    for i in at: bad[len(bad) - 0x10000 + i:len(bad) - 0x10000 + i + 4] = b'\x90' * 4
+    red = changed(bytes(bad))
+    check(f'A1bx [{board}] fixture: with the restores NOPed the same check sees changed words', bool(red), f'KB changed: {red and red[:6]} ({red and len(red)} in all)')
+
 def audit_ivt(defs, tag):
     import audit
     m, img, syms = audit.run(list(defs), 'pb686')
@@ -343,6 +364,7 @@ def audit_ivt(defs, tag):
 # ======================================================================================================================== run
 suite = load_suite()
 audit_ivt((), 'pb686')
+for b_ in ('pb686', '86box-neat'): probe_restores(b_)
 mtx, mtx_src = matrix_ivt()
 for board in ('pb686', '86box-neat'):
     B = get_build((), board)

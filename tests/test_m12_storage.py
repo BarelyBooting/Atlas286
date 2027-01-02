@@ -146,13 +146,23 @@ def fields(src):
 
 
 # ======================================================================================================================================
-def run_all(defs, label=''):
+def mode_always(img, syms):
+    """planted fault for E3: ro_mode's `jne ro_geo.no` (no disk in use: a dash) made two NOPs, so Setup shows a translation for a disk Atlas does not use"""
+    a = syms['ro_mode']; at = [i for i in range(a, a + 12) if img[i] == 0x75 and i + 2 + (img[i + 1] ^ 0x80) - 0x80 == syms['ro_geo.no']]
+    assert len(at) == 1, 'ro_mode: its jump to ro_geo.no not found'
+    at = at[0]
+    b = bytearray(img); b[at:at + 2] = b'\x90\x90'
+    return bytes(b), syms
+
+
+def run_all(defs, label='', patch=None):
     res = {}
 
     def ck(name, ok, msg=''):
         res[name] = (bool(ok), msg)
 
     pb = build(defs, board='pb686')
+    if patch: pb = patch(*pb)
     img, syms = pb
     A15 = '-DM14_NO_A15' not in defs              # M14 A15: the refusal reason and the Setup text of an unsupported disk follow the build
     IDEW = 'ATA' if '-DM18_NO_IDEW' in defs else 'IDE'      # M18 D225 (AR-46 item 3): "IDE" in user-visible text
@@ -474,7 +484,7 @@ def run_all(defs, label=''):
     ck('H10 AH=47h (EDD extended seek): last sector of each disk succeeds, one past it fails 40h (seek failed; D60 Q3 audit, was 04h), packet size 8 fails 01h, a non-zero high LBA fails 01h; AH=41h still advertises the extended-access subset (CX bit 0) it belongs to',
        res47 == {'m_ok': (0, False), 'm_end': (0x40, True), 's_ok': (0, False), 's_end': (0x40, True), 'size8': (1, True), 'hi': (1, True)} and r41['bx'] == 0xAA55 and r41['cx'] & 1, f'{res47} cx={r41["cx"]:X}')
     # the data path on the wire: IDENTIFY and read / write / verify (AH=02h, 03h, 04h, 42h, 43h) for both units, with the DEV bit and the LBA bit
-    ide, m = two()
+    ide, m = two(); post = ide.wire[:]                    # v0.95: POST's own reads (part_geo): the filler in these disks' partition entries names any address
     i13(m, ax=0x0201, bx=0, cx=3, dx=0x80, es=0x0200)
     i13(m, ax=0x0201, bx=0, cx=3, dx=0x81, es=0x0200)
     i13(m, ax=0x0301, bx=0, cx=4, dx=0x81, es=0x0200)
@@ -484,9 +494,9 @@ def run_all(defs, label=''):
     m.uc.mem_write(0x520, struct.pack('<BBHHHQ', 0x10, 0, 1, 0x0000, 0x0500, 9))
     m.int(0x13, ax=0x4300, dx=0x81, ds=0, si=0x520, max_insn=6_000_000)
     m.int(0x13, ax=0x4200, dx=0x80, ds=0, si=0x520, max_insn=6_000_000)
-    w = ide.wire
+    w = ide.wire[len(post):]
     ck('H11 the data path on the wire: master commands carry drive/head E0h (LBA, DEV=0), slave commands F0h (LBA, DEV=1); IDENTIFY went to both units; read 20h, write 30h, verify 40h reached the right unit through AH=02h/03h/04h/42h/43h',
-       all(h == 0xE0 for u, c, h in w if u == 0) and all(h == 0xF0 for u, c, h in w if u == 1) and (0, 0x20) in [(u, c) for u, c, h in w] and (1, 0x20) in [(u, c) for u, c, h in w] and (1, 0x30) in [(u, c) for u, c, h in w] and
+       all(c == 0x20 and h & 0xF0 == 0xE0 | u << 4 for u, c, h in post) and all(h == 0xE0 for u, c, h in w if u == 0) and all(h == 0xF0 for u, c, h in w if u == 1) and (0, 0x20) in [(u, c) for u, c, h in w] and (1, 0x20) in [(u, c) for u, c, h in w] and (1, 0x30) in [(u, c) for u, c, h in w] and
        (1, 0x40) in [(u, c) for u, c, h in w] and (0, 0x40) in [(u, c) for u, c, h in w] and ide.dev[1].media[9 * 512:9 * 512 + 8] != bytes(8) and {0, 1} <= {e[1] for e in ide.log if e[0] == 'ata-cmd' and e[2] == 0xEC}, f'{w}')
 
     # ---------------------------------------------------------------- I. D51: the device-pair matrix and the channel
@@ -582,7 +592,931 @@ def help_without(label='Fixed disk 1'):
     return chr(10).join(out), ids.pop()
 
 
+# ---------------------------------------------------------------- SPIN (0.95): a disk that is still spinning up (src/storage/spinup.inc)
+# MODELLED on what one PB686 showed on 2026-12-29 with a 1991 WD drive: after power-on no drive for tens of seconds, later status 50h with the ATA
+# signature; a sister drive that had stopped showed status 00h with that signature. The model is logic only: not a drive, and its time is model time.
+class SpinDev(AtaDev):
+    """an AtaDev that is not ready until `ready_s` seconds after hd_init starts: status `spin` (00h, 10h or 80h), the signature, commands ignored.
+    A software reset does not shorten it. `blip_s`: one status read at or after that time reads 02h (IDX alone), once."""
+    def __init__(self, ready_s, spin=0x00, blip_s=None, **kw):
+        kw.setdefault('model', 'SPIN %g' % ready_s)
+        super().__init__(8192, content=media(8192, 7), **kw)
+        self.ready_us, self.spin = ready_s * 1e6, spin
+        self.blip_us = None if blip_s is None else blip_s * 1e6
+
+
+class SpinIde(AtaIde):
+    """AtaIde plus spinning disks, and ATA's single device configuration: a unit that is not there is answered by the other one, status 00h and
+    its task file (`noise`: those status bytes instead, as the drive above does once it is ready: CDh, DDh, EDh; `where`: a pair of labels,
+    the noise is read only by the code between them, any other code reads 00h: nothing drives the bus, so the value is what the last fetch left there)."""
+    def __init__(self, master=None, slave=None, noise=(), where=None, **k):
+        super().__init__(master, slave, **k)
+        self.where, self.at = where, None
+        self.noise, self.early, self.nn = tuple(noise), [], 0
+
+    def spinning(self):
+        d = self.dev[self.sel]
+        return d if isinstance(d, SpinDev) and self.clock() < d.ready_us else None
+
+    def partner(self):
+        """the device that answers for the selected, absent unit (or None)"""
+        return None if self.dev[self.sel] is not None or self.float_value is not None else self.dev[1 - self.sel]
+
+    def rd(self, port, size):
+        o = self.partner()
+        if o is not None and (0x1F1 <= port <= 0x1F5 or port in (0x1F7, 0x3F6)):
+            if port in (0x1F7, 0x3F6):
+                self.polls += 1
+                if not self.noise or (self.where and not self.at(*self.where)):
+                    return 0
+                self.nn += 1
+                return self.noise[self.nn % len(self.noise)]
+            if isinstance(o, AtaDev):
+                return o.regs[port - 0x1F0]
+            r = self.saved[1 - self.sel]            # an ATAPI device: (status, error, count, byte count low, high, ...)
+            return {0x1F1: r[1], 0x1F2: r[2], 0x1F3: 1, 0x1F4: r[3], 0x1F5: r[4]}[port]
+        d = self.spinning()
+        if d is not None and port in (0x1F7, 0x3F6):
+            self.polls += 1
+            if d.blip_us is not None and self.clock() >= d.blip_us:
+                d.blip_us, d.blipped = None, True
+                return 0x02
+            return d.spin
+        return super().rd(port, size)
+
+    def wr(self, port, val, size):
+        o = self.partner()
+        if o is not None and 0x1F2 <= port <= 0x1F5 and isinstance(o, AtaDev):
+            o.regs[port - 0x1F0] = val & 255
+            return
+        if port == 0x1F7 and self.spinning() is not None:
+            self.early.append((self.sel, val & 255))
+            return
+        super().wr(port, val, size)
+
+
+def spin_boot(img, syms, ide, us_per_io=40.0, ide2=None, max_insn=40_000_000):
+    """POST to the Setup hook under the clock of tests/test_m14_g1.py (from hd_init to cmos_post). -> (machine, PIT wraps of 27.46 ms spent there)"""
+    from test_m14_g1 import ClockMachine, WRAP_US
+    c = cmos_default()
+    c[0x39] = c[0x3D] = 0
+    fix_sums(c)
+    m = ClockMachine(img, syms, c, ram_kb=640, us_per_io=us_per_io)
+    m.ide, m.ide2 = ide, ide2
+    for x in (ide, ide2):
+        if x is not None:
+            x.clock = lambda: m.us
+            x.at = lambda lo, hi: syms[lo] <= m.uc.reg_read(UC_X86_REG_IP) < syms[hi]
+    m.add_card(0x3D4)
+    t = {}
+
+    def start(uc, a, s, u):
+        m.on, t['a'] = True, m.us
+
+    def stop(uc, a, s, u):
+        if m.on:
+            m.on, t['b'] = False, m.us
+    a0, a1 = 0xF0000 + syms['hd_init'], 0xF0000 + syms['cmos_post']
+    m.uc.hook_add(UC_HOOK_CODE, start, None, a0, a0)
+    m.uc.hook_add(UC_HOOK_CODE, stop, None, a1, a1)
+    m.boot(0xF0000 + syms['post_setup_hook'], max_insn=max_insn)
+    return m, (t['b'] - t['a']) / WRAP_US if 'b' in t else float('inf')
+
+
+def run_spin(defs, only=None):
+    """the SPIN rows on the build with `defs`; `only` = the row names to run (a RED runs the rows it must fail)"""
+    res = {}
+    want_ = lambda n: only is None or n in only
+
+    def ck(name, ok, msg=''):
+        res[name] = (bool(ok), msg)
+    from test_m14_g1 import WRAP_US
+    img, syms = build(defs, board='pb686')
+    old = build(('-DM19_NO_SPINUP',), board='pb686')
+    W = lambda sec: sec * 1e6 / WRAP_US             # seconds -> wraps
+    P = int(re.search(r'^HD_POST_WRAPS\s+equ\s+(\d+)', (ROOT / 'src/core/int13.asm').read_text(), re.M).group(1))
+    S = int(re.search(r'^HD_SEC_WRAPS\s+equ\s+(\d+)\s', (ROOT / 'src/core/int13.asm').read_text(), re.M).group(1))
+
+    def units(m):
+        return [pv(m, 'HD_UNIT', 2) >> 8 * i & 255 for i in range(pv(m, 'HD_PRES'))]
+
+    def row(name, what, want, lo, hi, us=40.0, sec=None, ide=None, **ik):
+        """boot one channel model; want = the units of the disks found, lo/hi = PIT wraps"""
+        if not want_(name):
+            return None
+        ide = ide or SpinIde(**ik)
+        m, w = spin_boot(img, syms, ide, us_per_io=us, ide2=sec)
+        got, tx = units(m), text(m)
+        ok = got == want and lo <= w <= hi and ('CMOS settings valid' in tx) and ('Hard disk 0: none' in tx) == (not want)
+        ck('%s %s' % (name, what), ok and not ide.early and not (sec and sec.early),
+           'units %s (want %s), %.0f wraps (want %d-%d), commands to a drive that was not ready %s' % (got, want, w, lo, hi, ide.early + (sec.early if sec else [])))
+        return m
+
+    for n, t in (('SP1', 5), ('SP2', 20)):
+        row(n, 'one disk, status 00h with the signature for %d s: found' % t, [0], W(t) - 2, W(t) + 40, master=SpinDev(t))
+    row('SP3', 'status 10h (DRDY clear) for 5 s: found, no command before it is ready', [0], W(5) - 2, W(5) + 40, master=SpinDev(5, spin=0x10))
+    row('SP4', 'never ready: "Hard disk 0: none" when the one 31 s budget is spent, POST goes on', [], P - 3, P + 40, master=SpinDev(1e6))
+    row('SP5', 'slave only, 8 s: the slave answering for the missing master does not use up the wait, found as 80h', [1], W(8) - 2, W(8) + 40, slave=SpinDev(8))
+    row('SP6', 'two disks ready at the same time, 8 s: both found', [0, 1], W(8) - 2, W(8) + 40, master=SpinDev(8), slave=SpinDev(8))
+    # KNOWN LIMITATION, pinned (docs/KNOWN-LIMITATIONS.md): the registers cannot tell a slower second disk from a missing one
+    row('SP7', 'LIMITATION: slave ready at 3 s, master at 9 s: the slave alone at this start', [1], W(3) - 2, W(3) + 40, master=SpinDev(9), slave=SpinDev(3))
+    row('SP8', 'LIMITATION: master ready at 3 s, slave at 9 s: the master alone at this start', [0], W(3) - 2, W(3) + 40, master=SpinDev(3), slave=SpinDev(9))
+    row('SP9', '... and a restart with both spinning finds both', [0, 1], 0, 40, master=SpinDev(0), slave=SpinDev(0))
+    m = row('SP10', 'a spinning master (5 s) beside a packet device: the disk is found', [0], W(5) - 2, W(5) + 40, master=SpinDev(5), slave=Dev('cd', None))
+    if m is not None:
+        ck('SP10b ... and the packet device too', pv(m, 'AT_T1') == 1, 'AT_T1=%d' % pv(m, 'AT_T1'))
+    if want_('SP11'):
+        m, w = spin_boot(img, syms, SpinIde(master=SpinDev(5), noise=(0xCD, 0xDD, 0xED)))
+        ck('SP11 a missing slave that reads CDh/DDh/EDh (the drive above, once ready) does not end the master\'s wait', units(m) == [0], 'units %s, %.0f wraps' % (units(m), w))
+    row('SP12', 'secondary channel, 5 s (its own 10 s budget): found', [2], W(5) - 2, W(5) + 60, ide=SpinIde(), sec=SpinIde(master=SpinDev(5)))
+    row('SP13', 'secondary channel, never ready: none after its 10 s budget', [], S - 3, S + 60, ide=SpinIde(), sec=SpinIde(master=SpinDev(1e6)))
+    row('SP14', 'BSY alone for 9.8 s then ready (a Conner drive on the PB686): found, the path as before', [0], W(9.8) - 2, W(9.8) + 40, us=10.0, master=SpinDev(9.8, spin=0x80))
+
+    # THE REAL DRIVE, as the trace of 2026-12-29 recorded it (PB686, a 1991 WD WDAC280 alone as master, cold start): status 00h with 01/01/00/00 and no BSY
+    # at any time, 02h for an instant 1.263 s after the reset, 00h again, 50h at 4.942 s. What the slave select read while it span up was not recorded: both
+    # of the two things seen or allowed are run (00h as ATA says; CDh/DDh/EDh as this drive read once ready).
+    for n, noise in (('SP15', ()), ('SP16', (0xCD, 0xDD, 0xED))):
+        d = SpinDev(4.942, blip_s=1.263)
+        m = row(n, 'the real drive\'s cold start (00h, one 02h at 1.263 s, 50h at 4.942 s; slave select %s): found' % ('floating' if noise else '00h'),
+                [0], W(4.942) - 2, W(4.942) + 40, us=10.0 if noise else 40.0, ide=SpinIde(master=d, noise=noise))
+        if m is not None:
+            ck(n + 'b ... and the 02h was read while it was waited for', getattr(d, 'blipped', False), 'the 02h was never read')
+
+    # ---- no extra time: the same model on this build and on -DM19_NO_SPINUP
+    cases = (('NX1', 'one ready disk, the missing slave answered by it', lambda: dict(master=disk(8192, 1))),
+             ('NX2', 'a ready slave alone, answering for the missing master', lambda: dict(slave=disk(8192, 1))),
+             ('NX3', 'two ready disks', lambda: dict(master=disk(8192, 1), slave=disk(8192, 2))),
+             ('NX4', 'a packet device alone as master, answering for the slave', lambda: dict(master=Dev('cd', None))),
+             ('NX5', 'a packet device alone as slave, answering for the master', lambda: dict(slave=Dev('cd', None))),
+             ('NX6', 'an empty channel (FFh)', lambda: dict(float_value=0xFF)),
+             ('NX7', 'an empty channel (00h)', lambda: dict(float_value=0x00)),
+             ('NX8', 'a disk and a packet device', lambda: dict(master=disk(8192, 1), slave=Dev('cd', None))),
+             ('NX9', 'a disk that refused IDENTIFY (status 51h), the missing slave answered by it', lambda: dict(master=disk(8192, 1, ident_fail=True))),
+             # the 1991 WD drive alone on the PB686, 2026-12-30: "IDE slave: no answer (timed out)" and 20 s more at every start with the first spin-up wait
+             ('NX10', 'a ready disk; the missing slave reads CDh, DDh, EDh in the wait loop and 00h elsewhere', lambda: dict(master=disk(8192, 1), noise=(0xCD, 0xDD, 0xED), where=('hd_bwait', 'hd_reset'))),
+             ('NX11', 'the same with FDh first, then CDh and FFh for all code, as traced', lambda: dict(master=disk(8192, 1), noise=(0xFF, 0xFD, 0xCD, 0xCD, 0xCD, 0xCD, 0xCD, 0xCD))),
+             ('NX12', 'a ready slave alone, the missing master reads CDh, DDh, EDh: found (the code before missed it)', lambda: dict(slave=disk(8192, 1), noise=(0xCD, 0xDD, 0xED))))
+    for n, what, kw in cases:
+        if not want_(n):
+            continue
+        m, w = spin_boot(img, syms, SpinIde(**kw()))
+        m0, w0 = spin_boot(old[0], old[1], SpinIde(**kw()))
+        ck('%s no extra wait: %s' % (n, what), w <= (40 if n in ('NX11', 'NX12') else w0 + 4) and units(m) == ([1] if n == 'NX12' else units(m0)) and pv(m, 'AT_T0') == pv(m0, 'AT_T0') and pv(m, 'AT_T1') == pv(m0, 'AT_T1'),
+           '%.2f wraps (without the wait %.2f), units %s / %s' % (w, w0, units(m), units(m0)))
+    return res
+
+
+SPIN_REDS = (('-DM19_NO_SPINUP', ('SP1', 'SP2', 'SP3', 'SP5', 'SP6', 'SP10', 'SP11', 'SP12', 'SP15', 'SP16')),   # the code before: status 00h is "no drive"
+             ('-DBUG_SPIN_NOBUDGET', ('SP4', 'SP13')),                                           # the wait charges no budget
+             ('-DBUG_SPIN_NOOTHER', ('NX2', 'NX9', 'SP5')),                                      # the partner is not looked at: a missing unit is waited out
+             ('-DBUG_SPIN_NOFLOAT', ('NX10', 'NX11', 'NX12')),                                   # an undriven bus is taken for a busy drive
+             ('-DBUG_SPIN_ATPFLOAT', ('NX11', 'NX12', 'SP16')),                                  # ... by the search for packet devices alone
+             ('-DBUG_SPIN_ERRBUSY', ('NX9', 'SP8')),                                             # ERR beside DRDY taken for not ready
+             ('-DBUG_SPIN_NOSIG', ('NX4', 'NX5')))                                               # no signature test: a packet device is waited for
+
+
+def spin_suite():
+    """the SPIN rows and their REDs -> number of failures"""
+    fails = 0
+    for k, (ok, msg) in run_spin(()).items():
+        print('PASS' if ok else 'FAIL', k, '|', msg)
+        fails += not ok
+    for d, names in SPIN_REDS:
+        rr = run_spin((d,), only=names)
+        miss = [n for n in names if not any(k.startswith(n + ' ') and not v[0] for k, v in rr.items())]
+        print('PASS RED' if not miss else 'FAIL RED', d, 'caught ' + ','.join(names) if not miss else 'NOT CAUGHT ' + ','.join(miss))
+        fails += bool(miss)
+    return fails
+
+
+# ---------------------------------------------------------------- v0.95: one command for a run of sectors (M19_NO_MULTI: one a sector)
+class MultiIde(AtaIde):
+    """AtaIde with errors on write and verify as well as read (reads use AtaDev.bad), and drives that hang until the channel is reset:
+    ack (the WDAC280): after a data block, the next one comes only if the STATUS register (1F7h) was read while that block was offered;
+    stall_runs: no second block ever comes in one command; stall_at: these sectors are never delivered or taken; dead: not even a reset helps"""
+    def __init__(self, dev, badw=(), badv=(), ack=False, stall_runs=False, stall_at=(), dead=False):
+        self.ack, self.stall_runs, self.stall_at, self.dead = ack, stall_runs, set(stall_at), dead
+        self.acked, self.hung = False, 0
+        super().__init__(dev)
+        self.badw, self.badv = set(badw), set(badv)
+
+    def _hang(self, d):
+        d.stuck_busy, d.hang_till_srst = True, not self.dead
+        self.hung += 1
+
+    def _next(self, d, more):
+        """a block was just taken and `more` says another follows in the same command"""
+        if more and (self.stall_runs or (self.ack and not self.acked)):
+            self._hang(d)
+
+    def _more(self, d):
+        if d.state == 'dout' and not d.out:
+            self._next(d, bool(d.pend and d.pend[1] > 0))
+        if d.pend and d.pend[1] > 0 and d.pend[0] in self.stall_at:
+            self._hang(d)
+        self.acked = False
+        super()._more(d)
+
+    def rd(self, port, size):
+        v = super().rd(port, size)
+        if port in (0x1F7, 0x177) and v & 0x88 == 0x08:
+            self.acked = True
+        return v
+
+    def _cmd(self, d, cmd):
+        n0 = len(self.data_cmds)
+        super()._cmd(d, cmd)
+        if cmd == 0x40 and len(self.data_cmds) > n0 and d.status == 0x50:
+            _, _, lba, n = self.data_cmds[-1]
+            if self.badv & set(range(lba, lba + n)):
+                d.status, d.regs[1], d.state = 0x51, 0x40, 'idle'
+
+    def wr(self, port, val, size):
+        d = self._ata()
+        if port == 0x1F0 and d is not None and d.state == 'din' and len(d.inbuf) == 510:
+            lba, n = d.pend
+            if lba in self.badw:
+                d.inbuf, d.pend, d.state, d.status, d.regs[1] = bytearray(), None, 'idle', 0x51, 0x40
+                return
+            if lba in self.stall_at:
+                self._hang(d)
+                return
+            super().wr(port, val, size)
+            self._next(d, n > 1)
+            self.acked = False
+            return
+        super().wr(port, val, size)
+
+
+def multi_runs(n):
+    """the runs a request of n sectors should be sent in"""
+    return [min(127, n - i) for i in range(0, n, 127)]
+
+
+def run_multi(defs=(), only=None):
+    """rows -> (ok, msg). The expected values of every error row come from the one-command-a-sector build, run beside this one."""
+    res = {}
+
+    def ck(name, ok, msg=''):
+        res[name] = (bool(ok), msg)
+    img, syms = build(defs, board='pb686')
+    old_img, old_syms = build(('-DM19_NO_MULTI',), board='pb686')
+    SECT, BUF = 4096, 0x20000
+
+    def lbadisk(**kw):
+        return disk(SECT, 3, **kw)
+
+    def chsdisk(**kw):          # the shape of the drive on the bench: 980/10/17, no LBA
+        return AtaDev(980 * 10 * 17, lba=False, chs=(980, 10, 17), model='CHS 980', serial='', sparse=True, strict6=True, strict_drq=True, **kw)
+
+    def boot(which, mk=lbadisk, badw=(), badv=(), **kw):
+        i, s = (img, syms) if which == 'new' else (old_img, old_syms)
+        c = cmos_default()
+        c[0x39] = c[0x3D] = 0
+        fix_sums(c)
+        ide = MultiIde(mk(**kw), badw, badv)
+        m = Machine(i, s, c, ram_kb=2048)
+        m.ide = ide
+        m.add_card(0x3D4)
+        m.boot(0xF0000 + s['post_setup_hook'], max_insn=20_000_000)
+        return m, ide
+
+    def fill(m, addr, n):
+        b = bytes((i * 7 + (i >> 9) * 3 + 11) & 255 for i in range(n * 512))
+        m.uc.mem_write(addr, b)
+        return b
+
+    def clear(m):
+        m.uc.mem_write(BUF - 0x200, b'\xEE' * (0x10400))
+
+    def chs(lba, h=16, s=63):
+        c, rem = divmod(lba, h * s)
+        hd, sc = divmod(rem, s)
+        return (c & 255) << 8 | (c >> 8 & 3) << 6 | (sc + 1), hd << 8 | 0x80
+
+    def call(m, ide, op, lba, n, es=0x2000, bx=0, ext=False, geo=(16, 63)):
+        """-> dict: ah, al, cf, count word (EDD), the commands sent, the buffer window, the disk sectors around"""
+        n0 = len(ide.data_cmds)
+        if ext:
+            m.uc.mem_write(0x600, struct.pack('<BBHHHQ', 0x10, 0, n, bx, es, lba))
+            r = m.int(0x13, ax={'r': 0x4200, 'w': 0x4300, 'v': 0x4400}[op], dx=0x80, ds=0, si=0x600, max_insn=60_000_000)
+        else:
+            cx, dx = chs(lba, *geo)
+            r = m.int(0x13, ax={'r': 2, 'w': 3, 'v': 4}[op] << 8 | (n & 255), bx=bx, cx=cx, dx=dx, es=es, max_insn=60_000_000)
+        dev = ide.dev[0]
+        return dict(ah=r['ax'] >> 8, al=r['ax'] & 255, cf=r['fl'] & 1, word=int.from_bytes(m.mem(0x602, 2), 'little') if ext else None,
+                    cmds=[(c[1], c[2], c[3]) for c in ide.data_cmds[n0:]], buf=m.mem(BUF - 0x200, 0x10400),
+                    media=b''.join(bytes(dev.media[s * 512:(s + 1) * 512]) for s in range(max(0, lba - 2), lba + max(n, 1) + 2)))
+
+    def both(op, lba, n, mk=lbadisk, badr=(), badw=(), badv=(), unc_drq=False, **kw):
+        out = []
+        for which in ('new', 'old'):
+            extra = dict(bad=badr, unc_drq=unc_drq) if badr else {}
+            m, ide = boot(which, mk, badw, badv, **extra)
+            clear(m)
+            es, bx = kw.get('es', 0x2000), kw.get('bx', 0)
+            if op == 'w':
+                fill(m, es * 16 + bx, n)
+            out.append(call(m, ide, op, lba, n, **kw))
+        return out
+
+    OPC = {'r': 0x20, 'w': 0x30, 'v': 0x40}
+    NAME = {'r': 'read', 'w': 'write', 'v': 'verify'}
+
+    def want(name):
+        return only is None or name.split()[0] in only
+
+    # C: counts. One command a run, the same bytes as one command a sector.
+    for tag, op, n, ext in [('C%d%s%s' % (n, o, 'x' if e else ''), o, n, e) for o in 'rwv' for n, e in
+                            ((1, False), (2, False), (127, False), (128, False), (1, True), (127, True))]:
+        if not want(tag):
+            continue
+        a, b = both(op, 100, n, ext=ext)
+        exp = [(OPC[op], 100 + sum(multi_runs(n)[:i]), k) for i, k in enumerate(multi_runs(n))]
+        same = all(a[k] == b[k] for k in ('ah', 'al', 'cf', 'word', 'buf', 'media'))
+        ck('%s %s of %d sectors (%s): %d command(s), result and data as one command a sector' % (tag, NAME[op], n, 'AH=4xh' if ext else 'AH=0xh', len(exp)),
+           a['ah'] == 0 and same and a['cmds'] == exp and len(b['cmds']) == n, f'ah={a["ah"]:02X} cmds={a["cmds"][:4]} same={same} old={len(b["cmds"])}')
+    for tag, n, ext, ah in (('C0', 0, False, 1), ('C0x', 0, True, 0), ('C255', 255, False, 9), ('C255x', 255, True, 1)):
+        if want(tag):
+            a, b = both('r', 100, n, ext=ext)
+            ck('%s a count of %d (%s): status %02Xh and no command, as before' % (tag, n, 'AH=42h' if ext else 'AH=02h', ah),
+               a['ah'] == ah and a['cmds'] == [] == b['cmds'] and a == b, f'ah={a["ah"]:02X} cmds={a["cmds"]}')
+
+    # E: an error in the first, a middle and the last sector of a run, and in the single sector after a full run. Everything the caller can see is as before.
+    for op in 'rwv':
+        for tag, n, k, drq, ext in (('first', 10, 0, False, False), ('middle', 10, 4, False, False), ('last', 10, 9, False, False), ('drq', 10, 4, True, False),
+                                    ('second-run', 128, 127, False, False), ('in-128', 128, 60, False, False), ('one', 1, 0, False, False),
+                                    ('edd', 20, 11, False, True)):
+            name = 'E-%s-%s' % (op, tag)
+            if not want(name) or (drq and op != 'r'):
+                continue
+            bad = {100 + k}
+            a, b = both(op, 100, n, badr=bad if op == 'r' else (), badw=bad if op == 'w' else (), badv=bad if op == 'v' else (), unc_drq=drq, ext=ext)
+            diff = [key for key in ('ah', 'al', 'cf', 'word', 'buf', 'media') if a[key] != b[key]]
+            # commands: the runs before the failing one, the failing run once, then one a sector from its start to the bad one
+            start = 127 if k >= 127 else 0
+            head = [(OPC[op], 100, 127)] if start else []
+            runlen = min(127, n - start)
+            redo = [(OPC[op], 100 + i, 1) for i in range(start, k + 1)] if runlen > 1 else []
+            exp = head + [(OPC[op], 100 + start, runlen)] + redo
+            ck('%s %s of %d, sector %d bad: status, sectors done, buffer and disk as one command a sector; the run is redone one at a time' % (name, NAME[op], n, k),
+               a['cf'] and b['cf'] and not diff and a['cmds'] == exp, f'ah={a["ah"]:02X}/{b["ah"]:02X} al={a["al"]}/{b["al"]} diff={diff} cmds={a["cmds"][:4]}..{len(a["cmds"])} want {len(exp)}')
+
+    # A: addresses. The 64 KB segment, an odd offset, a buffer in the HMA.
+    for name, es, bx, n, what in (('A64k', 0x2000, 0, 128, '128 sectors from 2000:0000, the whole segment'),
+                                  ('Aoff', 0x2000, 0x000F, 127, '127 sectors from 2000:000F, ending 15 bytes short of the segment end'),
+                                  ('Anorm', 0x2000, 0xFE00, 10, '10 sectors from 2000:FE00, past the end of 2000h before it is normalised'),
+                                  ('Ahma', 0xFFFF, 0x1000, 40, '40 sectors into the HMA at FFFF:1000'),
+                                  ('Ahmaend', 0xFFFF, 0xC000, 32, '32 sectors into the HMA ending at FFFF:FFFF')):
+        for op in 'rw':
+            tag = '%s-%s' % (name, op)
+            if not want(tag):
+                continue
+            out = []
+            for which in ('new', 'old'):
+                m, ide = boot(which)
+                base = es * 16 + bx
+                m.uc.mem_write(base - 64, b'\xEE' * (n * 512 + 128))
+                if op == 'w':
+                    fill(m, base, n)
+                before = m.mem(0, 0x300)                # vectors 00h-BFh: the harness's own stack sits at 0300h-03FFh
+                d = call(m, ide, op, 200, n, es=es, bx=bx)
+                d['lin'] = m.mem(base - 64, n * 512 + 128)
+                d['low'] = m.mem(0, 0x300) == before       # the vector table, against itself (the two builds' handlers sit at different addresses)
+                out.append(d)
+            a, b = out
+            ck('%s %s %s: the data where one command a sector put it, the guard bytes and the vector table untouched' % (tag, NAME[op], what),
+               a['ah'] == 0 and a['lin'] == b['lin'] and a['media'] == b['media'] and a['low'] and b['low'] and len(a['cmds']) == len(multi_runs(n)),
+               f'ah={a["ah"]:02X}/{b["ah"]:02X} lin={a["lin"] == b["lin"]} media={a["media"] == b["media"]} cmds={len(a["cmds"])}')
+
+    # G: a drive without LBA, a run that crosses the end of a track, of a cylinder and many cylinders.
+    for tag, lba, n in (('G-track', 16, 2), ('G-cyl', 169, 3), ('G-long', 10 * 17 * 3 - 5, 128)):
+        for op in 'rwv':
+            name = '%s-%s' % (tag, op)
+            if not want(name):
+                continue
+            a, b = both(op, lba, n, mk=chsdisk, geo=(10, 17))
+            sent = []
+            for which in ('new',):
+                m, ide = boot(which, chsdisk)
+                if op == 'w':
+                    fill(m, BUF, n)
+                call(m, ide, op, lba, n, geo=(10, 17))
+                sent = [t for t in ide.tf]
+            pos, exp = lba, []
+            for k in multi_runs(n):
+                c, rem = divmod(pos, 170)
+                h, s = divmod(rem, 17)
+                exp.append((0, OPC[op], k, s + 1, c & 255, c >> 8, 0xA0 | h))
+                pos += k
+            ck('%s CHS 980/10/17: %s of %d from sector %d: one task file per run, data as one command a sector' % (name, NAME[op], n, lba),
+               a['ah'] == 0 and a['buf'] == b['buf'] and a['media'] == b['media'] and sent == exp, f'ah={a["ah"]:02X} tf={sent[:3]} want {exp[:3]}')
+    return res
+
+
+def run_stall(defs=(), only=None):
+    """v0.95: the WDAC280's handshake, and drives that stall. Model time: tests/test_m14_g1.py's clock, 5 us an I/O. Above about 5.1 us the wait's least number of
+    reads (ATAW_MIN, 960 passes of 2048) lasts longer than its 10 s of PIT wraps and the times below no longer mean anything"""
+    from test_m14_g1 import ClockMachine, WRAP_US
+    res = {}
+
+    def ck(name, ok, msg=''):
+        res[name] = (bool(ok), msg)
+    img, syms = build(defs, board='pb686')
+    old_img, old_syms = build(('-DM19_NO_MULTI',), board='pb686')
+    data = bytes((i * 7 + (i >> 9) * 3 + 11) & 255 for i in range(128 * 512))
+
+    def one(op, n, lba=100, chs=False, which='new', **kw):
+        i, s = (img, syms) if which == 'new' else (old_img, old_syms)
+        dev = (AtaDev(980 * 10 * 17, lba=False, chs=(980, 10, 17), model='CHS 980', serial='', sparse=True, strict6=True, strict_drq=True)
+               if chs else disk(4096, 3))
+        c = cmos_default()
+        c[0x39] = c[0x3D] = 0
+        fix_sums(c)
+        ide = MultiIde(dev, **kw)
+        m = ClockMachine(i, s, c, ram_kb=640, us_per_io=5.0)
+        m.ide = ide
+        ide.clock = lambda: m.us
+        m.add_card(0x3D4)
+        m.boot(0xF0000 + s['post_setup_hook'], max_insn=40_000_000)
+        m.uc.mem_write(0x20000, data[:n * 512] if op == 'w' else bytes(n * 512))
+        h, sp = (10, 17) if chs else (16, 63)
+        cy, rem = divmod(lba, h * sp)
+        hd, sc = divmod(rem, sp)
+        n0, m.on, t0 = len(ide.data_cmds), True, m.us
+        r = m.int(0x13, ax={'r': 2, 'w': 3}[op] << 8 | n, bx=0, cx=(cy & 255) << 8 | (cy >> 8 & 3) << 6 | (sc + 1), dx=hd << 8 | 0x80, es=0x2000,
+                  max_insn=200_000_000)
+        secs, m.on = (m.us - t0) / 1e6, False
+        disk_now = b''.join(bytes(dev.media[x * 512:(x + 1) * 512]) for x in range(lba, lba + n))
+        return dict(ah=r['ax'] >> 8, al=r['ax'] & 255, secs=secs, cmds=[(x[1], x[2], x[3]) for x in ide.data_cmds[n0:]], buf=m.mem(0x20000, n * 512),
+                    disk=disk_now, hung=ide.hung)
+
+    def want(name):
+        return only is None or name.split()[0] in only
+    OP = {'r': ('read', 0x20), 'w': ('write', 0x30)}
+    for op in 'rw':
+        word, code = OP[op]
+        for tag, chs, n in (('W2', False, 2), ('W128', False, 128), ('WCHS', True, 128)):
+            name = '%s-%s' % (tag, op)
+            if want(name):
+                a = one(op, n, chs=chs, ack=True)
+                got = a['buf'] == a['disk'] and (op == 'r' or a['disk'] == data[:n * 512])
+                ck('%s a drive that holds each next sector until STATUS is read (the WDAC280): %s of %d sectors%s, one command a run, no stall' %
+                   (name, word, n, ' (CHS 980/10/17)' if chs else ''), a['ah'] == 0 and got and a['hung'] == 0 and len(a['cmds']) == len(multi_runs(n)) and a['secs'] < 2,
+                   'ah=%02X data=%s hung=%d cmds=%d secs=%.1f' % (a['ah'], got, a['hung'], len(a['cmds']), a['secs']))
+        for tag, chs in (('S', False), ('SCHS', True)):
+            name = '%s-%s' % (tag, op)
+            if want(name):
+                a = one(op, 6, chs=chs, stall_runs=True)
+                got = a['buf'] == a['disk'] and (op == 'r' or a['disk'] == data[:6 * 512])
+                ck('%s a run that stalls%s: after one wait the channel is reset and the %s is done one sector a command' % (name, ' (CHS)' if chs else '', word),
+                   a['ah'] == 0 and got and a['cmds'] == [(code, 100, 6)] + [(code, 100 + i, 1) for i in range(6)] and 8 < a['secs'] < 13,
+                   'ah=%02X data=%s cmds=%s secs=%.1f' % (a['ah'], got, a['cmds'][:3], a['secs']))
+        name = 'Shard-%s' % op
+        if want(name):
+            a = one(op, 8, stall_at={104})
+            b = one(op, 8, stall_at={104}, which='old')
+            same = all(a[k] == b[k] for k in ('ah', 'al', 'buf', 'disk'))
+            ck('%s a sector the drive never finishes: status, sectors done, buffer and disk as one command a sector, in two waits' % name,
+               a['ah'] == 0x80 and same and a['secs'] < 22, 'ah=%02X/%02X al=%d/%d same=%s secs=%.1f/%.1f' % (a['ah'], b['ah'], a['al'], b['al'], same, a['secs'], b['secs']))
+        name = 'Sdead-%s' % op
+        if want(name):
+            a = one(op, 8, stall_at={104}, dead=True)
+            b = one(op, 8, stall_at={104}, dead=True, which='old')
+            ck('%s a drive that hangs and no reset brings back: the call ends, 80h, in under 31 s (no third wait for a redo)' % name,
+               a['ah'] == 0x80 and b['ah'] == 0x80 and a['secs'] < 31, 'ah=%02X/%02X secs=%.1f/%.1f' % (a['ah'], b['ah'], a['secs'], b['secs']))
+    return res
+
+
+STALL_REDS = (('-DBUG_MULTI_NOACK', ('W2-r', 'W2-w', 'W128-r', 'WCHS-w')),
+              ('-DBUG_MULTI_NORESET', ('S-r', 'S-w', 'SCHS-w')))
+
+
+MULTI_REDS = (('-DM19_NO_MULTI', ('C2r', 'C127w', 'C128v')),
+              ('-DBUG_MULTI_NOREDO', ('E-r-middle', 'E-w-middle', 'E-v-middle')),
+              ('-DBUG_MULTI_NOADV', ('C128r', 'C128w')))
+
+
+def multi_suite():
+    ok = True
+    res = run_multi()
+    for k, (good, msg) in res.items():
+        print('PASS' if good else 'FAIL', k, '' if good else '| ' + msg, flush=True)
+        ok &= good
+    for flag, rows in MULTI_REDS:
+        rr = run_multi((flag,), only={r.split()[0] for r in rows})
+        names = {k.split()[0]: v for k, v in rr.items()}
+        missed = [r for r in rows if r not in names or names[r][0]]
+        print('PASS' if not missed else 'FAIL', 'RED %s %s' % (flag, 'caught ' + ','.join(rows) if not missed else 'NOT CAUGHT ' + ','.join(missed)), flush=True)
+        ok &= not missed
+    res = run_stall()
+    for k, (good, msg) in res.items():
+        print('PASS' if good else 'FAIL', k, '|', msg, flush=True)
+        ok &= good
+    for flag, rows in STALL_REDS:
+        rr = run_stall((flag,), only=set(rows))
+        names = {k.split()[0]: v for k, v in rr.items()}
+        missed = [r for r in rows if r not in names or names[r][0]]
+        print('PASS' if not missed else 'FAIL', 'RED %s %s' % (flag, 'caught ' + ','.join(rows) if not missed else 'NOT CAUGHT ' + ','.join(missed)), flush=True)
+        ok &= not missed
+    return ok
+
+
+# ---------------------------------------------------------------- v0.95: the private block is looked up once per entry (M19_NO_PVONCE: at every access)
+def run_once(defs=()):
+    """two channels, INT 13h from a caller whose DS is its own: the calls work on both, and every body that assumes DS = the private block is entered so.
+    The bodies are the .bdy labels and settle's m3a_ata_settle_body; a build without them has nothing to guard and row O3 says so by failing."""
+    from unicorn import UC_HOOK_CODE
+    from unicorn.x86_const import UC_X86_REG_DS
+    res = {}
+
+    def ck(name, ok, msg=''):
+        res[name] = (bool(ok), msg)
+    img, syms = build(defs, board='pb686')
+    c = cmos_default()
+    c[0x39] = c[0x3D] = 0
+    fix_sums(c)
+    devs = [disk(4096, 3), disk(4096, 5)]
+    ides = [AtaIde(devs[0]), AtaIde(devs[1])]
+    m = Machine(img, syms, c, ram_kb=640)
+    m.ide, m.ide2 = ides
+    m.add_card(0x3D4)
+    m.boot(0xF0000 + syms['post_setup_hook'], max_insn=40_000_000)
+    points = sorted({syms[k] for k in syms if k.endswith('.bdy') or k == 'm3a_ata_settle_body' or (k in ('chs2lba', 'xfer') and k + '.bdy' not in syms)})
+    block = (640 - 1) * 64
+    hits, bad = [], []
+
+    def hook(uc, a, size, u):
+        hits.append(a)
+        if uc.reg_read(UC_X86_REG_DS) != block:
+            bad.append('%04X ds=%04X' % (a - 0xF0000, uc.reg_read(UC_X86_REG_DS)))
+    for p in points:
+        m.uc.hook_add(UC_HOOK_CODE, hook, None, 0xF0000 + p, 0xF0000 + p)
+    data = bytes((i * 5 + (i >> 9) + 1) & 255 for i in range(3 * 512))
+    for row, unit in (('O1', 0), ('O2', 1)):
+        dev, other = devs[unit], ides[1 - unit]
+        n0, m0 = len(other.data_cmds), bytes(dev.media[100 * 512:103 * 512])
+        cx, dx = 0 << 8 | (100 % 63 + 1), (100 // 63) << 8 | (0x80 + unit)
+        m.uc.mem_write(0x20000, data)
+        got = [m.int(0x13, ax=a, bx=0, cx=cx, dx=dx, es=0x2000, ds=0x1234, max_insn=20_000_000)['ax'] >> 8 for a in (0x0303, 0x0403)]
+        m.uc.mem_write(0x20000, bytes(3 * 512))
+        got.append(m.int(0x13, ax=0x0203, bx=0, cx=cx, dx=dx, es=0x2000, ds=0x1234, max_insn=20_000_000)['ax'] >> 8)
+        back = m.mem(0x20000, 3 * 512)
+        got += [m.int(0x13, ax=a, dx=0x80 + unit, ds=0x1234, max_insn=40_000_000)['ax'] >> 8 for a in (0x0000, 0x1000)]
+        on_disk = bytes(dev.media[100 * 512:103 * 512])
+        ck('%s INT 13h write, verify, read, reset and ready on the %s channel from a caller with its own DS' % (row, ('primary', 'secondary')[unit]),
+           got == [0] * 5 and on_disk == data and back == data and on_disk != m0 and len(other.data_cmds) == n0,
+           'ah=%s disk=%s buffer=%s other channel commands=%d' % (got, on_disk == data, back == data, len(other.data_cmds) - n0))
+    ck('O3 every body that assumes DS = the private block is entered with it', len(points) >= 6 and hits and not bad,
+       '%d bodies, %d entries, wrong DS %d times %s' % (len(points), len(hits), len(bad), bad[:4]))
+    return res
+
+
+# ---------------------------------------------------------------- ENTRY (0.95): one look-up of the private block for the dispatch; get status before hd_sel
+# (tag, AX, DL, LBA or None) -> (AH, CF) as 0.94 answers them (measured on the v0.94 tree with this same sequence, 2026-12-30: every call identical)
+ENTRY_SEQ = (
+    ('read 80h', 0x0201, 0x80, 100, 0x00, 0), ('01h 80h', 0x0100, 0x80, None, 0x00, 0), ('01h 81h', 0x0100, 0x81, None, 0x00, 0),
+    ('read 81h bad', 0x0201, 0x81, 200, 0x10, 1),
+    ('01h 80h after an error on 81h', 0x0100, 0x80, None, 0x10, 0), ('01h 81h after it', 0x0100, 0x81, None, 0x10, 0), ('01h 80h again', 0x0100, 0x80, None, 0x10, 0),
+    ('01h 82h, no such drive', 0x0100, 0x82, None, 0x01, 1), ('01h 80h after that', 0x0100, 0x80, None, 0x01, 0), ('01h 9Fh, no such drive', 0x0100, 0x9F, None, 0x01, 1),
+    ('read 81h bad again', 0x0201, 0x81, 200, 0x10, 1),
+    ('01h floppy 00h', 0x0100, 0x00, None, 0x80, 1), ('01h floppy 01h', 0x0100, 0x01, None, 0x80, 1), ('01h 80h after the floppy', 0x0100, 0x80, None, 0x10, 0),
+    ('01h 82h after an error', 0x0100, 0x82, None, 0x01, 1),
+    ('read 80h again', 0x0201, 0x80, 100, 0x00, 0), ('01h 81h after it', 0x0100, 0x81, None, 0x00, 0), ('read 80h after 01h 81h', 0x0201, 0x80, 101, 0x00, 0))
+
+
+def run_entry(defs=()):
+    from unicorn import UC_HOOK_CODE
+    res = {}
+
+    def ck(name, ok, msg=''):
+        res[name] = (bool(ok), msg)
+    img, syms = build(defs, board='pb686')
+    c = cmos_default()
+    c[0x39] = c[0x3D] = 0
+    fix_sums(c)
+    ides = [AtaIde(disk(4096, 3)), AtaIde(disk(4096, 5, bad=(200,)))]
+    m = Machine(img, syms, c, ram_kb=640)
+    m.ide, m.ide2 = ides
+    m.add_card(0x3D4)
+    m.boot(0xF0000 + syms['post_setup_hook'], max_insn=40_000_000)
+    looks = []
+    look = 0xF0000 + syms.get('priv_loc.find', syms['priv_loc'])        # .find: the part every look-up goes through, also one that does not call priv_loc
+    m.uc.hook_add(UC_HOOK_CODE, lambda uc, a, size, u: looks.append(a), None, look, look)
+
+    def call(ax, dl, lba=None, cx=0):
+        regs = dict(ax=ax, cx=cx, dx=dl, bx=0, es=0x2000, max_insn=40_000_000)
+        if lba is not None:
+            regs.update(cx=(lba // (16 * 63)) << 8 | (lba % 63 + 1), dx=(lba // 63 % 16) << 8 | dl)
+        del looks[:]
+        r = m.int(0x13, **regs)
+        return r['ax'] >> 8, r['fl'] & 1, len(looks)
+    wrong, n_sec = [], None
+    for i, (tag, ax, dl, lba, ah, cf) in enumerate(ENTRY_SEQ):
+        if i == len(ENTRY_SEQ) - 1:
+            n_sec = len(ides[1].data_cmds)
+        got = call(ax, dl, lba)[:2]
+        if got != (ah, cf):
+            wrong.append('%s: AH=%02X CF=%d, 0.94 gives AH=%02X CF=%d' % ((tag,) + got + (ah, cf)))
+    ck('N1 get status, and the calls around it, answer as 0.94 (both drives, a floppy, a drive that is not there, after an error)', not wrong, '; '.join(wrong[:4]))
+    ck('N2 a read on 80h after get status on 81h goes to the primary channel alone', len(ides[1].data_cmds) == n_sec, 'secondary data commands %d' % (len(ides[1].data_cmds) - n_sec))
+    n = (call(0x0100, 0x80)[2], call(0x0800, 0x80)[2], call(0x0201, 0x80, 100)[2])
+    ck('N3 look-ups of the private block: get status, get parameters and a one-sector read 1 each', n == (1, 1, 1), 'got %s' % (n,))
+    return res
+
+
+def entry_suite():
+    ok = True
+    for k, (good, msg) in run_entry().items():
+        print('PASS' if good else 'FAIL', k, '' if good else '| ' + msg, flush=True)
+        ok &= good
+    for defs, row in ((('-DBUG_GETST_FIRST',), 'N1'), (('-DM19_NO_ENTRYSEG',), 'N3')):
+        rr = run_entry(defs)
+        caught = not rr[next(k for k in rr if k.startswith(row))][0]
+        print('PASS' if caught else 'FAIL', 'RED %s %s %s' % (defs[0], 'caught' if caught else 'NOT CAUGHT', row), flush=True)
+        ok &= caught
+    return ok
+
+
+# ---------------------------------------------------------------- SEEK (0.95): AH=0Ch / 47h send SEEK, AH=11h sends RECALIBRATE, and wait for DSC
+def run_seek(defs=(), only=None):
+    """on the pb686 build under the clock of tests/test_m14_g1.py (us_per_io model microseconds a port access). M19_NO_SEEKCMD is the code before."""
+    from test_m14_g1 import ClockMachine
+    from unicorn.x86_const import UC_X86_REG_IP
+    res = {}
+
+    def ck(name, ok, msg=''):
+        res[name] = (bool(ok), msg)
+    img, syms = build(defs, board='pb686')
+    W = lambda name: only is None or name in only
+
+    def boot(master, slave=None, clock=True, us_per_io=4.0):
+        ide = AtaIde(master, slave)
+        c = cmos_default()
+        c[0x39] = c[0x3D] = 0
+        fix_sums(c)
+        if clock:
+            m = ClockMachine(img, syms, c, ram_kb=640, us_per_io=us_per_io)
+            ide.clock = lambda: m.us
+        else:
+            m = Machine(img, syms, c, ram_kb=640)
+        m.ide = ide
+        m.add_card(0x3D4)
+        m.boot(0xF0000 + syms['post_setup_hook'], max_insn=40_000_000)
+        del ide.seeks[:], ide.cmd_log[:]
+        return ide, m
+
+    def call(m, ah, dl, clock=True, **kw):
+        if clock:
+            m.on, t = True, m.us
+        r = m.int(0x13, ax=ah << 8, dx=(kw.pop('head', 0) << 8) | dl, max_insn=60_000_000, **kw)
+        back = m.uc.reg_read(UC_X86_REG_IP) == m.stub & 0xFFFF
+        us = 0
+        if clock:
+            m.on, us = False, m.us - t
+        return (r['ax'] >> 8, r['fl'] & 1) if back else ('no return', 1), us
+
+    def seek47(m, dl, lba, **kw):
+        m.uc.mem_write(0x520, struct.pack('<BBHHHQ', 0x10, 0, 1, 0, 0x0500, lba))
+        return call(m, 0x47, dl, ds=0, si=0x520, **kw)
+
+    chs = lambda c, h, s: dict(cx=(c & 255) << 8 | (c >> 8) << 6 | s, head=h)
+
+    if W('K1'):
+        ide, m = boot(disk(8192, 1), disk(20160, 2))
+        got = [call(m, 0x0C, 0x80, **chs(5, 3, 7))[0], call(m, 0x0C, 0x81, **chs(19, 15, 63))[0], seek47(m, 0x80, 4321)[0], seek47(m, 0x81, 20159)[0]]
+        want = [(0, 0x70, (5 * 16 + 3) * 63 + 6, 0xE0), (1, 0x70, (19 * 16 + 15) * 63 + 62, 0xF0), (0, 0x70, 4321, 0xE0), (1, 0x70, 20159, 0xF0)]
+        seen = [(u, c, a, h & 0xF0) for u, c, a, h in ide.seeks]
+        ck('K1 AH=0Ch and 47h on LBA disks, master and slave: SEEK (70h) arrives with the LBA of the position, and STATUS is read after it', got == [(0, 0)] * 4 and seen == want and ide.dev[0].acked and ide.dev[1].acked,
+           '%s %s acked=%s/%s' % (got, seen, ide.dev[0].acked, ide.dev[1].acked))
+    if W('K2'):
+        ide, m = boot(disk(20 * 10 * 17, 3, lba=False, refuse91=False, chs=(20, 10, 17)))
+        got = call(m, 0x0C, 0x80, **chs(13, 7, 11))[0]
+        d = ide.dev[0]
+        tf = (d.regs[4] | d.regs[5] << 8, d.head & 15, d.regs[3], d.head & 0xF0)
+        ck('K2 AH=0Ch on a CHS disk: SEEK with the physical cylinder, head and sector, no LBA bit', got == (0, 0) and [s[1] for s in ide.seeks] == [0x70] and tf == (13, 7, 11, 0xA0), '%s %s %s' % (got, ide.seeks, tf))
+    if W('K3'):
+        ide, m = boot(disk(8192, 1))
+        ide.dev[0].seek_us = 40_000
+        r = [call(m, 0x0C, 0x80, **chs(7, 0, 1)), seek47(m, 0x80, 100), call(m, 0x11, 0x80)]
+        ck('K3 AH=0Ch, 47h and 11h come back only after DSC (40 ms here), with success', all(x == (0, 0) and 40_000 <= us < 80_000 for x, us in r), str(r))
+    if W('K4'):
+        ide, m = boot(disk(8192, 1), disk(20160, 2))
+        got = [call(m, 0x11, 0x80)[0], call(m, 0x11, 0x81)[0]]
+        ck('K4 AH=11h sends RECALIBRATE (10h) to the drive asked for', got == [(0, 0)] * 2 and [(u, c, h & 0x10) for u, c, a, h in ide.seeks] == [(0, 0x10, 0), (1, 0x10, 0x10)], '%s %s' % (got, ide.seeks))
+    if W('K5'):
+        ide, m = boot(disk(8192, 1))
+        ide.dev[0].seek_err = 0x04
+        r = [call(m, 0x0C, 0x80, **chs(3, 0, 1)), seek47(m, 0x80, 9), call(m, 0x11, 0x80)]
+        rd = m.int(0x13, ax=0x0201, bx=0, cx=2, dx=0x80, es=0x0200)['ax'] >> 8
+        ck('K5 a drive that aborts SEEK and RECALIBRATE (ERR, ABRT): success at once, and it still reads', all(x == (0, 0) and us < 5_000 for x, us in r) and [s[1] for s in ide.seeks] == [0x70, 0x70, 0x10] and rd == 0, '%s %s %s' % (r, ide.seeks, rd))
+    if W('K6'):
+        ide, m = boot(disk(8192, 1))
+        ide.dev[0].seek_us = float('inf')
+        r = [call(m, 0x0C, 0x80, **chs(3, 0, 1)), seek47(m, 0x80, 9), call(m, 0x11, 0x80)]
+        ck('K6 a drive that never sets DSC: success, after at least 150 ms and at most 300 ms', all(x == (0, 0) and 150_000 <= us <= 300_000 for x, us in r), str(r))
+    if W('K7'):
+        ide, m = boot(disk(8192, 1))
+        m.count = lambda: 0x1234                                  # the timer stands still
+        ide.dev[0].seek_us = float('inf')
+        r = call(m, 0x0C, 0x80, **chs(3, 0, 1))[0]
+        ck('K7 ... and with the timer standing still the poll count ends the wait', r == (0, 0) and [s[1] for s in ide.seeks] == [0x70], '%s %s' % (r, ide.seeks))
+    if W('K8'):
+        ide, m = boot(disk(8192, 1))
+        ide.dev[0].seek_err = 0x10
+        r = call(m, 0x0C, 0x80, **chs(3, 0, 1))[0]
+        ck('K8 any other error of the seek is reported as for a read (ID not found: 04h)', r == (0x04, 1), str(r))
+    if W('K9'):
+        ide, m = boot(disk(8192, 1))
+        ide.dev[0].seek_hang = True
+        n0 = ide.srst_count
+        m.us_per_io = 200.0
+        r = call(m, 0x0C, 0x80, **chs(3, 0, 1))
+        ck('K9 a drive that stays busy: 80h after the run-time bound, and the channel is reset', r[0] == (0x80, 1) and ide.srst_count > n0, '%s srst=%d' % (r, ide.srst_count - n0))
+    if W('K10'):
+        ide, m = boot(disk(8192, 1))
+        got = [call(m, 0x0C, 0x80, **chs(8, 0, 1))[0], call(m, 0x0C, 0x80, **chs(0, 16, 1))[0], call(m, 0x0C, 0x80, **chs(0, 0, 0))[0], seek47(m, 0x80, 8192)[0]]
+        ck('K10 a position the disk does not have: 40h, and no command is sent', got == [(0x40, 1)] * 4 and ide.cmd_log == [], '%s %s' % (got, ide.cmd_log))
+    if W('K11'):
+        ide, m = boot(disk(8192, 1))
+        ide.dev[0].status, ide.dev[0].not_ready = 0x10, True
+        got = [call(m, 0x0C, 0x80, **chs(1, 0, 1))[0], call(m, 0x11, 0x80)[0], seek47(m, 0x80, 1)[0]]
+        ck('K11 a drive that is not ready: AAh, and no command is sent', got == [(0xAA, 1)] * 3 and ide.cmd_log == [], '%s %s' % (got, ide.cmd_log))
+    if W('K12'):
+        ide, m = boot(disk(8192, 1), Dev('zip', zip_image()))
+        got = [call(m, 0x0C, 0x81, **chs(1, 0, 1))[0], call(m, 0x11, 0x81)[0], seek47(m, 0x81, 1)[0]]
+        ck('K12 a Zip drive is never sent SEEK or RECALIBRATE', got == [(0, 0)] * 3 and not [c for c in ide.cmd_log if c in (0x70, 0x10)], '%s %s' % (got, [hex(c) for c in ide.cmd_log]))
+    return res
+
+
+SEEK_REDS = (('-DM19_NO_SEEKCMD', ('K1', 'K2', 'K3', 'K4', 'K8', 'K9')),      # the code before: nothing is sent to the drive
+             ('-DBUG_SEEK_NODSC', ('K3', 'K6')),                             # BSY clear taken for the end of the seek
+             ('-DBUG_SEEK_ABRT', ('K5',)),                                   # an aborted SEEK reported as an error
+             ('-DBUG_SEEK_LONG', ('K6',)),                                   # a bound of over a second
+             ('-DBUG_SEEK_NOPOLL', ('K7',)),                                 # no bound when the timer stands still
+             ('-DBUG_SEEK_RANGE', ('K10',)))                                 # a position outside the disk is not refused
+
+
+def seek_suite():
+    ok = True
+    for k, (good, msg) in run_seek().items():
+        print('PASS' if good else 'FAIL', k, '' if good else '| ' + msg, flush=True)
+        ok &= good
+    for flag, rows in SEEK_REDS:
+        names = {k.split()[0]: v for k, v in run_seek((flag,), only=set(rows)).items()}
+        missed = [r for r in rows if r not in names or names[r][0]]
+        print('PASS' if not missed else 'FAIL', 'RED %s %s' % (flag, 'caught ' + ','.join(rows) if not missed else 'NOT CAUGHT ' + ','.join(missed)), flush=True)
+        ok &= not missed
+    return ok
+
+
+# ---------------------------------------------------------------- SMALL (0.95): what a short call costs, and that it does what it did (M19_NO_SMALLHD: before)
+# (instructions, a REP counted once; port accesses without the data) of one call on a drive that is never busy. Counted 2026-12-30: 388/19, 428/20, 108/0, 54/0;
+# before the change 780/35, 840/39, 168/0, 69/0. The room above is for a small change, not for another look-up of the block (31) or another wait
+SMALL_MAX = (('read 1', 0x0201, 400, 19), ('write 1', 0x0301, 440, 20), ('AH=08h', 0x0800, 115, 0), ('AH=01h', 0x0100, 58, 0))
+
+
+def run_small(defs=(), only=None):
+    from unicorn import UC_HOOK_CODE
+    from unicorn.x86_const import UC_X86_REG_DS, UC_X86_REG_ES, UC_X86_REG_SI, UC_X86_REG_DI, UC_X86_REG_BP, UC_X86_REG_SP
+    res = {}
+
+    def ck(name, ok, msg=''):
+        res[name] = (bool(ok), msg)
+
+    def boot(d, m1, s1=None, m2=None):
+        img, syms = build(d, board='pb686')
+        c = cmos_default()
+        c[0x39] = c[0x3D] = 0
+        fix_sums(c)
+        m = Machine(img, syms, c, ram_kb=640)
+        m.ide, m.ide2 = AtaIde(m1, s1), AtaIde(m2) if m2 else None
+        m.add_card(0x3D4)
+        m.boot(0xF0000 + syms['post_setup_hook'], max_insn=40_000_000)
+        return m
+
+    def chsdisk():
+        return AtaDev(980 * 10 * 17, lba=False, chs=(980, 10, 17), model='CHS 980', serial='', sparse=True, strict6=True, strict_drq=True, bad=(200,))
+    m = boot(defs, disk(4096, 3))
+    m.ide.busy_reads = 0
+    over = []
+    for tag, ax, imax, pmax in SMALL_MAX:
+        n, ports, last = [0], [0], [None]
+
+        def step(uc, a, size, u):
+            n[0] += a != last[0]
+            last[0] = a
+        rd, wr = m.ide.rd, m.ide.wr
+        m.ide.rd = lambda p, s: (ports.__setitem__(0, ports[0] + (p != 0x1F0)), rd(p, s))[1]
+        m.ide.wr = lambda p, v, s: (ports.__setitem__(0, ports[0] + (p != 0x1F0)), wr(p, v, s))[1]
+        h = m.uc.hook_add(UC_HOOK_CODE, step)
+        r = m.int(0x13, ax=ax, cx=0x0105, dx=0x80, es=0x2000, max_insn=40_000_000)
+        m.uc.hook_del(h)
+        m.ide.rd, m.ide.wr = rd, wr
+        if r['ax'] >> 8 or not n[0] or n[0] > imax or ports[0] > pmax:
+            over.append('%s: AH=%02X, %d instructions (at most %d), %d port accesses (at most %d)' % (tag, r['ax'] >> 8, n[0], imax, ports[0], pmax))
+    ck('S1 the cost of a short call: one sector read and written, AH=08h, AH=01h', not over, '; '.join(over))
+    if only == 'S1':
+        return res
+
+    # the same calls on both builds. dev: a thing done to the unit before the call
+    BUF = 0x20000
+
+    def slow(ide, d): d.busy = 60                       # BSY when the call comes and for 60 reads of the status
+    def noready(ide, d): d.status = 0x10                # BSY clear, DRDY clear
+    def ready(ide, d): d.status = 0x50
+    def gone(v):
+        def f(ide, d): ide.float_value = v
+        return f
+    def back(ide, d): ide.float_value = None
+    def seq(u, geo):
+        def at(lba):
+            h, s = geo
+            return (lba // (h * s)) << 8 | (lba % s + 1), (lba // s % h) << 8 | 0x80 | u
+        g = lambda ax, lba=0, bx=0, es=0x2000, do=None, si=0: (ax, at(lba), bx, es, do, si)
+        return [g(0x0201, 100), g(0x0301, 101), g(0x0401, 101), g(0x0208, 95, bx=0x0123), g(0x0308, 103), g(0x0201, 200), g(0x0201, 100), g(0x0100), g(0x0204, 198), g(0x0301, 7),
+                g(0x0201, 100, do=slow), g(0x0301, 101, do=slow), g(0x0401, 101, do=slow), g(0x0201, 100, do=noready), g(0x0201, 100, do=ready),
+                g(0x0201, 100, do=gone(0xFF)), g(0x0301, 100), g(0x0401, 100), g(0x0201, 100, do=gone(0x00)), g(0x0201, 100, do=gone(0x7F)), g(0x0201, 100, do=back),
+                g(0x0200, 100), g(0x0281, 100), g(0x0280, 100, bx=1), g(0x0280, 100), (0x0201, (0xFFFF, 0x0F80 | u), 0, 0x2000, None, 0), (0x0201, (0x0100, 0x80 | u), 0, 0x2000, None, 0),
+                g(0x0201, 100, bx=0xFFF0, es=0xFFFF), g(0x0301, 100, bx=0xFFF0, es=0xFFFF), g(0x0401, 100, bx=0xFFF0, es=0xFFFF), g(0x0201, 100, bx=0xFFF0, es=0x8000),
+                g(0x0800), g(0x1500), g(0x0100), g(0x0500), g(0x0600), g(0x0700), g(0x0900), g(0x0C00, 100), (0x0C00, (0xFFFF, 0x0F80 | u), 0, 0x2000, None, 0),
+                g(0x1000), g(0x1100), g(0x4100, bx=0x55AA), g(0x4200, si=0x600), g(0x4300, si=0x600), g(0x4400, si=0x600), g(0x4700, si=0x600), g(0x4800, si=0x620), g(0x1400), g(0x0000),
+                g(0x0201, 100), g(0x7700), g(0x0100)]
+    for row, what, mk in (('S2', 'an LBA master and a CHS slave', lambda: (disk(4096, 3, bad=(200,)), chsdisk())),
+                          ('S3', 'an LBA master and an LBA disk on the secondary channel', lambda: (disk(4096, 3), None, disk(4096, 5, bad=(200,))))):
+        runs = []
+        for d in (defs, tuple(x for x in defs if not x.startswith('-DBUG_SMALL')) + ('-DM19_NO_SMALLHD',)):
+            devs = mk()
+            m = boot(d, *devs)
+            both = [(m.ide, devs[0]), (m.ide, devs[1]) if devs[1] else (m.ide2, devs[2])]
+            out, late, cur = [], 0, []
+            for u, (ide, dev) in enumerate(both):
+                for k, (ax, (cx, dx), bx, es, do, si) in enumerate(seq(u, (dev.chs[1], dev.chs[2]) if u and devs[1] else (16, 63))):
+                    if do:
+                        do(ide, dev)
+                    m.uc.mem_write(BUF - 64, bytes((i * 7 + (i >> 9) + k) & 255 for i in range(0x1400)))
+                    m.uc.mem_write(0x600, struct.pack('<BBHHHQ', 0x10, 0, 3, 0x40, 0x2000, 90) + b'\0' * 16 + struct.pack('<H', 30))
+                    n0 = [len(i.tf) for i, _ in both]
+                    r = m.int(0x13, ax=ax, bx=bx, cx=cx, dx=dx, es=es, ds=0, si=si, max_insn=60_000_000)
+                    regs = [m.uc.reg_read(x) for x in (UC_X86_REG_DS, UC_X86_REG_ES, UC_X86_REG_SI, UC_X86_REG_DI, UC_X86_REG_BP, UC_X86_REG_SP)]
+                    out.append(((u, k, hex(ax)), r['ax'], r['bx'], r['cx'], r['dx'], r['fl'] & 1, regs, m.mem(BUF - 64, 0x1400), m.mem(0x600, 0x40), m.mem(0x474, 1), m.mem(0x8FF00, 0x400),
+                                [i.tf[x:] for (i, _), x in zip(both, n0)]))
+                    if m.mem(PH('HD_CUR'), 1) != b'\0':
+                        cur.append(hex(ax))
+            late = [c for i in {id(i): i for i, _ in both}.values() for c in i.busy_cmds]
+            media = [dev.media.w if hasattr(dev.media, 'w') else bytes(dev.media) for _, dev in both]
+            runs.append((out, late, cur, media, sum(1 for x in out if x[5])))
+        a, b = runs
+        diff = [x[0] for x, y in zip(a[0], b[0]) if x != y]
+        ck('%s %s, %d calls (good, bad sector, BSY at the start, no DRDY, nothing there, limits, buffers, small calls): registers, buffer, 40:74, disk and task files as before' % (row, what, len(a[0])),
+           not diff and a[3] == b[3] and 0 < a[4] < len(a[0]), 'different: %s, disk same %s, calls with CF %d' % (diff[:6], a[3] == b[3], a[4]))
+        ck('%sb ... no command to a unit that is BSY, HD_CUR 0 after every call' % row, a[1] == b[1] and not a[2], 'BSY: %s / %s, HD_CUR left after %s' % (a[1][:3], b[1][:3], a[2][:6]))
+    return res
+
+
+def small_suite():
+    ok = True
+    for k, (good, msg) in run_small().items():
+        print('PASS' if good else 'FAIL', k, '' if good else '| ' + msg, flush=True)
+        ok &= good
+    for defs, rows in ((('-DM19_NO_SMALLHD',), ('S1',)), (('-DBUG_SMALL_NOBSY',), ('S2b', 'S3b')), (('-DBUG_SMALL_NOUNIT',), ('S2b', 'S3b')), (('-DBUG_SMALL_HIBUF',), ('S2', 'S3'))):
+        rr = run_small(defs, 'S1' if rows == ('S1',) else None)
+        miss = [r for r in rows if rr[next(k for k in rr if k.startswith(r + ' '))][0]]
+        print('FAIL' if miss else 'PASS', 'RED %s %s %s' % (defs[0], 'NOT CAUGHT' if miss else 'caught', ' '.join(miss or rows)), flush=True)
+        ok &= not miss
+    return ok
+
+
+def once_suite():
+    ok = True
+    for k, (good, msg) in run_once().items():
+        print('PASS' if good else 'FAIL', k, '' if good else '| ' + msg, flush=True)
+        ok &= good
+    try:
+        rr = run_once(('-DBUG_PVONCE_NODS',))
+        caught = not rr[next(k for k in rr if k.startswith('O3'))][0]
+    except Exception as e:                      # the faulted build may run off: that is a catch only if it got as far as running
+        caught = True
+        print('     the faulted build stopped: %s' % str(e)[:120])
+    print('PASS' if caught else 'FAIL', 'RED -DBUG_PVONCE_NODS %s O3' % ('caught' if caught else 'NOT CAUGHT'), flush=True)
+    return ok and caught
+
+
 def main():
+    if sys.argv[1:] == ['entry']:               # the dispatch rows alone
+        sys.exit(0 if entry_suite() else 1)
+    if sys.argv[1:] == ['seek']:                # the SEEK rows alone
+        sys.exit(0 if seek_suite() else 1)
+
+
+    if sys.argv[1:] == ['small']:               # the short-call rows alone
+        sys.exit(0 if small_suite() else 1)
+    if sys.argv[1:] == ['once']:                # the look-up rows alone
+        sys.exit(0 if once_suite() else 1)
+    if sys.argv[1:] == ['multi']:               # the one-command-a-run rows alone
+        sys.exit(0 if multi_suite() else 1)
+    if sys.argv[1:] == ['spin']:                # the SPIN rows alone
+        sys.exit(1 if spin_suite() else 0)
     fails = 0
     good = run_all(())
     for k, (ok, msg) in good.items():
@@ -616,6 +1550,10 @@ def main():
         miss = [n for n in names if not any(k.startswith(n + ' ') and not v[0] for k, v in rr.items())]
         print('PASS RED' if not miss else 'FAIL RED', d, 'caught ' + ','.join(names) if not miss else 'NOT CAUGHT ' + ','.join(miss))
         allred = allred and not miss
+    rr = run_all((), patch=mode_always)
+    bad = sorted({k.split()[0] for k, v in rr.items() if not v[0]} - {k.split()[0] for k, v in good.items() if not v[0]})
+    print('PASS RED' if bad == ['E3'] else 'FAIL RED', 'a translation shown for a disk that is not used (patched image): fails %s, must be E3 alone' % bad, '|', next(v[1] for k, v in rr.items() if k.startswith('E3 ')))
+    allred = allred and bad == ['E3']
     slow = run_slow(())
     for k, (ok, msg) in slow.items():
         print('PASS' if ok else 'FAIL', k, '|', msg)
@@ -625,6 +1563,15 @@ def main():
         miss = [n for n in names if not any(k.startswith(n + ' ') and not v[0] for k, v in rr.items())]
         print('PASS RED' if not miss else 'FAIL RED', d, 'caught ' + ','.join(names) if not miss else 'NOT CAUGHT ' + ','.join(miss))
         allred = allred and not miss
+    n = spin_suite()
+    fails += n
+    fails += not multi_suite()
+    fails += not once_suite()
+    fails += not entry_suite()
+    fails += not seek_suite()
+
+
+    fails += not small_suite()
     # RED help: the pre-M12 help.txt (no record for the new item, still says a slave disk is not detected) must be refused by the build
     oh = old_help()
     cnr = 0

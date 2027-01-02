@@ -298,8 +298,12 @@ entry:                          ; the POST body, reached from F000:E05B (reset_e
         CS_QUIET                ; the chipset's EMS and shadow RAM off (src/chipset/<chipset>/ops.inc): cold and warm, never a resume, before RAM above 256 KB is touched
 %ifdef M19_BASEMEM
 %ifndef BUG_M20_NO_FLOOR        ; RED fixture: no floor check, here or after sizing (a base below 256 KB runs on to the RAM-SM check, as before F-5170-FLOOR)
+%ifdef M19_PACK
+        call base_early         ; v0.95: the same floor, and the private block made here, at the top of the memory found (src/core/basemem.asm)
+%else
         call base_floor         ; F-5170-FLOOR (2026-12-21): fewer than 256 KB of base RAM halts HERE (checkpoint F6h, RAM-LO, beeps), before the
 %endif                          ; chipset body, the extended-memory probe, any CMOS write, the IVT/BDA build and any block access (src/core/basemem.asm)
+%endif
 %endif
         PV mov byte [NMI_FLG], 0
 %ifdef ATLAS_KBC_RMW
@@ -418,60 +422,13 @@ entry:                          ; the POST body, reached from F000:E05B (reset_e
         out 0x8B, al
         out 0x8F, al
         POST 0x07               ; size base memory by probe, 1 KB steps to 640
-        xor bp, bp
-        xor dx, dx
-%ifndef M17_NO_BASEALIAS
-        mov es, dx              ; M17 B1-02: ES = 0, so the compare below can read KB 0 while DS is the KB under test
+%ifdef M19_PACK
+.size:  mov cx, 640             ; the loop is a routine on these boards (src/core/basemem.asm base_probe): base_early runs it too
+        call base_probe
+.sized:
+%else
+        BASE_SIZE 640           ; the loop itself: src/core/priv.inc. Labels .size and .sized
 %endif
-.size:  mov ds, dx
-        mov si, [0]
-        mov word [0], 0xA55A
-%ifdef M19_BASEMEM
-%ifndef BUG_M20_NO_BUSDRIVE     ; RED fixture: the word is read straight back, as before F-5170-BUSHOLD
-        push bp                 ; F-5170-BUSHOLD (2026-12-21): another word (the KB count, never one of the two patterns) is driven on the data bus between
-        pop bp                  ; the write and the read-back, so a bus that merely keeps the last value above the top of RAM cannot pass for memory. Base
-%endif                          ; below 640 KB is legal only on a base-locate board, so only there; the stack (0030:0100, KB 0) exists since .ramok
-%endif
-        cmp word [0], 0xA55A
-        jne .sized
-        mov word [0], 0x5AA5
-%ifdef M19_BASEMEM
-%ifndef BUG_M20_NO_BUSDRIVE
-        push bp
-        pop bp
-%endif
-%endif
-        cmp word [0], 0x5AA5
-        jne .sized
-%ifndef M17_NO_BASEALIAS
-        ; M17 B1-02: a board that decodes fewer address lines than 640 KB needs (256 KB fitted, decoded modulo 256 KB) passes both words at every KB: the window
-        ; at 256 KB IS KB 0. KB 0 (kept in DI, read once above, restored at the end of this step) must not move while another KB is written. The word written
-        ; here is the complement of DI, so no old content of KB 0 can hide a hit. A hit ends the sizing at this KB: 40:13 = the real size, RAM-SM (F7h), and no
-        ; later write lands on the IVT. Only KB 0 is compared (it is the one that holds the IVT); no never-written cell is read that the old loop did not read.
-        test dx, dx
-        jnz .alias
-        mov di, si              ; KB 0: remember what it held
-%ifndef BUG_M17_BASEALIAS_KB0   ; RED fixture: the compare also runs at KB 0 (against the complement just written there)
-        jmp short .noalias
-%endif
-.alias:
-%ifndef BUG_M17_BASEALIAS_SAME  ; RED fixture: compare against the pattern just written (5AA5h), not the complement
-        mov ax, di
-        not ax
-        mov [0], ax
-%endif
-        cmp [es:0], di
-%ifndef BUG_M17_BASEALIAS_NOCMP ; RED fixture: the compare never branches
-        jne .sized
-%endif
-.noalias:
-%endif
-        mov [0], si
-        inc bp
-        add dx, 0x40
-        cmp bp, 640
-        jb .size
-.sized: mov [0], si
 %ifdef M19_BASEMEM
 %ifndef BUG_M20_NO_FLOOR
         cmp bp, 256             ; F-5170-FLOOR: the floor again on the size POST will use (base_floor ran before the chipset body and the probe's reset)
@@ -517,12 +474,14 @@ entry:                          ; the POST body, reached from F000:E05B (reset_e
         mov cx, 0x80
         xor ax, ax
         rep stosw               ; zero 0040:0000-00FF
-        mov ax, bp              ; M9d2 (D18): the top 1 KB of 640 KB is the Atlas private block: 40:13 (= INT 12h, the "Base memory" line, CMOS 15h/16h) is one KB lower.
+        mov ax, bp              ; M9d2 (D18): the top 1 KB of 640 KB is the Atlas private block: 40:13 (= INT 12h, the "Base memory" line) is one KB lower; CMOS 15h/16h keep the installed size.
 %ifdef M19_BASEMEM
         cmp ax, 256             ; M19: any 64 KB step from 256 to 640 KB. Below 256 KB POST has already halted (F-5170-FLOOR, RAM-LO, after .sized);
         jb .keepsz              ; this branch is what a build without that check takes (the measured size; .privok then finds no block)
         and ax, 0xFFC0          ; a size between two steps rounds down to the step below
+%ifdef M19_TOPCODE
         call top_put            ; CMOS 3Bh bits 6-4 = the top, on every boot (cold and warm)
+%endif
 %ifndef M19_NO_PRIVLOC
         call priv_home          ; F-5170-PRIVLOC: the code of this top into the RAM home 40:PRIV_HOME (F-5170-HOMEDIRECT: from AX, not a CMOS read-back); below 256 KB the home stays 0 (BDA clear above)
 %endif
@@ -648,6 +607,9 @@ entry:                          ; the POST body, reached from F000:E05B (reset_e
 %endif
         xor ax, ax
         mov ds, ax
+%ifndef M19_NO_CARDDMA          ; 0.95: before the card ROMs, not after them: a bus master on channel 0-3 (the AHA-1540B's jumpers offer 0) opens its own
+        DMA_END_MASK            ; channel once, in its ROM's init. Nothing in POST uses these channels from here on, or opens them again
+%endif
         mov al, 1
         call scan_begin         ; M12: INT 08h = the watchdog, OPT_RUN = 1 (phase 1; phase 2 sets 2) (src/core/ivt.asm)
 %ifdef BUG_D59_ONESCAN          ; RED fixture (D59): the pre-D59 order, one scan of C000-DFFF before video, RAM test and disks
@@ -814,7 +776,11 @@ entry:                          ; the POST body, reached from F000:E05B (reset_e
         mov al, 0xFE
         out 0x21, al            ; IRQ0 only
 %else
+%ifdef M19_NO_SCANIRQ2
         mov al, 0xFC            ; M18 IS-03 (D171): IRQ0 and IRQ1, so a ROM that asks for a key (INT 16h) gets one through INT 09h
+%else
+        mov al, 0xF8            ; 0.95: and the cascade (IRQ 2), so a card's ROM on IRQ 8-15 that opens only its own line in A1h is heard in its init. A1h is FFh here
+%endif
         out 0x21, al
 %endif
         push cs                 ; far call to ROM:0003, IF on so the watchdog can fire
@@ -975,6 +941,9 @@ entry:                          ; the POST body, reached from F000:E05B (reset_e
         CS_REPORT               ; M16 K0a: the chipset's POST line (src/chipset/<chipset>/ops.inc; NEAT: cold/warm and the 6A/6B/6C read-back; TACT82000: "Chipset: none")
 %ifdef POST_SCREEN
         PV mov byte [PS_F], 0
+%endif
+%ifdef SHADOW_ON
+        call chip_pre           ; 0.95: the INS key; wait states and bus clock from Setup, in force from here on, so that the RAM test runs under them (src/chipset/timing.asm)
 %endif
 %ifndef BUG_D59_RAM_LATE
         call memtest_post       ; B1: RAM test (cold POST only; Setup Quick / Thorough); a base-memory fault halts, an extended one shortens CMOS 30h/31h. D59 step 4: before the late scan
@@ -1150,7 +1119,13 @@ entry:                          ; the POST body, reached from F000:E05B (reset_e
         call post_beep          ; RED fixture (B2-16): the beep before the Setup window, not at the hand-off
 %endif
         POST 0x0B               ; Setup hook (Del key window)
+%ifdef TIMING_ON
+        call tm_good            ; 0.95: POST is through with the chipset settings in force
+%endif
         call post_setup_hook    ; D12: Setup on Del (M3)
+%ifdef SHADOW_ON
+        call shadow_post        ; 0.95: shadow RAM as Setup's Chipset page says. After the Setup window, so that DEL comes before it; before the tick count is set below
+%endif
 %ifndef M18_NO_RTCRUN
         call rtc_fin            ; M18 D242: the RTC check ends here, its warning before the boot; a wait only if the Del window did not see the update
 %endif
@@ -1178,7 +1153,9 @@ entry:                          ; the POST body, reached from F000:E05B (reset_e
         mov al, 0x0C            ; must fail. The D238 checks all run before nmi_enable (hw_chk above, cmos_szchk inside cmos_post) and none writes 61h
         out 0x61, al
 %endif
+%ifdef M19_NO_CARDDMA           ; 0.95: masked before the card ROMs run instead (POST 09h)
         DMA_END_MASK           ; M17 B2-03 (T-08): master DMA channels 0-3 masked for the hand-off (at.asm)
+%endif
 %ifdef E1DIAG
         jmp e1diag              ; D232 (AR-52): TEST BUILD ONLY, never a release: the E1 diagnostic runs instead of the boot (src/core/e1diag.asm)
 %endif
@@ -1707,18 +1684,31 @@ kb_off5d:                       ; M18 IS-03: command byte 5Dh (as 45h plus the k
 %endif
 %endif
 print_dec:                      ; AX unsigned
+%ifdef M19_NO_DISKMB
         xor cx, cx
         mov bx, 10
 .d:     xor dx, dx
         div bx
         push dx
         inc cx
+%else
+        xor dx, dx
+print_decl:                     ; DX:AX unsigned, DX below 10 (the quotient must fit in AX)
+        xor cx, cx
+        mov bx, 10
+print_dec.d:
+        div bx
+        push dx
+        inc cx
+        xor dx, dx
+%endif
         test ax, ax
-        jnz .d
-.p:     pop ax
+        jnz print_dec.d
+print_dec.p:
+        pop ax
         add al, '0'
         call putc
-        loop .p
+        loop print_dec.p
         ret
 ; M12: wd_int08 (the option-ROM watchdog) moved to src/core/ivt.asm
 %ifndef M14_NO_G5
@@ -1923,7 +1913,11 @@ s_nokbd: db 'Keyboard: no answer (not connected, or not responding): carrying on
 %ifdef ATLAS_OLD_BANNER            ; tests only: a byte compare with an image from before 0.91 (tools/build.py)
 s_banner: db 'Atlas 286 (universal) ', ATLAS_VERSION, ' (', ATLAS_BUILD, ')', 13, 10, 0
 %elifdef ATLAS_BUILD               ; a test build names its commit and switches; a release has no ATLAS_BUILD (D426)
+%ifndef POSTWORDS_ON
 s_banner: db 'Atlas 286 BIOS v', ATLAS_VERSION, ' test ', ATLAS_BUILD, 13, 10, 0
+%else
+s_banner: db 'Atlas 286 BIOS v', ATLAS_VERSION, '-test (', ATLAS_BUILD, ')', 13, 10, 0
+%endif
 %else
 s_banner: db 'Atlas 286 BIOS v', ATLAS_VERSION, 13, 10, 0
 %endif
@@ -1943,11 +1937,11 @@ s_small:  db 'Atlas needs 640 KB of base memory for its private block (D18): hal
 %ifdef M15_NO_UXP2             ; M15 UXP2 UX-P-05: the halt first, then the remedy, as the other fatal RAM lines (memtest.asm, the parity NMI)
 s_small:  db 'Base memory is not 640 KB: check the RAM. System halted.', 13, 10, 0
 %else
-%ifdef M19_BASEMEM              ; F-5170-FLOOR (2026-12-21): on a base-locate board 256 to 640 KB is legal and a smaller base halts at F6h before video, so RAM-SM
-                                ; (F7h) is left with one cause: the private block was not found in the last KB of the sized memory. The 640 KB wording is the next line's
-s_small:  db 'Memory fault at the top of base memory: system halted. Check the RAM.', 13, 10, 0
-%else
+%ifndef M19_BASEMEM            ; a build without the locator (-DM19_NO_LOWMEM: the pb686 and the 86box-neat until v0.94) needs 640 KB
 s_small:  db 'Base memory is not 640 KB: system halted. Check the RAM.', 13, 10, 0
+%else                           ; F-5170-FLOOR (2026-12-21): 256 to 640 KB is legal and a smaller base halts at F6h before video, so RAM-SM (F7h) means that the
+                                ; block was not found in the last KB of the sized memory, or that a video ROM left too little. Last of the texts here: docs/POST-CODES.md shows it
+s_small:  db 'Memory fault at the top of base memory: system halted. Check the RAM.', 13, 10, 0
 %endif
 %endif
 %endif

@@ -29,6 +29,7 @@ for kind, rules, ibm, top in (('BDA', ibm_maps.RULES_BDA, ibm_maps.IBM_BDA, 0x10
     for r in rules:
         for o in range(r['lo'], r['hi'] + 1):
             ow = ibm(o)['owner']
+            if (kind, o, r.get('ruling')) == ('BDA', 0x12, 'D320'): continue      # the one accepted exception: 40:12 holds the private block's home (N5 shows the gate still sees it)
             if ow in ('reserved', 'LAN', 'DOS/applications', 'unmapped', 'model-specific') and not (r.get('zero_only') or r.get('unchanged_only')):
                 bad.append((kind, hex(o), ow, r['why'][:40]))
 check('A5 rule sanity: no explanation authorises a CHANGING write to a byte IBM lists as reserved / LAN / application-owned (only zero writes or unchanged write-backs may touch those)', not bad, str(bad[:3]))
@@ -53,7 +54,12 @@ try:
     audit.RULES_BDA = save_b
     audit.RULES_CMOS = [r for r in save_c if not (r['lo'] <= 0x2E <= r['hi'])]
     _, _, u_cm = audit.classify(m, m.syms)
-    check('N3 dropping the checksum rule: the CMOS checksum write (2Eh by cmos_commit) becomes unexplained', any(u.get('index') == '2E' and u['by'].startswith('cmos_commit') for u in u_cm), f'{[(u["index"], u["by"]) for u in u_cm][:3]}')
+    check('N3 dropping the checksum rule: the CMOS checksum write (2Eh by cmos_commit) becomes unexplained', any(u.get('index') == '2E' and u['by'].startswith('cmos_commit') for u in u_cm), f'{[(u.get("index") or u.get("byte"), u["by"]) for u in u_cm][:3]}')
+    audit.RULES_CMOS = save_c
+    audit.RULES_BDA = [r for r in save_b if r.get('ruling') != 'D320']
+    _, _, u_hm = audit.classify(m, m.syms)
+    check('N5 dropping the 40:12 exception (D320): the home of the private block becomes unexplained, and nothing else does', bool(u_hm) and len(save_b) - len(audit.RULES_BDA) == 1 and all(u.get('byte') == '40:12' for u in u_hm), f'{[(u.get("byte") or u.get("index"), u["by"]) for u in u_hm][:4]}')
+    audit.RULES_BDA = save_b
     audit.RULES_CMOS = [r for r in save_c if not r.get('unchanged_only')]
     _, _, u_un = audit.classify(m, m.syms)
     rsv = sorted({u['index'] for u in u_un if u.get('owner') == 'reserved' and u['what'] == 'CMOS write'})

@@ -67,8 +67,10 @@ def post(img, syms, c):
     return bytearray(c), m.mem(PH('CMOS_ST'), 1)[0], m.mem(PH('MT_MODE'), 1)[0], (cs, ip) == (0xF000, syms['post_setup_hook'])
 
 
-def ld_save(img, syms):
-    c = fixture(0xA2); run(img, syms, c, SetupNav().keys('Restore all defaults') + [ENT, KY] + SAVE)     # Load defaults (answered y), then save: test_m11b's 'ld' path
+def ld_save(img, syms, board):
+    c = fixture(0xA2)
+    keys = SetupNav(board).checked_keys('Restore all defaults', img, syms, c)
+    run(img, syms, c, keys + [ENT, KY] + SAVE)                                   # Load defaults (answered y), then save: test_m11b's 'ld' path
     return bytearray(c)
 
 
@@ -90,7 +92,7 @@ def rel_rows(img, syms, board):
     reset = 4 if board == 'pb686' else 1
     r['M5 [%s] R: A3h + monitor On + bad 38h-3Dh sum: not proof, CMOS_ST bit 3 clear, the range reset as before (bit %d)' % (board, reset.bit_length() - 1)] = (
         ok and not st & 8 and st & reset == reset, 'CMOS_ST=%02X' % st)
-    e = ld_save(img, syms)
+    e = ld_save(img, syms, board)
     r['M9 [%s] R: Load defaults + save writes 38h = A2h' % board] = (e[0x38] == 0xA2 and sums_ok(e), '38h=%02X sums=%s' % (e[0x38], sums_ok(e)))
     r.update(nav_row(img, syms, board, 'R', 0xA2))
     return r
@@ -106,7 +108,7 @@ def dev_rows(img, syms, board):
         ok and st == 0 and bytes(b[0x39:0x3E]) == bytes((1, 0, 1, 2, 0x5A)), 'CMOS_ST=%02X 39h-3Dh=%s' % (st, b[0x39:0x3E].hex(' ')))
     _c, _st, mt, _ok = post(img, syms, fixture(0xA3, thorough=1))
     r['M8 [%s] D: with 3Ah = 1 the RAM test runs Thorough when 38h = A3h (MT_MODE = 1)' % board] = (mt == 1, 'MT_MODE=%d' % mt)
-    e = ld_save(img, syms)
+    e = ld_save(img, syms, board)
     r['M9 [%s] D: Load defaults + save writes 38h = A3h' % board] = (e[0x38] == 0xA3 and sums_ok(e), '38h=%02X sums=%s' % (e[0x38], sums_ok(e)))
     own, _aft = M11.ownership_checks(img, syms, board, None)
     own = {k: v for k, v in own.items() if not k.startswith('O6')}

@@ -12,8 +12,11 @@ tools/m16_test.py, so a FAIL on the live image is a FAIL of the loop (the LIVE r
 Free space is measured as docs/M15-BUDGET-2026-10-13.md section 1.1 (runs.py) does: free = bytes in runs of FFh of 64 or more; largest = the longest contiguous run of FFh.
 Exit 0 G >= R; 1 FAIL (G < R; the space-recovery decision is the owner's plan, this tool only reports); 2 error / could-not-run (usage, missing, unreadable or
 wrong-size image, or an image that is not a file: never a pass).  The numbers are printed on every outcome that measured anything.
+The GAPS lines (0.95, D434) show what the declared blocks in the gaps of the fixed region use. They are advisory: a block that is too long stops the build.
 It measures; it does not authorise anything."""
 import sys, os, json, pathlib, hashlib, subprocess
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+import fixedmap
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 ADVISORY_FREE = 12288          # D80 total-free figure: advisory since D143 T-01
@@ -94,6 +97,9 @@ def main(argv):
     else:
         print('floorcheck: ADVISORY G is not the same block as the largest block: G=%d at F000:%04X, largest=%d at F000:%04X (%s)'
               % (g, gat, largest, at, 'the largest block is at or above E05B, the fixed region' if at + largest > G_LIMIT else 'another run below E05B'))
+    use = fixedmap.gap_use(b)
+    print('floorcheck: GAPS of the fixed region: %d of %d bytes used' % (sum(u for _, _, u, _ in use), sum(n for _, n, _, _ in use)))
+    print('floorcheck: GAPS largest free run in each: ' + '  '.join('%04X %d/%d' % (a, f, n) for a, n, _, f in use))
     if g < R:
         print('floorcheck: FAIL: G %d < R %d (short by %d): RT2 admits no further ROM code (D143 T-01)' % (g, R, R - g)); return 1
     print('floorcheck: OK'); return 0

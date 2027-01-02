@@ -25,13 +25,13 @@ its blocks are at a constant segment and no locator exists; printed, never count
   H1  the RAM home (PRIV_HOME, src/core/priv.inc) corrupted after POST, 512 KB: every other code 0-7, junk bits beside the right code, and the right code
       with the block header wiped.  INT 13h (80h), INT 16h and a NUM LOCK make/break make no write into base RAM outside the true block (500h up) and no
       port 70h/71h access.  On a build without PRIV_HOME in priv.inc: FAIL (there is no RAM home to corrupt)
-  J1-J7 (2026-11-07): a program writes junk to the RAM home after boot, 640 KB: every bit set (FFh), junk bit 0 beside the right
+  J1-J7 (2026-11-07): a program writes junk to the RAM home after boot, 640 KB: every bit set (FFh), junk bit 3 beside the right
       code, and a legal code that is not this boot's top.  J1 INT 13h AH=01h, INT 09h key A make/break, INT 16h AH=00h, three INT 08h ticks and a NUM LOCK
       make/ACKs/break all return (no hang); J2 none touches port 70h/71h; J3 the ROM zero block (priv_null) is read and the true block is not written;
       J4 INT 16h returns the key typed (1E61h); J5 40:6C counts the three ticks; J6 MEASURED, not counted: after an INT 1Ah AH=02h RTC read (a CMOS
       service, so it writes 70h by design) is NMI left masked; J7 Ctrl+Alt+Del with the junk home still in place reaches the reset entry with 40:72 =
       1234h, POST reaches INT 19h again, and the home is rewritten from CMOS
-  J8 (0.94): the blank INT 1Fh glyph table starts at the reserved half (200h) of the ROM zero block. With the junk home the fallback's fields are written
+  J8 (0.94): the blank INT 1Fh glyph table starts at the reserved half (200h) of the ROM zero block (v0.95: right behind the last field on the two small ROMs). With the junk home the fallback's fields are written
       (F0000h takes writes here, as shadow RAM can): every write stays below 200h, the table still reads as zeros, 80h-FFh draw blank; RED: a table at offset 0
   R4  RED, only with no -D: -DBUG_M19_NOVALIDATE (the junk home trusted) FAILS J1-J5 or J7 on every board the rows apply to
   R1  RED, only with no -D: -DBUG_M19_PRIVLOC_IRQ70 (the locator writes 70h = 0Dh on every access again) FAILS P1 on the interrupt-time rows, on every board
@@ -45,7 +45,7 @@ os.chdir(ROOT)
 sys.path[:0] = [str(ROOT / 'tests'), str(ROOT / 'tools')]
 os.environ.pop('ATLAS_NASM_DEFS', None)
 from harness import *
-from priv import m19_basemem, m19_home, m19_lookup
+from priv import P, m19_basemem, m19_home, m19_lookup, m19_topcode
 import m16_test as M
 
 defs = tuple(a for a in sys.argv[1:] if a.startswith('-D'))
@@ -218,7 +218,7 @@ def rows_h(board, img, syms, tag='', quiet=False):
     good = m.mem(home, 1)[0]
     hdr0 = bytes(m.mem(blk, 8))
     code = (TOP - 192) // 64
-    cases = [((v << lk['shift']) & 0xFF, True) for v in range(8) if v != code] + [(good | 0x80, True), (good | 0x01, True), (0xFF, True), (good, False)]
+    cases = [((v << lk['shift']) & 0xFF, True) for v in range(8) if v != code] + [(good | 0x80, True), (good | 0x01, True), (good | 0x08, True), (0xFF, True), (good, False)]
     allok = True
     for val, hdr_ok in cases:
         m.uc.mem_write(home, bytes([val]))
@@ -254,7 +254,8 @@ def cad(m, syms):
         off, seg = rd(m, 0x24), rd(m, 0x26)
         uc.reg_write(UC_X86_REG_CS, seg)
         pc = (seg << 4) + off
-        for _ in range(4000):
+        # pb686: without its block there is no copy of the 8042 output port, so kbc_a20 reads the port again (kbc_rdout), and the drain before that is KBC_DRAIN = 4096 passes
+        for _ in range(40000 if 'kbc_rdout' in syms else 4000):
             try:
                 uc.emu_start(pc, 0, 0, 1)
             except UcError:
@@ -282,15 +283,16 @@ def rows_j(board, img, syms, tag='', quiet=False):
     blk = 639 * 1024
     nul = 0xF0000 + syms['priv_null']
     allok = True
+    nsz = syms['c1_1f_empty'] - syms['priv_null'] if 'c1_1f_empty' in syms else 0x200      # the zero block's size: 200h, or the fields alone on the pb686 and 86box-neat (v0.95)
     nulw = []                                      # J8: every write that lands in the zero block or the glyphs behind it (this model's F0000h takes writes, as shadow RAM can)
-    m.uc.hook_add(UC_HOOK_MEM_WRITE, lambda uc, acc, a, sz, v, ud: nulw.append(a + sz - 1 - nul), None, nul, nul + 0x5FF)
+    m.uc.hook_add(UC_HOOK_MEM_WRITE, lambda uc, acc, a, sz, v, ud: nulw.append(a + sz - 1 - nul), None, nul, nul + nsz + 0x3FF)
     if not quiet:                                  # J6's control: the same RTC read with the right home, so the junk rows can be compared with it
         logc, _i, _p, _c, errc = measure(m, lambda m: go(m, 0x1A, ax=0x0200))
         lc = [e[2] for e in logc if e[0] == 'out' and e[1] == 0x70]
         print('MEASURED J6%s %s control, home %02Xh (right): after INT 1Ah AH=02h NMI is %s; last 70h byte %s; err %s (recorded, not counted)'
               % (tag, board, good, 'masked (70h bit 7 set)' if lc and lc[-1] & 0x80 else ('open (70h bit 7 clear)' if lc else 'no 70h write'),
                  '%02X' % lc[-1] if lc else '-', errc or 'none'), flush=True)
-    for junk in (0xFF, good | 0x01, 0x10 if good != 0x10 else 0x20):   # every bit set; junk bit 0 beside the right code; a legal code that is not this boot's top
+    for junk in (0xFF, good | 0x08, 0x10 if good != 0x10 else 0x20):   # every bit set; junk bit 3 beside (bit 0 is the redirection hint since v0.95: tests/test_m19_redhint.py) the right code; a legal code that is not this boot's top
         m.uc.mem_write(home, bytes([junk]))
         fb, blkw = [0], []
         h1 = m.uc.hook_add(UC_HOOK_MEM_READ, lambda uc, acc, a, sz, v, ud: fb.__setitem__(0, fb[0] + 1), None, nul, nul + 0x3FF)
@@ -331,7 +333,10 @@ def rows_j(board, img, syms, tag='', quiet=False):
             print('MEASURED J6%s %s home %02Xh: after INT 1Ah AH=02h (RTC read) NMI is %s; last 70h byte %s; err %s (recorded, not counted)'
                   % (tag, board, junk, nmi, '%02X' % last70[-1] if last70 else '-', err6 or 'none'), flush=True)
     if not quiet:                                  # J8: the fallback has been in use and written; the blank INT 1Fh glyphs share the block's reserved half
-        kbm = [m.mem(nul + o, 1024) == bytes(1024) for o in (0x200, 0)]
+        top = max(v + (2 if n in ('PS_SUF', 'OPT_IRQ', 'KB_POST') else 1) for n, v in P.items() if not n.startswith(('PRIV_', 'TRC_', 'MF_')))
+        if 'mf_tables' in syms: top = max(top, P['MF_ST'] + 2, P['MF_FK'] + 1, P['MF_SR'] + 1, P['MF_ROW'] + 32)      # only on boards with the MFM driver
+        top = max(top, P['PH_SPT'] + 4)
+        kbm = [m.mem(nul + o, 1024) == bytes(1024) for o in (nsz, 0)]
         jh = m.mem(home, 1); m.uc.mem_write(home, bytes([good]))      # (the block is found again: VID_BI, which picks the graphics handler, is one of its fields)
         go(m, 0x10, ax=0x0006); mode = m.mem(0x449, 1)[0]
         drawn = {}
@@ -339,8 +344,8 @@ def rows_j(board, img, syms, tag='', quiet=False):
             m.uc.mem_write(0xB8000, bytes(0x4000)); go(m, 0x10, ax=0x0900 | c, bx=1, cx=1)
             drawn[c] = any(m.mem(0xB8000, 0x4000))
         vec = rd(m, 0x7C, 4)
-        check('J8%s %s: with the fallback in use and F0000h writable, no write goes to 200h or above in the block and the INT 1Fh table still reads as 1024 zeros' % (tag, board),
-              bool(nulw) and max(nulw) < 0x200 and vec == 0xF0000000 | (syms['priv_null'] + 0x200) and kbm[0], '%d writes, highest offset %s, INT 1Fh %08X' % (len(nulw), '%Xh' % max(nulw) if nulw else 'none', vec))
+        check('J8%s %s: with the fallback in use and F0000h writable, no write goes to %Xh or above, where the glyphs start, every field of priv.inc ends below it, and the INT 1Fh table still reads as 1024 zeros' % (tag, board, nsz),
+              bool(nulw) and max(nulw) < nsz and top <= nsz and vec == 0xF0000000 | (syms['priv_null'] + nsz) and kbm[0], '%d writes, highest offset %s, INT 1Fh %08X' % (len(nulw), '%Xh' % max(nulw) if nulw else 'none', vec))
         check('J8%s %s RED: a table at the start of the block would have been written over' % (tag, board), not kbm[1])
         check('J8%s %s: graphics text (mode 6): A is drawn, 80h, DBh and FFh stay blank' % (tag, board), mode == 6 and drawn == {0x41: True, 0x80: False, 0xDB: False, 0xFF: False}, 'mode %d %s' % (mode, drawn))
         m.uc.mem_write(home, bytes(jh))

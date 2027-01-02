@@ -153,14 +153,17 @@ check('R2 F3 RAM-NO: the first KB of base memory reads FFh: checkpoints 01,02,03
 m = scen(faults=[lambda m: m.stuck(0x20186, clr=0x0080)])
 check('R3 F4 RAM-BS: a stuck base-memory bit: checkpoint F4, serial line, screen text, beeps 1 long + 3 short, halted', m.in_fatal and 0xF4 in m.p80 and ser_line(0xF4, 'F', 'RAM-BS') in m.serial and m.scr.has('Base memory fault: system halted', STOP) and m.beeps == 0x13, f'p80={[hex(x) for x in m.p80][-3:]} beeps={m.beeps:02X} ser={m.serial[-120:]!r}')
 check('R3b the serial line comes BEFORE the human text of the same condition, on a line of its own', m.serial.index(ser_line(0xF4, 'F', 'RAM-BS')) < m.serial.index('Base memory fault: system halted') and '\r\nPOSTERR F4 F RAM-BS\r\n' in m.serial, '')
+# v0.95: with 512 KB this board now starts (tests/test_lowmem.py). The F7h path of a 512 KB board is that of the build without the change, so R4 and R4b are run
+# on it; F7h in the build as shipped (a video ROM that leaves too little, the new text) is row F5 of tests/test_lowmem.py.
+OLD = '-DM19_NO_LOWMEM'
 def small(m): m.uc.mem_unmap(0x80000, 0x20000)
-m = scen(faults=[small])
+m = scen(defs=(OLD,), faults=[small])
 check('R4 F7 RAM-SM: a 512 KB board: checkpoint F7, serial line, text "Base memory is not 640 KB..." (M15 UXP UX-09, M15 UXP2 UX-P-05, CC-T), beeps 1 long + 4 short, halted', m.in_fatal and 0xF7 in m.p80 and ser_line(0xF7, 'F', 'RAM-SM') in m.serial and m.scr.has('Base memory is not 640 KB: system halted. Check the RAM.', STOP) and m.beeps == 0x14, f'p80={[hex(x) for x in m.p80][-3:]} beeps={m.beeps:02X}')
 # M17 (review #12, 2026-10-21): the same 512 KB board with NO option ROM at all (a CGA card, nothing in C000-DFFF). The private block 9FC00h does not exist, so the
 # option-ROM scan state it holds reads as open bus (FFFFh); before the fix the phase-1 scan never ended and POST sat at checkpoint 09h, silent. R4 cannot see that:
 # the harness puts fake_vga at C0000 on every boot.
 def no_rom(m): m.fake_vga = lambda: None
-m = scen(faults=[small, no_rom], max_insn=80_000_000)
+m = scen(defs=(OLD,), faults=[small, no_rom], max_insn=80_000_000)
 check('R4b F7 RAM-SM with no option ROM (512 KB, CGA, C000-DFFF empty): the scan ends, checkpoint F7, serial line, the text, beeps 1 long + 4 short, halted', m.in_fatal and 0xF7 in m.p80 and ser_line(0xF7, 'F', 'RAM-SM') in m.serial and m.scr.has('Base memory is not 640 KB: system halted. Check the RAM.', STOP) and m.beeps == 0x14, f'p80={[hex(x) for x in m.p80][-3:]} beeps={m.beeps:02X} fatal={m.in_fatal}')
 # NMI paths: INT 02h with the latch bits of port 61h forced
 def nmi(p61):
@@ -238,9 +241,9 @@ m = scen(defs=('-DBUG_B3_NOBEEP',), faults=[lambda m: m.stuck(0x20186, clr=0x008
 check('RED BUG_B3_NOBEEP: a silent speaker: no beep pattern (R3 must FAIL)', m.beeps == 0 and m.in_fatal, f'beeps={m.beeps:02X}')
 m = scen(defs=('-DBUG_B3_NOCP',), faults=[lambda m: m.stuck(0x20186, clr=0x0080)])
 check('RED BUG_B3_NOCP: no checkpoint written for the condition (R3 must FAIL)', 0xF4 not in m.p80, f'p80={[hex(x) for x in m.p80][-3:]}')
-m = scen(defs=('-DBUG_B3_FATAL_RETURNS',), faults=[small])
+m = scen(defs=(OLD, '-DBUG_B3_FATAL_RETURNS'), faults=[small])
 check('RED BUG_B3_FATAL_RETURNS: a fatal condition that returns instead of beeping and halting: R4 must FAIL (no beeps)', m.beeps != 0x14, f'beeps={m.beeps:02X} reached={m.reached}')
-m = scen(defs=('-DBUG_M17_SCANBOUND',), faults=[small, no_rom], max_insn=80_000_000)
+m = scen(defs=(OLD, '-DBUG_M17_SCANBOUND'), faults=[small, no_rom], max_insn=80_000_000)
 check('RED BUG_M17_SCANBOUND: the scan bound removed (the pre-M17 loop): R4b must FAIL (no F7, POST still at checkpoint 09h)', not m.in_fatal and 0xF7 not in m.p80, f'p80={[hex(x) for x in m.p80][-3:]} fatal={m.in_fatal}')
 
 # ---- could-not-run, said out loud

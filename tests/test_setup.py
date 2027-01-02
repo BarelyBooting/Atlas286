@@ -190,7 +190,7 @@ def scenarios(img, syms):
         out == 'save-reset' and bytes(c) == bytes(base) and not (regs & RTC_REGS) and bool(regs), f'{out} identical={bytes(c) == bytes(base)} rtc_regs={sorted(regs & RTC_REGS)} writes={len(m.cmos_writes)}')
 
     m, out, v = nav([DN] * len(NAV.labels('Standard')))      # the last Down wraps to the first item
-    m2, out2, v2 = nav([TAB] * NAV.page('Exit') + [DN] * 3)     # Exit page, 3 rows: Down x3 wraps to the first
+    m2, out2, v2 = nav([TAB] * NAV.page('Exit') + [DN] * len(NAV.labels('Exit')))     # Exit page: the last Down wraps to the first row (four rows since v0.95)
     res['N7 Down from the last row wraps to the first (M9g behaviour kept)'] = (v['sel'] == [4] and v2['sel'] == [4] and not v['bar'], f"{v['sel']} {v2['sel']}")
 
     m, out, v = nav([UP], mono=True)

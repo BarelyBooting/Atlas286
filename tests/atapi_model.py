@@ -1,13 +1,18 @@
 # SPDX-License-Identifier: MIT
 """A modelled primary IDE channel with ATAPI devices (CD-ROM 2048 B, Zip 512 B) for the Unicorn harness (M8).
-Logic only, port by port (no string I/O): task file, signature, IDENTIFY PACKET DEVICE, PACKET with a 12-byte packet,
+Logic only, port by port: task file, signature, IDENTIFY PACKET DEVICE, PACKET with a 12-byte packet,
 byte-count driven PIO data phases (blocks of `maxblk` bytes), CHECK CONDITION with sense data, soft reset.
-It is a model written from the ATAPI/ATA public descriptions; it is NOT a real drive and proves nothing about timing."""
+It is a model written from the ATAPI/ATA public descriptions; it is NOT a real drive and proves nothing about timing.
+String I/O: Unicorn hands `rep insw` / `rep outsw` to the port hooks one word at a time, so rd/wr see the same calls as for single IN/OUT. A block with
+an odd byte count gives or takes one byte with its last word (the other byte is padding). bad_data counts data port accesses that a drive would not
+answer: while BSY, or with no data phase (a burst that runs past its DRQ block).
+hold_1f7 (per device) models a drive that waits for a read of the MAIN status register between phases; `held` is True while it waits."""
 import struct
 
 
 class Dev:
-    def __init__(self, kind, media, ident_model='MODEL', maxblk=0xFFFE, becoming=0, attention=False, hang=False, pkt16=False, diag_fail=False, reset_lose_sig=False, reset_hang=False, sig_clobber=False, reset_status=0x00):
+    def __init__(self, kind, media, ident_model='MODEL', maxblk=0xFFFE, becoming=0, attention=False, hang=False, pkt16=False, diag_fail=False, reset_lose_sig=False, reset_hang=False, sig_clobber=False, reset_status=0x00, hold_1f7=False):
+        self.hold_1f7 = hold_1f7       # an old drive: each phase it has ready (packet, data block, completion) stays hidden (Alternate Status BSY) until Status (1F7h) is read
         self.kind, self.media = kind, bytearray(media) if media is not None else None
         self.bs = 2048 if kind == 'cd' else 512
         self.model = ident_model
@@ -41,8 +46,10 @@ class Ide:
         self.inbuf = bytearray()
         self.blk_left = 0
         self.log = []                  # (event, detail) in order
+        self.bad_data = 0              # data port accesses while BSY or outside a data phase (see above); a read then gives FFFFh, a write is lost
         self.wr_pending = None
         self.hung = False
+        self.held = False              # a hold_1f7 device has a phase ready and Status (1F7h) has not been read
         self._srst_on = False           # M12 (D60 Q4): software reset (3F6h bit 2, rising edge) resets EVERY device on the channel, ATAPI ones here (AtaIde adds its ATA disks)
         self.srst_count = 0
         self.srst_busy = 3              # status reads a device stays BSY for after a reset
@@ -52,7 +59,7 @@ class Ide:
     def _srst(self):
         self.srst_count += 1
         self.srst_log.append((len(self.log), 'srst'))
-        self.pk, self.hung = [], False
+        self.pk, self.hung, self.held = [], False, False
         for i, dv in enumerate(self.dev):
             if isinstance(dv, Dev):
                 st = (dv.reset_status, 0x01, 1, 0x14, 0xEB, 'idle', bytearray(), self.srst_busy)
@@ -68,9 +75,13 @@ class Ide:
     def d(self):
         return self.dev[self.sel]
 
+    def _hold(self):                            # a new phase is ready: a hold_1f7 device waits for Status to be read
+        self.held = bool(self.d() and self.d().hold_1f7)
+
     def _cc(self, key, asc, ascq=0):            # CHECK CONDITION
         dv = self.d()
         dv.sense = (key, asc, ascq)
+        self._hold()
         self.status, self.error = 0x51, key << 4
         self.state = 'idle'
         self.seccnt = 3
@@ -81,6 +92,7 @@ class Ide:
 
     def _block(self):
         dv = self.d()
+        self._hold()
         if not self.out:
             self.status, self.state, self.seccnt = 0x50, 'idle', 3
             return
@@ -91,6 +103,7 @@ class Ide:
         self.busy = self.busy_reads
 
     def _done(self):
+        self._hold()
         self.status, self.state, self.seccnt = 0x50, 'idle', 3
 
     def _exec(self):
@@ -163,6 +176,10 @@ class Ide:
                 return 0
             if self.hung:
                 return 0x80
+            if self.held:
+                if port == 0x3F6:
+                    return 0x80
+                self.held = False           # the read of Status releases it
             if self.busy:
                 self.busy -= 1
                 return 0x80
@@ -170,10 +187,15 @@ class Ide:
         if dv is None:
             return 0 if any(self.dev) else 0xFF
         if port == 0x1F0:
+            if self.busy or self.held:
+                self.bad_data += 1
+                return 0xFFFF
             if self.state != 'dout' or not self.out:
+                self.bad_data += 1
                 return 0
-            v = self.out[0] | (self.out[1] << 8 if len(self.out) > 1 else 0)
-            del self.out[:2]
+            n = 1 if self.blk_left == 1 else 2
+            v = self.out[0] | (self.out[1] << 8 if n == 2 and len(self.out) > 1 else 0)
+            del self.out[:n]
             self.blk_left -= 2
             if self.blk_left <= 0:
                 self.log.append(('blk',))
@@ -198,6 +220,7 @@ class Ide:
                 self.saved[self.sel] = (self.status, self.error, self.seccnt, self.bcl, self.bch, self.state, self.out, self.busy)
                 self.sel = new
                 self.status, self.error, self.seccnt, self.bcl, self.bch, self.state, self.out, self.busy = self.saved[new]
+                self.held = False
             return
         if port == 0x3F6:
             if val & 4 and not self._srst_on:
@@ -217,6 +240,9 @@ class Ide:
         elif port == 0x1F5:
             self.bch = val
         elif port == 0x1F0:
+            if self.busy or self.held or self.state not in ('pkt', 'din'):
+                self.bad_data += 1
+                return
             if self.state == 'pkt':
                 self.pk += [val & 255, val >> 8 & 255]
                 if len(self.pk) >= 12:
@@ -227,8 +253,9 @@ class Ide:
                         self.log.append(('hang', self.pk[0]))
                         return
                     self._exec()
+                    self._hold()
             elif self.state == 'din':
-                self.inbuf += bytes([val & 255, val >> 8 & 255])
+                self.inbuf += bytes([val & 255, val >> 8 & 255])[:1 if self.blk_left == 1 else 2]
                 self.blk_left -= 2
                 if self.blk_left <= 0:
                     lba, n = self.wr_pending
@@ -239,12 +266,15 @@ class Ide:
                         self._done()
                     else:
                         self.blk_left = min(need - len(self.inbuf), dv.maxblk)
+                        self.bcl, self.bch = self.blk_left & 255, self.blk_left >> 8      # each DRQ block announces its own size
                         self.busy = self.busy_reads
+                        self._hold()
         elif port == 0x1F7:
             self.busy = self.busy_reads
             if val == 0xA0:
                 self.log.append(('PACKET',))
                 self.pk, self.state, self.status, self.seccnt = [], 'pkt', 0x58, 1
+                self._hold()
             elif val == 0xA1:
                 self.log.append(('IDENTIFY PACKET',))
                 self._ident()
@@ -261,7 +291,7 @@ class Ide:
             elif val == 0x08:
                 self.log.append(('reset', self.sel))
                 dv.attention = dv.attention or self.srst_ua
-                self.hung = False
+                self.hung = self.held = False
                 self.state, self.status, self.error = 'idle', 0x00, 0x01
                 self.bcl, self.bch, self.seccnt = 0x14, 0xEB, 1
                 self.out = bytearray()

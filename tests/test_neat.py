@@ -359,12 +359,12 @@ def boot_paths(img):
 
 @case
 def project_rules(img):
-    """Ports, data names and the switch that removes a20_wopen."""
+    """Ports, data names (s_; sh_ = the shadow RAM lists of ops.inc, 0.95) and the switch that removes a20_wopen."""
     src = [re.sub(r";.*", "", l) for t in img.src.values() for l in t.splitlines()]
     ports = {p for l in src for p in re.findall(r"\b(?:out\s+(\w+)\s*,|in\s+\w+\s*,\s*(\w+))", l) for p in p if p}
     assert ports == {"0x22", "0x23"}, "ports used directly: %s" % sorted(ports)
     names = [m[1] for l in src if (m := re.match(r"\s*(\w+):?\s+d[bwd]\s", l))]
-    assert names and all(x.startswith("s_") for x in names), "data labels: %s" % names
+    assert names and all(x.startswith(("s_", "sh_")) for x in names), "data labels: %s" % names
     try: alt = Image(img.edits, defs="-DM17_NO_A20CHK")
     except AssertionError as e: raise AssertionError("-DM17_NO_A20CHK: " + " ".join(str(e).split())[-300:])
     assert Board(alt).cold() == (640, 384), "sizes with -DM17_NO_A20CHK"

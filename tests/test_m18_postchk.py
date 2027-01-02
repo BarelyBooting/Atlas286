@@ -9,6 +9,7 @@ healthy board by default (tests/harness.py Machine: refresh, pit0, rtc, irq0, ro
   RB   D243 item 1 (the owner's AR-61): the same fault; hw_chk's refresh loop runs at most 1,024 times (512 reads, about 1 ms; the old 4,096 failed this), D8h
        shown, INT 19h reached.  RED: -DBUG_M18_RF_LONG (65,536 reads).  tests/test_f1.py Z3 shows the warning and INT 19h within its 12M-instruction limit.
   TK   no tick (IRQ 0 never moves 40:6Ch): D9h TICKNO.                           RED: -DM18_NO_TICKCHK.
+  C1   counter 0 counts but returns its high byte twice (one PB686): no report.     RED: -DM19_NO_PITGAP.
   C0   counter 0 reads one value: DAh PIT-C0.                                     RED: -DM18_NO_PITCHK.
   CS   one byte of free ROM changed (the sum is not 0): DCh ROM-CS.             RED: -DM18_NO_ROMCS.
   RT   the RTC never sets update-in-progress: DEh RTC-ST.                         RED: -DM18_NO_RTCRUN.
@@ -82,6 +83,10 @@ def run(board, defs=(), fault=None, cmos=None, ram_kb=3072, window=False, auto=F
         def rfp(uc, ad, sz, ud): m.nrf += 1
         a = 0xF0000 + syms['hw_chk.rf']
         m.uc.hook_add(UC_HOOK_CODE, rfp, None, a, a)
+    if 'hw_chk.lat0' in syms:                       # pit0 = 'hi' (C1): 12F0h at the first latch, so 64 reads later the high byte is still 12h
+        def lat(uc, ad, sz, ud): m.n61_0 = m.n61_0 or m.n61
+        a = 0xF0000 + syms['hw_chk.lat0']
+        m.uc.hook_add(UC_HOOK_CODE, lat, None, a, a)
     if 'rtc_rd' in syms:
         st = {'fin': False}
         fa, fx = 0xF0000 + syms['rtc_fin'], 0xF0000 + syms['rtc_fin.x']
@@ -173,6 +178,14 @@ for board in BOARDS:
           m.reached and shows(m, 0xD8) and 0 < m.nrf <= 1024, 'reached=%s shown=%s passes=%d' % (m.reached, shows(m, 0xD8), m.nrf))
     r = run(board, defs=('-DBUG_M18_RF_LONG',), fault=lambda m: setattr(m, 'refresh', False))
     red('%s RB RED -DBUG_M18_RF_LONG (65,536 reads): the wait is over the bound' % board, r.nrf > 1024, 'passes=%d reached=%s' % (r.nrf, r.reached))
+
+for board in BOARDS:
+    def hi(m): m.pit0 = 'hi'
+    m = run(board, fault=hi)
+    check('%s C1 a timer 0 that counts but returns its high byte twice: not reported, INT 19h reached' % board, m.reached and not none_of(m) and m.n61_0 > 0,
+          'reached=%s found=%s count starts at read %d' % (m.reached, none_of(m), m.n61_0))
+    r = run(board, defs=('-DM19_NO_PITGAP',), fault=hi)
+    red('%s C1 RED -DM19_NO_PITGAP (0.94, 64 reads apart): the same timer is reported' % board, r.reached and shows(r, 0xDA), 'reached=%s' % r.reached)
 
 def bcd(n): return (n // 10) << 4 | n % 10
 def want(h, mi, s): return ((h * 3600 + mi * 60 + s) * 19663) // 1080      # the BDA tick count for that time of day (as tests/test_m9d.py F3)

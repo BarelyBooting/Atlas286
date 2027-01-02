@@ -6,10 +6,11 @@ Inventory: tools/fixedmap.py parses src/core/entries.asm (ENTRY / TABLE / IRET_A
   ENTRY      byte E9 and a rel16 target equal to the handler's address from the symbol map; an optional label must sit at the address (E05B: `reset_entry`, a near JMP to `entry`, the POST body below E05B)
   TABLE      the label's address in the symbol map equals the address
   IRET       byte CFh
+  BLOCK      0.95 (D434): a declared block in a gap: its label at the address, `name_end` at or before the limit; or no such label and FFh (a board without it)
   DEVIATION  FFh at the address and the 15 bytes after it (Atlas has nothing there; the matrix records what a caller gets)
   RESET      FFF0: EA 5B E0 00 F0 (far JMP F000:E05B, src/core/reset.asm)
-  REGION     from E05B to FFFF every non-FFh byte lies inside an inventory item (ENTRY 3 bytes, IRET 1, TABLE up to the next item, FFF0-FFFF) or is a lane-balance pad
-             (pb686: FFEC/FFED, tools/relcheck.py LANE_PADS); every symbol there sits at an inventory address
+  REGION     from E05B to FFFF every non-FFh byte lies inside an inventory item (ENTRY 3 bytes, IRET 1, TABLE up to the next item, BLOCK up to its name_end, FFF0-FFFF) or is a lane-balance pad
+             (pb686: FFEC/FFED, tools/relcheck.py LANE_PADS); every symbol there sits at an inventory address or inside a block that is there
 There is no declared-absent list any more (L0 placed or recorded every address; a deviation is a source line, not an absence in a test).
 Service identity (L0-R5): INT 15h C0h returns ES:BX = F000:E6F5 (Unicorn, after POST); the default INT 1Eh store, the fd_init "still the default" compare and the INT 1Dh store
 name F000:EFC7 / EFC7 / F0A4 (immediates read from the image).
@@ -93,7 +94,7 @@ def symbols_from_listing(text, names):
         m = re.match(r'\s*\d+\s+(?:([0-9A-F]{8})\s+(?:[0-9A-F]+\s+)?)?(?:<\d+>\s*)?([A-Za-z_][A-Za-z0-9_]*):', line)
         a = re.match(r'\s*\d+\s+([0-9A-F]{8})\s', line)
         body = re.sub(r'^\s*\d+\s+(?:[0-9A-F]{8}\s+(?:[0-9A-F]+\s+)?)?(?:<\d+>)?\s*', '', line)
-        mc = re.match(r'(TABLE|ENTRY)\s+0x[0-9A-Fa-f]+\s*,\s*(\w+)(?:\s*,\s*(\w+))?', body)
+        mc = re.match(r'(TABLE|ENTRY|BLOCK)\s+0x[0-9A-Fa-f]+\s*,\s*(\w+)(?:\s*,\s*(\w+))?', body)
         if mc: mcall = {'%2': mc.group(2) if mc.group(1) == 'TABLE' else None, '%3': mc.group(3)}
         ml = re.match(r'(%[23]):', body)
         if ml and mcall.get(ml.group(1)) in want: mpend.append(mcall[ml.group(1)])
@@ -129,7 +130,8 @@ def judge(img, syms, inv, pads=(), region_syms=True):
     def sym(n):
         v = syms.get(n, set())
         return next(iter(v)) if len(v) == 1 else None
-    for a in sorted(set(HIST) | {POSTENT}):
+    blk = {a for a, d in inv.items() if d['kind'] == 'BLOCK'}
+    for a in sorted(set(HIST) | {POSTENT} | blk):
         if a == RESET:
             b = img[a:a + 5]
             if b == bytes([0xEA]) + POSTENT.to_bytes(2, 'little') + (0xF000).to_bytes(2, 'little'): states[a] = 'PASS reset EA F000:E05B'
@@ -152,8 +154,17 @@ def judge(img, syms, inv, pads=(), region_syms=True):
         elif k == 'IRET':
             if b[0] != 0xCF: fails[a] = 'not CF (IRET): bytes %s' % b.hex()
             else: states[a] = 'PASS IRET'
+        elif k == 'BLOCK':
+            t, e = sym(d['name']), sym(d['name'] + '_end')
+            if t is None and e is None:
+                if img[a:a + 16] != b'\xff' * 16: fails[a] = 'no block %s in this build, but the address is not in FFh fill (bytes %s)' % (d['name'], img[a:a + 8].hex())
+                else: states[a] = 'PASS no block %s in this build (FFh)' % d['name']
+            elif t != a or e is None or not a < e <= d.get('limit', 0): fails[a] = 'block %s is %s to %s, declared %04X, limit %04X' % (d['name'], t, e, a, d.get('limit', 0))
+            else: states[a] = 'PASS block %s, %d of %d bytes' % (d['name'], e - a, d['limit'] - a)
         elif k == 'DEVIATION':
-            if img[a:a + 16] != b'\xff' * 16: fails[a] = 'deviation address is not in FFh fill (bytes %s)' % img[a:a + 8].hex()
+            own = [e['name'] for s, e in inv.items() if e['kind'] == 'BLOCK' and s < a < e.get('limit', 0) and sym(e['name']) == s and a < (sym(e['name'] + '_end') or 0) <= e['limit']]
+            if own: states[a] = 'PASS deviation, inside the declared block %s (D434)' % own[0]          # 0.95: a recorded IBM address where Atlas has no table; the gap was offered with it
+            elif img[a:a + 16] != b'\xff' * 16: fails[a] = 'deviation address is not in FFh fill (bytes %s)' % img[a:a + 8].hex()
             else: states[a] = 'PASS deviation (FFh): %s' % (d['reason'] or '')[:60]
         else: fails[a] = 'unknown kind %s' % k
     # ---- the region rule
@@ -161,13 +172,14 @@ def judge(img, syms, inv, pads=(), region_syms=True):
     span = {}
     for i, a in enumerate(items):
         k = inv[a]['kind']
+        if k == 'BLOCK': span[a] = (sym(inv[a]['name'] + '_end') or a) - a if a in states else 0; continue
         span[a] = 3 if k == 'ENTRY' else 1 if k == 'IRET' else ((items[i + 1] if i + 1 < len(items) else RESET) - a)
     ok = bytearray(0x10000)
     for a, n in span.items(): ok[a:a + n] = b'\x01' * n
     ok[RESET:0x10000] = b'\x01' * 16
     for p in pads: ok[p] = 1
     bad = [o for o in range(POSTENT, 0x10000) if img[o] != 0xFF and not ok[o]]
-    badsym = sorted('%s@%04X' % (n, v) for n, vs in syms.items() for v in vs if POSTENT <= v < 0x10000 and v not in inv) if region_syms else []
+    badsym = sorted('%s@%04X' % (n, v) for n, vs in syms.items() for v in vs if POSTENT <= v < 0x10000 and v not in inv and not any(a <= v <= a + span[a] for a in blk if span[a])) if region_syms else []
     if bad or badsym:
         fails[REGION] = '%d non-FFh bytes of E05B-FFFF outside every item (first %s)%s' % (len(bad), ' '.join('%04X' % o for o in bad[:6]), '; symbols off the inventory: ' + ' '.join(badsym[:6]) if badsym else '')
     else: states[REGION] = 'PASS region E05B-FFFF holds only inventory items and FFh'
@@ -290,12 +302,13 @@ if __name__ == '__main__':
         plain, symmap, syms = res
         good('E1 %s: the -DSYMMAP image is byte-identical to the plain development image (so the symbol map describes the image judged)' % board, plain == symmap, 'plain=%d symmap=%d bytes' % (len(plain), len(symmap)))
         fails, states = judge(plain, syms, inv, pads_of(board))
+        NADDR = set(HIST) | {POSTENT} | set(fixedmap.BLOCKS)
         npass = sum(1 for v in states.values() if v.startswith('PASS'))
-        good('E2 %s built image: every inventory address and the region rule PASS (%d PASS, %d FAIL of %d)' % (board, npass, len(fails), len(set(HIST) | {POSTENT}) + 1), not fails, {fmt(k): v for k, v in fails.items()})
-        for a in sorted(set(HIST) | {POSTENT}) + [REGION]: print('       %s %s %s' % (board, fmt(a), states.get(a) or 'FAIL ' + fails.get(a, '')))
+        good('E2 %s built image: every inventory address and the region rule PASS (%d PASS, %d FAIL of %d)' % (board, npass, len(fails), len(NADDR) + 1), not fails, {fmt(k): v for k, v in fails.items()})
+        for a in sorted(NADDR) + [REGION]: print('       %s %s %s' % (board, fmt(a), states.get(a) or 'FAIL ' + fails.get(a, '')))
         lp = ROOT / 'build' / cfg_of(board)['name'] / 'listing.txt'
         if lp.is_file():
-            names = wanted_names(inv)
+            names = wanted_names({a: d for a, d in inv.items() if d['kind'] != 'BLOCK' or syms.get(d['name'])})
             lst = symbols_from_listing(lp.read_text(errors='replace'), names)
             dis = sorted(n for n in lst if syms.get(n) != lst[n])
             good('E4 %s: inventory symbol addresses from the symbol map equal those from the build own listing.txt (a second, differently shaped measurement; %d of %d symbols)' % (board, len(lst), len(names)), not dis and len(lst) == len(names), 'disagree: %s; missing: %s' % (dis, sorted(names - set(lst))))
@@ -369,6 +382,45 @@ if __name__ == '__main__':
         del sess['monitor']['stub_e6f2']; (tmp / 'parsed.json').write_text(json.dumps(sess))
         rc, out = r03_cli(tmp / 'parsed.json'); good('R03c a session with one stub dump missing is COULD-NOT-RUN (exit 2), never PASS', rc == 2 and out.startswith('R03 COULD-NOT-RUN'), out[:200])
         shutil.rmtree(tmp, True)
+    # ---- 0.95 (D434): declared blocks, on the board that has them
+    if '86box-neat' in imgs:
+        img, syms = imgs['86box-neat']
+        good('B0 the blocks of entries.asm are in this image (an empty population is no proof): %s' % ' '.join('%04X %s' % (a, n) for a, (_, n) in sorted(fixedmap.BLOCKS.items())),
+             fixedmap.BLOCKS and all(syms.get(n) == {a} for a, (_, n) in fixedmap.BLOCKS.items()))
+        for a, (lim, n) in sorted(fixedmap.BLOCKS.items()):
+            e = next(iter(syms[n + '_end']))
+            dev = [d for d, x in inv.items() if x['kind'] == 'DEVIATION' and a < d < e]         # no longer covered when the block is not what it says
+            if e < lim: red('R17 %s: one byte just behind the block' % n, judge(img[:e] + b'\x90' + img[e + 1:], syms, inv)[0], [REGION])
+            red('R18 %s: its label elsewhere' % n, judge(img, dict(syms, **{n: {a + 1}}), inv)[0], [a, REGION] + dev)
+            red('R19 %s: its end past the limit' % n, judge(img, dict(syms, **{n + '_end': {lim + 1}}), inv)[0], [a, REGION] + dev)
+            red('R20 %s: not declared' % n, judge(img, syms, {k: d for k, d in inv.items() if k != a})[0], ([a] if a in HIST else []) + [REGION] + dev)
+        # R21: every gap may belong to a block here, so one is emptied: a block that covers no recorded address, its bytes FFh, not declared, no label
+        for a, (lim, n) in sorted(fixedmap.BLOCKS.items()):
+            if a not in HIST and not any(d != a and a <= d < lim for d in inv): break
+        else: a = None
+        good('R21 needs a block that covers no recorded address', a is not None, a and '%04X %s' % (a, n))
+        if a is not None:
+            e = next(iter(syms[n + '_end']))
+            img1 = img[:a] + b'\xff' * (e - a) + img[e:]; inv1 = {k: d for k, d in inv.items() if k != a}; syms1 = {k: v for k, v in syms.items() if k not in (n, n + '_end') and not any(a <= x < e for x in v)}
+            f1 = judge(img1, syms1, inv1)[0]
+            good('R21 the image with %s empty and not declared is clean' % n, not f1, f1)
+            red('R21 a byte in a gap with no block (90h at %04X)' % (a + 8), judge(img1[:a + 8] + b'\x90' + img1[a + 9:], syms1, inv1)[0], [REGION])
+        _, p = fixedmap.inventory((ROOT / 'src/core/entries.asm').read_text() + '\n        BLOCK 0xFFE0, 0xFFF0, nosuch\n')
+        good('R22 a block outside the offered gaps is refused', len(p) == 1 and 'FFE0' in p[0], p)
+        # R24/R25: the block after FF57h ends below FFD9h; FFD9h-FFEFh stays closed
+        _, p = fixedmap.inventory((ROOT / 'src/core/entries.asm').read_text().replace('BLOCK 0xFF57, 0xFFD9,', 'BLOCK 0xFF57, 0xFFDA,'))
+        good('R24 a block that reaches FFD9h is refused', len(p) == 1 and 'FF57-FFDA' in p[0], p)
+        r = run_build('86box-neat', '-DBUG_ALARM_GROW'); out = r.stdout + r.stderr
+        good('R24b a block one byte too long stops the build', r.returncode != 0 and 'GAP: the block alarm_rtc ' in out, (re.findall('.*GAP:.*', out) or [out[-160:]])[0])
+        e = next(iter(syms['alarm_rtc_end']))
+        for at in (max(e, 0xFFD0), 0xFFD8):
+            red('R25 a byte no block declares (90h at %04X, inside FF57h-FFD8h)' % at, judge(img[:at] + b'\x90' + img[at + 1:], syms, inv)[0], [REGION])
+        red('R25b a byte in the closed area (90h at FFD9)', judge(img[:0xFFD9] + b'\x90' + img[0xFFDA:], syms, inv)[0], [REGION])
+        r = run_build('86box-neat', '-DBUG_GAP_GROW'); out = r.stdout + r.stderr
+        good('R23 a block one byte too long stops the build, both blocks of the fixture', r.returncode != 0 and all('GAP: the block %s ' % n in out for n in ('hd_types', 'part_geo')), (re.findall('.*GAP:.*', out) or [out[-160:]])[:2])
+        r = run_build('86box-neat', '-DBUG_SH_GROW'); out = r.stdout + r.stderr
+        good('R23b a block one byte too long stops the build', r.returncode != 0 and 'GAP: the block shadow_a' in out, (re.findall('.*GAP:.*', out) or [out[-160:]])[0])
+        run_build('86box-neat')
     # ---- L0-R5 RED: the stale configuration table
     r, why = c0_check('86box-neat', ('-DBUG_L0_CFG_STALE',))
     if r is None: cnr('R16 -DBUG_L0_CFG_STALE', why)

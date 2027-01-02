@@ -18,6 +18,8 @@ test_m15_safehw_static
 test_suntac
 # the burned-chip read-back checker (issue 4; Python only)
 test_eprom_check
+# the controller model the MFM hard disk tests use, checked against its manuals (Python only)
+test_wd1003
 # the FE3600 chipset body on a model of its manual and data sheet (NASM and Unicorn only; about 90 s)
 test_fe3600
 # the SCAT chipset body on a model of its data book (NASM and Unicorn only; about 100 s)
@@ -43,6 +45,8 @@ test_m17_floorcheck
 test_ci_suites
 
 [shard 4]
+# Setup's Chipset page on a model of the NEAT, SCAT and SCAMP registers (NASM and Unicorn only)
+test_chipset095
 # the CMOS and clock fixes of version 0.94, three boards (NASM and Unicorn only; about 1 min alone)
 test_hunt094_cmos
 test_early_hook
@@ -60,6 +64,8 @@ test_m17_s1
 test_m17_int15if
 
 [shard 6]
+# version 0.95: cards with their own disk ROM (SCSI), on a model card with a ROM written for this test
+test_scsi095
 test_regfuzz2
 # the boards set by straps and the VL82C200 series body, each on a model of its data sheet (NASM and Unicorn only)
 test_strapped
@@ -69,6 +75,9 @@ test_m17_a20chk
 test_m15_rtccln
 
 [shard 7]
+# version 0.95: MFM disks on a model of a WD1003-class controller, and the low-level format program
+test_mfm
+test_mfmfmt
 test_rc1_fix_noatapi_b
 test_m19_alias128
 
@@ -96,6 +105,7 @@ test_romsplit
 
 [shard 10]
 test_m19_privloc
+test_m19_redhint
 test_m17_s2
 # the HT12 chipset body on a model of its data sheet (NASM and Unicorn only)
 test_ht12
@@ -154,5 +164,13 @@ test_m5
 test_m17_unsupported
 # ibm5170: its own suites, and the rc1 fix rows on a board without an ATAPI driver
 test_m19_5170mem
+# 256 to 640 KB of base memory on the PB686 and NEAT ROMs (NASM and Unicorn only; about 5 minutes)
+test_lowmem
+test_m19_cmosinst
+test_m19_diskmb
 test_m15_floorcheck
 test_floppy
+# version 0.95: start from B:, disks partitioned elsewhere, the Setup password
+test_fdboot095
+test_floppy_settle
+test_floppy_motor

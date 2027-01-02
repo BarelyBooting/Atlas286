@@ -92,7 +92,7 @@ class FakeAtlas:
         cm = bytearray(128)
         cm[0x0A], cm[0x0B], cm[0x0D] = 0x26, 0x02, 0x80
         cm[0x10], cm[0x14] = 0x42, 0x41
-        cm[0x15], cm[0x16] = 639 & 255, 639 >> 8
+        cm[0x15], cm[0x16] = 640 & 255, 640 >> 8
         ext = 2048
         cm[0x17], cm[0x18] = ext & 255, ext >> 8
         cm[0x30], cm[0x31] = (ext & 255, ext >> 8) if 'ext_mismatch' not in self.flags else (0, 4)
@@ -153,10 +153,10 @@ class FakeAtlas:
         if 'silent' in self.flags: self.t_post_end = self.t_boot; self.t_win0 = self.t_boot + 1e9; return
         self.last = self.t_boot
         ver, build = stamp
-        ban = 'Atlas 286 (universal) %s (%s)' % (ver, build) if ' ' in build else 'Atlas 286 BIOS v%s%s' % (ver, ' test ' + build if build else '')      # before 0.91 / since
+        ban = 'Atlas 286 (universal) %s (%s)' % (ver, build) if ' ' in build else 'Atlas 286 BIOS v%s%s' % (ver, '-test (%s)' % build if build else '')      # before 0.91 / since (the brackets: 0.95)
         lines = [(' ' if 'lead_space' in self.flags else '') + ban, 'Base memory: 639 KB', 'Chipset: none (discrete board)',
                  'Memory test (Quick): 0 KB\rMemory test (Quick): 64 KB\rMemory test (Quick): 2687 KB OK', 'Fixed disk 0: 488 MB', 'CMOS checksum OK', 'Extended memory (sized): 2048 KB', 'Extended memory initialised: 2048 KB',
-                 'A20 gate: 8042 ok, 16 cycles verified, closed', '8042 system flag: held', 'Press DEL to enter Setup']
+                 'A20 gate: 8042 ok, 16 cycles verified, closed', '8042 system flag: held', '[DEL] Enter Setup      [F10] Boot Menu']
         lines = [l.strip() if l.startswith(' ') and 'lead_space' not in self.flags else l for l in lines]
         if 'post_garbage' in self.flags: lines[1] = 'Base me\x9fory: 639 KB'
         if 'post_error' in self.flags: lines.insert(8, 'A20 gate: WILL NOT OPEN through the 8042')

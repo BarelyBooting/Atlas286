@@ -5,7 +5,7 @@
 #   - a Setup item has no record, a record names an item that does not exist, a record or string id is duplicated, a label differs from setup.asm,
 #   - a line is longer than HELP_LINE_MAX (75, set in tools/mkhelp.py; it applies after {TOKENS} are replaced), is not ASCII 32-126, or has trailing spaces,
 #   - an item does not have exactly two text lines, or a string exactly one.
-# Format:  "@ <page>.<row> | <label>" then two text lines (screen rows 21 and 22).  Pages: 0 Standard, 1 Advanced, 2 Drives, 3 Exit.
+# Format:  "@ <page>.<row> | <label>" then two text lines (screen rows 21 and 22).  Pages: 0 Standard, 1 Advanced, 2 Drives, 3 Exit; C = Chipset, which only some boards have.
 #          "@ <page>.* | <label>" = the item of that page with that label, whatever its row (for pages with rows a switch or a board leaves out).
 #          "$ <id>" then one text line = the Setup string hs_<id>.   "| board=pb686" or "board=86box-neat" after the header = that board only.
 #          "| uxp=on" / "| uxp=off" after the header = only the build with / without the M15 UXP group (-DM15_NO_UXP); combines with board=.
@@ -13,7 +13,9 @@
 #          "| uxp2=on" / "| uxp2=off" = the same for the M15 UXP2 group (-DM15_NO_UXP2, D98); combines with uxp= and board=. The uxp2=on texts are DRAFT FOR THE OWNER (D31).
 #          "| fd06=on" / "| fd06=off" = only the build with / without the M18 FD-06 "Primary IDE channel" row (-DM18_NO_FD06).
 #          "| abswap=on" / "| abswap=off" = only the build with / without the Drives page (-DM19_NO_ABSWAP).
+#          "| mfm=on" / "| mfm=off" = only the build with / without the panel for MFM hard disks (src/core/priv.inc MFMSET_ON; -DM19_NO_MFMSET).
 #          = "<phrase>" at the end of the file = a phrase the texts repeat: the ROM keeps it once and each text names it by one byte (80h up). Nothing on the screen changes.
+#          "| has=BBOOT_ON" / "| not=BBOOT_ON" at the end of the header = only a build with / without that v0.95 change (tools/uxpbranch.py V095_NEEDS).
 #          "| relabel=on" / "| relabel=off" = only the build with the M18.1 labels / with the M18 labels (-DM18_NO_RELABEL; AR-79 D262, AR-85 D266). The text lines are the same.
 #          {SPD_H1} {SPD_H2} {SPD_LD3} (the PB686 CPU speed row: M15 A1 text, or the M14 read-only text in a -DM15_NO_A1 image)
 #          {PRIV_KB} {DEF_FLOPPY_A} {DEF_FLOPPY_B} {DEF_BOOT} {DEF_SERIAL} {DEF_MON} {RTC_RESET} are filled in from the source (cmos.asm def_tab, priv.inc), never typed.
@@ -75,9 +77,12 @@ Read-only. 80h if the master is unused, else 81h. {HD1_RULE}
 @ 0.11 | Fixed disk 1 (auto-detected) | uxp=on
 Shows the slave disk on the primary IDE channel: model, MB, drive number.
 Read-only. 80h if the master is unused, else 81h. {HD1_RULE}
-@ 0.12 | Base memory (measured)
+@ 0.12 | Base memory (measured) | not=POSTWORDS_ON
 Shows the base memory DOS gets: {PRIV_KB} KB is right on a 640 KB machine.
 Read-only. The BIOS keeps the top 1 KB for itself. Sized at each start.
+@ 0.12 | Base memory (measured) | has=POSTWORDS_ON
+Shows the base memory DOS gets: {PRIV_KB} KB is right on a 640 KB machine.
+Read-only. The top 1 KB (BIOS) and the first 4 KB are not tested.
 @ 0.13 | Extended memory (measured) | uxp2=off
 Shows the memory found above 1 MB at the last power-on or cold restart.
 Read-only. F10 measures it again; Ctrl+Alt+Del does not.
@@ -89,14 +94,23 @@ Read-only. F10 measures it again; Ctrl-Alt-Del does not.
 @ 1.* | Boot order | uxp2=off
 Choose the disks to boot from, in order: C: then A:, A: then C:, C: only.
 Each is tried in turn; one that will not boot passes on. C: only: no A:.
-@ 1.* | Boot order | uxp2=on
+@ 1.* | Boot order | uxp2=on | not=BBOOT_ON
 Choose the disks to boot from, in order: C: then A:, A: then C:, C: only.
 Each is tried in turn until one boots. C: only never tries A:.
-@ 1.* | POST | uxp2=off
+@ 1.* | Boot order | uxp2=on | has=BBOOT_ON
+Choose the disks to boot from. Each is tried in turn until one boots.
+B: then C: starts drive B: as A:, and A: is B: until the next restart.
+@ 1.* | POST | uxp2=off | not=POSTWORDS_ON
 Quick tests a sample of memory at a cold start; Thorough tests every cell.
 Warm restarts skip the test. Thorough also waits longer for the monitor.
-@ 1.* | Memory test | uxp2=on
+@ 1.* | POST | uxp2=off | has=POSTWORDS_ON
+Quick tests a sample of memory at a cold start; Thorough all but 5 KB.
+Warm restarts skip the test. Thorough also waits longer for the monitor.
+@ 1.* | Memory test | uxp2=on | not=POSTWORDS_ON
 Quick tests a sample of memory at a cold start; Thorough tests every cell.
+Warm starts skip the test. Thorough also waits longer for the ROM monitor.
+@ 1.* | Memory test | uxp2=on | has=POSTWORDS_ON
+Quick tests a sample of memory at a cold start; Thorough all but 5 KB.
 Warm starts skip the test. Thorough also waits longer for the ROM monitor.
 @ 1.* | NUM LOCK at boot
 On turns NUM LOCK on at start-up. Off leaves it off.
@@ -139,6 +153,9 @@ A floppy-image CD becomes A: and the real A: becomes B:. Off: never.
 @ 2.* | Boot from Zip (ATAPI)
 Extra Zip boot try: First = before A:/C:, Last = after them, Off = none.
 Off stops only that try. With no hard disk the Zip is C: and still boots.
+@ 2.* | Geometry from partition table | has=PARTGEO_ON
+On: a disk set up in another PC keeps the heads and sectors it was set up
+with, if its partition table proves them. Off: the BIOS's own numbers.
 @ 2.* | Floppy step test at cold boot | fps1=on
 On: at a cold start, step each drive out and back to track 0, checking
 track 0 at each step; show the result. Alignment not checked. Off: no test.
@@ -155,6 +172,27 @@ Standard page, which names the drives as they are cabled.
 Shows the drive that will answer as B:. Read-only. The types are set on the
 Standard page, which names the drives as they are cabled.
 
+@ 2.* | MFM hard disks | mfm=on
+Enter: drive types of old MFM disks.
+Not for IDE or ROM cards.
+
+# ---- Chipset page (boards with ATLAS_SHADOW) ----
+@ C.* | Chipset on this board
+Shows the chipset this ROM was made for, if it answers.
+Read-only.
+@ C.* | RAM wait states | timing=off
+Shows the wait states of a memory access, as the chipset reports them.
+Read-only. Atlas does not change them.
+@ C.* | System BIOS in shadow RAM
+On: run this BIOS from RAM, not ROM. Faster; some video cards fail.
+Used after the reboot. If DOS then fails, press DEL and set it to Off.
+@ C.* | Video BIOS in shadow RAM
+On: run this BIOS from RAM, not ROM. Faster; some video cards fail.
+Used after the reboot. If DOS then fails, press DEL and set it to Off.
+@ C.* | Shadow RAM
+Shows whether there is memory for shadow RAM, or if it stopped a start.
+Read-only. After a stop it stays off until F10 saves the settings.
+
 # ---- Exit page ----
 @ 3.0 | Save changes and reboot (F10)
 Asks first. Writes the settings to CMOS, sets the clock if edited, reboots.
@@ -168,6 +206,9 @@ Asks first if anything was changed. The boot goes on with saved settings.
 @ 3.2 | Restore all defaults | relabel=on
 Put the defaults on screen (asks Y first). Nothing is saved until F10.
 A: {DEF_FLOPPY_A}, B: {DEF_FLOPPY_B}; boot {DEF_BOOT}; COM1 mirror {DEF_SERIAL}. Clock kept.
+@ 3.* | Setup password | has=SETUPPW_ON
+Setup asks for it from the next start on. It only stops casual changes.
+Forgotten? The user guide says how to clear it.
 @ 3.2 | Load defaults | relabel=off
 Put the defaults on screen (asks Y first). Nothing is saved until F10.
 A: {DEF_FLOPPY_A}, B: {DEF_FLOPPY_B}; boot {DEF_BOOT}; COM1 mirror {DEF_SERIAL}. Clock kept.
@@ -270,6 +311,22 @@ $ ca2
 Check the Advanced and Drives pages, then F10 if you changed anything.
 $ ca3
 Date, floppy and disk settings of the standard CMOS were not touched.
+
+@ C.* | Wait states: RAM | timing=on
+Fewer are faster. Auto: RAM 1, ROM 3, 16-bit cards 3, 8-bit cards 5.
+May stop the PC or damage files on disk. INS at power-on: Auto.
+@ C.* | Wait states: ROM | timing=on
+Fewer are faster. Auto: RAM 1, ROM 3, 16-bit cards 3, 8-bit cards 5.
+May stop the PC or damage files on disk. INS at power-on: Auto.
+@ C.* | Wait states: 16-bit cards | timing=on
+Fewer are faster. Auto: RAM 1, ROM 3, 16-bit cards 3, 8-bit cards 5.
+May stop the PC or damage files on disk. INS at power-on: Auto.
+@ C.* | Wait states: 8-bit cards | timing=on
+Fewer are faster. Auto: RAM 1, ROM 3, 16-bit cards 3, 8-bit cards 5.
+May stop the PC or damage files on disk. INS at power-on: Auto.
+@ C.* | Card bus speed | timing=on
+Auto: half the CPU speed. Own crystal: only if the board has one.
+May stop the PC or damage files on disk. INS at power-on: Auto.
 
 # ---- Phrases (see "= " above; they are replaced in this order. The list is the output of tools/help_phrases.py: run it again after a larger change of the texts) ----
 = "e "

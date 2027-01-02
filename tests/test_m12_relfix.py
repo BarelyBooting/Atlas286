@@ -34,6 +34,7 @@ def weaken(clone, dst, edits):
     """copy clone/tools to dst/tools with text edits {file: [(old, new)]}; every `old` must exist (a weakening that matched nothing is a broken fixture)"""
     shutil.copytree(clone / 'tools', dst / 'tools')
     if not (dst / 'boards').exists(): shutil.copytree(clone / 'boards', dst / 'boards')      # 0.94: tools/mkhelp.py reads the board's profile.inc (which Setup rows it has)
+    if not (dst / 'src').exists(): shutil.copytree(clone / 'src', dst / 'src')      # 0.95: and src/core/priv.inc beside itself, whatever --root says (which builds have the MFM row)
     for f, pairs in edits.items():
         p = dst / 'tools' / f; t = p.read_text(encoding='utf-8')
         for old, new in pairs:
@@ -160,7 +161,6 @@ def body(clone, tmp):
         ck('F5 unknown/bad argument (%s): exit 2, usage, never ignored' % nm_, rc == 2 and 'usage' in o and 'VERIFIED' not in o, o)
     wk = tmp / 'weak_f5'
     weaken(clone, wk, {'verify-build.py': [("root = x[len('--root='):]", "pass"), ("if not root.is_dir():", "if False:"), ("elif x.startswith('-') and x != '-':", "elif False:")]})
-    shutil.copytree(clone / 'src', wk / 'src')      # the weakened copy's own default root must be a source tree, as the real default root is
     rc, o = vraw(clone, [R.man(clone, B, 'development'), '--root=/nonexistent/repo'], script=str(wk / 'tools/verify-build.py'))
     ck('F5-RED weakened parser (the pre-fix behaviour): --root=/nonexistent/repo is silently ignored and VERIFIED -- the check above discriminates', rc == 0 and 'VERIFIED' in o, o)
     rc, o = vraw(clone, [gm, '--bogus'], script=str(wk / 'tools/verify-build.py'))

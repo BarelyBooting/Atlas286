@@ -40,7 +40,7 @@ Invariants.  Universal (every call):
            note: the caller's CF comes back with AH=0).
 Contract rules (I-CONV): parsed from the contract's text at start-up, printed with their source (--rules), applied to the calls they cover: the documented
 answer of every 'not implemented' function (AH value or AH as entered, CF, registers unchanged), and the claims that cover numbers outside the list
-(R25 'everything else AH=86h CF=1', INT 1Ah 'every AH above 05h', the INT10-C1 head 'AH values above 13h', INT 16h 'other unknown functions', R24 'absent
+(R25 'everything else AH=86h CF=1', INT 1Ah 'every AH above 07h', the INT10-C1 head 'AH values above 13h', INT 16h 'other unknown functions', R24 'absent
 port or AH>3: AH bit 7', R27 'bad printer number or absent port: AH=01', R23 'an absent drive', R21/R22 'Returns 40:xx', R25 the 86h HLT).  A note the parser cannot read is
 printed as UNPARSED: that function is fuzzed under the universal invariants only.
 

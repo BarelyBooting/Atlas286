@@ -142,7 +142,7 @@ def run(b, until=None, **k):
     m.done = (cs << 4) + ip == end
     m.size = int.from_bytes(m.buf[0x413:0x415], 'little'), m.cmos[0x30] | m.cmos[0x31] << 8
     m.same, m.kept = before == bytes(m.buf), e0 == m.ems
-    m.text = re.sub(' +', ' ', bytes(m.uc.mem_read(0xB8000, 4000))[::2].decode('latin-1'))
+    m.text = re.sub(' +', ' ', bytes(m.uc.mem_read(0xB8000, 4000))[::2].decode('latin-1'))  # screen-textonly: POST report and notice texts only; no colour is asserted here
     return m
 
 

@@ -235,7 +235,7 @@ def overlaps(fs, skip=('PRIV_', 'PS_', 'TRC_')):
     return sorted((a, b) for a, (oa, sa, ga) in f.items() for b, (ob, sb, gb) in f.items() if a != b and oa <= ob < oa + sa and gb != a and not (oa == ob and a > b))
 FS = field_sizes(src)
 SIZES = {n: s for n, (o, s, g) in FS.items()}
-SCRATCH = {'KB_POST', 'OPT_IRQ', 'OPT_CUR', 'OPT_NXT', 'WARM_FLG', 'SER_MIR', 'FPU_FLG', 'I13_FLG', 'MT_CUR', 'MT_LEFT', 'MT_WRD', 'MT_WIN', 'MT_I', 'MT_XT', 'MT_XL', 'MT_XB', 'CMOS_ST', 'HD_BO', 'HD_BW', 'HD_FLT', 'KBR_IF', 'MIR_DRP', 'OPT_WDC', 'OPT_SCS', 'OPT_END', 'KBC_STW', 'MT_ESC', 'RTC_PEND'}   # M15 KBR: KBR_IF, POST scratch word; M15 MIR: MIR_DRP, POST scratch byte; M15 OROMCLN: the scan state, three POST scratch words; M18 IS-17 (D210): KBC_STW, POST scratch word; M18 UX-08: MT_ESC, POST scratch byte; M18 D242: RTC_PEND, POST scratch byte
+SCRATCH = {'KB_POST', 'CHIP_F', 'OPT_CUR', 'OPT_NXT', 'WARM_FLG', 'SER_MIR', 'FPU_FLG', 'I13_FLG', 'MT_CUR', 'MT_LEFT', 'MT_WRD', 'MT_WIN', 'MT_I', 'MT_XT', 'MT_XL', 'MT_XB', 'CMOS_ST', 'HD_BO', 'HD_BW', 'HD_FLT', 'KBR_IF', 'MIR_DRP', 'OPT_WDC', 'OPT_SCS', 'OPT_END', 'KBC_STW', 'MT_ESC', 'RTC_PEND'}   # M15 KBR: KBR_IF, POST scratch word; M15 MIR: MIR_DRP, POST scratch byte; M15 OROMCLN: the scan state, three POST scratch words; M18 IS-17 (D210): KBC_STW, POST scratch word; M18 UX-08: MT_ESC, POST scratch byte; M18 D242: RTC_PEND, POST scratch byte
 fields = sorted((v, k) for k, v in P.items() if not k.startswith(('PRIV_', 'PS_', 'TRC_')))
 overl = overlaps(FS)
 inside = [k for v, k in fields if not ((P['PS_LO'] <= v and v + SIZES.get(k, 1) - 1 <= P['PS_HI']) if k in SCRATCH else ((0x10 <= v and v + SIZES.get(k, 1) - 1 < 0x100) or (0x140 <= v and v + SIZES.get(k, 1) - 1 < 0x200)))]   # M14: runtime zone extended to 140-1FF
@@ -391,7 +391,12 @@ check('F3m POST corrects a wrong CMOS day of week (06h was 51h) to 3 for 2026-10
 m = post(until=end, cmos=cmos_rtc(1, 2, 3, dow=3), ram_kb=640)
 check('F3n ...and a correct day of week is not rewritten', not [x for x in m.cmos_writes if x[0] == 6], str([x for x in m.cmos_writes if x[0] == 6]))
 m, r = int1a(cmos_rtc(1, 2, 3), 0x0600, 0, 0)
-check('F3o INT 1Ah AH=06h / 07h (alarm) are documented CF=1 stubs', r['fl'] & 1 and go(m, 0x1A, ax=0x0700)['fl'] & 1, '')
+go(m, 0x1A, ax=0x0700)                # the call above set an alarm already: a second one would be CF=1
+r = go(m, 0x1A, ax=0x0600, cx=0x0405, dx=0x0600)
+on = (r['fl'] & 1, m.cmos[5], m.cmos[3], m.cmos[1], m.cmos[0x0B] & 0x20)
+r = go(m, 0x1A, ax=0x0700)
+check('F3o INT 1Ah AH=06h sets the alarm (regs 05h/03h/01h, AIE) and 07h clears AIE, both CF=0 (v0.95; until then documented CF=1 stubs)',
+      on == (0, 4, 5, 6, 0x20) and not r['fl'] & 1 and not m.cmos[0x0B] & 0x20, f'{on} B={m.cmos[0x0B]:02X}')
 # M19 (AR-110 item 2, D301, 2026-11-03): INT 1Ah AH=04h hands back a century byte that is not packed BCD as 20h, as it already did for 00h and FFh.
 # The population is every value of CMOS 32h; the B-c9 iron row (2026-11-03) saw 2Ah handed back unchanged.
 def cent_want(v): return v if v and v >> 4 <= 9 and v & 15 <= 9 else 0x20

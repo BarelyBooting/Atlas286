@@ -269,7 +269,7 @@ def run(b, until=None, entry=0xFFFF0, **k):
     m.done = (cs << 4) + ip == end and not m.hang
     m.size = int.from_bytes(m.uc.mem_read(0x413, 2), 'little') if 1 in m.banks else 0, m.cmos[0x30] | m.cmos[0x31] << 8
     m.same = not before or before == bytes(m.uc.mem_read(0, 0x80000))
-    m.text = bytes(m.uc.mem_read(0xB8000, 4000))[::2].decode('latin-1')
+    m.text = bytes(m.uc.mem_read(0xB8000, 4000))[::2].decode('latin-1')  # screen-textonly: POST report and notice texts only; no colour is asserted here
     return m
 
 

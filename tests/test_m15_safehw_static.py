@@ -13,7 +13,7 @@ the bytes (BAh, B0h, B8h), routines come from the symbols.map address ranges.  T
 SH-4: the PB686 profile (derived: defines in boards/pb686/ (board.asm + profile.inc since M16 K0a) not in boards/86box-neat/, files only pb686 includes, global labels only pb686 has) must be absent from the neat build:
 its modules not in the neat include tree or listing, its labels not in the neat symbols.map or listing, no neat instruction referencing them, no pb686-only emitter in the neat view.
 REDs (each in a scratch copy, never in src/): see RED_* below.  Counts are derived from the source, never typed."""
-import sys, os, re, json, shutil, subprocess, pathlib, tempfile, collections
+import sys, os, re, json, shutil, subprocess, pathlib, tempfile, collections, concurrent.futures
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / 'tools'))
 import safehw_scan as S
@@ -49,9 +49,23 @@ def check(gate, name, ok, msg='', cnr=False):
 def routine_of(e): return e['routine']
 
 
+def for_build(L, scan):
+    """the ledger as it applies to this build: where the board defines ata.mfm.define (0.95, the MFM driver) that section's capabilities and callers are merged in.
+    -> (ledger, {(routine, byte)} that may emit a denied byte: the pairs the section names, and only there)"""
+    m = L['ata'].get('mfm')
+    if not m or m['define'] not in scan.defs: return L, set()
+    L = json.loads(json.dumps(L))
+    for cap in L['ata']['capabilities']:
+        for sink in cap.get('callers', {}):
+            if sink in m['callers']: cap['callers'][sink] = m['callers'][sink]
+    L['ata']['capabilities'] += m['capabilities']
+    return L, {(r, H(b)) for r, b in m['denied_allowed']}
+
+
 def rules(scan, board, L):
     """-> (findings, info).  findings: list of (CODE, message); info: derived facts and counts for this board"""
     F, info = [], {}
+    L, den_ok = for_build(L, scan)
     em = scan.emitters()
     info['out_total'] = len(em)
     errs = [e for e in scan.errors if not e.startswith('include not found: build/')]       # build/version.inc and build/<board>/help.inc are written by tools/build.py
@@ -65,7 +79,7 @@ def rules(scan, board, L):
     allowed = {}
     for cap in L['ata']['capabilities']:
         b = H(cap['byte'])
-        if b in denied: F.append(('LEDGER-SELF', 'capability %s lists denied command byte %02Xh (%s)' % (cap['name'], b, denied[b])))
+        if b in denied and not all((r, b) in den_ok for r in cap['emitters']): F.append(('LEDGER-SELF', 'capability %s lists denied command byte %02Xh (%s)' % (cap['name'], b, denied[b])))
         for r in cap['emitters']: allowed[(r, b)] = cap
     # ---- ATA command register
     ata_em = [e for e in em if e['port'] in ata_ports]
@@ -75,13 +89,13 @@ def rules(scan, board, L):
         r, b = routine_of(e), e['byte']
         if b is None:
             F.append(('ATA-UNRESOLVED', 'OUT to the ATA command register in %s (%s:%d): command byte not resolvable (%s)' % (r, e['file'], e['line'], e['byte_kind'])))
-        elif b in denied:
+        elif b in denied and (r, b) not in den_ok:
             F.append(('ATA-DENIED', 'ATA command %02Xh (%s) emitted in %s (%s:%d)' % (b, denied[b], r, e['file'], e['line'])))
         elif (r, b) not in allowed:
             F.append(('ATA-UNLEDGERED', 'ATA command %02Xh emitted in %s (%s:%d) is not in the ledger' % (b, r, e['file'], e['line'])))
         else:
             seen.add((r, b))
-            fam['disk' if r in L['ata']['disk_family_emitters_expected'] else ('atapi' if r in L['ata']['atapi_family_emitters_expected'] else 'other')] += 1
+            fam['disk' if r in L['ata']['disk_family_emitters_expected'] else ('atapi' if r in L['ata']['atapi_family_emitters_expected'] else 'mfm' if r.startswith('mf_') else 'other')] += 1
     for (r, b), cap in allowed.items():
         if (r, b) not in seen: F.append(('STALE', 'ledger lists %s %02Xh in %s but no such emitter exists in the %s build' % (cap['name'], b, r, board)))
     info['ata_emitters'] = len(ata_em)
@@ -106,6 +120,17 @@ def rules(scan, board, L):
                 F.append(('STALE', 'ledger asserts %s is dead code but the %s build has no such routine (an empty population is a refusal)' % (dn, board)))
             else:
                 F.append(('DEAD-REFERENCED', 'dead routine %s is referenced (%s) in %s at %s:%s: %s' % (dn, rf['kind'], rf['routine'], rf['file'], rf['line'], rf['text'])))
+    # 0.95: every routine that sends an ATA command must be reachable. Until then one dead one was kept and asserted; now none is, and this finds a new one
+    info['emitter_routines'] = sorted({routine_of(e) for e in ata_em})
+    info['unreachable_emitters'] = [r for r in info['emitter_routines'] if not scan.references(r)]
+    known = {} if 'ATLAS_ATAPI' in scan.defs else L['ata'].get('unreachable_without_atapi', {})
+    info['known_unreachable'] = sorted(known)
+    for r in known:
+        if r not in info['unreachable_emitters']:
+            F.append(('STALE', 'ledger says dead code %s is not reached without ATAPI, but in the %s build it is reached, or sends no command' % (r, board)))
+    for r in info['unreachable_emitters']:
+        if r not in dead and r not in known:
+            F.append(('DEAD-EMITTER', 'routine %s sends an ATA command and nothing reaches it (no call, jump, table word, register load, alias or fall-through) in the %s build' % (r, board)))
     # a jump into the middle of an emitter routine from another routine bypasses its entry checks
     em_routines = {r for r, _ in allowed}
     scan._index()
@@ -370,6 +395,7 @@ def scan_board(root, board, extra_defs=()):
 # ------------------------------------------------------------------------------------------------------------------------------------------ SH-2 (b): the binary's own view
 def listing_check(scan, lst, L, board):
     F = []
+    L, den_ok = for_build(L, scan)
     ata_ports = {H(p) for p in L['ports']['ata_cmd']}
     sens = {H(p) for v in L['ports'].values() for p in v}
     bo = lst.outs()
@@ -390,7 +416,7 @@ def listing_check(scan, lst, L, board):
     for e in b_ata:
         k = (e['routine_map'], e['byte'])
         if e['byte'] is None: F.append(('LST-ATA-UNRESOLVED', 'binary OUT to the ATA command register in %s (listing line %d): byte not resolvable' % (e['routine_map'], e['line'])))
-        elif e['byte'] in denied: F.append(('LST-ATA-DENIED', 'binary emits ATA command %02Xh in %s (listing line %d)' % (e['byte'], e['routine_map'], e['line'])))
+        elif e['byte'] in denied and k not in den_ok: F.append(('LST-ATA-DENIED', 'binary emits ATA command %02Xh in %s (listing line %d)' % (e['byte'], e['routine_map'], e['line'])))
         elif k not in allowed: F.append(('LST-ATA-UNLEDGERED', 'binary emits ATA command %02Xh in %s (listing line %d), not in the ledger' % (e['byte'], e['routine_map'], e['line'])))
     a_ata = {(e['routine'], e['byte']) for e in ao if e['port'] in ata_ports}
     bb_ata = {(e['routine_map'], e['byte']) for e in b_ata}
@@ -413,7 +439,14 @@ def listing_check(scan, lst, L, board):
         for x in rr:
             if x['kind'] == 'transfer':
                 F.append(('LST-DEAD-REFERENCED', 'binary: %s at %04X (%s, listing line %d) reaches dead routine %s at %04X: %s' % (x['why'], x['addr'], x['routine_map'], x['line'], dn, a0, x['text'])))
-    return F, dict(listing_outs=len(bo), listing_ata=len(b_ata), listing_sensitive=len(B), dead_bin=dead_bin)
+    # 0.95, the bytes' view of DEAD-EMITTER: every routine that sends an ATA command has a call or jump into it, or its address somewhere
+    looked = sorted({e['routine_map'] for e in b_ata})
+    for r in looked:
+        a0, rr = lst.refs_to(r)
+        known = {} if 'ATLAS_ATAPI' in scan.defs else L['ata'].get('unreachable_without_atapi', {})
+        if a0 is not None and not rr and r not in L['ata'].get('dead_code_asserted', {}) and r not in known:
+            F.append(('LST-DEAD-EMITTER', 'binary: nothing reaches %s at %04X, which sends an ATA command' % (r, a0)))
+    return F, dict(listing_outs=len(bo), listing_ata=len(b_ata), listing_sensitive=len(B), dead_bin=dead_bin, emitters_looked=looked)
 
 
 # ------------------------------------------------------------------------------------------------------------------------------------------ scratch trees and builds
@@ -503,6 +536,9 @@ def board_profile_diff(out, L):
     missing = [b for b in bs if b not in L['board_profiles']]
     if missing: F.append(('PROFILE', 'the ledger board_profiles has no entry for derived board(s) %s: a refusal' % missing))
     led = {b: tolist(L['board_profiles'][b]) for b in bs if b not in missing}
+    m = L['ata'].get('mfm')          # 0.95: the MFM driver's ports, for the boards that have it and for no other
+    for b in led:
+        if m and m['define'] in out['scans'][b].defs: led[b] |= tolist(m)
     bad = 0
     for b in bs:
         if b in missing: continue
@@ -662,6 +698,16 @@ def listing_chan_rows():
     return rows
 
 
+def red_job(mutations, with_build, boards, ledger, scan_defs):
+    """One RED in its own scratch copy, in a process of its own -> the parts of full_run's answer that can be sent back"""
+    tree = scratch_copy(mutations)
+    try:
+        r = full_run(tree, with_build=with_build, boards=boards, ledger=ledger, scan_defs=scan_defs)
+    finally:
+        shutil.rmtree(tree, ignore_errors=True)
+    return dict(findings=r['findings'], built=r['built'])
+
+
 def main():
     print('SAFEHW static: boards %s; ledger %s; NASM %s' % (BOARDS, LEDGER_PATH.name, 'present' if nasm_ok() else 'ABSENT'))
     check('SH-2', 'S0 boards derived from the tree are exactly the %d this ledger covers (board_profiles)' % len([k for k in LEDGER['board_profiles'] if k != 'note']), BOARDS == sorted(k for k in LEDGER['board_profiles'] if k != 'note'), BOARDS)      # M16 K0a: the ledger's board_profiles keys, not two typed names (same answer today)
@@ -690,9 +736,9 @@ def main():
     cnt['fd_out_call_sites'] = ip['fd_out_call_sites']
     cnt['out_sites_total'] = {b: base['info'][b]['out_total'] for b in BOARDS}
     cnt['unresolved_dx_emitters'] = {b: base['info'][b]['unresolved_emitters'] for b in BOARDS}
-    spec_believed_sites = 7
+    spec_believed_sites = 8                   # the spec fact table said 7; one of them was the never-called compare routine, out of the image since 0.95 (6). 2026-12-30: +2, hd_seek's SEEK and RECALIBRATE (8)
     disk_sites = ip['ata_disk']
-    check('SH-2', 'S2 (c) derived: ATA command emitters %s (disk family %s, ATAPI family %s); the spec fact table says 7 = the disk family (%s): ATAPI adds %d sites, FINDING F-1' % (cnt['ata_command_emitters'], cnt['ata_command_emitters_disk_family'], cnt['ata_command_emitters_atapi_family'], 'agrees' if disk_sites == spec_believed_sites else 'DISAGREES', ip['ata_atapi']),
+    check('SH-2', 'S2 (c) derived: ATA command emitters %s (disk family %s, ATAPI family %s); the spec fact table less the removed dead routine = the disk family (%s): ATAPI adds %d sites, FINDING F-1' % (cnt['ata_command_emitters'], cnt['ata_command_emitters_disk_family'], cnt['ata_command_emitters_atapi_family'], 'agrees' if disk_sites == spec_believed_sites else 'DISAGREES', ip['ata_atapi']),
           disk_sites == spec_believed_sites and ip['ata_other'] == 0, cnt)
     check('SH-2', 'S3 the ATA command bytes sent are exactly the ledger set and none is a security / format / vendor / capacity command: %s' % cnt['ata_commands_sent'],
           not [f for f in A_findings if f[0] in ('ATA-DENIED', 'ATA-UNLEDGERED', 'ATA-UNRESOLVED')], '')
@@ -723,26 +769,40 @@ def main():
         check('SH-4', 'S13 neat build: %s PB686-only symbols in neat symbols.map (pb686 map shows %s, so the check can see them); none in the listing; 8042 D1h in the neat binary only in %s' % (i4.get('neat_map_has_pb_labels'), i4.get('pb686_map_has_pb_labels'), i4.get('neat_binary_d1h_routines')), not sh4_b, sh4_b[:3])
     # ---- M15 tools10 (F-3): dead code stays dead
     dead_names = sorted(LEDGER['ata'].get('dead_code_asserted', {}))
-    dead_f = [f for f in base['findings'] if f[0] in ('DEAD-REFERENCED', 'LST-DEAD-REFERENCED') or (f[0] in ('STALE', 'LST-STALE') and 'dead' in f[1])]
-    check('SH-2', 'S14 (a) dead code %s: 0 live references by call, jump, tail jump, table word, register load/push, %%define/equ alias or fall-through, on every board (%s)' % (
-          dead_names, {b: base['info'][b].get('dead_code') for b in BOARDS}),
-          bool(dead_names) and all(base['info'][b].get('dead_code', {}).get(n) == 0 for b in BOARDS for n in dead_names) and not [f for f in dead_f if not f[0].startswith('LST-')], dead_f[:3] or 'population: %s' % dead_names)
+    dead_f = [f for f in base['findings'] if f[0] in ('DEAD-REFERENCED', 'LST-DEAD-REFERENCED', 'DEAD-EMITTER', 'LST-DEAD-EMITTER') or (f[0] in ('STALE', 'LST-STALE') and 'dead' in f[1])]
+    check('SH-2', 'S14 (a) dead code: ATA command emitters that nothing reaches: %s (ledger asserts %s; %s emitter routines looked at per board); a ledgered dead routine has 0 live references' % (
+          sorted({r for b in BOARDS for r in base['info'][b]['unreachable_emitters'] if r not in base['info'][b]['known_unreachable']}) or 'none found beyond %s on boards without ATAPI' % sorted(LEDGER['ata'].get('unreachable_without_atapi', {})), dead_names or 'none', sorted({len(base['info'][b]['emitter_routines']) for b in BOARDS})),
+          all(base['info'][b]['emitter_routines'] and base['info'][b]['unreachable_emitters'] == sorted(dead_names + base['info'][b]['known_unreachable']) and all(base['info'][b].get('dead_code', {}).get(n) == 0 for n in dead_names) for b in BOARDS)
+          and not [f for f in dead_f if not f[0].startswith('LST-')], dead_f[:3] or {b: base['info'][b]['unreachable_emitters'] for b in BOARDS})
     if nobuild or not built_all:
-        check('SH-2', 'S15 (b) dead code in the bytes: no rel8/rel16 transfer into its range', False, 'builds: %s' % base['built'], cnr=True)
+        check('SH-2', 'S15 (b) dead code in the bytes', False, 'builds: %s' % base['built'], cnr=True)
     else:
         db = {b: base['info'][b].get('dead_bin') for b in BOARDS}
-        check('SH-2', 'S15 (b) dead code in the bytes: no rel8/rel16 call/jump lands in its range on any board (equal 16-bit words are advisory, listed): %s' % db,
-              all(db[b] and all(v['transfers'] == 0 for v in db[b].values()) and set(db[b]) == set(dead_names) for b in BOARDS) and not [f for f in dead_f if f[0].startswith('LST-')], dead_f[:3])
+        lk = {b: base['info'][b].get('emitters_looked') for b in BOARDS}
+        check('SH-2', 'S15 (b) dead code in the bytes: every routine that sends an ATA command is reached on every board (%s looked at; unreached: %s); ledgered dead routines: %s' % (
+              sorted({len(v or []) for v in lk.values()}), [f for f in dead_f if f[0] == 'LST-DEAD-EMITTER'][:3] or 'none found', dead_names or 'none'),
+              all(lk[b] and db[b] is not None and all(v['transfers'] == 0 for v in db[b].values()) and set(db[b]) == set(dead_names) for b in BOARDS)
+              and not [f for f in dead_f if f[0].startswith('LST-')], dead_f[:3])
     # ---- REDs
+    # Each RED scans (and often builds) every board in a scratch copy of its own, so they run side by side (SAFEHW_JOBS processes, at most 4 by default).
+    # red() starts one and returns its future; settle() reports them all, in the order in which they were started.
     reds = collections.OrderedDict()
+    pool = concurrent.futures.ProcessPoolExecutor(int(os.environ.get('SAFEHW_JOBS') or min(4, os.cpu_count() or 1)))
+    pending = []
 
     def red(gate, name, mutations=(), expect=(), with_build=True, ledger=None, scan_defs=None, boards=BOARDS, note='', must=()):
         """must: substrings that one expected finding's message must all contain (so the RED is caught for the planted reason, not by a neighbour)"""
-        tree = scratch_copy(mutations)
-        try:
-            r = full_run(tree, with_build=with_build, boards=boards, ledger=ledger, scan_defs=scan_defs)
-        finally:
-            shutil.rmtree(tree, ignore_errors=True)
+        fut = pool.submit(red_job, list(mutations), with_build, list(boards), ledger, scan_defs)
+        pending.append((fut, gate, name, expect, note, must))
+        return fut
+
+    def settle():
+        for a in pending:
+            red_report(*a)
+        pool.shutdown()
+
+    def red_report(fut, gate, name, expect, note, must):
+        r = fut.result()                        # an error in the job is raised here: never a quiet pass
         got = codes(r['findings'])
         hit = [c for c in got if any(c == e or c.startswith(e) for e in expect)]
         if must:
@@ -754,7 +814,6 @@ def main():
         cnr = False
         check(gate, 'RED %s: caught by %s%s%s' % (name, ','.join(hit) or 'NOTHING (gate is blind to this)', (' [source]' if a_hit else ''), (' [binary]' if b_hit else '')) + (' ' + note if note else ''), ok,
               [m for c, m in r['findings'] if c in hit][:2] or got)
-        return r
     CMDOUT = '        mov dx, M3A_ATA_CMD\n        mov al, %s\n        out dx, al\n'
     red('SH-2', 'R1 a new OUT to the ATA command register in an unledgered routine (READ 20h)',
         [('src/storage/ata.inc', None, '\nred_new_ata_cmd:\n' + CMDOUT % '0x20' + '        ret\n')], ['ATA-UNLEDGERED', 'LST-ATA-UNLEDGERED', 'LST-MISMATCH'])
@@ -764,6 +823,10 @@ def main():
         [('src/storage/ata.inc', None, '\nred_erase:\n' + CMDOUT % '0xF4' + '        ret\n')], ['ATA-DENIED', 'LST-ATA-DENIED'])
     red('SH-2', 'R2c the WRITE command byte moved to an unledgered routine (WRITE 30h in a new routine)',
         [('src/storage/ata.inc', None, '\nred_w:\n' + CMDOUT % 'M3A_CMD_WRITE' + '        ret\n')], ['ATA-UNLEDGERED', 'LST-ATA-UNLEDGERED'])
+    red('SH-2', 'R2d 0.95: FORMAT TRACK (50h) in another MFM routine than mf_track (the Verify of mf_try)',
+        [('src/storage/mfm.inc', '        mov al, 0x41\n        out dx, al', '        mov al, 0x50\n        out dx, al')], ['ATA-DENIED', 'LST-ATA-DENIED'], must=('mf_try',))
+    red('SH-2', 'R2e 0.95: a second caller of mf_track (POST)',
+        [('src/storage/mfm.inc', 'mf_own:                         ;', 'mf_red: call mf_track\n        ret\nmf_own:                         ;')], ['CALLER-UNLEDGERED'], with_build=False, must=('mf_track',))
     red('SH-2', 'R3 INT 13h AH=02h (read) can now set the xfer WRITE mode',
         [('src/core/int13.asm', '.read:  xor dl, dl\n        jmp .chs', '.read:  mov dl, 1\n        jmp .chs')], ['DISPATCH'], with_build=False)
     red('SH-2', 'R4 a second ATA WRITE caller: the ATA AH=05h refusal is completed with a write call',
@@ -842,30 +905,44 @@ def main():
         [('src/chipset/neat/neat.asm', None, '\nred_neat_speed:\n        call spd_apply\n        ret\n')], ['SH4-REFERENCE'], with_build=False)
     red('SH-4', 'R16 neat gains a D1h write outside kbc_a20 (binary view)',
         [('src/core/m9b.asm', None, '\nred_neat_d1:\n        mov al, 0xD1\n        out 0x64, al\n        ret\n')], ['SH4-BINARY', 'KBC-UNLEDGERED'], boards=BOARDS)
-    # M15 tools10 (F-3): every way of reaching the dead routine m3a_ata_readcmp must FAIL.  Subject derived from the ledger, never typed in the mutations' expectations.
+    # M15 tools10 (F-3): every way of reaching a routine the ledger calls dead must FAIL.  0.95: the ledger has none left, so one is planted, with its ledger entry.
     ATA = 'src/storage/ata.inc'
-    for dn in dead_names:
-        r = red('SH-2', 'R17 a new routine CALLS the dead routine %s (direct call; source and bytes)' % dn,
-                [(ATA, None, '\nred_dead_call:\n        call %s\n        ret\n' % dn)], ['DEAD-REFERENCED', 'LST-DEAD-REFERENCED'])
-        got = codes(r['findings'])
-        if nobuild:
-            check('SH-2', 'R17-bin the bytes view catches the call on its own (LST-DEAD-REFERENCED)', False, 'no NASM', cnr=True)
-        else:
-            check('SH-2', 'R17-bin the bytes view catches the call on its own (LST-DEAD-REFERENCED), as well as the source view (DEAD-REFERENCED)', 'LST-DEAD-REFERENCED' in got and 'DEAD-REFERENCED' in got, got)
-        red('SH-2', 'R17b a TAIL JUMP to %s' % dn, [(ATA, None, '\nred_dead_tj:\n        jmp %s\n' % dn)], ['DEAD-REFERENCED'], with_build=False)
-        red('SH-2', 'R17c a TABLE word `dw %s` (a dispatch / jump / vector table entry: reachable through data)' % dn,
-            [(ATA, None, '\nred_dead_tab:\n        dw m3a_ata_read, %s\n' % dn)], ['DEAD-REFERENCED'], with_build=False)
-        red('SH-2', 'R17d its address loaded into a register and called indirectly (`mov si, %s` / `call si`)' % dn,
-            [(ATA, None, '\nred_dead_ptr:\n        mov si, %s\n        call si\n        ret\n' % dn)], ['DEAD-REFERENCED'], with_build=False)
-        red('SH-2', 'R17e a call through a %%define alias of %s' % dn,
-            [(ATA, None, '\n%%define RED_DEAD_ALIAS %s\nred_dead_alias:\n        call RED_DEAD_ALIAS\n        ret\n' % dn)], ['DEAD-REFERENCED'], with_build=False)
-        red('SH-2', 'R17f a jump INTO the middle of %s (its .sector_loop)' % dn,
-            [(ATA, None, '\nred_dead_mid:\n        jmp %s.sector_loop\n' % dn)], ['DEAD-REFERENCED'], with_build=False)
-        red('SH-2', 'R17g the routine before %s loses its final ret and falls through into it' % dn,
-            [(ATA, '        stc\n        ret\n\n; ---------------------------------------------------------------------------\n; %s -- ' % dn,
-              '        stc\n        nop\n\n; ---------------------------------------------------------------------------\n; %s -- ' % dn)], ['DEAD-REFERENCED'], with_build=False)
-    if not dead_names:
-        check('SH-2', 'R17 dead-code REDs', False, 'ledger asserts no dead code: empty population', cnr=True)
+    dn = 'red_dead'
+    led = json.loads(json.dumps(LEDGER))
+    led['ata']['dead_code_asserted'] = {dn: 'planted by the RED fixtures'}
+    plant = '\nred_dead:\n.sector_loop:\n        nop\n        ret\n'
+    tree = scratch_copy([(ATA, None, plant)])
+    try:
+        r = full_run(tree, with_build=False, ledger=led)
+    finally:
+        shutil.rmtree(tree, ignore_errors=True)
+    check('SH-2', 'R17 control: the planted dead routine, referenced by nothing, raises no dead-code finding', not [c for c, _ in r['findings'] if 'DEAD' in c], [f for f in r['findings'] if 'DEAD' in f[0]][:3])
+    r = red('SH-2', 'R17 a new routine CALLS the dead routine %s (direct call; source and bytes)' % dn,
+            [(ATA, None, plant + '\nred_dead_call:\n        call %s\n        ret\n' % dn)], ['DEAD-REFERENCED', 'LST-DEAD-REFERENCED'], ledger=led)
+    got = codes(r.result()['findings'])
+    if nobuild:
+        check('SH-2', 'R17-bin the bytes view catches the call on its own (LST-DEAD-REFERENCED)', False, 'no NASM', cnr=True)
+    else:
+        check('SH-2', 'R17-bin the bytes view catches the call on its own (LST-DEAD-REFERENCED), as well as the source view (DEAD-REFERENCED)', 'LST-DEAD-REFERENCED' in got and 'DEAD-REFERENCED' in got, got)
+    for tag, what, code in (('R17b', 'a TAIL JUMP to %s' % dn, '\nred_dead_tj:\n        jmp %s\n' % dn),
+                            ('R17c', 'a TABLE word `dw %s` (a dispatch / jump / vector table entry: reachable through data)' % dn, '\nred_dead_tab:\n        dw m3a_ata_read, %s\n' % dn),
+                            ('R17d', 'its address loaded into a register and called indirectly (`mov si, %s` / `call si`)' % dn, '\nred_dead_ptr:\n        mov si, %s\n        call si\n        ret\n' % dn),
+                            ('R17e', 'a call through a %%define alias of %s' % dn, '\n%%define RED_DEAD_ALIAS %s\nred_dead_alias:\n        call RED_DEAD_ALIAS\n        ret\n' % dn),
+                            ('R17f', 'a jump INTO the middle of %s (its .sector_loop)' % dn, '\nred_dead_mid:\n        jmp %s.sector_loop\n' % dn)):
+        red('SH-2', '%s %s' % (tag, what), [(ATA, None, plant + code)], ['DEAD-REFERENCED'], with_build=False, ledger=led)
+    red('SH-2', 'R17g the routine before %s does not end in a ret and falls through into it' % dn,
+        [(ATA, None, '\nred_before:\n        nop' + plant)], ['DEAD-REFERENCED'], with_build=False, ledger=led)
+    # 0.95: an unreachable emitter must be found although the ledger lists it as an emitter (so no other check can be the one that catches it)
+    led2 = json.loads(json.dumps(LEDGER))
+    for cap in led2['ata']['capabilities']:
+        if cap['name'] == 'READ SECTORS':
+            cap['emitters'].append('red_dead_emit')
+    led2['ata']['disk_family_emitters_expected'].append('red_dead_emit')
+    red('SH-2', 'R17h a new routine sends an ATA command and nothing reaches it', [(ATA, None, '\nred_dead_emit:\n' + CMDOUT % 'M3A_CMD_READ' + '        ret\n')],
+        ['DEAD-EMITTER', 'LST-DEAD-EMITTER'], ledger=led2, must=('red_dead_emit',))
+    red('SH-2', 'R17i the removed compare routine back in the image (-DM19_NO_DEADCMP)', [], ['DEAD-EMITTER', 'LST-DEAD-EMITTER'],
+        with_build=False, scan_defs={b: ('M19_NO_DEADCMP',) for b in BOARDS}, must=('m3a_ata_readcmp',))
+    settle()
     # ---- RED roll-up per gate
     for gate in ('SH-2', 'SH-4'):
         pass
@@ -890,7 +967,7 @@ def main():
         sh4_trace='not run here: the behaviour-trace item of SH-4 needs a port-write trace of the neat image (dynamic)',
         findings_open=['F-1 ATAPI PACKET (A0h) sites and SCSI WRITE(10) in blk_xfer are outside the spec fact table (7 ATA sites)',
                        'F-2 CMOS writers beyond cmos_commit/RTC: shutdown byte 0Fh, ext-mem size 30h/31h, POST cmos_post, ROM-monitor c_cmos; c_cmos (serial.asm:990-1008) masks the index with 7Fh, so the monitor cmos-set command can write 40h-7Fh, against the pb686 board.asm comment that Atlas never writes above 3Fh (T8); whether T8 covers the monitor was not checked',
-                       'F-3 m3a_ata_readcmp has no caller in the tree'],
+                       'F-3 closed in 0.95: m3a_ata_readcmp is out of the image (M19_NO_DEADCMP puts it back)'],
     )
     print('SAFEHW-STATIC ' + json.dumps(out, sort_keys=True))
     shutil.rmtree(base_tree, ignore_errors=True)

@@ -6,25 +6,25 @@ Evidence U (Unicorn): a model of the CPU and of RAM; no timing; NOT iron, NOT 86
 THE PROBLEM.  The probe (src/core/post.asm, entry.size) writes two test words at the start of each KB and reads them back.  A board whose base RAM is smaller than
 640 KB and whose decoder ignores the address lines above its size (a 256 KB board decoded modulo 256 KB, or a stuck high address line) passes that test at every KB:
 the window at 256 KB IS KB 0.  The probe sizes 640 KB, POST goes on with a 640 KB map, and its later writes (the RAM test, the IVT and BDA, the private block at 9FC00h)
-land on the IVT it has just built.  The wanted outcome is the one a small board already gets: sized at the first alias, 40:13 = that size, the RAM-SM fatal path (F7h).
+land on the IVT it has just built.  The wanted outcome is the one an unaliased board of that size gets: since v0.95 it starts with 256 KB or more (40:13 = the size less 1) and halts at F6h below that (until v0.94: F7h at every size below 640 KB).
 
 THE MODEL (BaseBoard, this file; tests/harness.py and tests/memmodel.py are not changed).  A B1M (poisoned RAM, A20, 8042) whose base RAM is rebuilt:
   plain    the harness's 640 KB (control)
   open     fit_kb of RAM, open bus above it (reads FFh, writes dropped): a genuinely small board that does not alias
   alias    fit_kb of RAM and REAL aliasing: one host buffer (ctypes) mapped with uc.mem_map_ptr at 0, fit_kb, 2*fit_kb ... up to A0000h, so a write at
            k*fit_kb*1024 + x IS the cell x
-Cell 0 can be preset (the probe must not depend on what RAM held at power-on).  Between entry.size and entry.sized (the probe loop, found by its own symbols) every
+Cell 0 can be preset (the probe must not depend on what RAM held at power-on).  Between base_early (which runs the probe loop for the first time) and entry.sized (after the second time) every
 write marks its host cell and every read of a cell that was never written is recorded: the check must add no such read to the old probe's (the old probe reads each
 KB's first word before writing it, with the parity checks still off; the new check only compares KB 0 after the probe has written it).  After entry.sized a guest
 write at or above fit_kb*1024 whose host cell is below 500h stops the run and is reported: on an aliased board that write is a write onto the IVT or BDA.
 
 rows (A, B on pb686 and 86box-neat unless a board is named):
-  A1  aliased 128, 256 and 512 KB boards: 40:13 = the size of the real RAM, POST ends in the RAM-SM fatal path (last checkpoint F7h, serial POSTERR F7 F RAM-SM), INT 19h not reached
+  A1  aliased 128, 256 and 512 KB boards: sized as the real RAM: 128 KB halts at F6h, 256 and 512 KB reach INT 19h with 40:13 = 255 / 511
   A2  the same boards: no guest write at or above the real size after the probe whose host cell is in 0-4FFh (nothing lands on the aliased IVT or BDA).  The private block
       at 9FC00h is written by priv_create on every board, small or not, and on an aliased board lands in the board's top KB (counted, not judged: not the IVT)
-  A3  aliased 256 KB board with cell 0 preset to A55Ah, 5AA5h, FFFFh, 0000h, 0801h: still refused (the check does not depend on the old contents)
+  A3  aliased 256 KB board with cell 0 preset to A55Ah, 5AA5h, FFFFh, 0000h, 0801h: still sized 256 (the check does not depend on the old contents)
   N1  plain 640 KB: sized 640 (40:13 = PRIV_KB), INT 19h reached, no F7h
-  N2  small non-aliased boards (256 and 512 KB, open bus above): 40:13 = the size, F7h, halted (control: same with and without the change)
+  N2  small non-aliased boards (256 and 512 KB, open bus above): INT 19h, 40:13 = the size less 1 (control: same with and without the change)
   N3  plain 640 KB with cell 0 preset to A55Ah, 5AA5h, FFFFh, 0000h, 0801h: sized 640, INT 19h reached (no false alias)
   P1  the reads of never-written cells inside the probe loop are a subset of the old probe's (-DM17_NO_BASEALIAS build), on the aliased board and the plain one
   N4  plain and open boards: the new build and the -DM17_NO_BASEALIAS build agree on 40:13, the port-80h trace and the serial text
@@ -90,7 +90,7 @@ class BaseBoard(B1M):
         self._hooks = []
         self._cells = lambda a, n: [(a + i) % self.size for i in range(n)]
         self._hooks.append(uc.hook_add(UC_HOOK_MEM_WRITE, self._w, None, 0, LOW - 1))
-        a = 0xF0000 + syms['entry.size']
+        a = 0xF0000 + syms['base_early' if 'base_early' in syms else 'entry.size']
         uc.hook_add(UC_HOOK_CODE, self._enter, None, a, a)
         a = self.sized_at = 0xF0000 + syms['entry.sized']
         uc.hook_add(UC_HOOK_CODE, self._leave, None, a, a)
@@ -156,25 +156,26 @@ def post(defs, board, kind='plain', fit_kb=640, preset=None, max_insn=60_000_000
     return m
 
 
-def refused(m, kb):
-    """the RAM-SM outcome of a board whose real size is kb"""
-    return (m.bda == kb and m.halted and m.last == 0xF7 and 'POSTERR F7 F RAM-SM' in m.serial and not m.reached), \
-        '40:13=%d halted=%s last checkpoint=%s RAM-SM line=%s reached INT 19h=%s' % (m.bda, m.halted, '%02X' % m.last if m.last is not None else None, 'POSTERR F7 F RAM-SM' in m.serial, m.reached)
+def sized(m, kb):
+    """the outcome of a board whose real size is kb"""
+    if kb < 256: ok = m.halted and m.last == 0xF6 and not m.reached
+    else: ok = m.reached and m.bda == kb - 1 and not {0xF6, 0xF7} & set(m.p80)
+    return ok, '40:13=%d halted=%s last checkpoint=%s reached INT 19h=%s' % (m.bda, m.halted, '%02X' % m.last if m.last is not None else None, m.reached)
 
 
 def rows_a(defs, board, tag):
     res = {}
     for kb in (128, 256, 512):
         m = post(defs, board, 'alias', kb)
-        ok, ev = refused(m, kb)
-        check('A1 %s aliased %d KB board: sized %d, RAM-SM fatal path' % (tag, kb, kb), ok, ev); res.setdefault('A1', []).append(ok)
+        ok, ev = sized(m, kb)
+        check('A1 %s aliased %d KB board: %s' % (tag, kb, 'halts at F6h' if kb < 256 else 'sized %d, INT 19h reached' % kb), ok, ev); res.setdefault('A1', []).append(ok)
         ok = not m.hi
         check('A2 %s aliased %d KB board: no write at or above %d KB onto the IVT/BDA cells (0-4FFh) after the probe' % (tag, kb, kb), ok,
               'writes %s; other aliased writes (private block) %d' % (['%05X by %04X:%04X' % h for h in m.hi[:3]], m.other)); res.setdefault('A2', []).append(ok)
     for p in PRESETS:
         m = post(defs, board, 'alias', 256, preset=p)
-        ok, ev = refused(m, 256)
-        check('A3 %s aliased 256 KB board, cell 0 preset %04X: still refused' % (tag, p), ok, ev); res.setdefault('A3', []).append(ok)
+        ok, ev = sized(m, 256)
+        check('A3 %s aliased 256 KB board, cell 0 preset %04X: still sized 256' % (tag, p), ok, ev); res.setdefault('A3', []).append(ok)
     return res
 
 
@@ -185,8 +186,8 @@ def rows_n(defs, board, tag):
     check('N1 %s plain 640 KB: 40:13 = %d, INT 19h reached, no F7h' % (tag, PRIV_KB), ok, '40:13=%d reached=%s last=%s' % (m.bda, m.reached, m.last)); res['N1'] = [ok]
     for kb in (256, 512):
         m = post(defs, board, 'open', kb)
-        ok, ev = refused(m, kb)
-        check('N2 %s small non-aliased %d KB board (open bus above): sized %d, RAM-SM' % (tag, kb, kb), ok, ev); res.setdefault('N2', []).append(ok)
+        ok, ev = sized(m, kb)
+        check('N2 %s small non-aliased %d KB board (open bus above): sized %d, INT 19h reached' % (tag, kb, kb), ok, ev); res.setdefault('N2', []).append(ok)
     for p in PRESETS:
         m = post(defs, board, 'plain', preset=p)
         ok = m.reached and m.bda == PRIV_KB

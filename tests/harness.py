@@ -181,12 +181,14 @@ class Machine:
         #   refresh  port 61h bit 4 changes on every read made inside hw_chk's refresh loop (the refresh request toggle); elsewhere it reads as before (0),
         #            because code that reads 61h and writes it back would otherwise carry a bit that depends on how many reads came before (D239 item 2:
         #            test_m17_beep compares OUT logs across builds). Bits 0-1 (speaker gate and data) read back as last written, as on an AT (D239 item 2)
-        #   pit0     port 40h counts (the existing +7 a read); False: it reads one value
+        #   pit0     port 40h counts (the existing +7 a read); False: it reads one value; 'hi': a latched count comes back as its high byte twice, the
+        #            count falls by 2.4 per read of port 61h from 12F0h (one PB686, 2026-12-29)
         #   rtc      the RTC's update-in-progress flag (register 0Ah bit 7) reads set once in 32 reads of 0Ah
         #   irq0     the tick: while POST waits in hw_chk.tw with IF = 1 and the master PIC's bit 0 clear, every 8th pass adds 1 to 40:6Ch (the effect of
         #            an IRQ 0 handled by INT 08h; Unicorn has no timer, so nowhere else does the tick move, as before)
         #   romsum   boot() first sets one byte of the image's longest FFh run so that F000:0000-FFFF sums to 0 again after the test's own ROM patches (a RET
         #            at mon_window and so on), as a build containing those patches would; False leaves the sum as the patches made it
+        self.n61 = self.n61_0 = 0; self.pitlat = 0x12F0       # reads of port 61h; where pit0 = 'hi' starts to count from 12F0h; the latched count
         self.refresh = self.pit0 = self.rtc = self.irq0 = self.romsum = True
         run = best = 0
         for i, b in enumerate(img):
@@ -198,7 +200,7 @@ class Machine:
         self.rtc_upd = 0             # D240 item 2: > 0 = an RTC update in progress at the first access, lasting that many reads of register 0Ah (0: as before)
         self.rfwin = (0xF0000 + syms['hw_chk.rf'] - 8, 0xF0000 + syms['hw_chk.rfok']) if 'hw_chk.rf' in syms and 'hw_chk.rfok' in syms else (1, 0)
         self.uc = uc = Uc(UC_ARCH_X86, UC_MODE_16)
-        uc.mem_map(0, 0xA0000)
+        uc.mem_map(0, int(os.environ.get('TEST_BASE_KB') or 640) * 1024)      # v0.95: less base memory for any suite (tests/priv.py BASE_KB)
         uc.mem_map(0xA0000, 0x20000)           # video
         uc.mem_map(0xC0000, 0x30000)           # option ROM area (fake VGA at C0000 supplied by caller)
         uc.mem_map(0xF0000, 0x10000)
@@ -260,6 +262,8 @@ class Machine:
                 return self.kbc_out
             return 0x55
         if port == 0x40:
+            if self.pit0 == 'hi':
+                return self.pitlat >> 8
             if self.pit0:
                 self.pit = (getattr(self, 'pit', 0) + 7) & 255
             return getattr(self, 'pit', 0)
@@ -284,6 +288,8 @@ class Machine:
                 return
             if port == b + 4:
                 return
+        if port == 0x43 and val & 0xF0 == 0:       # counter latch, counter 0
+            self.pitlat = (0x12F0 - (self.n61 - self.n61_0) * 12 // 5) & 0xFFFF
         if port == 0x21:
             self.pic_m = val & 255
         elif port == 0x61:
@@ -329,6 +335,7 @@ class Machine:
             self.last_post = val
 
     def rfbit(self):                                      # M18 (D238): port 61h bit 4, the refresh request toggle (a fault leaves it still), inside hw_chk's loop only
+        self.n61 += 1                    # both port 61h models (this one and memmodel.B1M) call this once a read
         if not self.rfwin[0] <= (self.uc.reg_read(UC_X86_REG_CS) << 4) + self.uc.reg_read(UC_X86_REG_EIP) <= self.rfwin[1]:
             return 0
         if self.refresh:

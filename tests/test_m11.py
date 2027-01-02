@@ -12,10 +12,19 @@ from test_setup import UP, DN, LF, RT, TAB, ENT, ESC, F10, KY, SAVE, DISCARD, se
 import mkhelp
 from setupnav import SetupNav
 NAV = SetupNav('pb686')                       # pages, items and fixed rows, from setup.asm
-ST, HP, EXIT = NAV.STATUS, NAV.HELP, NAV.page('Exit')
-LOAD = [TAB] * EXIT + [DN, DN, ENT]            # Exit page, Restore all defaults: the question
-Q = int(re.search(r'mov di, (\d+) \* 160 \+ 18 \* 2', (pathlib.Path(__file__).resolve().parent.parent / 'src/setup/setup.asm').read_text(encoding='utf-8')).group(1)); C0, C1, C2 = Q + 2, Q + 3, Q + 4      # the leave dialog's box: its question and its three choices
-from priv import P, PRIV_PHYS
+ST, HP = NAV.STATUS, NAV.HELP
+
+
+def on_board(board):
+    """0.95: the Exit page is the last one, and a board with the Chipset page has one more before it"""
+    global EXIT, LOAD
+    EXIT = SetupNav(board).page('Exit')
+    LOAD = [TAB] * EXIT + [DN, DN, ENT]        # Exit page, Restore all defaults: the question
+
+
+on_board('pb686')
+Q = int(re.search(r'(?m)^\.sa: +mov di, (\d+) \* 160 \+ 18 \* 2', (pathlib.Path(__file__).resolve().parent.parent / 'src/setup/setup.asm').read_text(encoding='utf-8')).group(1)); C0, C1, C2 = Q + 2, Q + 3, Q + 4      # the leave dialog's box: its question and its three choices
+from priv import P, PRIV_PHYS, m19_basemem, m19_seed
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 SETUP = ROOT / 'src/setup/setup.asm'
@@ -57,6 +66,7 @@ def base_cmos():
 
 # ------------------------------------------------------------------------------------------------------------------------------------------------
 def help_and_dialog(img, syms, board):
+    on_board(board)
     res = {}
     base = base_cmos()
     items, strs, st = expected(board)
@@ -141,6 +151,7 @@ def help_and_dialog(img, syms, board):
 
 
 def defaults_and_notice(img, syms, board):
+    on_board(board)
     res = {}
     base = base_cmos()
     items, strs, st = expected(board)
@@ -176,6 +187,7 @@ def defaults_and_notice(img, syms, board):
     # N: Setup shows the notice
     for bit, key in ((1, 'cb'), (2, 'cr'), (4, 'ca')):
         def prep(m, bit=bit):
+            if m19_basemem(board): m19_seed(m, PRIV_PHYS >> 4)               # v0.95: the block is found by its code and header, so plant it whole, as POST leaves it
             m.uc.mem_write(PRIV_PHYS + P['CMOS_ST'], bytes([bit]))
         outs = []
         for keys in ([], [DN], [RT]):
@@ -191,6 +203,7 @@ def defaults_and_notice(img, syms, board):
 
 
 def pb686_defaults_overwrite(img, syms, board):
+    on_board(board)
     """M11b (D38) CHANGED the claim: on the PB686 Load defaults + save no longer touches the disk-type bytes the stock Phoenix BIOS keeps (12h, 19h-2Dh), nor 30h/31h/33h-37h (M11 pinned the opposite: it overwrote 12h and 19h-2Dh).  The full per-byte table is tests/test_m11b.py."""
     res = {}
     c = cmos_default()
@@ -289,7 +302,7 @@ def count_check(board):
     n_fld = len([l for l in st.split('\n') if re.match(r'^(\w+:)?\s+FLD\s', l)])
     inc = (ROOT / 'build' / board / 'help.inc').read_text()
     m = re.search(r'HELP_ITEMS equ (\d+)', inc)
-    n_idx = len(re.findall(r'^hl_\d+_\d+:', inc, re.M))
+    n_idx = len(re.findall(r'^hl_\d+_\d+(?::| equ )', inc, re.M))
     res['G1 [%s] item count: FLD rows in setup.asm = HELP_ITEMS in the generated include = hl_ records in it (%d)' % (board, n_fld)] = (m is not None and int(m.group(1)) == n_fld == n_idx and n_fld > 0, f'FLD={n_fld} HELP_ITEMS={m.group(1) if m else None} hl={n_idx}')
     return res
 

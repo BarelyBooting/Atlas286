@@ -555,8 +555,8 @@ trip:   mov [code], al
         push cs
         push word .back9
         pusha
+        push es                         ; DS is the lowest word (0.96, src/core/at.asm S09_POP)
         push ds
-        push es
         mov [0x467], sp
         mov [0x469], ss
         mov al, 9

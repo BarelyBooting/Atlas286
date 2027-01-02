@@ -32,7 +32,11 @@ V_MSG   equ 0x90C               ; M10: status line, 0 none, 1 defaults loaded, 3
 V_OMODE equ 0x90D               ; M10: the video mode Setup found, restored at exit
 V_DSEL  equ 0x90E               ; M11 (D32): the leave dialog's highlighted choice, 0 save+reboot, 1 exit discarding, 2 return to Setup
 V_CST   equ 0x90F               ; M11: POST's CMOS notice (priv.inc CMOS_ST) taken at entry: bit0 checksum bad, bit1 RTC lost power, bit2 only the Atlas range reset
+%ifdef SHADOW_ON
+NPAGES  equ 5                   ; Standard, Advanced, Drives, Chipset, Exit
+%else
 NPAGES  equ 4                   ; Standard, Advanced, Drives, Exit (0.94: Exit is last)
+%endif
 ST_ROW  equ 18
 HP_ROW  equ 21
 VCOL    equ 38                  ; the value column
@@ -44,6 +48,11 @@ VCOL    equ 38                  ; the value column
         db %2, %3, %4, %5
         dw %6
 %endmacro
+%ifdef MFM_ON
+SMIR_M  equ 0x07                ; 0.95: bits 7 and 6 of 3Ch belong to the MFM disks
+%else
+SMIR_M  equ 0xFF
+%endif
 ; M15 A1 (D77, the approved D38 amendment): on a board with a CPU speed line (the PB686, ATLAS_SPEED_CTL) the "CPU speed" row is an enum on CMOS 34h BIT 0 only (set = fast; the
 ; enum editor changes only the masked bit of the shadow, and cmos_commit writes only that bit back); anywhere else, and in the -DM15_NO_A1 fallback image, it stays the read-only text.
 %ifdef M15_A1
@@ -73,10 +82,21 @@ NUM_M   equ 0xFF
 NUM_M   equ 0x01
 %endif
 %endif
-%ifdef M19_BASEMEM
+%ifdef M19_TOPCODE
 %if NUM_M & 0x70
 %error "M19_BASEMEM: the NUM LOCK row would write CMOS 3Bh bits 6-4, the top of base memory (build without -DM17_NO_POSTBEEP, or with -DM19_NO_5170MEM)"
 %endif
+%endif
+
+; 0.95: CMOS 3Ah bits 7 and 6 are the shadow RAM settings where there are any, so "Memory test" owns bit 0 only there
+%ifdef SHADOW_ON
+%ifdef BUG_SH_POSTFF            ; RED fixture: "Memory test" keeps the whole byte
+POST_M  equ 0xFF
+%else
+POST_M  equ 0x01
+%endif
+%else
+POST_M  equ 0xFF
 %endif
 
 ; a text drawn by vstr (never printed by puts): packed with the phrases of help.txt when tools/mkhelp.py saw this same text, else as it is written here
@@ -194,10 +214,14 @@ post_setup_hook:
 %ifdef M18_NO_FD11
 u_del:  db 'Press DEL to enter Setup', 13, 10, 0
 %else
+%ifndef POSTWORDS_ON
 u_del:  db 'Press DEL to enter Setup, F10 for the boot menu', 13, 10, 0
+%else
+u_del:  db '[DEL] Enter Setup      [F10] Boot Menu', 13, 10, 0      ; ps_keys (src/core/postscr.asm) knows where the two keys are
+%endif
 
 ; M18 FD-11 (D176, D212, D223 items 1 and 2; tools/m18_changes.json): the boot menu. Lists what INT 19h can boot this time, numbered 1-n: A:, C: (80h,
-; a fixed disk that is not the Zip), CD-ROM, Zip. B: is not offered (D228 item 11: a DOS boot sector on B: reads drive 0; Setup's "Swap floppy drives" is the way). A digit leaves the choice in BOOT_SEL for INT 19h to try once; CMOS is not written. Esc, or about 10 s
+; a fixed disk that is not the Zip), CD-ROM, Zip. v0.95: B: too; it starts as A: (bboot, svc.asm). With M19_NO_BBOOT it is not offered (D228 item 11: a DOS boot sector on B: reads drive 0). A digit leaves the choice in BOOT_SEL for INT 19h to try once; CMOS is not written. Esc, or about 10 s
 ; (B1-11 bounded), keeps the normal order; other keys (an F10 repeat) are ignored. Shown on the COM1 mirror; with console redirection a digit or Esc
 ; typed on COM1 counts too (ser_pump). DS = 40h on entry; returns to POST.
 boot_menu:
@@ -226,7 +250,13 @@ boot_menu:
         cmp al, 1
         cmc
         rcl bl, 1
-%ifdef BUG_M18_FD11_BMENU       ; RED fixture: B: offered again
+%ifdef BBOOT_ON
+%define BMENU_B
+%endif
+%ifdef BUG_M18_FD11_BMENU       ; RED fixture: B: offered without the exchange of the drives
+%define BMENU_B
+%endif
+%ifdef BMENU_B
         cmp dh, 1
         cmc
         rcl bl, 1
@@ -375,7 +405,11 @@ s_bmt:  db 13, 10, 'Boot menu (this boot only)', 13, 10, 0
 %else
 s_bmt:  db 13, 10, 'One-time boot: choose a device', 13, 10, 0
 %endif
-        db ' Floppy A:', 13, 10, 0, ' Floppy B:', 13, 10, 0, ' Hard disk C:', 13, 10, 0, ' CD-ROM', 13, 10, 0, ' Zip', 13, 10, 0
+        db ' Floppy A:', 13, 10, 0, ' Floppy B:'
+%ifdef BBOOT_ON
+        db ' (starts as A:)'
+%endif
+        db 13, 10, 0, ' Hard disk C:', 13, 10, 0, ' CD-ROM', 13, 10, 0, ' Zip', 13, 10, 0
 s_bmp:  db 'Choose 1-', 0
 s_bmq:  db ', or Esc for the normal boot order: ', 0
 %endif
@@ -413,7 +447,18 @@ vtok:   jns vch                 ; AL = a character, or 80h + the number of a phr
         pop cx
         pop si
 vstr_e: ret
-vdec:   push si
+%ifndef M19_NO_DISKMB
+vmb:    mov si, dx              ; v0.95: DX:AX = sectors, shown as MB: 17 bits, from 64 GB up they don't fit in AX. Clobbers AX, DX, SI
+        shr ax, 11
+        shl si, 5
+        or ax, si
+        shr dx, 11
+        call vdecl
+        mov si, u_mb
+        jmp vstr
+%endif
+%ifdef M19_NO_DISKMB
+vdec:   push si                 ; AX unsigned. The 0.94 form, unchanged
         push cx
         push dx
         xor cx, cx
@@ -432,6 +477,30 @@ vdec:   push si
         pop cx
         pop si
         ret
+%else
+vdec:   push dx
+        xor dx, dx
+        call vdecl
+        pop dx
+        ret
+vdecl:  push si                 ; DX:AX unsigned, DX below 10. Clobbers DX
+        push cx
+        xor cx, cx
+        mov si, 10
+.d:     div si
+        push dx
+        inc cx
+        xor dx, dx
+        test ax, ax
+        jnz .d
+.p:     pop ax
+        add al, '0'
+        call vch
+        loop .p
+        pop cx
+        pop si
+        ret
+%endif
 vhex2:  push ax                 ; AL = packed BCD
         shr al, 4
         add al, '0'
@@ -542,6 +611,32 @@ setup_main:
         mov al, 0x20
         out dx, al
 .nc:    call cmos_load
+%ifdef SETUPPW_ON
+.pwa:   mov cx, [SHB + 0x39]    ; v0.95: the password, if there is one, before anything is shown
+        and cx, PW_BITS
+        jz .pwd
+        push cx
+        call cls                ; (clobbers CX)
+        mov si, u_pwa
+        mov dl, '*'
+        call pw_type
+        pop cx
+        jc do_discard
+%ifndef BUG_PW_ANY              ; RED fixture: any password opens Setup
+        cmp ax, cx
+        je .pwd
+%ifndef BUG_PW_MUTE             ; RED fixture: a refusal only clears the box
+        mov si, u_pwx           ; said where the stars were, until the next key, which is then the first of the new try
+        mov di, 12 * 160 + 18 * 2
+        call vstr
+.pww:   mov ah, 1
+        int 0x16
+        jz .pww
+%endif
+        jmp short .pwa
+%endif
+.pwd:
+%endif
 %ifdef AUTO_DIALOG              ; test only (86Box screenshot, never a candidate): open with an edit made and the leave dialog showing
         mov byte [V_DIRTY], 1
         jmp dialog
@@ -683,6 +778,16 @@ setup_main:
         jz .f10
         cmp al, 1
         je .esc
+%ifdef SETUPPW_ON
+        cmp al, 3
+        je .pw
+%ifdef MFMSET_ON
+        ja .mfm                 ; 4
+%endif
+%elifdef MFMSET_ON
+        cmp al, 4
+        je .mfm
+%endif
         mov byte [V_MSG], 3     ; M10: load defaults replaces every setting in the shadow: ask first (Y only; Esc cancels)
         call draw
         xor ah, ah
@@ -695,11 +800,103 @@ setup_main:
 %endif
         push es                 ; load defaults
         call cmos_defaults
+%ifdef MFM_ON
+        call mf_meas
+%else
         call cmos_measured
+%endif
         pop es
         mov byte [V_DIRTY], 1
         mov byte [V_MSG], 1
         jmp .draw
+%ifdef MFMSET_ON
+.mfm:   jmp mf_set              ; 0.95: the MFM panel
+%endif
+%ifdef SETUPPW_ON
+.pw:    mov si, u_pwn           ; the Exit page's "Setup password": a new one, or none. Saved with the rest (F10)
+        xor dl, dl
+        call pw_type
+        jc .draw
+        and word [SHB + 0x39], ~PW_BITS & 0xFFFF
+        or [SHB + 0x39], ax
+        mov byte [V_DIRTY], 1
+        jmp .draw
+
+; pw_type: ask for a password in a box. SI = the question's end, DL = what a typed character shows as (0 = itself), DS = 0, ES = video
+;   out  CF clear: AX = its number, within PW_BITS, 0 for an empty one. CF set: Esc. Clobbers BX, CX, DI, SI
+; Up to 10 characters, small and capital letters the same. Only the number is ever kept: 11 bits, so about one wrong password in 2,000 fits too. It is a lock
+; against casual changes; anyone who can write CMOS can take it off (docs/USER-GUIDE.md says how).
+pw_type:
+        mov al, [V_AD]
+        mov [V_ATTR], al
+        push dx
+        mov dx, 9 << 8 | 15
+        mov cx, 3 << 8 | 48
+        call ubox
+        mov di, 10 * 160 + 18 * 2
+        push si
+        mov si, u_pw
+        call vstr
+        pop si
+        call vstr
+        mov di, 12 * 160 + 18 * 2
+        pop dx
+        xor cx, cx              ; CX characters, on the stack
+.k:     mov al, '_'
+        call vch
+        dec di
+        dec di
+        xor ah, ah
+        int 0x16
+        cmp al, 27
+        je .esc
+        cmp al, 13
+        je .ok
+        cmp al, 8
+        je .bs
+        cmp al, ' '             ; (arrows and function keys give 0)
+        jb .k
+        cmp cx, 10
+        jae .k
+        push ax
+        inc cx
+        test dl, dl
+        jz .e
+        mov al, dl
+.e:     call vch
+        jmp short .k
+.bs:    jcxz .k
+        pop ax
+        dec cx
+        mov al, ' '
+        call vch
+        sub di, 4
+        jmp short .k
+.esc:   shl cx, 1
+        add sp, cx
+        stc
+        ret
+.ok:    xor bx, bx
+        jcxz .z
+.h:     pop ax                  ; the last character first
+        or al, 0x20
+        xor ah, ah
+        add bx, ax
+        imul bx, bx, 0x6D35
+        loop .h
+        and bx, PW_BITS
+        jnz .z
+        mov bl, 4               ; 0 means "no password"
+.z:     xchg ax, bx
+        clc
+        ret
+        USTR u_pw, 'Setup password'
+        USTR u_pwa, ' (Esc = leave Setup):'
+%ifndef BUG_PW_MUTE
+        USTR u_pwx, 'Wrong password.'
+%endif
+        USTR u_pwn, ': a new one, or empty for none'
+%endif
 
 dialog:                         ; M11 (D32): the leave dialog. Up/Down choose (wrapping), Enter selects, Esc = Return to Setup; every other key is ignored
         mov byte [V_DSEL], 2    ; the safe choice is highlighted
@@ -762,9 +959,25 @@ do_discard:
         popa
         ret
 
+%ifdef TIMING_ON
+%ifndef BBOOT_ON                ; (else in the block bboot, src/core/entries.asm)
+%define CHIP_PART_11
+%include "src/chipset/timing.asm"
+%undef CHIP_PART_11
+%endif
+%endif
 do_save:
         xor ax, ax
         mov es, ax
+%ifdef SHADOW_ON
+%ifdef TIMING_ON
+        mov ax, [es:SHB + 0x36] ; 0.95 (src/chipset/timing.asm): the state goes with the settings that are saved
+        add ah, al
+        call tm_save            ; CMOS 34h (src/chipset/timing.asm; it stands in the block bboot)
+        xor ax, ax
+%endif
+        mov [es:SHB + 0x35], al ; 0.95: a save is a new try with shadow RAM after a start that stopped in it (src/chipset/shadow.asm)
+%endif
         call cmos_commit
 %ifndef BUG_RTC_ALWAYS          ; RED fixture: the clock is rewritten on every save, edited or not
         cmp byte [V_RTCD], 0
@@ -1198,6 +1411,9 @@ draw:
         cmp al, 3
         je .ask
         cmp al, 5
+%ifdef MFMSET_ON
+        ja .pan                 ; 6
+%endif
         jne .kb0
         call cstsel             ; first key after a CMOS reset: the notice's other two lines in place of the help
         push bx
@@ -1209,6 +1425,9 @@ draw:
         mov al, HP_ROW + 1
         call prow
         jmp short .kbk
+%ifdef MFMSET_ON
+.pan:   jmp mf_pan              ; 0.95: the MFM panel's box
+%endif
 .kb0:
 %ifdef BUG_LEGENDSAME           ; RED fixture: the legend does not follow the focus zone
         jmp .kb
@@ -1235,6 +1454,12 @@ draw:
         mov si, [cs:bx + help_idx]
         mov al, HP_ROW
         call prow
+%ifdef SHADOW_ON
+        cmp byte [cs:si], 1     ; 0.95: 1 and an address: line 2 is one that another item has too (tools/mkhelp.py)
+        jne .h2
+        mov si, [cs:si + 1]
+.h2:
+%endif
         mov al, HP_ROW + 1
         call prow               ; SI is behind line 1's NUL: line 2 follows it
 .kbk:   mov si, u_kbody
@@ -1335,6 +1560,9 @@ draw:
         mov si, u_kdlg
         jmp .key3
 
+%ifdef MFMSET_ON
+%include "src/setup/mfmset.inc"
+%endif
 hline:                          ; AH = row, AL = the character of the whole line, in V_ATTR
         push ax
         mov al, ah
@@ -1453,7 +1681,18 @@ vval:                           ; BP = record, DI at value column
         jne .none
         mov si, [cs:bp + 6]
         jmp si                  ; read-only handler prints, then returns to our caller
-.none:  ret
+.none:
+%ifdef SETUPPW_ON
+        cmp byte [cs:bp + 6], 3 ; the actions show nothing, but the password's row: On or Off
+        jne .nor
+        mov si, u_on
+        test word [SHB + 0x39], PW_BITS
+        jnz .vs
+        mov si, u_off
+.vs:    jmp vstr
+.nor:
+%endif
+        ret
 .bcd:   xor bx, bx
         mov bl, [cs:bp + 3]
         test byte [cs:bp + 5], 0x80     ; the year is shown with its century
@@ -1553,12 +1792,16 @@ ro_hdu: PV mov al, [bx + HD_ST]
         mov ax, [si]
         mov dx, [si + 2]
         pop ds
+%ifdef M19_NO_DISKMB
         shr ax, 11
         shl dx, 5
         or ax, dx
         call vdec
         mov si, u_mb
         call vstr
+%else
+        call vmb
+%endif
         mov al, ' '
         call vch
         mov al, '8'
@@ -1598,13 +1841,19 @@ ro_geo: PV cmp byte [HD_ST], 1  ; the master's C/H/S as INT 13h gives it (the ma
         mov si, u_chs
         call vstr
         PV mov ax, [G_TOTLO]
+%ifdef M19_NO_DISKMB
         shr ax, 11
+%endif
         PV mov dx, [G_TOTHI]
+%ifdef M19_NO_DISKMB
         shl dx, 5
         or ax, dx
         call vdec
         mov si, u_mb
         jmp vstr
+%else
+        jmp vmb
+%endif
 .no:    mov al, '-'
         jmp vch
 ro_mode: PV cmp byte [HD_ST], 1  ; no disk in use here: nothing to translate
@@ -1616,9 +1865,19 @@ ro_mode: PV cmp byte [HD_ST], 1  ; no disk in use here: nothing to translate
         je .v
         mov si, u_chsm
 .v:
+%ifdef PARTGEO_ON
+        PV cmp byte [PH_SPT], 1         ; part_geo's mark (a unit in CHS mode has its sectors per track here)
+        jne .w
+        mov si, u_lbap
+.w:
+%endif
 %endif
         jmp vstr
+%ifdef M19_NO_CMOSINST
 ro_base: mov ax, [SHB + 0x15]
+%else
+ro_base: mov ax, [0x413]        ; what DOS gets (INT 12h), not CMOS 15h/16h: those hold the installed size
+%endif
         call vdec
         mov si, u_kb
         jmp vstr
@@ -1657,6 +1916,9 @@ ro_speed: mov si, u_nospeed
 pages:  dw u_p0, N_STD, f_std
         dw u_p1, N_ADV, f_adv
         dw u_p2, N_DRV, f_drv
+%ifdef SHADOW_ON
+        dw u_pc, N_CHP, f_chp
+%endif
         dw u_p3, N_EXIT, f_exit
 f_std:  FLD u_date, 1, 8, 1, 0x00, 12
         FLD 0, 1, 7, 1, 0x10, 31
@@ -1673,13 +1935,22 @@ f_std:  FLD u_date, 1, 8, 1, 0x00, 12
         FLD u_base, 2, 0, 0, 11, ro_base
         FLD u_extm, 2, 0, 0, 12, ro_ext
 N_STD   equ ($ - f_std) / 8
-f_adv:  FLD u_boot, 0, 0x39, 0xFF, 0, en_boot
-        FLD u_post, 0, 0x3A, 0xFF, 1, en_post
+f_adv:
+%ifdef BBOOT_ON
+        FLD u_boot, 0, 0x39, 0x03, 0, en_boot
+%else
+        FLD u_boot, 0, 0x39, 0xFF, 0, en_boot
+%endif
+%ifdef SETUPPW_ON
+        FLD u_post, 0, 0x3A, 0x01, 1, en_post
+%else
+        FLD u_post, 0, 0x3A, POST_M, 1, en_post
+%endif
         FLD u_num, 0, 0x3B, NUM_M, 2, en_onoff
 %ifndef M17_NO_POSTBEEP
         FLD u_beep, 0, 0x3B, 0x02, 3, en_mon       ; M17 B2-16: CMOS 3Bh bit 1, set = no beep (en_mon is On, Off with the bit as the index)
 %endif
-        FLD u_smir, 0, 0x3C, 0xFF, 5, en_ser
+        FLD u_smir, 0, 0x3C, SMIR_M, 5, en_ser
         FLD u_smon, 0, 0x3D, 0x01, 6, en_mon
         FLD u_scon, 0, 0x3D, 0x02, 7, en_onoff
         FLD u_par, 0, 0x3D, 0x80, 9, en_onoff
@@ -1702,19 +1973,115 @@ f_drv:                                             ; M19 made this page for the 
 %endif
         FLD u_cdb, 0, 0x3D, 0x0C, 7, en_xb
         FLD u_zpb, 0, 0x3D, 0x30, 8, en_xb
+%ifdef PARTGEO_ON
+        FLD u_pgeo, 0, 0x3B, 0x80, 9, en_mon       ; v0.95: CMOS 3Bh bit 7, set = Off (part_geo, src/storage/geometry.inc)
+%endif
+%ifdef MFMSET_ON
+        FLD u_mfm, 3, 0, 0, 10, 4                  ; 0.95: opens the panel of src/setup/mfmset.inc
+%endif
 N_DRV   equ ($ - f_drv) / 8
 f_exit: FLD u_save, 3, 0, 0, 0, 0
         FLD u_disc, 3, 0, 0, 1, 1
         FLD u_defl, 3, 0, 0, 3, 2
+%ifdef SETUPPW_ON
+        FLD u_pw, 3, 0, 0, 4, 3
+%endif
 N_EXIT  equ ($ - f_exit) / 8
+
+%ifdef SHADOW_ON
+; 0.95: the Chipset page, for a board with ATLAS_SHADOW. A macro, because its bytes stand in a gap of the fixed region (src/core/entries.asm, block shadow_b); its
+; rows are read from here by tools/mkhelp.py like those of the other pages. Lines 2, 5 and 7-13 are free for more rows. The settings are bits 7 and 6 of
+; CMOS 3Ah, applied by shadow_post at the end of the next start. The other rows only show what the chip gives back now.
+%macro CHIPSET_PAGE 0
+f_chp:  FLD u_chip, 2, 0, 0, 0, ro_chip
+%ifndef TIMING_ON
+        FLD u_ws, 2, 0, 0, 1, ro_ws
+%endif
+        FLD u_shs, 0, 0x3A, 0x80, 3, en_onoff
+        FLD u_shv, 0, 0x3A, 0x40, 4, en_onoff
+        FLD u_shr, 2, 0, 0, 6, ro_shr
+%ifdef TIMING_ON
+        FLD u_wram, 0, 0x37, 0x20, 8, en_cram   ; NEAT data book: 6Bh bit 5 (p. 50)
+        FLD u_wrom, 0, 0x37, 0x03, 9, en_c210   ; 6Bh bits 1-0 (p. 50)
+        FLD u_w16, 0, 0x36, 0x30, 10, en_c210   ; 62h bits 5-4 (p. 31)
+        FLD u_w8, 0, 0x36, 0x0C, 11, en_c432    ; 62h bits 3-2 (p. 31)
+        FLD u_wbc, 0, 0x36, 0x03, 12, en_cbc    ; 62h bits 1-0 (p. 31); 11 is reserved and not offered
+%endif
+N_CHP   equ ($ - f_chp) / 8
+        USTR u_pc, 'Chipset'
+        USTR u_chip, 'Chipset on this board'
+%ifndef TIMING_ON
+        USTR u_ws, 'RAM wait states'
+%else
+%ifdef M18_NO_FD06
+        USTR u_auto, 'Auto'
+%endif
+        USTR u_wram, 'Wait states: RAM'
+        USTR u_wrom, 'Wait states: ROM'
+        USTR u_w16, 'Wait states: 16-bit cards'
+        USTR u_w8, 'Wait states: 8-bit cards'
+        USTR u_wbc, 'Card bus speed'
+        USTR u_c0, '0 (changed)'
+        USTR u_c1, '1 (changed)'
+        USTR u_c2, '2 (changed)'
+        USTR u_c3, '3 (changed)'
+        USTR u_c4, '4 (changed)'
+        USTR u_cb1, 'Double (changed)'
+        USTR u_cb2, 'Own crystal (changed)'
+; The CMOS holds value XOR the chip's own value, so the first entry is always Auto and each step is one wait state less
+en_cram: db 2
+        dw u_auto, u_c0
+en_c210: db 4
+        dw u_auto, u_c2, u_c1, u_c0
+en_c432: db 4
+        dw u_auto, u_c4, u_c3, u_c2
+en_cbc: db 3
+        dw u_auto, u_cb1, u_cb2
+%endif
+        USTR u_shs, 'System BIOS in shadow RAM'
+        USTR u_shv, 'Video BIOS in shadow RAM'
+        USTR u_shr, 'Shadow RAM'
+        USTR u_shok, 'Ready'
+        USTR u_shno, 'Not with this memory size'
+        USTR u_shst, 'Stopped the last start'
+u_chn:  db SH_NAME, 0
+ro_chip: SH_ID
+        mov si, u_none
+        jc .p
+        mov si, u_chn
+.p:     jmp vstr
+%ifndef TIMING_ON
+ro_ws:  SH_ID
+        mov al, '-'
+        jc .c
+        SH_WAIT
+        add al, '0'
+.c:     jmp vch
+%endif
+ro_shr: SH_ROOM
+        mov si, u_shno
+        jc .p
+        mov si, u_shst
+        cmp byte [SHB + 0x35], SH_MARK
+        je .p
+        mov si, u_shok
+.p:     jmp vstr
+%endmacro
+%endif
 en_flop: db 6
         dw u_none, u_360, u_12, u_720, u_144, u_288
 en_ser: db 6
         dw u_r96, u_r192, u_r384, u_r576, u_r1152, u_off
 en_mon: db 2
         dw u_on, u_off
+%ifdef BBOOT_ON
+en_boot: db 4
+        dw u_b0, u_b1, u_b2, u_b3
+        USTR u_b3, 'B: then C:'
+%else
 en_boot: db 3
         dw u_b0, u_b1, u_b2
+%endif
 en_xb:  db 3
         dw u_off, u_first, u_last
 en_post: db 2
@@ -1732,11 +2099,20 @@ en_auto: db 2
         USTR u_auto, 'Auto'
         USTR u_ide, 'Primary IDE channel'
 %endif
+%ifdef PARTGEO_ON
+        USTR u_pgeo, 'Geometry from partition table'
+        USTR u_lbap, 'LBA28, as partitioned'
+%endif
 %ifdef M15_A1
 en_speed: db 2
         dw u_spdslow, u_spdfast
+%ifndef POSTWORDS_ON
         USTR u_spdslow, 'Slow (8 MHz)'
         USTR u_spdfast, 'Fast (12 MHz)'
+%else
+        USTR u_spdslow, '8 MHz (Slow)'
+        USTR u_spdfast, '12 MHz (Fast)'
+%endif
 %endif
         USTR u_title, 'Atlas 286 Setup'
 u_ver:  db 'v', ATLAS_VERSION, 0
@@ -1786,6 +2162,11 @@ U_VERL  equ $ - u_ver - 1
         USTR u_boot, 'Boot order'
         USTR u_cdb, 'Boot from CD-ROM (ATAPI)'
         USTR u_zpb, 'Boot from Zip (ATAPI)'
+%ifdef MFMSET_ON
+%ifndef MFS_LABEL               ; (else in src/setup/mfmset.inc, the same text: tools/mkhelp.py reads it here)
+        USTR u_mfm, 'MFM hard disks'
+%endif
+%endif
 %ifndef M17_NO_FPS1
         USTR u_fsk, 'Floppy step test at cold boot' ; M17 FPS-1 (Fable review 2 section 5a, D154)
 %else

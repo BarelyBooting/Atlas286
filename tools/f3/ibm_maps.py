@@ -122,7 +122,10 @@ def _r(lo, hi, who, why, phase=None, **kw):
 RULES_BDA = [
     _r(0x00, 0xFF, 'entry', 'POST zeroes 40:00-FF at power-on as every BIOS does (zero carries no state; D18 allows zeros everywhere)', 'post', zero_only=True),
     _r(0x00, 0x01, 'entry', 'base-memory sizing probes word 0 of each 1 KB block; the block at 400h starts the BDA, so 40:00-01 holds the test patterns A55Ah / 5AA5h for a few instructions, the original is put back and POST zeroes the BDA straight after', 'post'),
-    _r(0x13, 0x14, 'entry', 'POST publishes the base memory size (INT 12h, "Base memory" line, CMOS 15h/16h); 639 because the top KB is the private block (D18, M9d2)', 'post'),
+    _r(0x00, 0x01, 'base_probe', 'the same base-memory probe where the loop is a routine (src/core/basemem.asm, v0.95): it runs twice, early and at checkpoint 07h, and puts the word back each time', 'post'),
+    _r(0x13, 0x14, 'entry', 'POST publishes the base memory size (INT 12h, "Base memory" line, CMOS 15h/16h hold the installed size, one more); 639 because the top KB is the private block (D18, M9d2)', 'post'),
+    _r(0x13, 0x14, 'base_early', 'v0.95: the size found early, so that the private block can be made before the chipset is set up; POST publishes the final size over it', 'post'),
+    _r(0x12, 0x12, 'priv_home|ser_init', 'the code of the top of base memory in bits 6-4, by which every handler finds the private block, and in bit 0 whether console redirection is on (src/core/priv.inc PRIV_HOME, RED_HINT). IBM lists the byte as reserved: this is the one exception, accepted in decision D320', 'post', ruling='D320'),
     _r(0x1A, 0x1D, 'entry', 'POST resets the keyboard buffer head and tail to the start of the buffer (1Eh)', 'post'),
     _r(0x80, 0x83, 'entry', 'POST stores the keyboard buffer start (1Eh) and end (3Eh) offsets', 'post'),
     _r(0x10, 0x11, 'cmos_apply|equip_fix', 'equipment word from CMOS 14h and the detected devices (floppies, 287, video, serial/parallel counts); owner POST', 'post'),
@@ -161,6 +164,10 @@ RULES_CMOS = [
     _r(0x34, 0x37, 'cmos_commit', 'reserved bytes: written back unchanged', None, unchanged_only=True),
     _r(0x0B, 0x0B, 'cmos_post|rtc_setdate|rtc_settime|rtc_write', 'RTC status register B (24-hour mode, BCD, no alarm interrupts) set by POST and by the clock services', None),
     _r(0x0A, 0x0A, 'rtc_settime|rtc_runa', 'RTC status register A (divider) touched by INT 1Ah AH=03h set time, and by rtc_runa (M19 F-RTC-2: POST, Setup save and AH=05h write 26h only when the divider is stopped)', None),
+    _r(0x01, 0x01, 'alarm_rtc', 'alarm seconds: INT 1Ah AH=06h set alarm (v0.95)', 'services'),
+    _r(0x03, 0x03, 'alarm_rtc', 'alarm minutes: INT 1Ah AH=06h set alarm (v0.95)', 'services'),
+    _r(0x05, 0x05, 'alarm_rtc', 'alarm hours: INT 1Ah AH=06h set alarm (v0.95)', 'services'),
+    _r(0x0B, 0x0B, 'alarm_1a', 'RTC status register B, the alarm interrupt bit: INT 1Ah AH=06h sets it and AH=07h clears it (v0.95)', 'services'),
     _r(0x00, 0x09, 'rtc_setdate|rtc_settime|rtc_write', 'RTC time and date registers: INT 1Ah AH=03h/05h and Setup\'s Standard page', None),
     _r(0x32, 0x32, 'rtc_setdate|rtc_write', 'century byte: INT 1Ah AH=05h set date', None),
     _r(0x0F, 0x0F, 'ext_probe|mt_pm|shut_dispatch', 'shutdown status byte: set before a CPU reset by the extended-memory probe, by the B1 RAM-test sessions and by the 87h/89h services, cleared by the resume', None),
@@ -206,6 +213,7 @@ def IBM_IVT(v):
 # POST's stack into the IVT after ivt_settle (tests/test_m12_ivt.py drives BUG_IVT_NOMOVE through this gate).
 RULES_IVT = [
     _r(0x00, 0xFF, 'entry', 'the IVT fill at POST 08 (every vector = the default handler, IRQs = dummy_irq), and before it the B3 RAM check (words 0000h, 0300h) and the base-memory probe of word 0', 'early'),
+    _r(0x00, 0x00, 'base_probe', 'the same base-memory probe of word 0 on the M19_PACK boards, where the loop is a routine (src/core/basemem.asm); it puts the word back (tests/test_m12_ivt.py A1b)', 'early'),
     _r(0xC0, 0xFF, '.*', 'the first POST stack 0030:0100 is these 256 bytes (the IBM AT choice, Technical Reference: 0300h-03FFh = power-on/bootstrap stack; the only RAM B3 has proven). Unowned storage (D51): Atlas stops writing it at ivt_settle, before the option-ROM scan, and does not clean it up', 'early'),
     _r(0x00, 0xFF, 'ext_probe|probe_resume|shut_dispatch|chipset_init|kbc_.*', 'before the IVT fill: the extended-memory probe and its resume run on the early stack; the fill overwrites everything after them', 'early'),
     _r(0x1E, 0x1E, 'ivt_settle|fd_init', 'INT 1Eh: default installed before the option-ROM scan; fd_init picks drive A\'s table after it, only while the vector is still that default', None),

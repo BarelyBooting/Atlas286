@@ -177,7 +177,7 @@ def t7b():
         shutil.rmtree(tmp, ignore_errors=True)
 
 # ---- T8 -------------------------------------------------------------------------------------------------------------------------------------------
-def t8(B, tag):
+def t8(B, tag, board='pb686'):
     """write trap on every OUT 71h (harness Machine.cmos_writes records the 7-bit index of each): no write above 3Fh in POST (bad checksum, RTC lost power,
     valid CMOS), Setup Load defaults + save, an edit + save, INT 1Ah AH=03h/05h (set time / date), INT 15h AH=83h (RTC periodic interrupt)"""
     img, syms = B
@@ -191,8 +191,10 @@ def t8(B, tag):
     n = len(m.cmos_writes)
     m.int(0x1A, ax=0x0300, cx=0x1234, dx=0x5600); m.int(0x1A, ax=0x0500, cx=0x2026, dx=0x1010); m.int(0x15, ax=0x8300, bx=0x5400, cx=0, dx=1000); m.int(0x15, ax=0x8301)
     out['INT 1Ah 03h/05h, INT 15h 83h'] = m.cmos_writes[n:]
-    c = cmos_default(); mm, _ = TS.run(img, syms, c, SetupNav().keys('Restore all defaults') + [TS.ENT, TS.KY] + TS.SAVE); out['Setup Load defaults + save'] = mm.cmos_writes
-    c = cmos_default(); mm, _ = TS.run(img, syms, c, SetupNav().keys('Floppy A: drive type') + [TS.RT] + TS.SAVE); out['Setup edit + save'] = mm.cmos_writes
+    nav = SetupNav(board)                                             # the Exit page's place differs by board (86box-neat has a Chipset page before it)
+    ld = nav.checked_keys('Restore all defaults', img, syms, cmos_default())
+    c = cmos_default(); mm, _ = TS.run(img, syms, c, ld + [TS.ENT, TS.KY] + TS.SAVE); out['Setup Load defaults + save'] = mm.cmos_writes
+    c = cmos_default(); mm, _ = TS.run(img, syms, c, nav.keys('Floppy A: drive type') + [TS.RT] + TS.SAVE); out['Setup edit + save'] = mm.cmos_writes
     hi = {k: sorted({r for r, v in w if r > 0x3F}) for k, w in out.items()}
     ok = all(not v for v in hi.values()) and all(out.values())
     return check(f'T8 [{tag}] write trap on every OUT 71h: no CMOS index above 3Fh is ever written (the PB686 RTC has 64 bytes, 40h-7Fh alias 00h-3Fh: MEASURED on iron 2026-10-10); paths: ' + ', '.join(out),
@@ -218,7 +220,7 @@ def t7():
 
 if __name__ == '__main__':
     B = build((), board='pb686')
-    t1(B, 'pb686'); t2(B, 'pb686'); t3((), 'pb686'); t4(B, 'pb686'); t5(); t7(); t7b(); t8(B, 'pb686'); t8(build((), board='86box-neat'), '86box-neat')
+    t1(B, 'pb686'); t2(B, 'pb686'); t3((), 'pb686'); t4(B, 'pb686'); t5(); t7(); t7b(); t8(B, 'pb686'); t8(build((), board='86box-neat'), '86box-neat', '86box-neat')
     good_fails = tally['FAIL']
     missed = []
     for d, fn in (('-DBUG_KBC_ST_NODRAIN', lambda B, t: t1(B, t)[0]), ('-DBUG_SAVE_HLT', t2), ('-DBUG_FD_PROBE_NORESET', None), ('-DBUG_FD_NOCAP', t4), ('-DBUG_CMOS_HIIDX', t8)):

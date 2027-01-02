@@ -102,6 +102,28 @@ RTC_FLG equ 0xA0
 SHUT_DRAIN_N equ 16             ; A3: at most this many bytes taken from the 8042 output buffer on 05h
 SHUT_QUIET   equ 10000          ; A3: status polls that count as a quiet window, about 10 ms at roughly 1 us per ISA read (int13.asm's own figure)
 
+; The segment registers of a shutdown 09h frame (0.95): DS in the lowest word, ES above it, then POPA and IRET. Measured, not read in a listing: a program that
+; resets the CPU itself (OS/2 1.30.1) builds that frame, and a boot-sector probe gets that order from the emulator's stock AT BIOS. Atlas took ES first, so OS/2
+; came back from every mode switch with the two exchanged and hung on its install disk. INT 15h 87h returns through the same code and pushes in step. No bytes added.
+%macro S09_PUSH 0
+%ifndef M19_NO_S09ORDER
+        push es
+        push ds
+%else
+        push ds
+        push es
+%endif
+%endmacro
+%macro S09_POP 0
+%ifndef M19_NO_S09ORDER
+        pop ds
+        pop es
+%else
+        pop es
+        pop ds
+%endif
+%endmacro
+
 ; Entered from POST with AL = CMOS 0Fh (non-zero), CMOS index 0Fh selected, NMI masked, IF=0, DF=0.
 ; Nothing here may touch the PIC masks/programming, the 8042, video, or RAM other than what a path names. (M14: the 05h path names the 287 reset, the
 ; 8259s and a bounded 8042 drain; the 04h path the 287 reset, POST's ICW text and POST's end masks; see .s5 and .s4.)
@@ -236,10 +258,16 @@ shut_dispatch:
         PV mov [FPU_FLG], al
         POST_END_MASKS
         PV mov byte [FPU_FLG], 0
+%ifdef POST4_ON
+%ifndef M19_NO_CARD04
+        call opt_irq_open       ; 0.95: a disk card's line too, or INT 19h below cannot read its disk
+%endif
+%endif
 %endif
 %endif
 %ifndef BUG_M17_DMA_NO04       ; M17 RED: the shutdown 04h path without the DMA mask
-        DMA_END_MASK            ; M17 B2-03: INT 19h follows
+        DMA_END_MASK            ; M17 B2-03: INT 19h follows. Known gap (0.95): a bus-master card on channel 0-3 loses its channel here. The 8237's mask cannot
+                                ; be read back, so what the card's ROM opened is not known; channels 5-7 are left alone
 %endif
         xor ax, ax
         mov ds, ax
@@ -250,7 +278,7 @@ shut_dispatch:
 .j4:    sti
         int 0x19
         jmp halt
-.s9:    xor ax, ax              ; return from INT 15h 87h: SS:SP from 40:69/67, then ES, DS, POPA, IRET
+.s9:    xor ax, ax              ; return from protected mode: SS:SP from 40:69/67, then DS, ES, POPA, IRET (S09_POP)
         mov ds, ax
         mov ss, [0x469]
         mov sp, [0x467]
@@ -283,8 +311,7 @@ shut_dispatch:
         jne .j9
         mov al, 0x0D
         out 0x70, al
-.j9:    pop es
-        pop ds
+.j9:    S09_POP
         popa
         iret
 
@@ -434,12 +461,11 @@ seg2lin:
 ; ---- INT 15h AH=87h: block move. CX = words (<= 8000h), ES:SI -> 30h-byte table (R 6):
 ;   00 dummy, 08 GDT image (BIOS fills), 10 source, 18 destination, 20 BIOS code (BIOS fills), 28 BIOS stack (BIOS fills).
 ; Returns AH = 00 ok, 01 parity error, 02 exception / bad descriptor, 03 A20 would not open (M15 PMCLN: or would not close again on the 09h return); CF = AH != 0.
-; Frame at BP: ES(0) DS(2) DI SI BP SP BX DX CX AX(18, AH = 19) IP CS FLAGS(24).
+; Frame at BP: DS(0) ES(2) DI SI BP SP BX DX CX AX(18, AH = 19) IP CS FLAGS(24).
 bm87:
         cli
         pusha
-        push ds
-        push es
+        S09_PUSH
         mov bp, sp
 %ifndef BUG_87_NO_ERRCODE
         mov byte [bp + 19], 2   ; the answer if anything below goes wrong, including an exception in PM (triple fault -> 09h)
@@ -515,8 +541,7 @@ bm87:
         or al, 1
         lmsw ax
         jmp 0x20:pm87
-.out:   pop es
-        pop ds
+.out:   S09_POP
         popa
         iret
 
@@ -949,12 +974,16 @@ rtc_arm:
         mov [RTC_SVA], al
 .kept:  pop ds
 %endif
+%ifndef M19_NO_ALARM
+        call irq8_open
+%else
         in al, 0x21
         and al, 0xFB
         out 0x21, al
         in al, 0xA1
         and al, 0xFE
         out 0xA1, al
+%endif
         mov al, 0x8A
         out 0x70, al
         in al, 0x71
@@ -1032,6 +1061,9 @@ int70:  push ax
         mov al, 0x8C
         out 0x70, al
         in al, 0x71
+%ifndef M19_NO_ALARM
+        mov bl, al              ; register C can be read once: keep it for the alarm flag (BX is saved on entry)
+%endif
         test al, 0x40
         jz .eoi
         test byte [RTC_FLG], 1
@@ -1043,12 +1075,27 @@ int70:  push ax
         jnc .eoi
         call rtc_off
         and byte [RTC_FLG], 0xFE
+%ifndef M19_NO_ALARM
+        push bx
+%endif
         les bx, [RTC_PTR]
         or byte [es:bx], 0x80
-.eoi:   call nmi_rest
+%ifndef M19_NO_ALARM
+        pop bx
+%endif
+.eoi:
+%ifndef M19_NO_ALARM
+        test bl, 0x20           ; AF
+%endif
+        call nmi_rest           ; (keeps the flags, as the moves and outs below do)
         mov al, 0x20
         out 0xA0, al
         out 0x20, al
+%ifndef M19_NO_ALARM
+        jz .noalm
+        call alarm_hook         ; src/core/alarm.inc
+.noalm:
+%endif
         pop es
         pop ds
         pop bx

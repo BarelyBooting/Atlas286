@@ -31,7 +31,7 @@ RULED = {
     'FD-06': ["None: leave this channel to a card's own ROM (XT-IDE, SCSI).", 'Auto: the BIOS uses the disks, CD-ROM and Zip on this channel.'],
     'KBC': ['A20 gate: keyboard controller ok, 16 cycles verified, closed', 'Keyboard controller system flag: held'],      # D228 item 11
     'RELABEL': ['One-time boot: choose a device'],      # M18.1 relabel (AR-79 D262, wording AR-85 D266): s_bmt; D225 had kept 'Boot menu (this boot only)'
-    'kept': ['Press DEL to enter Setup, F10 for the boot menu', 'Choose 1-', ', or Esc for the normal boot order: ',
+    'kept': ['[DEL] Enter Setup      [F10] Boot Menu', 'Choose 1-', ', or Esc for the normal boot order: ',
              ' Floppy A:', ' Floppy B:', ' Hard disk C:', ' CD-ROM', ' Zip', 'No bootable disk. Insert a boot disk and press a key.'],
 }
 GONE = [(re.compile(rb'(?<![A-Za-z])ATA(?![A-Za-z])'), '"ATA" as a word'), (re.compile(rb'8042 self-test'), '"8042 self-test"'), (re.compile(rb'KB, skipped'), '"KB, skipped"'),

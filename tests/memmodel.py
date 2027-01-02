@@ -3,7 +3,7 @@
 poisoned RAM (invalid parity until written) and injectable faults (stuck cells, open address lines, aliased windows). Evidence label U: a model of the CPU and of RAM, no timing, not iron."""
 import sys, os, re, pathlib; sys.path.insert(0, 'tests')
 from harness import *
-from priv import P, PH, PRIV_PHYS, PRIV_KB
+from priv import P, PH, PRIV_PHYS, PRIV_KB, BASE_KB
 board = os.environ.get('B1_BOARD', 'pb686')
 def rd(m, a, n=2): return int.from_bytes(m.mem(a, n), 'little')
 from screen import Screen, CLEAR, LOG
@@ -33,7 +33,7 @@ class B1M(Machine):
         if ram_kb > 1024:
             self.uc.hook_add(UC_HOOK_MEM_READ, self._alias, None, 0x100000, 0x10FFEF)
         if poison:
-            self.uc.mem_write(0, POISON[:0xA0000])
+            self.uc.mem_write(0, POISON[:BASE_KB * 1024])
             if ram_kb > 1024:
                 self.uc.mem_write(0x100000, POISON[0x100000:self.ext_end])
                 self.uc.hook_add(UC_HOOK_MEM_READ, self._par, None, 0x100000, self.ext_end - 1)

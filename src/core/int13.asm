@@ -15,6 +15,34 @@ int40:
 %endif
         jmp int13.flop
 %endif
+; 0.95: a look-up of the private block costs about 40 instructions, and the hard disk dispatch made one for every field. It now makes one, at .hd, and keeps the
+; block in ES: the checks, mf_int, hd_sel, the parameters and the disk type are read through it. -DM19_NO_ENTRYSEG: a look-up for each, as before.
+%macro HDV 1+                   ; a private field in the hard disk dispatch; the operand is written [HDO field]
+%ifdef M19_NO_ENTRYSEG
+        PV %1
+%else
+        %1
+%endif
+%endmacro
+%ifdef M19_NO_ENTRYSEG
+%define HDO
+%else
+%define HDO es:
+%endif
+; 0.95: AH=0Ch and 47h send SEEK (70h), AH=11h sends RECALIBRATE (10h), and each waits for the heads (DSC). Before, only the range and the drive's status
+; were looked at, so a seek benchmark timed nothing and a head-parking program parked nothing. -DM19_NO_SEEKCMD: as before. M14_NO_A15 has no hd_tf.
+%ifndef M19_NO_SEEKCMD
+%ifndef M14_NO_A15
+%define HD_SEEKCMD
+; The wait for DSC ends after 9 wraps of the counter (27.46 ms each, the first one partial: about 0.2-0.25 s), and ends as success: a full stroke of a
+; disk of the time is under 0.1 s, and a drive or card that never sets DSC must not be an error. HD_DSC_POLLS bounds it when the PIT stands still.
+%ifdef BUG_SEEK_LONG
+HD_DSC_WRAPS    equ 40          ; RED fixture: a bound of over a second
+%else
+HD_DSC_WRAPS    equ 9
+%endif
+%endif
+%endif
 int13:
         sti
 %ifdef ATLAS_ATAPI
@@ -88,12 +116,25 @@ int13:
         push es                 ; BX 8, DX 10, CX 12, AX 14 (AL, AH at 15), ES 16, DS 18
         pusha
         mov bp, sp
+%ifdef HD_SMALL
+%ifdef M19_PACKNS
+%define HD_FIND                 ; the look-up itself, without the register keeping of priv_loc: all of them are in the frame
+        mov bx, .loc
+        jmp priv_loc.find       ; (as PSEG_DS_NS, priv.inc)
+.loc:   mov es, ax
+%endif
+%endif
         mov bx, 0x40
         mov ds, bx
+%ifdef HD_FIND
+%elifndef M19_NO_ENTRYSEG
+        PSEGA                   ; the one look-up of this call: ES = the private block (AX is in the frame)
+        mov es, ax
+%endif
 %ifdef ATLAS_ATAPI
         cmp dl, 0xE0            ; M8: the first CD-ROM, or the Zip drive (80h, or 81h behind an ATA disk)
         je atp13
-        PV cmp dl, [ZIP_DRV]
+        HDV cmp dl, [HDO ZIP_DRV]
         je atp13
 %endif
         mov al, dl              ; M12 (D45): fixed disk number 80h + i, i < HD_PRES (ATA disks that fail closed are not counted); hd_sel loads its geometry and unit
@@ -101,11 +142,30 @@ int13:
 %ifdef BUG_ONEDISK
         jnz .bad                ; RED (M12): only drive 80h exists
 %endif
-        PV cmp al, [HD_PRES]
+%ifdef BUG_GETST_FIRST          ; RED fixture: get status answered before the drive number is checked
+        cmp byte [bp+15], 0x01
+        jne .nbad
+        jmp .getst
+.nbad:
+%endif
+        HDV cmp al, [HDO HD_PRES]
 %ifdef M19_NO_DISK4
         jae .bad                ; M19_NO_DISK4: the M18.1 code, AH=15h on an absent disk too (CF, 01h)
 %else
         jae .hdnone
+%endif
+%ifdef HD_SMALL
+        cmp byte [bp+15], 0x01  ; get status: the last status, whatever the disk. Answered before hd_sel, so HD_CUR is still at rest and the exit writes nothing
+        jne .sel
+        mov al, [0x74]
+        mov [bp+15], al
+        mov byte [bp+6], 0
+        jmp .out2
+.sel:
+%endif
+%ifdef MFM_ON
+        jmp mf_int              ; 0.95: an MFM disk is served there (src/storage/mfm.inc); any other comes straight back, AL kept
+.mfb:
 %endif
 %ifdef M19_BASEMEM
 %ifndef M19_NO_EARLYUNSUP      ; its own switch. WHAT IT DOES: on a base-locate board INT 13h AH=05h-07h is refused before hd_sel, and leaves through .fail0.
@@ -115,6 +175,14 @@ int13:
                                ; NOT the reason any more: a port 70h write. Since F-5170-PRIVLOC (2026-11-07) no block access touches port 70h; the earlier
                                ; wording here said it did (superseded 2026-12-21).
 %ifndef NO_F1_13H09
+%ifdef HD_SMALL
+        mov ah, [bp+15]         ; 05h-07h, as below; AL keeps the drive index for hd_sel
+        cmp ah, 0x05
+        jb .nfmt
+        cmp ah, 0x07
+        jbe .unsup
+.nfmt:
+%else
         cmp byte [bp+15], 0x05  ; M19 (SAFEHW S4): format track / bad track / drive (05h-07h) are refused here, before hd_sel moves HD_CUR, so the
         je .unsup               ; refusal needs no block access (a priv_ds call on this board) on its way out.
         cmp byte [bp+15], 0x06  ; The caller's AH is compared on the stack: AL must still hold the drive index for hd_sel. F-5170-HDSEL (2026-11-06): the
@@ -122,7 +190,18 @@ int13:
         cmp byte [bp+15], 0x07  ; (tests/test_f1.py H1, H4, H5)
         je .unsup
 %endif
+%endif
 %endif                          ; M19_NO_EARLYUNSUP
+%endif
+%ifdef HD_SMALL
+%elifndef M19_NO_ENTRYSEG
+        cmp byte [bp+15], 0x01  ; get status: the last status, no geometry. Answered here, before hd_sel, so HD_CUR is still at rest and the exit writes nothing
+        jne .sel
+        mov al, [0x74]
+        mov [bp+15], al
+        mov byte [bp+6], 0
+        jmp .out2
+.sel:
 %endif
 %ifdef BUG_M19_HDSEL_AL         ; RED fixture (F-5170-HDSEL): AL = the caller's AH on entry to hd_sel, as the first version left it on ibm5170 (here on every board)
         mov al, [bp+15]
@@ -153,8 +232,10 @@ int13:
 %else
         jz .reset
 %endif
+%ifdef M19_NO_ENTRYSEG
         cmp al, 1
         je .getst
+%endif
         cmp al, 2
         je .read
         cmp al, 3
@@ -187,8 +268,12 @@ int13:
 %endif
         cmp al, 0x10            ; test ready -> the drive's status
         je .rdy
-        cmp al, 0x11            ; recalibrate -> the drive's status (ATA-4 obsoleted RECALIBRATE; nothing else is observable on an LBA drive)
-        je .rdy
+        cmp al, 0x11            ; recalibrate
+%ifdef HD_SEEKCMD
+        je .sk70                ; (no position needed: told apart below)
+%else
+        je .rdy                 ; -> the drive's status
+%endif
         cmp al, 0x14            ; controller diagnostic -> EXECUTE DEVICE DIAGNOSTIC
         je .diag
 %ifndef NO_F1_13H09
@@ -226,12 +311,30 @@ int13:
 .rdy:   call hd_ready
         jc .fail
         jmp .ok
-.seek:  call chs2lba            ; CHS must lie inside the geometry given; else 40h seek failed (AT status)
+.seek:
+%ifdef HD_SMALL
+        push es                 ; chs2lba wants DS on the block
+        pop ds
+%endif
+        call chs2lba            ; CHS must lie inside the geometry given; else 40h seek failed (AT status)
         mov ah, 0x40
+%ifndef BUG_SEEK_RANGE
         jc .fail
-        call hd_ready
+%endif
+.sk70:  call hd_ready           ; SI:DI = the position (AH=0Ch, 47h)
         jc .fail
+%ifndef HD_SEEKCMD
         jmp .ok
+%else
+%ifdef M19_NO_ENTRYSEG
+        PDS                     ; (.ok and .fail load DS again)
+%else
+        push es
+        pop ds
+%endif
+        call hd_seek            ; CF set: AH = the reason, as for a transfer
+        jmp .res
+%endif
 .diag:  call hd_diag
         jc .fail
         jmp .ok
@@ -284,9 +387,16 @@ int13:
         jb .s47
         PV cmp ax, [GW_TOTLO]
         jae .e47
-.s47:   call hd_ready
+.s47:
+%ifdef HD_SEEKCMD
+        xchg di, ax             ; SI:DI = the LBA
+        mov si, dx
+        jmp .sk70
+%else
+        call hd_ready
         jc .fail
         jmp .ok
+%endif
 .e47:
 %ifdef BUG_SEEK04
         mov ah, 0x04            ; RED (D60 Q3 audit): the pre-audit status, sector not found
@@ -327,9 +437,17 @@ int13:
 .cnt:
 %endif
         push dx                 ; DL = mode; chs2lba clobbers DX and CX
+%ifdef HD_SMALL
+        push es                 ; DS = the block for chs2lba and xfer
+        pop ds
+%endif
         call chs2lba            ; SI:DI
         pop dx
 %ifdef BUG_CHS_XOR
+        jnc .cx                 ; (the refused call reaches xfer as sector 0, as it did while SI:DI still were the caller's here)
+        xor si, si
+        xor di, di
+.cx:
         mov cl, [bp+14]         ; RED (D64 d): the pre-D60 order, XOR cleared the carry chs2lba returned: an out-of-geometry CHS was never rejected
         xor ch, ch
         jc .bad2
@@ -354,7 +472,7 @@ int13:
 %endif
 .rsv:   stc
 %endif
-        jc .rsn
+.res:   jc .rsn
         jmp .ok
 %ifndef M14_NO_A15
 .lb2:   cmp dl, 2               ; refused before any command: 0 sectors done (AH=02h/03h)
@@ -410,6 +528,9 @@ int13:
         jae .x04
 %endif
         mov si, ax
+%ifdef HD_SMALL
+        PDS
+%endif
         call xfer
 %ifndef M14_NO_A16
         call edd_back           ; A16: the count word := the sectors done, success or not (xfer leaves CX = the sectors not done)
@@ -470,23 +591,23 @@ int13:
         call edd_dpte
 %endif
         jmp .ok
-.params: PV mov ax, [GW_CYL]
+.params: HDV mov ax, [HDO GW_CYL]
         dec ax
         mov [bp+13], al         ; CH
         mov cl, ah
         shl cl, 6
-        PV or cl, [GW_SPT]
+        HDV or cl, [HDO GW_SPT]
         mov [bp+12], cl         ; CL
-        PV mov ax, [GW_HDS]
+        HDV mov ax, [HDO GW_HDS]
         dec al
         mov [bp+11], al         ; DH
         mov al, [0x75]
         mov [bp+10], al         ; DL = drive count (HD + Zip)
         jmp .ok
 .type:  mov byte [bp+15], 3
-        PV mov ax, [GW_TOTHI]
+        HDV mov ax, [HDO GW_TOTHI]
         mov [bp+12], ax         ; CX:DX = sectors
-        PV mov ax, [GW_TOTLO]
+        HDV mov ax, [HDO GW_TOTLO]
         mov [bp+10], ax
         mov byte [bp+6], 0
         jmp .out
@@ -504,10 +625,15 @@ int13:
         mov byte [bp+6], 1
 .out:
 %ifndef M18_NO_FD13
+%ifdef HD_SMALL
+        cmp byte [bp+7], 0      ; hd_sel left the unit here (mf_int: not 0). Unit 0: HD_CUR is 0 already. A call that never reached hd_sel has any value here
+        je .out2                ; and HD_CUR at rest, so both ways are right for it
+%endif
 %ifndef BUG_FD13_KEEPCUR        ; RED fixture: HD_CUR left on the unit of the last call (an ATAPI call after a secondary disk's waits on the wrong channel)
         PV mov byte [HD_CUR], 0 ; M18 FD-13: at rest the ATA layer addresses the primary (atapi.inc shares its settle and wait)
 %endif
 %endif
+.out2:
         shr byte [bp+6], 1      ; CF := 0/1, survives popa and the pops
         popa
         pop es
@@ -519,44 +645,51 @@ int13:
         mov [bp+15], ah
         mov [0x74], ah
         mov byte [bp+6], 1
+%ifdef HD_SMALL
+        jmp .out2
+%else
         shr byte [bp+6], 1
         popa
         pop es
         pop ds
         retf 2
 %endif
+%endif
 
-; CH/CL/DH from the frame -> SI:DI = LBA, CF set if outside the translated geometry.
+; CH/CL/DH from the frame -> SI:DI = LBA, CF set if outside the translated geometry. HD_SMALL: DS = the private block on entry (every caller has it).
 chs2lba:
+%ifndef HD_SMALL
+        ONCE
+%endif
         mov cl, [bp+12]
         mov ch, [bp+13]
         mov dh, [bp+11]
         mov al, cl
         and ax, 0x3F
         jz .bad
-        PV cmp al, [GW_SPT]
+        PVD cmp al, [GW_SPT]
         ja .bad
         dec ax
         push ax                 ; S-1
         mov al, ch
         mov ah, cl
         shr ah, 6               ; AX = C
-        PV cmp ax, [GW_CYL]
+        PVD cmp ax, [GW_CYL]
         jae .badp
-        PV mul word [GW_HDS]      ; DX:AX = C*heads
+        PVD mul word [GW_HDS]      ; DX:AX = C*heads
         xor bx, bx
         mov bl, [bp+11]         ; DH (reload: MUL clobbered DX)
 %ifdef BUG_A15_DHMASK
         and bl, 0x0F            ; RED (A15 R7): the head masked to 4 bits instead of refused
 %else
-        PV cmp bx, [GW_HDS]
+        PVD cmp bx, [GW_HDS]
         jae .badp
 %endif
         add ax, bx
         adc dx, 0
         mov si, dx
         xor cx, cx
-        PV mov cl, [GW_SPT]
+        PVD mov cl, [GW_SPT]
         mul cx                  ; (low) * spt
         mov di, ax
         mov bx, dx
@@ -619,24 +752,39 @@ bufchk:
         ret
 %endif
 
-; DL = 0 read, 1 write, 2 verify. SI:DI = LBA, CX = sectors, ES:BX = buffer. One command per sector,
-; buffer renormalised each time (the carried PIO loops must not cross a 64 KB segment wrap).
+; DL = 0 read, 1 write, 2 verify. SI:DI = LBA, CX = sectors, ES:BX = buffer. v0.95: one command for a run of up to 127 sectors (one DRQ a sector, as before).
+; The buffer is renormalised before each command, so BX < 16 and a run cannot cross the 64 KB segment; a buffer in the HMA keeps a larger BX, and there bufchk
+; has bounded the whole request. A drive with no write cache that is sent one sector per command waits about a revolution for each. A run of two or more that
+; fails is done again one sector a command from its start, so the sectors done, the status and the buffer before the bad sector are what they were.
+; M19_NO_MULTI: one command a sector. HD_SMALL: DS = the private block on entry.
 xfer:
+%ifndef HD_SMALL
+        ONCE
+%endif
 %ifndef BUG_NORANGE
         push si                 ; D64 d: LBA + count must not pass the end of THIS disk: refused before any ATA command (AH=04h through map_reason), the read/write
         push di                 ; that straddles the end is not issued sector by sector until the drive objects
         add di, cx
         adc si, 0
-        PV cmp si, [GW_TOTHI]
+%ifdef HD_SMALL
+        cmp si, [GW_TOTHI]
+        jne .rc
+        cmp di, [GW_TOTLO]
+.rc:    pop di                  ; (the flags of the word that decided)
+        pop si
+        jbe .rok
+%else
+        PVD cmp si, [GW_TOTHI]
         ja .range
         jb .inr
-        PV cmp di, [GW_TOTLO]
+        PVD cmp di, [GW_TOTLO]
         ja .range
 .inr:   pop di
         pop si
         jmp .rok
 .range: pop di
         pop si
+%endif
         mov ax, (M3A_RSN_ERR << 8) | 0x10      ; ERR with IDNF in the error register -> 04h
         stc
         ret
@@ -646,12 +794,24 @@ xfer:
 %ifndef M19_NO_HMA
         cmp dl, 2               ; a verify stores nothing: its ES:BX is not a buffer (DOS passes whatever it has)
         je .bc
+%ifdef HD_SMALL
+        mov ax, es              ; below E000h it plainly ends below 100000h: ES * 16 + FFFFh and at most 128 sectors (AH=02h-04h and the packet both say so)
+        cmp ah, 0xE0
+%ifndef BUG_SMALL_HIBUF         ; RED fixture: no buffer is checked at all
+        jb .bc
+%else
+        jmp short .bc
+%endif
+%endif
         call bufchk             ; rc1 R-1: the whole buffer is checked before any command: AH=09h, CF, nothing written, CX = all the sectors not done
         jnc .bc
         mov ah, 0x09
         stc
         ret
 .bc:
+%endif
+%ifndef M19_NO_MULTI
+        mov dh, 127             ; the most sectors one command takes; 1 after a run has failed
 %endif
 .lp:    mov ax, bx
         shr ax, 4
@@ -673,7 +833,29 @@ xfer:
         mov es, dx
         pop dx
         and bx, 0x000F
-.go:    mov al, 1
+.go:
+%ifdef M19_NO_MULTI
+        mov al, 1
+%else
+        mov al, cl              ; AL = this run: the sectors left, DH at most
+        cmp al, dh
+        jbe .n
+        mov al, dh
+.n:
+%ifdef M14_NO_A16
+        or ch, ch               ; without the A16 packet checks a count can pass 255
+        jz .n2
+        mov al, dh
+.n2:
+%endif
+        push ax
+%ifdef BUG_XFER_SHORT           ; RED fixture: a run of two or more is moved one sector short and reported whole
+        cmp al, 1
+        je .bs
+        dec al
+.bs:
+%endif
+%endif
         test dl, dl
         jz .r
         cmp dl, 1
@@ -685,15 +867,49 @@ xfer:
 .w:     call m3a_ata_write
 .c:
         jc .f
+%ifdef M19_NO_MULTI
         add di, 1
         adc si, 0
         add bx, 512
         loop .lp
+%else
+        pop ax
+        cbw                     ; AX = the run (127 at most)
+        add di, ax
+        adc si, 0
+%ifndef BUG_MULTI_NOADV
+        add bh, al              ; BX += run * 512
+        add bh, al
+%endif
+        sub cx, ax
+        jnz .lp
+%endif
 .done:
         xor ah, ah
         clc
         ret
 .f:
+%ifndef M19_NO_MULTI
+        add sp, 2
+%ifndef BUG_MULTI_NOREDO
+        cmp cx, 1               ; one sector: it was not a run
+        je .e
+        shr dh, 6               ; 127 -> 1: again, one at a time; 1 -> 0: that was already the one-at-a-time pass
+        jz .e
+        cmp ah, M3A_RSN_ERR     ; the drive ended the command itself (ERR): it takes the next one
+        je .lp
+%ifndef BUG_MULTI_NORESET
+        push ax                 ; a run that stalled: the drive may still be in its data phase, where it takes no command. Reset first (hd_reset sends a
+        push dx                 ; CHS disk its geometry again). It did not come back: no redo, so a dead drive is not waited for twice more
+        call hd_reset
+        pop dx
+        pop ax
+        jc .e
+%endif
+        jmp .lp
+.e:
+%endif
+%endif
         stc
         ret
 
@@ -783,19 +999,23 @@ edd_dpte:
 ; geometry in chs2lba, then LBA -> physical CHS here), so the head that reaches 1F6h always comes from a division by the drive's own head
 ; count and never from the caller's DH. Two divisions per command (one sector per command in xfer); the cost is small beside 256 word reads.
 ; Clobbers AX, DX.
-hd_tf:  ATP SECCNT
+hd_tf:  ATPD SECCNT
         mov al, cl
         out dx, al
         push bx
         push cx
         push si
-        PV mov bl, [HD_CUR]
+        PVD mov bl, [HD_CUR]
         xor bh, bh
-        PV mov ch, [bx + PH_HDS]
+        PVD mov ch, [bx + PH_HDS]
         test ch, ch
         jnz .chs
         mov ax, di
-        ATP LBA0
+%ifdef HD_SMALL
+        inc dx                  ; 1F2h -> 1F3h
+%else
+        ATPD LBA0
+%endif
         out dx, al
         mov al, ah
         inc dx
@@ -803,13 +1023,26 @@ hd_tf:  ATP SECCNT
         mov ax, si
         inc dx
         out dx, al
+%ifdef HD_SMALL
+        and ah, 0x0F            ; a unit without PH_HDS is an LBA disk by now (hd_unit), so bit 6 needs no second look at HD_ST
+%ifndef BUG_A15_NOBIT6
+        or ah, 0x40
+%endif
+        mov cl, ah
+        jmp short .sel
+%else
         mov al, ah
         and al, 0x0F
         mov ah, al
-        call m3a_ata_devsel
+        call DEVSEL_BODY
         or al, ah
         jmp .dh
+%endif
+%ifdef M19_NO_ENTRYSEG
 .chs:   PV mov cl, [bx + PH_SPT]
+%else
+.chs:   PVD mov cl, [bx + PH_SPT]
+%endif
         mov bl, ch              ; BL = H
         xor ch, ch              ; CX = S
         mov ax, si              ; SI:DI / S, in two steps (the track number can pass 16 bits)
@@ -826,7 +1059,7 @@ hd_tf:  ATP SECCNT
         mov bx, ax
         mov cl, dl              ; CL = head
         pop ax                  ; AL = sector
-        ATP LBA0
+        ATPD LBA0
         out dx, al
         mov al, bl              ; cylinder low
         inc dx
@@ -834,11 +1067,22 @@ hd_tf:  ATP SECCNT
         mov al, bh              ; cylinder high
         inc dx
         out dx, al
-        PV mov al, [HD_CUR]     ; select: A0h | unit << 4 | head
+.sel:   PVD mov al, [HD_CUR]     ; select: A0h | unit << 4 | head
+%ifdef HD_SMALL
+%ifdef BUG_UNIT0
+        xor al, al              ; RED (M12): every command goes to the master
+%endif
+%endif
         shl al, 4
         or al, 0xA0
         or al, cl
+%ifdef HD_SMALL
+        inc dx                  ; 1F5h -> 1F6h, both ways here
+%elifdef M19_NO_ENTRYSEG
 .dh:    ATP DRVHEAD
+%else
+.dh:    ATPD DRVHEAD
+%endif
         out dx, al
         pop si
         pop cx
@@ -979,7 +1223,7 @@ map_reason:                     ; AH = M3A_RSN_*, AL = ATA error reg (for ERR) -
 ; ABRT (an Error-register ABRT, or the verify path's M3A_RSN_ABORT): DRDY clear gives AAh (not ready) first, then DF gives CCh (write fault), else 01h (bad command).
 ; The status is read from Alt Status (no interrupt side effect) while the failed unit is still the selected one.
 .abrt:  push dx
-        ATP ALTSTAT
+        ATP STAT
         in al, dx
         pop dx
 %ifdef BUG_G5_DF_FIRST          ; RED fixture (A4): DF is tested before DRDY (the IBM and AMI order)
@@ -1001,6 +1245,54 @@ map_reason:                     ; AH = M3A_RSN_*, AL = ATA error reg (for ERR) -
         ret
 %endif
 
+%ifdef HD_SEEKCMD
+; 0.95: hd_seek -- SEEK to SI:DI, or RECALIBRATE when the frame's AH is 11h, on the unit HD_CUR (selected and ready: hd_ready), and the wait for the heads.
+; DS = the private block, BP = int13's frame. CF clear: done, or the drive aborted the command, or DSC did not come in time. CF set: AH = M3A_RSN_*, AL = the
+; Error register for ERR, for .rsn (TIMEOUT: BSY stayed set to the end of the run-time bound). STATUS is read at the end, which drops a pending interrupt
+; (nIEN is set on these channels). Clobbers AX, CX (CH), DX, SI, DI.
+hd_seek:
+        cmp byte [bp+15], 0x11  ; (two OUT sites: tools/safehw_scan.py wants each command byte written after its port is loaded)
+        jne .sk
+        ATPD CMD
+        mov al, 0x10            ; RECALIBRATE
+        out dx, al
+        je .sent                ; always: the flags are still those of the CMP
+.sk:    call hd_tf              ; the position, as a read writes it (the sector count is not used by SEEK)
+        ATPD CMD
+        mov al, 0x70            ; SEEK
+        out dx, al
+.sent:
+        call SETTLE_BODY
+        mov si, HD_DSC_WRAPS    ; (DI is not set: at worst the first sample counts one wrap too many)
+        mov ch, 0x80            ; 32,513-32,768 polls (CL is left as it is)
+.dsc:   mov ah, M3A_ST_DSC
+%ifdef BUG_SEEK_NODSC
+        xor ah, ah              ; RED fixture: BSY clear taken for the end of the seek
+%endif
+        call INNER(m3a_ata_wait)
+        jnc .done
+        cmp ah, M3A_RSN_NODRQ   ; BSY clear, no DSC yet
+        jne .bad
+        call m3a_pit_charge
+        jc .done
+%ifdef BUG_SEEK_NOPOLL
+        jmp .dsc                ; RED fixture: only the timer bounds the wait
+%else
+        loop .dsc
+%endif
+.done:  in al, dx               ; DX is still the command port, so this reads STATUS
+        clc
+        ret
+.bad:   cmp ah, M3A_RSN_ERR
+        jne .ret                ; TIMEOUT (2 is below 3: CF is set)
+%ifndef BUG_SEEK_ABRT
+        test al, M3A_ERR_ABRT   ; a drive or card without the command (obsolete since ATA-7): success
+        jnz .done
+%endif
+        stc
+.ret:   ret
+%endif
+
 ; M12 (G12): hd_ready -- the selected unit (HD_CUR) answers, is not BSY and is DRDY. CF + AH=AAh (drive not ready) otherwise. Clobbers AX, DX.
 hd_ready:
         call m3a_ata_present
@@ -1020,7 +1312,11 @@ hd_srst:
         mov al, 0x06
         out dx, al
         call m3a_ata_settle
+%ifdef MFM_ON
+        call mf_hold            ; 0.95: >= 10 us asserted, for the WD1006-WAH
+%else
         call m3a_ata_settle     ; (>= 5 us asserted)
+%endif
         mov al, 0x02
         out dx, al
 %ifndef BUG_NOSETTLE
@@ -1070,7 +1366,7 @@ hd_chreset:
 .rd:    ATP DRVHEAD
         out dx, al
         call m3a_ata_settle
-        ATP ALTSTAT
+        ATP STAT
         in al, dx
         cmp al, 0xFF
         ret
@@ -1108,7 +1404,11 @@ hd_chreset:
 .abs:   PV mov word [HD_ST], 0
         PV mov byte [HD_FLT], 1
 %else
-.abs:   PV mov byte [HD_FLT], 1 ; M18 FD-13: (HD_ST is 0 from priv_create; the word write would reach the other channel's units)
+.abs:
+%ifdef MFM_ON
+        call mf_alt             ; 0.95: an MFM controller with its status at 1F7h only? Then it does not come back here but looks again, there
+%endif
+        PV mov byte [HD_FLT], 1 ; M18 FD-13: (HD_ST is 0 from priv_create; the word write would reach the other channel's units)
         PV test byte [HD_CUR], 2
         jz .abm
         ret                     ; an empty secondary channel (most machines have none) gets no POST line
@@ -1177,7 +1477,7 @@ hd_chreset:
 .rd:    ATP DRVHEAD
         out dx, al
         call m3a_ata_settle
-        ATP ALTSTAT
+        ATP STAT
         in al, dx
         ret
 %endif
@@ -1185,6 +1485,7 @@ hd_chreset:
 ; M12 (D60 Q4): hd_bwait -- wait for BSY clear on the SELECTED unit, drawing on the probe's one shared budget (HD_BO = outer passes, HD_BW = PIT wraps left; the two
 ; independent bounds of m3a_ata_wait, with the sizes HD_POST_OUTER / HD_POST_WRAPS give). CF clear: BSY is clear. CF set: the budget
 ; is spent (it stays spent: a later call reads the status once and fails if the unit is still BSY). Stale ERR is not looked at (BSY is all this waits for). Clobbers AX.
+; 0.95: BSY clear alone does not end the wait for a drive that is still spinning up (hd_spin, src/storage/spinup.inc). When the budget runs out CF then says BSY, as it always did.
 hd_bwait:
         push bx
         push cx
@@ -1195,14 +1496,25 @@ hd_bwait:
         mov di, ax
         PV mov bx, [HD_BO]      ; BX = outer passes left
         PV mov si, [HD_BW]      ; SI = PIT wraps left
-        ATP ALTSTAT
+        ATP STAT
         test bx, bx
         jz .once                ; budget already spent: one status read, no waiting
 .outer: mov cx, HD_POST_INNER
 .inner: in al, dx
         test al, M3A_ST_BSY
+%ifdef M19_NO_SPINUP
         jz .ok
+%else
+        jnz .nx
+        call hd_spin            ; 0.95: CF set = BSY is clear but the drive is still spinning up (src/storage/spinup.inc)
+        jnc .ok
+.nx:
+%endif
         loop .inner
+%ifndef M19_NO_SPINUP
+        call hd_float           ; BSY to the end of this pass: a drive, or a bus that nobody drives?
+        jz .ok                  ; not there: the slave's register test in hd_unit says so
+%endif
 %ifdef BUG_UNBOUNDED_WAIT
         jmp .outer              ; RED (D60 Q4): no bound at all, a unit that never leaves BSY hangs POST
 %endif
@@ -1210,6 +1522,7 @@ hd_bwait:
         jc .tmo
         dec bx
         jnz .outer
+%ifdef M19_NO_SPINUP
         jmp .tmo
 .once:  in al, dx
         test al, M3A_ST_BSY
@@ -1219,6 +1532,14 @@ hd_bwait:
         jmp .st
 .ok:    clc
 .st:    PV mov [HD_BO], bx
+%else
+.tmo:   xor bx, bx              ; spent
+.once:  in al, dx
+        test al, M3A_ST_BSY     ; (CF clear)
+        jz .ok
+        stc
+.ok:    PV mov [HD_BO], bx
+%endif
         PV mov [HD_BW], si
         pop di
         pop si
@@ -1270,7 +1591,11 @@ hd_reset:
         jz .nx
 %ifndef BUG_A15_NO91RESET
         PV mov ah, [bx + PH_SPT]
+%ifdef MFM_ON
+        call mf_idp             ; 0.95: the same; an MFM drive gets a Restore too
+%else
         call hd_idp
+%endif
         jc .f
 %endif
 %endif
@@ -1340,15 +1665,48 @@ hd_edd:
 ; working copy of that disk's geometry (GW_*) and make its ATA unit the one the task-file layer addresses (HD_CUR). The geometry lives per disk
 ; (G_* = 80h, G1_* = 81h, the same five-word layout), the INT 13h code above reads only GW_*. Preserves all but AX.
 hd_sel:
+%ifdef HD_SMALL
+        push bx                 ; clobbers AH, CX, SI, DI: both callers have them in the frame
+        push ds
+        push es
+        pop ds
+        xor ah, ah
+        mov bx, ax
+        mov bl, [bx + HD_UNIT]
+        mov [HD_CUR], bl
+%ifndef BUG_SMALL_NOUNIT        ; RED fixture: int13.out never puts HD_CUR back
+        mov [bp+7], bl          ; for int13.out
+%else
+        mov byte [bp+7], 0
+%endif
+        mov si, G_CYL
+        test al, al
+        jz .g
+%ifndef BUG_GEO0
+        mov si, G1_CYL
+%endif
+.g:     mov di, GW_CYL
+        mov cx, 5
+        cld
+        rep movsw
+        pop ds
+        pop bx
+        ret
+%else
         push bx
         push cx
         push si
         push di
         push ds
         push es
+%ifdef M19_NO_ENTRYSEG
         PSEG bx
         mov ds, bx
         mov es, bx
+%else
+        push es                 ; both callers (int13.hd, mf_int) have ES on the block
+        pop ds
+%endif
         xor ah, ah
         mov bx, ax
         mov bl, [bx + HD_UNIT]
@@ -1370,6 +1728,7 @@ hd_sel:
         pop cx
         pop bx
         ret
+%endif
 
 ; M12 (D60 Q4, D64 a, D62-1 PROVISIONAL (Fable 5.1, D62; not signed)): the ONE named place for the POST probe's time policy. Every wait of the probe (hd_bwait) draws on ONE budget
 ; of HD_POST_OUTER passes of HD_POST_INNER Alt-Status reads, ended earlier by HD_POST_WRAPS wraps of the PIT latch count (m3a_pit_charge). PIT channel 0 is programmed mode 3 (36h, post.asm):
@@ -1452,7 +1811,11 @@ hd_init:
         cmp al, 0xA2
         jne .f6a
 %endif
+%ifdef MFM_ON
+        call mf_port            ; 0.95: the CMOS is good: is a type set by hand? Then the same test
+%else
         test byte [es:SHB + 0x3B], 4
+%endif
         jz .f6a
         PV mov byte [HD_FLT], 2
 %ifdef M18_NO_FD13
@@ -1584,7 +1947,11 @@ hd_init:
 %elifndef M18_NO_FD13
 .tab:
 %endif
+%ifdef MFM_ON
+        call mf_tables          ; 0.95: hd_tables, then an MFM disk's own row
+%else
         call hd_tables
+%endif
         pop es
         pop ds
         popa
@@ -1604,17 +1971,25 @@ hd_unit:
 %ifdef BUG_RESET_PER_DRIVE
         call hd_srst            ; RED (M12): a channel reset before every unit
 %endif
+%ifdef M19_NO_SPINUP
         call m3a_ata_present    ; selects the unit first; a floating or dead bus, or no device behind this unit: CF
+%elifdef BUG_ABSENT_WAITS
+        call m3a_ata_present    ; (the RED fixture below is about CF at once, for 00h too)
+%else
+        call hd_first           ; selects the unit first; a floating or dead bus, or no device behind this unit: CF. 0.95: a drive still spinning up is waited for (src/storage/spinup.inc)
+%endif
 %ifdef BUG_ABSENT_WAITS
         jnc .pw
         PV cmp byte [HD_CUR], 0 ; RED (D60 Q4): an absent Device 0 still spends a full pass of status reads (the time a wait for a master that never comes would cost)
         jne .r
         mov cx, 0xFFFF
-        ATP ALTSTAT
+        ATP STAT
 .aw:    in al, dx
         loop .aw
         jmp .r
 .pw:
+%elifdef MFM_ON
+        jc mf_abs               ; 0.95: a drive with a type set by hand may only be starting up
 %else
         jc .r
 %endif
@@ -1694,7 +2069,11 @@ hd_unit:
 %endif
         jnc .idok
         cmp ah, M3A_RSN_TIMEOUT
+%ifdef MFM_ON
+        jne mf_abo              ; 0.95: refused: an MFM drive with a type set by hand, or as before
+%else
         jne .r
+%endif
 .tmo:
 %ifndef BUG_NOBUDGET
         PV mov bl, [HD_CUR]     ; ONE channel-level time budget for POST: a unit that times out (BSY stuck) is recorded (HD_ST = 3), ends this probe
@@ -1933,43 +2312,66 @@ hd_unit:
 %ifndef M14_NO_A15
         xor bp, bp              ; an LBA unit: the pin of words 60-61 (R-ATLAS-4, decision 12)
 %ifndef M18_NO_FD01
+%ifdef PARTGEO_ON
+%define LBX .lbg
+%else
+%define LBX .lbx
+%endif
 ; M18 FD-01 (D169 amending R-ATLAS-4, scoped by D179; tools/m18_changes.json): an LBA unit whose own geometry (words 1, 3, 6) has 1-1024 cylinders, 1-16
 ; heads and 1-63 sectors, and C x H x S <= N (words 60-61), keeps that geometry, as a unit without LBA does under decision 11. Its transfers stay LBA and its
 ; total stays N (AH=15h/48h). Anything else (above 1024 cylinders, above 16 heads, a geometry larger than the unit) keeps the frozen derivation below.
         mov ax, [es:0x600+6]    ; heads 1-16
         dec ax
         cmp ax, 16
-        jae .lbx
+        jae LBX
         mov ax, [es:0x600+12]   ; sectors 1-63
         dec ax
         cmp ax, 63
-        jae .lbx
+        jae LBX
         mov ax, [es:0x600+2]    ; cylinders 1-1024
         dec ax
         cmp ax, 1024
-        jae .lbx
+        jae LBX
         inc ax
         mul word [es:0x600+6]   ; DX:AX = C x H (at most 16,384: DX = 0)
         mul word [es:0x600+12]  ; DX:AX = C x H x S
         cmp dx, si
-        ja .lbx
+        ja LBX
         jb .fd1
         cmp ax, di
-        ja .lbx
+        ja LBX
 .fd1:   mov bp, [es:0x600+2]    ; BP = C, DL = H, DH = S: the CHS-mode hand-over below (SI:DI keeps N)
         mov dl, [es:0x600+6]
         mov dh, [es:0x600+12]
 %endif
+%ifdef PARTGEO_ON
+.lbg:   test bp, bp             ; v0.95: Atlas's geometry for this unit first, its own or the pin's, then the partition table's if that is certain and another
+        jnz .lbh
+        call m3a_translate
+        mov bp, bx
+        mov dx, cx
+%ifndef BUG_LBX_ORDER
+.lbh:   call part_geo
+%endif
+%endif
 .lbx:
+%ifdef PARTGEO_ON
+%ifdef BUG_LBX_ORDER            ; RED fixture: the call comes behind .lbx
+.lbh:   call part_geo
+%endif
+        times -(.lbh >= .lbx) db 0      ; 0.95: MFM disks enter at .lbx (mf_abo) and must not pass part_geo: if the call comes behind .lbx, the build stops here
+%endif
 %endif
         push di                 ; SI:DI = sectors. The capacity in MB for the line below
         push si
+%ifdef M19_NO_DISKMB
         mov ax, di
         shr ax, 11
         mov cx, si
         shl cx, 5
         or ax, cx
         push ax
+%endif
 %ifndef M14_NO_A15
         test bp, bp
         jz .pin
@@ -2013,10 +2415,21 @@ hd_unit:
         call putc
         mov si, s_hdc
         call puts
+%ifdef M19_NO_DISKMB
         pop ax
         call print_dec
         pop si
         pop di
+%else
+        pop dx                  ; v0.95: DX:AX = sectors / 2048, 17 bits: from 64 GB up the MB don't fit in AX (80 GB read as 10783 MB)
+        pop ax
+        mov cx, dx
+        shr ax, 11
+        shl cx, 5
+        or ax, cx
+        shr dx, 11
+        call print_decl
+%endif
         mov si, s_mb
 %ifndef M14_NO_A15
         PV mov bl, [HD_CUR]     ; M14 A15: the D43 line says when the disk is served in CHS mode

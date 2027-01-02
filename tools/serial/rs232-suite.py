@@ -194,7 +194,7 @@ def load_ibm_maps():
 # M18.1 relabel (AR-79 D262, AR-85 D266): the base, disk, CMOS and option-ROM lines accept the M18.1 text and the M18 text (an image before M18.1,
 # or a -DM18_NO_RELABEL build), so one suite reads both; each alternative is the exact ruled text.
 POST_PATTERNS = [
-    ('banner', re.compile(r'Atlas 286 (?:BIOS v(?P<v>\d+\.\d+)(?: test (?P<t>\S+(?: \w+)*))?|\(universal\) (?P<ver>\S+) +\((?P<build>[^)]*)\))')),      # D228 item 5: the VERSION field pads with spaces ("M18  ")
+    ('banner', re.compile(r'Atlas 286 (?:BIOS v(?P<v>\d+\.\d+)(?:(?: test |-test \()(?P<t>[\w+]+(?: \w+)*)\)?)?|\(universal\) (?P<ver>\S+) +\((?P<build>[^)]*)\))')),      # D228 item 5: the VERSION field pads with spaces ("M18  ")
     ('base', re.compile(r'^(?:Conventional|Base) memory: (?P<kb>\d+) KB\s*$')),
     ('chipset', re.compile(r'^Chipset: (?P<text>.*)$')),
     ('neat', re.compile(r'^NEAT ')),
@@ -205,7 +205,7 @@ POST_PATTERNS = [
     ('extinit', re.compile(r'^Extended memory initialised: (?P<kb>\d+) KB')),
     ('a20', re.compile(r'^A20 gate: (?P<text>.*)$')),
     ('sysflag', re.compile(r'^8042 system flag: (?P<text>.*)$')),
-    ('del', re.compile(r'^Press DEL to enter Setup')),
+    ('del', re.compile(r'^(?:Press DEL to enter Setup|\[DEL\] Enter Setup)')),
     ('mon_hs', re.compile(r'^Serial monitor: handshake received')),
     ('mon_banner', re.compile(r'^Atlas monitor (?P<ver>\S+)(?: test \S+(?: \w+)*)? +\(help for commands\)')),      # D228 item 5, as the banner above
     ('optwd', re.compile(r'^(?:Add-in card|Option) ROM at (?P<seg>\S+)h did not finish')),
@@ -663,9 +663,9 @@ def checks_monitor(ck, results, recs, args, ibm_bda, ibm_cmos, extra):
         probs = []
         if kb not in (639, 640): probs.append('40:13 = %d' % kb)
         if post_kb is not None and kb != post_kb: probs.append('POST line says %d' % post_kb)
-        if cmos_kb is not None and kb != cmos_kb: probs.append('CMOS 15/16 says %d' % cmos_kb)
+        if cmos_kb is not None and (kb + 1) & ~1 != cmos_kb: probs.append('CMOS 15/16 (installed) says %d' % cmos_kb)
         if rg and 'base KB' in rg.value and rg.value['base KB'] != kb: probs.append('regs says %d' % rg.value['base KB'])
-        ck.ok('B05', 'base memory: 40:13 == POST line == CMOS 15/16 == regs, and 639 or 640', not probs, '%d KB in %s' % (kb, ', '.join(x for x, y in (('BDA', 1), ('POST', post_kb is not None), ('CMOS', cm is not None), ('regs', rg is not None)) if y)),
+        ck.ok('B05', 'base memory: 40:13 == POST line == regs, 639 or 640, and CMOS 15/16 holds the installed size', not probs, '%d KB in %s' % (kb, ', '.join(x for x, y in (('BDA', 1), ('POST', post_kb is not None), ('CMOS', cm is not None), ('regs', rg is not None)) if y)),
               'Atlas M9d2 / IBM', '; '.join(probs))
         eq = w(0x10)
         ncom = sum(1 for o in (0, 2, 4, 6) if w(o)); nlpt = sum(1 for o in (8, 10, 12) if w(o))
@@ -776,8 +776,8 @@ def checks_monitor(ck, results, recs, args, ibm_bda, ibm_cmos, extra):
             want = min(last['ext_kb'], 0x3C00)
             if ext_found != want: pr.append('30/31 = %d, POST sized %d' % (ext_found, last['ext_kb']))
             if ext_cfg != want: pr.append('17/18 = %d, POST sized %d' % (ext_cfg, last['ext_kb']))
-        if b is not None and (cm[0x15] | (cm[0x16] << 8)) != (b[0x13] | (b[0x14] << 8)): pr.append('15/16 base KB differs from 40:13')
-        ck.ok('C05', 'CMOS memory bytes: 17/18 and 30/31 == POST "Extended memory (sized)", 15/16 == 40:13', not pr and last is not None, 'ext %d KB base %d KB' % (ext_found, cm[0x15] | (cm[0x16] << 8)),
+        if b is not None and (cm[0x15] | (cm[0x16] << 8)) != ((b[0x13] | (b[0x14] << 8)) + 1) & ~1: pr.append('15/16 is not the installed size (40:13 rounded up to even)')
+        ck.ok('C05', 'CMOS memory bytes: 17/18 and 30/31 == POST "Extended memory (sized)", 15/16 == installed size', not pr and last is not None, 'ext %d KB base %d KB' % (ext_found, cm[0x15] | (cm[0x16] << 8)),
               'cmos.asm; RULES_CMOS 14-18', '; '.join(pr) if pr else 'no POST record to compare with')
         pr = []
         if (cm[0x0A] & 0x70) != 0x20: pr.append('reg A divider %02X' % cm[0x0A])

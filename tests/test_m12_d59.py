@@ -196,7 +196,9 @@ class M(B1M):
             self.snap['rom2_at'] = {v: vec(self, v) for v in (0x10, 0x1D, 0x1F, 0x13, 0x41, 0x46, 0x1E)}
             self.snap['rom2_kb'] = rd(self, 0x413)
     def _back(self, uc, addr, size, ud):
-        if rd(self, PH('OPT_CUR')) >= 0xC800:                           # a ROM of the late phase just returned (or was abandoned) (M15 OROMCLN: OPT_CUR, the start POST
+        home = self.mem(0x412, 1)[0] & 0x70                                # the code of the top (priv_home); 0 in a build whose block has the constant place
+        blk = (0x2FC0 + (home << 8)) * 16 if home else PH('OPT_CUR') - P['OPT_CUR']
+        if rd(self, blk + P['OPT_CUR']) >= 0xC800:                           # a ROM of the late phase just returned (or was abandoned) (M15 OROMCLN: OPT_CUR, the start POST
                                                                         # captured before the call; 0:05F2 is no longer written by the FULL build)
             self.after_rom = True
             self.snap['back_at'] = len(self.events)
@@ -220,7 +222,7 @@ def get_build(defs, board):
 
 def text(m):
     """what POST left on the screen (every cell, whatever its colour: 0.94 draws labels and values in their own) and the lines it wrote to COM1, whose order the report no longer shows"""
-    b = m.mem(0xB8000, 4000)[::2].decode('latin1')
+    b = m.mem(0xB8000, 4000)[::2].decode('latin1')  # screen-textonly: POST report and notice texts only; no colour is asserted here
     return '\n'.join([re.sub(r' {2,}', '  ', b[r * 80:r * 80 + 80]) for r in range(25)] + bytes(m.post_com).decode('latin1').replace('\r', '').split('\n'))
 
 # ---- the checks -----------------------------------------------------------------------------------------------------------------------------------

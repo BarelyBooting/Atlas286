@@ -4,7 +4,7 @@
 Assembles with NASM 3.02 (explicit path, not PATH; ATLAS_NASM can name another full path), checks size, patches the last byte so the byte sum is 0 mod 256."""
 import json, subprocess, sys, pathlib, datetime
 
-VERSION = "0.94"     # the one version number (D426): 0.91, 0.92 and so on to 1.0. One number is one release; never reuse one. The boot screen shows "Atlas 286 BIOS v0.91"; a test build adds "test" and its commit
+VERSION = "0.95"     # the one version number (D426): 0.91, 0.92 and so on to 1.0. One number is one release; never reuse one. The boot screen shows "Atlas 286 BIOS v0.91"; a test build adds "-test" and its commit: "v0.95-test (ea94571)"
 IDENT_TEXT = "M18"     # the text a build carries in identity test mode (ATLAS_IDENTITY_REFVER, tools/m16_identity.py) when VERSION is longer than the reference's 3-character "M15"/"M17" field
 root = pathlib.Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(root / "tools"))
@@ -129,7 +129,8 @@ if not re.fullmatch(r"(19[89]\d|20[0-7]\d)-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])
 _bdate = "10/04/26" if _bug("datelit") else "%s/%s/%s" % (_date[5:7], _date[8:10], _date[2:4])
 if _bdate == "01/10/84" and not _bug("ibmdate"):      # M18 SV-19 (D176): 01/10/84 is the original IBM AT BIOS date, and MS-DOS installs an INT 13h patch when it sees it
     sys.exit("BUILD REFUSED: build date %s gives the BIOS date 01/10/84 at F000:FFF5, the original IBM AT date (MS-DOS patches INT 13h for it)" % _date)
-_stamp = f"{VERSION} ({_date} {_commit})" if _oldbanner else f"v{VERSION}" + (f" test {_commit}" if _commit else "")
+_postwords = "-DM19_NO_POSTWORDS" not in _defs + os.environ.get("NASMENV", "").split()      # 0.95: the banner of a test build reads "v0.95-test (commit)"
+_stamp = f"{VERSION} ({_date} {_commit})" if _oldbanner else f"v{VERSION}" + ((f"-test ({_commit})" if _postwords else f" test {_commit}") if _commit else "")
 _btext = ("Atlas 286 (universal) " if _oldbanner else "Atlas 286 BIOS ") + _stamp
 if len(_btext) > relcheck.BANNER_MAX and not _bug("banner79"):     # M15 STAMP (m-10): the POST screen is 80 wide; checked in EVERY mode, before anything is written (release also re-checks it from the image below)
     sys.exit("BUILD REFUSED: the banner %r is %d characters, the POST screen allows %d (too many switches in the stamp: %s)" % (_btext, len(_btext), relcheck.BANNER_MAX, _var))

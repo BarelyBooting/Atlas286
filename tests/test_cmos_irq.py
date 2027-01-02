@@ -11,7 +11,7 @@ C1 the real INT 70h handler leaves index 0Dh   C2 the model does hurt a read mad
 U1 cmos_rd, every register, IF = 1 and 0: the right value, IF and CF = 0 and all other registers as before   U2 cmos_wr, 10h-3Fh, the same
 B1 INT 19h called with interrupts on, for each boot order: CMOS 39h reaches BOOT_ORD (and 3Dh BOOT_EXT on a board with ATAPI)
 M1 the monitor's "cmos set" changes the register it was given and no other
-A1 INT 1Ah AH=02h-05h, INT 15h AH=88h and AH=83h   P1 the whole POST, up to INT 19h: no access to port 71h with interrupts on"""
+A1 INT 1Ah AH=02h-05h, INT 15h AH=88h and AH=83h   A2 INT 1Ah AH=06h and 07h (v0.95)   P1 the whole POST, up to INT 19h: no access to port 71h with interrupts on"""
 import sys, re
 sys.path.insert(0, 'tests'); sys.path.insert(0, 'tools')
 from harness import *
@@ -158,6 +158,12 @@ def board(bd):
     ok &= [m.cmos[i] for i in (4, 2, 0, 0x32, 9, 8, 7)] == [1, 2, 3, 0x20, 0x27, 1, 4]
     soft_int(m, 0x15, 0x8300, True, cx=1, dx=0, bx=0x500); soft_int(m, 0x15, 0x8301, True)      # start a wait, cancel it: rtc_arm, rtc_off
     check('A1 %s: INT 1Ah AH=02h-05h, INT 15h AH=88h and AH=83h' % bd, ok and not m.hits, m.hits[:4] or 'values as set')
+    m.hits, m.cmos[0x0B] = [], 0x02
+    r = soft_int(m, 0x1A, 0x0600, True, cx=0x0708, dx=0x0900)
+    on = (r['fl'] & 1, m.cmos[5], m.cmos[3], m.cmos[1], m.cmos[0x0B])
+    s = soft_int(m, 0x1A, 0x0700, True)
+    check('A2 %s: INT 1Ah AH=06h and 07h reach the alarm registers and status B with interrupts off' % bd,
+          on == (0, 7, 8, 9, 0x22) and not s['fl'] & 1 and m.cmos[0x0B] == 0x02 and not m.hits, m.hits[:4] or 'set %s, B after 07h %02X' % (on, m.cmos[0x0B]))
 
 
 if __name__ == '__main__':

@@ -89,7 +89,7 @@ def run_vm(machine, rom, name, secs=120):
         while time.time() < t_end:
             got += ep.read(0.5)
             t = got.decode('latin1', 'replace')
-            if 'Press DEL' in t or 'No bootable' in t or 'Starting' in t: break
+            if '[DEL] Enter' in t or 'No bootable' in t or 'Starting' in t: break
     finally:
         p.kill()
         p.wait(30)

@@ -46,6 +46,13 @@ def red(gate, name, caught, msg, board=''):
     rec(gate, name, 'PASS' if caught else 'FAIL', msg + ('' if caught else ' | RED NOT CAUGHT'), kind='red', board=board)
 
 
+def ran(gate, what, res, board, detail=''):
+    """an empty case list is a failure of the TEST itself, never a pass and never a red that ran: recorded as a FAIL.  -> res (for the loop or the count)"""
+    if not res:
+        check(gate, f'test set-up: {what} ran at least one case', False, detail or 'the case list is empty', board=board)
+    return res
+
+
 # ============================================================ facts derived from the source (none typed)
 def srcf(p):
     return (ROOT / p).read_text(encoding='utf-8')
@@ -663,14 +670,16 @@ def sh1_scenario(board):
 
 
 def post_write_patch(board, kind):
-    """RED fixture, harness-side only (the image is patched in memory, src/ is untouched): a routine POST calls on every path before the Setup hook (priv_create: every POST, cold and warm) gets a trampoline that first emits a media-modifying
-    command, then replays the instructions it displaced and jumps back.  kind: 'ata' (OUT 1F7h, 30h = WRITE SECTORS) or 'fdc' (OUT 3F5h, C5h = WRITE DATA with MT)."""
+    """RED fixture, harness-side only (the image is patched in memory, src/ is untouched): every near CALL to priv_create (a routine POST calls on every path before the Setup hook,
+    cold and warm) is redirected to a trampoline that emits a media-modifying command and then jumps to priv_create, whose return goes back to the caller.  The sites are found by the
+    symbol (an E8 whose target is it), and no instruction of priv_create is moved, so a change inside the routine does not disturb this.  kind: 'ata' (OUT 1F7h, 30h = WRITE SECTORS)
+    or 'fdc' (OUT 3F5h, C5h = WRITE DATA with MT)."""
     img, sy = image(board)
     im = bytearray(img)
     lo = sy['priv_create']
-    orig = bytes(im[lo:lo + 5])
-    if orig[:2] != bytes([0x06, 0xFC]) or orig[2] != 0xB8:
-        return None, 'priv_create does not start with PUSH ES; CLD; MOV AX,imm16 (found %s)' % orig.hex()
+    calls = [i for i in range(len(im) - 2) if im[i] == 0xE8 and (i + 3 + int.from_bytes(im[i + 1:i + 3], 'little')) & 0xFFFF == lo]
+    if not calls:
+        return None, 'no near CALL to priv_create (F000:%04X) in the image' % lo
     run, best = 0, None
     for i in range(0xF000, 0xFF80):                    # a run of FFh in the upper ROM, away from the harness's own return stub
         run = run + 1 if im[i] == 0xFF else 0
@@ -680,13 +689,13 @@ def post_write_patch(board, kind):
     if best is None:
         return None, 'no 40-byte free run in F000:F000..FF80'
     port, val = (0x1F7, 0x30) if kind == 'ata' else (0x3F5, 0xC5)
-    stub = bytes([0x52, 0x50, 0xBA, port & 255, port >> 8, 0xB0, val, 0xEE, 0x58, 0x5A]) + orig        # push dx; push ax; mov dx,port; mov al,val; out dx,al; pop ax; pop dx; <orig 5 bytes>
-    back = lo + 5
+    stub = bytes([0x52, 0x50, 0xBA, port & 255, port >> 8, 0xB0, val, 0xEE, 0x58, 0x5A])        # push dx; push ax; mov dx,port; mov al,val; out dx,al; pop ax; pop dx
     here = best + len(stub) + 3
-    stub += bytes([0xE9]) + ((back - here) & 0xFFFF).to_bytes(2, 'little')
+    stub += bytes([0xE9]) + ((lo - here) & 0xFFFF).to_bytes(2, 'little')                        # jmp priv_create
     im[best:best + len(stub)] = stub
-    im[lo:lo + 5] = bytes([0xE9]) + ((best - (lo + 3)) & 0xFFFF).to_bytes(2, 'little') + b'\x90\x90'
-    return bytes(im), 'trampoline at F000:%04X' % best
+    for c in calls:
+        im[c + 1:c + 3] = ((best - (c + 3)) & 0xFFFF).to_bytes(2, 'little')
+    return bytes(im), 'trampoline at F000:%04X, %d CALL(s) to priv_create redirected (%s)' % (best, len(calls), ', '.join('F000:%04X' % c for c in calls))
 
 
 def sh1_reds():
@@ -828,10 +837,10 @@ def run_sh3_ata(board, m, g, hd_pres):
         print(f'NOTE ATA "sector > SPT": not encodable. The BIOS translation has SPT = {g["spt"]}, the largest value the 6-bit sector field of CL can carry (the cylinder high bits sit above it); the case exists only for the floppy path [{board}]', flush=True)
     n = 0
     m.uc.mem_write(0x1000, b'Z' * (0x40000 - 0x1000))             # a recognisable non-zero buffer, so a write that does reach the media changes its digest
-    for name, ok, msg in ata_invalid_suite(m, g, hd_pres):
+    for name, ok, msg in ran(g3, 'ATA invalid requests', ata_invalid_suite(m, g, hd_pres), board):
         check(g3, name, ok, msg, board=board)
         n += 1
-    for name, ok, msg in ata_edd_suite(m, g):
+    for name, ok, msg in ran(g3, 'ATA EDD requests', ata_edd_suite(m, g), board):
         check(g3, name, ok, msg, board=board)
         n += 1
     # EDD count 0: a documented success with no I/O (M14 A16, decision 15). The safety property (no command) is asserted; the status is reported, not gated.
@@ -1050,9 +1059,9 @@ def run_sh3_floppy(board, m, gf):
     if not (r.ret and r.cf == 0):
         cnr(g3, 'floppy media establish', f'AH={r.ah}', board=board)
         return
-    for name, ok, msg in fd_suite(m, gf):
+    for name, ok, msg in ran(g3, 'floppy invalid requests', fd_suite(m, gf), board):
         check(g3, name, ok, msg, board=board)
-    for name, ok, msg in fd_boundary_family(m, gf):
+    for name, ok, msg in ran(g3, 'floppy boundary family', fd_boundary_family(m, gf), board):
         check(g3, name, ok, msg, board=board)
     spt, cyls, heads = gf['spt'], gf['cyls'], gf['heads']
     ctl = [('valid write CHS 0/0/1 count 1', 0x03, enc_cx(0, 1), 0, 1, 0x45), ('valid write of the LAST sector (max C/H/S) count 1', 0x03, enc_cx(cyls - 1, spt), heads - 1, 1, 0x45),
@@ -1096,7 +1105,7 @@ def sh3_reds(board):
             if not (ok and g['match']):
                 cnr(g3, f'RED {define} ({why})', f'machine did not boot / geometry mismatch: boot={ok} {g}', board=board, kind='red')
                 continue
-            res = ata_invalid_suite(m, g, int.from_bytes(m.mem(PH('HD_PRES'), 1), 'little'), which=groups)
+            res = ran(g3, f'RED {define}', ata_invalid_suite(m, g, int.from_bytes(m.mem(PH('HD_PRES'), 1), 'little'), which=groups), board)
             caught = [n for n, okc, msg in res if not okc]
             red(g3, f'-D{define} ({why}): an invalid request reaches the device and the SH-3 suite catches it', len(caught) > 0, f'{len(caught)} of {len(res)} cases failed on the RED build, e.g. {caught[0] if caught else "none"}', board=board)
         except Exception as e:
@@ -1104,7 +1113,7 @@ def sh3_reds(board):
     # harness-side image patches
     img, sy = image(board, ('-DBUG_GEO0',))         # BUG_GEO0 (existing define): disk 81h would get disk 80h's geometry, so the HD_PRES bound is the ONLY thing refusing it
     hdp = P['HD_PRES']
-    pat = bytes([0x3A, 0x06, hdp & 255, hdp >> 8, 0x1F, 0x72, 0x03, 0xE9])
+    pat = bytes([0x26, 0x3A, 0x06, hdp & 255, hdp >> 8, 0x72, 0x03, 0xE9])      # cmp al,[es:HD_PRES] / jb / jmp (0.95: read through ES)
     pimg, note = patch_bytes(img, sy, 'int13.hd', pat, pat[:5] + bytes([0xEB, 0x03, 0xE9]), 0x80)
     if pimg is None:
         cnr(g3, 'RED nonexistent fixed disk reaches the device (image patch: HD_PRES bound removed)', note, board=board, kind='red')
@@ -1113,8 +1122,10 @@ def sh3_reds(board):
         g = ata_geometry(m)
         m.uc.mem_write(0x1000, b'Z' * (0x40000 - 0x1000))
         res = ata_invalid_suite(m, g, int.from_bytes(m.mem(PH('HD_PRES'), 1), 'little'), which=('nodrive',)) if (ok and g['match']) else []
+        ran(g3, 'RED HD_PRES bound removed', res, board, f'boot={ok}, geometry={g}')
         caught = [n for n, okc, msg in res if not okc]
         red(g3, 'image patch (HD_PRES bound in INT 13h removed: ' + note + '): a request to a nonexistent fixed disk reaches the device and the suite catches it', len(caught) > 0, f'{len(caught)} of {len(res)} nonexistent-drive cases failed', board=board)
+    img, sy = image(board)                          # the default build again: the machine below takes its symbols from it (not from the BUG_GEO0 image above)
     lo = sy['flop13.xfer']
     pos = bytes(img[lo:lo + 0x80]).find(bytes([0x24, 0x3F, 0x74]))
     if pos >= 0:
@@ -1129,6 +1140,7 @@ def sh3_reds(board):
         gf = fd_geometry(m)
         r = i13(m, 0x0201, cx=1, dx=0, bx=0x1000)
         res = fd_suite(m, gf, which=('sector0',)) if (ok and gf['ok'] and r.cf == 0) else []
+        ran(g3, 'RED floppy sector-0 test removed', res, board, f'boot={ok} ({getattr(m, "err", None)}), geometry ok={gf["ok"]}, set-up read CF={r.cf} AH={r.ah}')
         caught = [n for n, okc, msg in res if not okc]
         red(g3, 'image patch (floppy sector-0 test removed: ' + note + '): an invalid CHS reaches WRITE DATA and the suite catches it', len(caught) > 0, f'{len(caught)} of {len(res)} sector-0 cases failed', board=board)
     # SH3-FD-1 preflight (M15 FDSTATE): each RED knob removes one part of it; the boundary family must catch each, and must still accept the valid cases on it
@@ -1143,7 +1155,7 @@ def sh3_reds(board):
             if r is None or r.cf != 0:
                 cnr(g3, f'RED {define} ({why})', f'machine did not boot or the media did not establish: boot={ok} {gf}', board=board, kind='red')
                 continue
-            res = fd_boundary_family(m, gf, which=groups)
+            res = ran(g3, f'RED {define}', fd_boundary_family(m, gf, which=groups), board)
             caught = [n for n, okc, msg in res if not okc]
             red(g3, f'-D{define} ({why}): the boundary family catches a partial transfer', len(caught) > 0, f'{len(caught)} of {len(res)} cases failed on the RED build, e.g. {caught[0] if caught else "none"}', board=board)
         except Exception as e:

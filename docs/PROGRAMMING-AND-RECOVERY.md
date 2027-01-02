@@ -12,7 +12,7 @@ This is the short form of [Install and recovery](INSTALL-AND-RECOVERY.md), which
 3. Store the originals untouched. Never erase or reprogram them. Atlas goes into spare chips or One ROMs.
 4. Write down what the original BIOS Setup shows. Its settings live in CMOS, and refitting the chips does not bring them back.
 5. Check both Atlas files against `SHA256SUMS`. Both must be present and both must match. The commands are in [Install and recovery](INSTALL-AND-RECOVERY.md#checking-files-against-sha256sums).
-6. Check the memory: Atlas needs 640 KiB of conventional memory on a PB686. The memory check stops a 256 or 512 KiB configuration at POST code F7h, before Setup ([Known limitations](KNOWN-LIMITATIONS.md#memory-640-kib-of-conventional-memory-is-required)).
+6. Check the memory: Atlas needs at least 256 KiB of conventional memory. Files from v0.94 and earlier need 640 KiB on a PB686 ([Known limitations](KNOWN-LIMITATIONS.md#memory-256-to-640-kib-of-conventional-memory)).
 
 ## With EPROMs or EEPROMs
 
@@ -34,7 +34,7 @@ A One ROM sits in a 28-pin socket in place of a chip and is programmed over USB.
 
 ## First start
 
-The machine should print the Atlas banner and POST text, then `Press DEL to enter Setup, F10 for the boot menu`. On a first start or after a flat CMOS battery Atlas loads its defaults and says so. Check the date, time, drives and boot order in Setup.
+The machine should print the Atlas banner and POST text, then `[DEL] Enter Setup      [F10] Boot Menu`. On a first start or after a flat CMOS battery Atlas loads its defaults and says so. Check the date, time, drives and boot order in Setup.
 
 With the serial POST mirror on, the same text goes to COM1 at the speed set in Setup (8N1). That is the way to see POST when the screen is the problem.
 

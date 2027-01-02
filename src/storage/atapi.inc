@@ -3,7 +3,11 @@
 ; Packet commands, PIO only, 12-byte packets, byte-count driven data phases. Serves CD-ROM (El Torito boot,
 ; eltorito.inc) and Zip-class removable disks (usable as a BIOS fixed disk, 512-byte sectors).
 ; Reuses the carried m3a_ata_wait / m3a_ata_settle (ALT STATUS polls, two independent bounds).
-; No 8086 string I/O (insw/outsw) is used here, so the Unicorn harness can model the device port by port.
+; Data moves with `rep insw` / `rep outsw` (186+; the target is a 286), as in ata.inc: at most 256 words (512 bytes) with interrupts off, a longer
+; DRQ block in several bursts. Words that are discarded or zero-filled, and the last odd byte, go one at a time.
+; Every DRQ phase (the packet, each data block, the completion) reads Status (1F7h) once before Alternate Status is polled: an old drive holds its
+; next phase until that read. M19_NO_ATPSTR: the word-at-a-time loops. M19_NO_ATP1F7: no such read (the end of a successful command only).
+; M19_NO_ATPPACK (size only, pays for both): one select routine and shared exit paths.
 ;
 ; BDA scratch used (segment 40h; BDA 00-FFh is zeroed at POST):
 ; AT_CUR, AT_SHIFT, ZIP_*, AT_T0/1, EM_*, AT_CHG: private bytes, src/core/priv.inc (M9d)
@@ -23,6 +27,75 @@ ATP_PHASES equ 4096             ; M17 B1-11: DRQ phases one packet command may g
         push word %1
 %endmacro
 
+%macro ATP_SEL 0                ; select ATAPI device AL (0/1) and let the status settle. Clobbers AL, DX
+%ifndef M19_NO_ATPPACK
+        call atp_sel
+%else
+        shl al, 4
+        or al, 0xA0
+        mov dx, M3A_ATA_DRVHEAD
+        out dx, al
+        call m3a_ata_settle
+%endif
+%endmacro
+
+%macro ATP_ACK 1                ; after a command byte, or before the wait for the next phase. %1 = the site's RED switch. Clobbers AL, DX
+%ifdef M19_NO_ATP1F7
+        call m3a_ata_settle
+%elifdef %1
+        call m3a_ata_settle
+%else
+        call atp_ack
+%endif
+%endmacro
+
+%ifndef M19_NO_ATP1F7
+atp_ack:                        ; settle, read Status (1F7h) once, settle again before anyone polls
+        call m3a_ata_settle
+        mov dx, M3A_ATA_STATUS
+%ifndef BUG_ATP_NOACK
+        in al, dx
+%endif
+        jmp m3a_ata_settle
+%endif
+
+%ifndef M19_NO_ATPPACK
+atp_sel:
+        shl al, 4
+        or al, 0xA0
+atp_selb:                       ; AL = the drive/head register value
+        mov dx, M3A_ATA_DRVHEAD
+        out dx, al
+        jmp m3a_ata_settle
+%endif
+
+%ifndef M19_NO_ATPSTR
+; atp_burst: the next burst of a data phase: as many whole words as CX bytes hold, at most 256 (one 512-byte burst, interrupts off) and at most
+; the BP words the device still offers or wants. out CX = the words (0 when CX < 2), AX = the bytes left after them; BP reduced.
+atp_burst:
+        mov ax, cx
+        shr ax, 1
+%ifdef BUG_ATP_OVER
+        inc ax                          ; RED fixture: one word more than the caller's bytes hold
+%endif
+%ifndef BUG_ATP_BURST
+        or ah, ah
+        jz .le
+        mov ax, 256
+.le:
+%endif
+%ifndef BUG_ATP_PHASE                   ; RED fixture: the DRQ block's word count does not limit a burst
+        cmp ax, bp
+        jb .n
+        mov ax, bp
+%endif
+.n:     sub bp, ax
+        sub cx, ax
+        sub cx, ax
+        xchg ax, cx
+        ret
+%endif
+
 ; ---------------------------------------------------------------------------------------------------------------
 ; atapi_cmd: run one packet command.
 ;   in   DL = device (0/1), DH = bytes to discard first, in units of 512 (0..3), SS:SI = 12-byte packet,
@@ -41,11 +114,7 @@ atapi_cmd:
         push bp
         mov bl, dh
         mov al, dl
-        shl al, 4
-        or al, 0xA0
-        mov dx, M3A_ATA_DRVHEAD
-        out dx, al
-        call m3a_ata_settle
+        ATP_SEL
         xor ah, ah
         call m3a_ata_wait               ; BSY clear (a stale ERR is the previous command's)
         jnc .sel
@@ -63,7 +132,7 @@ atapi_cmd:
         mov dx, M3A_ATA_CMD
         mov al, 0xA0                    ; PACKET
         out dx, al
-        call m3a_ata_settle
+        ATP_ACK BUG_ATP_NOACK_PK
         mov ah, M3A_ST_DRQ
         call m3a_ata_wait
         jc .fail
@@ -74,14 +143,23 @@ atapi_cmd:
         mov cx, 6
         mov dx, M3A_ATA_DATA
         cld
+%ifndef M19_NO_ATPSTR
+        rep outsw                       ; DS:SI = the packet on the stack
+%else
 .pk:    lodsw
         out dx, ax
         loop .pk
+%endif
         pop ds
         pop cx
+%ifndef M19_NO_ATPPACK
+        mov ah, bl                      ; words to discard = BL * 256
+        mov al, 0
+%else
         mov al, bl                      ; words to discard = BL * 256
         xor ah, ah
         xchg al, ah
+%endif
         mov si, ax
 %ifndef M17_NO_BOUNDED
         mov bx, ATP_PHASES              ; M17 B1-11: BX = DRQ phases left (BL was the discard count, consumed above)
@@ -91,7 +169,7 @@ atapi_cmd:
         dec bx
         jz .pto                         ; a device that keeps asking for data phases: a timeout like any other, the device is reset
 %endif
-        call m3a_ata_settle
+        ATP_ACK BUG_ATP_NOACK_PH
         xor ah, ah
         call m3a_ata_wait               ; BSY clear; ERR -> fail
         jc .fail
@@ -110,6 +188,58 @@ atapi_cmd:
         test al, 2                      ; IO = 1: device to host
         mov dx, M3A_ATA_DATA
         jz .wr
+%ifndef M19_NO_ATPSTR
+.rd:    test bp, bp
+        jz .phase
+        test si, si
+        jnz .drop
+        cmp cx, 2
+        jb .one
+        call atp_burst
+        pushf
+        cli
+        rep insw                        ; ES:DI = the buffer (cld above)
+%ifndef BUG_ATP_IFOFF
+        POPF_I
+%else
+        add sp, 2                       ; RED fixture: the caller's interrupt flag is not given back
+%endif
+        xchg cx, ax                     ; CX = bytes left
+        jmp .rd
+.drop:  dec si                          ; a word in front of the wanted bytes
+        in ax, dx
+        dec bp
+        jmp .rd
+.one:   in ax, dx                       ; 0 or 1 bytes left: the device's excess is read away
+        dec bp
+%ifndef BUG_ATP_ODD
+        jcxz .rd
+        stosb
+        dec cx
+%endif
+        jmp .rd
+.wr:    test bp, bp
+        jz .phase
+        cmp cx, 2
+        jb .wz
+        call atp_burst
+        xchg si, di                     ; SI = the buffer for the burst; the discard count waits in DI
+        pushf
+        cli
+        push ds
+        push es
+        pop ds                          ; DS is the caller's buffer segment for exactly this burst
+        rep outsw                       ; gate: ds-is-caller-buffer
+        pop ds
+        POPF_I
+        xchg si, di
+        xchg cx, ax
+        jmp .wr
+.wz:    xor ax, ax                      ; past the caller's bytes: zero-filled
+        out dx, ax
+        dec bp
+        jmp .wr
+%else
 .rd:    test bp, bp
         jz .phase
         in ax, dx
@@ -138,8 +268,16 @@ atapi_cmd:
 .wz:    out dx, ax
         dec bp
         jmp .wr
-.done:  mov dx, M3A_ATA_STATUS          ; the end-of-command read that clears the interrupt
+%endif
+.done:
+%ifdef M19_NO_ATP1F7
+        mov dx, M3A_ATA_STATUS          ; the end-of-command read that clears the interrupt
         in al, dx
+%endif
+%ifndef M19_NO_ATPPACK
+        cbw                             ; AH = 0: AL is a status with BSY (bit 7) clear
+        jmp short .out
+%else
         call atapi_unsel
         pop bp
         pop di
@@ -150,6 +288,7 @@ atapi_cmd:
         xor ah, ah
         clc
         ret
+%endif
 %ifndef M17_NO_BOUNDED
 .pto:   mov ah, M3A_RSN_TIMEOUT
 %endif
@@ -169,7 +308,12 @@ atapi_cmd:
         pop dx
         pop cx
         pop bx
+%ifndef M19_NO_ATPPACK
+        cmp ah, 1                       ; CF set exactly when AH = 0 ...
+        cmc                             ; ... so CF clear = done, CF set = AH holds the reason
+%else
         stc
+%endif
         ret
 
 ; atapi_unsel: leave the channel with the MASTER selected, as the ATA hard-disk path expects (its float test reads the
@@ -178,10 +322,20 @@ atapi_unsel:
 %ifndef BUG_NOUNSEL
         push ax
         push dx
+%ifndef M19_NO_ATP1F7
+        mov dx, M3A_ATA_STATUS          ; the end-of-command read that clears the interrupt, after a failed command too
+        in al, dx
+%endif
+%ifdef M19_NO_ATPPACK
         mov dx, M3A_ATA_DRVHEAD
+%endif
         mov al, HD_SELM                 ; M14 A15: A0h (the master without bit 6), unless M14_NO_A15
+%ifndef M19_NO_ATPPACK
+        call atp_selb
+%else
         out dx, al
         call m3a_ata_settle
+%endif
         pop dx
         pop ax
 %endif
@@ -192,11 +346,7 @@ atapi_reset:
         push ax
         push dx
         mov al, dl
-        shl al, 4
-        or al, 0xA0
-        mov dx, M3A_ATA_DRVHEAD
-        out dx, al
-        call m3a_ata_settle
+        ATP_SEL
         mov dx, M3A_ATA_CMD
         mov al, 0x08
         out dx, al
@@ -523,11 +673,7 @@ atp_prep:
 ; 14h/EBh must read again. CF + AH=05h (reset failed) otherwise. The device reports UNIT ATTENTION afterwards; atapi_ready absorbs that. Clobbers AX, DX.
 atp_reset:
         PV mov al, [AT_CUR]
-        shl al, 4
-        or al, 0xA0
-        mov dx, M3A_ATA_DRVHEAD
-        out dx, al
-        call m3a_ata_settle
+        ATP_SEL
         mov dx, M3A_ATA_CMD
         mov al, 0x08
         out dx, al
@@ -538,15 +684,26 @@ atp_reset:
         cmp ah, M3A_RSN_ERR     ; (a stale ERR is not a failure to come back)
         jne .f
 .sg:    call atp_sig
+%ifndef M19_NO_ATPPACK
+        je atp_diag.ok
+%else
         jne .f
         call atapi_unsel
         xor ah, ah
         clc
         ret
-.f:     call atapi_unsel
+%endif
+.f:
+%ifdef M19_NO_ATPPACK
+        call atapi_unsel
+%endif
         mov ah, 0x05
+%ifndef M19_NO_ATPPACK
+        jmp short atp_diag.end
+%else
         stc
         ret
+%endif
 
 ; atp_sig: ZF set when the selected device shows the ATAPI signature 14h/EBh (byte count registers). Clobbers AX, DX.
 atp_sig:
@@ -562,26 +719,40 @@ atp_sig:
 ; still read 14h/EBh. CF + AH=20h (generic controller failure) otherwise. Clobbers AX, DX.
 atp_diag:
         PV mov al, [AT_CUR]
-        shl al, 4
-        or al, 0xA0
-        mov dx, M3A_ATA_DRVHEAD
-        out dx, al
-        call m3a_ata_settle
+        ATP_SEL
         call hd_edd
         jc .f
         call atp_sig
         jne .f
+%ifndef M19_NO_ATPPACK
+.ok:    xor ah, ah
+        jmp short .end
+%else
         call atapi_unsel
         xor ah, ah
         clc
         ret
-.f:     call atapi_unsel
+%endif
+.f:
+%ifdef M19_NO_ATPPACK
+        call atapi_unsel
+%endif
         mov ah, 0x20
+%ifndef M19_NO_ATPPACK
+.end:   call atapi_unsel
+        cmp ah, 1                       ; CF set exactly when AH = 0 ...
+        cmc                             ; ... so CF clear = done, CF set = AH holds the reason
+        ret
+%else
         stc
         ret
+%endif
 
 ; INT 13h for an ATAPI drive: entered by JMP from int13 .hd with the frame set up and DS = 40h; ends in int13.ok/fail/out.
 atp13:
+%ifndef M19_NO_ENTRYSEG
+        mov es, [bp+16]         ; int13.hd came here with ES on the private block
+%endif
         call atp_cls
         jc int13.bad
         mov al, [bp + 15]
@@ -989,11 +1160,15 @@ atapi_init:
 %endif
         xor bx, bx                      ; BL = device index
 .dev:   mov al, bl
-        shl al, 4
-        or al, 0xA0
-        mov dx, M3A_ATA_DRVHEAD
-        out dx, al
-        call m3a_ata_settle
+        ATP_SEL
+%ifndef M19_NO_SPINUP
+%ifndef BUG_SPIN_ATPFLOAT       ; RED fixture: this search waits for a unit that is not there
+        mov dx, M3A_ATA_ALTSTAT
+        in al, dx
+        call hd_undrv           ; 0.95: nothing drives the bus (src/storage/spinup.inc): no such unit
+        je .next
+%endif
+%endif
         xor ah, ah
         call m3a_ata_wait
         jnc .bs
@@ -1011,7 +1186,7 @@ atapi_init:
         mov dx, M3A_ATA_CMD
         mov al, 0xA1                    ; IDENTIFY PACKET DEVICE
         out dx, al
-        call m3a_ata_settle
+        ATP_ACK BUG_ATP_NOACK_ID
         mov ah, M3A_ST_DRQ
         call m3a_ata_wait
         jc .next
@@ -1021,9 +1196,13 @@ atapi_init:
         mov cx, 256
         mov dx, M3A_ATA_DATA
         cld
+%ifndef M19_NO_ATPSTR
+        rep insw                        ; 256 words: one 512-byte burst, the interrupt flag left as it is
+%else
 .rw:    in ax, dx
         stosw
         loop .rw
+%endif
         mov dx, M3A_ATA_STATUS
         in al, dx
         mov ax, [es:0x1000]             ; word 0

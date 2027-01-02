@@ -4,11 +4,13 @@
 ; D18 (the owner, 2026-10-06, binding): NO Atlas private data anywhere in the BDA 40:A1-40:FF, NO EBDA published at 40:0E (on an AT that word is the LPT4 port),
 ; equipment video bits 00b with EGA/VGA. M9d (be473d6) had put the private scratch in 40:AC-AF, 40:B0-CD, 40:D0-EF; M9d2 moves all of it into ONE private block.
 ;
-; THE BLOCK: the top 1 KB of the 640 KB conventional memory, segment PRIV_SEG = 9FC0h (physical 9FC00h-9FFFFh). POST lowers 40:13 (and so INT 12h, the
-; "Base memory" line and the CMOS base-memory bytes) from 640 to PRIV_KB = 639 and does NOT write 40:0E (it stays 0). Nothing is stored in the IVT or the BDA.
-; HOW HANDLERS FIND IT: the segment is a build-time constant of the board (PRIV_KB below; both boards: 640 KB base RAM). It never changes, so other software
-; that lowers 40:13 later (DOS drivers, XENIX, boot-sector code) cannot move it or make it undiscoverable; POST refuses a machine with less than 640 KB
-; of base RAM (message + halt) rather than guess. Why not a CMOS byte / a derived value: docs/M9d2.md "Design choice".
+; THE BLOCK: the top 1 KB of base memory. With 640 KB that is segment PRIV_SEG = 9FC0h (physical 9FC00h-9FFFFh). POST lowers 40:13 (and so INT 12h, the
+; "Base memory" line) from 640 to PRIV_KB = 639 and does NOT write 40:0E (it stays 0). CMOS 15h/16h keep the installed 640 (0.95, M19_NO_CMOSINST). Nothing is stored in the IVT or the BDA.
+; HOW HANDLERS FIND IT (since v0.95 on every board): POST keeps a code of the top it sized at 40:PRIV_HOME, and priv_loc (src/core/basemem.asm) turns it into the
+; segment and checks the header there. 40:13 is not used for it, so other software that lowers 40:13 later (DOS drivers, XENIX, boot-sector code) cannot move the
+; block or make it undiscoverable. Base memory may be 256 to 640 KB in 64 KB steps.
+; Superseded, and still what a build without the locator does (-DM19_NO_LOWMEM on the pb686 and the 86box-neat, their form until v0.94): the segment is a build-time
+; constant (PRIV_KB below) and POST refuses a machine with less than 640 KB of base RAM (message + halt). Why not a CMOS byte: docs/M9d2.md "Design choice".
 ; Every access to a field goes through the PV macro below (DS is switched to the block for exactly one instruction, flags survive).
 ;
 ; BLOCK LAYOUT (offsets from PRIV_SEG:0000):
@@ -28,6 +30,84 @@
 %endif
 %endif
 
+; 0.95: ATLAS_SHADOW (set by the board's profile) says that the chipset's ops.inc has the shadow RAM macros. SHADOW_ON: the Chipset page of Setup and the switch.
+%ifdef ATLAS_SHADOW
+%ifdef ATLAS_OWN_CMOS
+%ifndef M19_NO_SHADOW
+%define SHADOW_ON
+CHIP_F    equ 0x136             ; byte: chipset settings in this start (src/chipset/timing.asm): bits 1-0 for the RAM test (every cell; hold), 2 = in force, 7 = INS held
+%ifdef ATLAS_TIMING
+%ifndef M19_NO_TIMING
+%define TIMING_ON               ; the wait states and the bus clock (the ops.inc of the chipset has the TM_ macros)
+%define TM_NEW  0xA5              ; CMOS 34h, see timing.asm
+%define TM_TRY  0xC3
+%define TM_GOOD 0x96
+%endif
+%endif
+%endif
+%endif
+%endif
+
+; 0.95, MFM disks: boards whose CMOS is Atlas's own (the PB686's type bytes belong to its own BIOS). MFM_ON = the driver; it needs the CHS path (M14 A15) and
+; the unit arrays of M18 FD-13, so a build that takes those back has no MFM either.
+%ifdef ATLAS_OWN_CMOS
+%ifndef M19_NO_HDTYPES
+%define HDT_ON                  ; the drive-type table at F000:E401
+%ifndef M19_NO_MFM
+%ifdef ATLAS_M3B_WRITEPATH
+%ifndef M14_NO_A15
+%ifndef M14_NO_G5
+%ifndef M17_NO_STOR1
+%ifndef M18_NO_FD06
+%ifndef M18_NO_FD13
+%ifndef M18_NO_UX08
+%ifndef M19_NO_HMA
+%define MFM_ON
+%ifndef M19_NO_MFMSET
+%define MFMSET_ON               ; its Setup panel (src/setup/mfmset.inc)
+%ifdef ATLAS_BASE_PACKED
+%ifndef M19_NO_LOWMEM
+%ifndef M19_NO_PVCALL
+%define MFS_LABEL               ; shorter disk-port code (priv_pv): the row's name fits behind the driver, F000:F0FC, instead of in the main block
+%endif
+%endif
+%endif
+%ifdef ATLAS_OLD_HDTYPE
+%ifndef M19_NO_OLDTYPE
+%define MFM_OLDTYPE             ; a type number left in CMOS by the machine's own BIOS is where the panel starts
+%endif
+%endif
+%endif
+%endif
+%endif
+%endif
+%endif
+%endif
+%endif
+%endif
+%endif
+%endif
+%endif
+%endif
+
+; 0.95, short disk calls (HD_SMALL; -DM19_NO_SMALLHD builds the code of before): what one INT 13h call does beside the data. It rests on the one look-up per
+; entry, the 10 s wait, the CHS mode, the packet checks and the four units, so a build that takes one of those back has the old code here as well.
+%ifndef M19_NO_SMALLHD
+%ifndef M19_NO_ENTRYSEG
+%ifndef M19_NO_PVONCE
+%ifndef M19_NO_ATAWT
+%ifndef M18_NO_FD13
+%ifndef M14_NO_A15
+%ifndef M14_NO_A16
+%define HD_SMALL
+%endif
+%endif
+%endif
+%endif
+%endif
+%endif
+%endif
+
 ; POPF_I: load the flags on the stack, as POPF does, through an IRET (popf_i, svc.asm). Intel's 80286 B-2/B-3 information sheet (21 November 1984, item 4):
 ; a POPF executed with interrupts off can let a pending interrupt in, even when the flags it loads have IF = 0. IRET does not. Real mode only: in protected
 ; mode IRET loads CS as a selector, and ext_probe runs with F000h still in it (it uses cmos_wr_off). Four bytes of stack more than POPF.
@@ -41,15 +121,20 @@
 %endif
 %endmacro
 
-PRIV_KB  equ 639                ; board constant: the block starts at this KB boundary (top of 640 KB). Boards with less base RAM would need the CMOS scheme (docs/M9d2.md)
+PRIV_KB  equ 639                ; the block's KB with 640 KB of base memory; the constant place in a build without the locator
 PRIV_SEG equ PRIV_KB * 64
 PRIV_PHYS equ PRIV_SEG * 16
 PRIV_SIG_LO equ 0x5441          ; bytes 'A' 'T' (offset 0)
 PRIV_SIG_HI equ 0x504C          ; bytes 'L' 'P' (offset 2): the header reads 'ATLP'
+%ifdef MFM_ON
+PRIV_NULLSZ equ 0x180           ; ... with the MFM rows (160h-17Fh)
+%else
+PRIV_NULLSZ equ 0x160           ; M19_PACK boards: the size of the zero block in ROM: every field below is under it (tests/test_m19_privloc.py checks that against this file)
+%endif
 PRIV_HOME equ 0x12              ; F-5170-PRIVLOC: M19_BASEMEM boards keep the block's code ((top - 192) / 64, in bits 6-4, from the top POST sized) at 40:12, the BDA byte the
                                 ; IBM map calls reserved (manufacturing test), outside the 40:A1-40:FF range named above. The choice of this byte is provisional (review pending). No byte elsewhere
 
-; M19: ATLAS_BASE_LOCATE (set by a board file: the ibm5170 only) says base memory may be any 64 KB step from
+; M19: ATLAS_BASE_LOCATE (set by a board file; every board since v0.95) says base memory may be any 64 KB step from
 ; 256 to 640 KB, so the block's segment is not a constant: every access finds the block through priv_loc (src/core/basemem.asm), which checks the code of the
 ; top and the block's header and falls back to a 1 KB zero block in ROM. M19_NO_5170MEM folds it back.
 ; F-5170-PRIVLOC: POST keeps the code of the top it sized at 40:PRIV_HOME (priv_home); priv_loc reads that byte, so no block access touches port 70h/71h.
@@ -61,16 +146,67 @@ PRIV_HOME equ 0x12              ; F-5170-PRIVLOC: M19_BASEMEM boards keep the bl
 %define M19_BASEMEM
 %endif
 %endif
+; CON_RED_Q: ZF clear = the console is redirected to COM1. DS = 40h; keeps every register.
+%macro CON_RED_Q 0
+%ifdef RED_HINT
+        call con_red
+%else
+        PV cmp byte [CON_RED], 0
+%endif
+%endmacro
 %ifdef M19_BASEMEM
-%ifdef ATLAS_NMI_LOCALISE
-%error "M19_BASEMEM: M15 B3 (ATLAS_NMI_LOCALISE) is not built with the base-memory locator: it tracks what port 70h holds across block accesses (B3_M70), and the M19_NO_PRIVLOC locator writes 70h on every access. The combination has never been built or tested"
+; v0.95: ATLAS_BASE_PACKED (the pb686 and the 86box-neat, whose ROMs have the CD-ROM and Zip code as well and so the least room): the same locator, built smaller, and with
+; the block made early. M19_PACK is what the code tests. Inside it (tools/m19_changes.json):
+;   M19_NO_EARLYBLK  no block before POST 08h: the PB686's copy of the 8042 port has nowhere to live until then and is read again for every A20 write (base_early)
+;   M19_NO_PVCALL    PV and ATP push DS at every place, as on the other locator boards, instead of inside priv_pv
+;   M19_NO_HOMEONLY  the top is also written into CMOS 3Bh bits 6-4 on every boot (top_put), where nothing reads it back
+; M19_TOPCODE = this build writes and keeps that CMOS copy. The -DM19_NO_PRIVLOC locator reads it, so it is always there with that switch.
+%ifdef ATLAS_BASE_PACKED
+%define M19_PACK
+%endif
+%ifndef M19_PACK
+%define M19_TOPCODE
+%elifdef M19_NO_HOMEONLY
+%define M19_TOPCODE
+%elifdef M19_NO_PRIVLOC
+%define M19_TOPCODE
+%endif
+%ifdef M19_PACK
+%ifndef M19_NO_PVCALL
+%define M19_PVCALL
+%endif
+%ifndef M19_NO_PRIVLOC
+%define M19_PACKNS
+%endif
 %endif
 %ifdef COUNT_SHUT
 %error "M19_BASEMEM: COUNT_SHUT counts in the block from the stackless shutdown path; not built with the locator"
 %endif
+; v0.95 (-DM19_NO_REDHINT: without it): bit 0 of the RAM home is a hint, "console redirection may be on". INT 16h and every character of the BIOS's own text output
+; looked the block up only to read CON_RED = 0 there. The rule: bit 0 clear = redirection is off, no look-up; bit 0 set = ask the block, through the checked look-up as
+; before. So a value a program leaves in 40:12 can at most cost that look-up again or end the redirection; it can never start one. The locator ignores bit 0 and
+; still refuses bits 7 and 3-1, a zero code and a wrong header. priv_home writes the whole byte (bit 0 clear) on every POST; only ser_init sets bit 0, later.
+%ifndef M19_NO_PRIVLOC
+%ifndef M19_NO_REDHINT
+%define RED_HINT
+%endif
+%endif
+%ifdef RED_HINT
+%ifdef BUG_RED_OLDMASK          ; RED fixture: the locator still takes bit 0 for junk, so with redirection on the block is not found
+HOME_JUNK equ 0x8F
+%else
+HOME_JUNK equ 0x8E
+%endif
+%else
+HOME_JUNK equ 0x8F
+%endif
 %macro PV 1+                    ; one instruction on a private field: DS = the private block (located) for that instruction only; flags are preserved
+%ifdef M19_PVCALL
+        call priv_pv            ; leaves the caller's DS on the stack: one byte less at some 400 places (src/core/basemem.asm)
+%else
         push ds
         call priv_ds
+%endif
         %1
         pop ds
 %endmacro
@@ -93,12 +229,17 @@ PRIV_HOME equ 0x12              ; F-5170-PRIVLOC: M19_BASEMEM boards keep the bl
         pop ax
 %endmacro
 %macro PSEG_DS_NS 0             ; DS = the private block WITHOUT a stack (the shutdown resume: SS:SP may be 0000:0000, see B4 in at.asm). AX and the flags change.
+%ifdef M19_PACKNS
+        mov bx, %%ok            ; the lookup of priv_loc itself, BX = the way back (BX changes too; after a CPU reset it holds nothing)
+        jmp priv_loc.find
+%%ok:   mov ds, ax
+%else
 %ifndef M19_NO_PRIVLOC
         mov ax, 0x40            ; F-5170-PRIVLOC: priv_loc's lookup written out (no call, no push, no port): the code in the RAM home 40:PRIV_HOME,
         mov ds, ax              ; then the block's header
         mov al, [PRIV_HOME]
 %ifndef BUG_M19_NOVALIDATE
-        test al, 0x8F           ; a bit outside 6-4: not a code POST wrote
+        test al, HOME_JUNK      ; a bit outside 6-4 (and the hint, bit 0): not a code POST wrote
         jnz %%fb
 %endif
         and al, 0x70
@@ -129,6 +270,7 @@ PRIV_HOME equ 0x12              ; F-5170-PRIVLOC: M19_BASEMEM boards keep the bl
 %%fb:   mov ax, 0xF000 + ((priv_null - $$) >> 4)
         mov ds, ax
 %%ok:
+%endif
 %endmacro
 %macro PSEG_POST 0              ; POST only, before priv_create and any option ROM: AX = 40:13 * 64, the segment POST sized (flags changed, CX kept)
         push ds
@@ -339,7 +481,9 @@ PS_SUF    equ 0x132             ; word: a text to put behind the line when it en
 %ifndef M19_NO_POST4
 %ifndef M15_NO_OROMCLN
 %define POST4_ON
+%ifdef M19_NO_CARD04
 OPT_IRQ   equ 0x134             ; word (134-135): the lines to open again after POST_END_MASKS: low byte = master bits, high byte = slave bits
+%endif
 %endif
 %endif
 PS_HI     equ 0x13F
@@ -368,9 +512,11 @@ RTC_SV2   equ 0x149             ; M15 RTCCLN: master 8259 mask bit 2 (IRQ2, the 
 HD_ST     equ 0x150             ; M18 FD-13: 4 bytes (150-153): HD_ST (M12, D43; meanings as above) of units 0-3
 PH_HDS    equ 0x154             ; M18 FD-13: 4 bytes (154-157): PH_HDS (M14 A15) of units 0-3
 PH_SPT    equ 0x158             ; M18 FD-13: 4 bytes (158-15B): PH_SPT (M14 A15) of units 0-3
+                                ; v0.95: 1 with PH_HDS = 0: an LBA unit whose geometry came from its partition table (part_geo); Setup says so
 %endif
 %ifndef M18_NO_FD11
 BOOT_SEL  equ 0x14B             ; M18 FD-11 (D176, D223; tools/m18_changes.json): the boot menu's choice, 0 none, 1 A:, 2 B:, 3 C: (80h), 4 CD-ROM, 5 Zip. INT 19h takes it once
+                                ; v0.95: 80h = B: was started as A:, the two drives are exchanged until the next INT 19h or POST (bboot, svc.asm)
 %endif
 OSH_OPEN  equ 0x14A             ; M15 OSH: the INT 15h 90h waits now open, one bit per device, the bit = the device type (01h diskette, 02h keyboard). Set (with IF = 0) just
                                 ; before the 90h call, cleared (with IF = 0) just before the matching 91h; owner svc.asm (osh_beg / osh_end). Zeroed by priv_create. Unused with -DM15_NO_OSH
@@ -380,6 +526,116 @@ FD_SWAP   equ 0x15C             ; M19 A:/B: swap (tools/m19_changes.json): 1 = I
                                 ; POST from CMOS 3Bh bit 3 (fd_swapt); read by FDPHYS (src/storage/floppy.inc). 1 only with both drives set in CMOS 10h
 %endif
 
+%ifndef M19_NO_CARD04
+%ifdef POST4_ON
+OPT_IRQ   equ 0x15E             ; word (15E-15F): the lines a card ROM opened: low byte = master bits, high byte = slave bits. Opened after POST_END_MASKS, and again
+                                ; by shutdown 04h (src/core/at.asm), so it is kept after POST (0.95; it was POST scratch, 134h)
+%endif
+%endif
+
+%ifdef MFM_ON
+MF_ROW    equ 0x160             ; 0.95 MFM (src/storage/mfm.inc): 32 bytes (160-17F): a 16-byte INT 41h-style row for unit 0 and unit 1 of the primary channel; the last byte
+                                ; is the drive type (1-23, 47 user), 0 = the unit is not an MFM drive in use. Written by POST, and by INT 13h AH=09h
+MF_SP     equ MF_ROW + 12       ; 0.95 MFM: byte (16C; the landing zone, which the rows do not use): 2 = the primary channel's status is read at 1F7h, 0 = at 3F6h (ata_pSTAT)
+MF_OK     equ MF_ROW + 13       ; 0.95 MFM: byte (16D): 1 = the CMOS is good and at least one type is set by hand (mf_port)
+MF_ST     equ 0x14C             ; 0.95 MFM: 2 bytes (14C-14D): what POST found on unit 0 / 1, for Setup: 0 nothing to say, 1 IDENTIFY refused and no type set, 2 a type is set but
+                                ; the drive did not get ready or gave an error, 3 in use
+MF_SR     equ 0x14F             ; 0.95 MFM: byte: 0 = steps of 35 us (every MFM drive has shown it follows them), 7 = step rate code 7, 3.5 ms
+MF_FK     equ 0x14E             ; 0.95 MFM: byte: the last formatted unit * 2 + (head above 7), FFh = none: a Restore comes before the next Format when it differs
+%endif
+
+; 0.95: no byte twice, checked by the assembler for the fields the branches of 0.95 put behind each other (tests/test_m9d.py F2a does it for the whole file, from
+; the text). The line emits nothing; if a field reaches into the next one the build stops here with "TIMES value -1 is negative".
+%macro PRIV_FITS 3              ; field, its bytes, the next field
+        times -(%1 + %2 > %3) db 0
+%endmacro
+%ifdef MFM_ON
+%ifndef M19_NO_ABSWAP
+        PRIV_FITS PH_SPT, 4, FD_SWAP
+        PRIV_FITS FD_SWAP, 1, MF_ROW
+%endif
+%ifdef POST4_ON
+%ifndef M19_NO_CARD04
+%ifndef M19_NO_ABSWAP
+        PRIV_FITS FD_SWAP, 1, OPT_IRQ
+%endif
+%endif
+%ifdef BUG_PRIV_TWICE           ; RED fixture: OPT_IRQ taken as one byte longer than the room before MF_ROW
+        PRIV_FITS OPT_IRQ, MF_ROW - OPT_IRQ + 1, MF_ROW
+%else
+        PRIV_FITS OPT_IRQ, 2, MF_ROW
+%endif
+%endif
+        PRIV_FITS MF_ROW, 32, PRIV_NULLSZ
+%ifndef M18_NO_FD11
+        PRIV_FITS BOOT_SEL, 1, MF_ST
+%endif
+        PRIV_FITS MF_ST, 2, MF_FK
+        PRIV_FITS MF_FK, 1, MF_SR
+        PRIV_FITS MF_SR, 1, HD_ST
+        PRIV_FITS HD_ST, 4, PH_HDS
+        PRIV_FITS PH_HDS, 4, PH_SPT
+%endif
+
 ; The old M9d offsets in the BDA are gone. Diagnostic counters (COUNT_SHUT) live in video RAM, never in the BDA.
 TRC_CNT   equ 0x3FF0            ; diagnostic builds only: counters live in video RAM B800:3FF0 / 3FF2, never in the BDA
 TRC_CNT2  equ 0x3FF2
+
+; BASE_SIZE limit: the base memory probe, 1 KB steps from 0 up to `limit` KB (a number or CX). BP = the KB found. Uses AX, DX, SI, DI, DS, ES; every probed word
+; is put back. POST expands it at checkpoint 07h; M19_PACK boards once, in base_probe. The labels are local to the routine that expands it.
+%macro BASE_SIZE 1
+        xor bp, bp
+        xor dx, dx
+%ifndef M17_NO_BASEALIAS
+        mov es, dx              ; M17 B1-02: ES = 0, so the compare below can read KB 0 while DS is the KB under test
+%endif
+.size:  mov ds, dx
+        mov si, [0]
+        mov word [0], 0xA55A
+%ifdef M19_BASEMEM
+%ifndef BUG_M20_NO_BUSDRIVE     ; RED fixture: the word is read straight back, as before F-5170-BUSHOLD
+        push bp                 ; F-5170-BUSHOLD (2026-12-21): another word (the KB count, never one of the two patterns) is driven on the data bus between
+        pop bp                  ; the write and the read-back, so a bus that merely keeps the last value above the top of RAM cannot pass for memory. Base
+%endif                          ; below 640 KB is legal only on a base-locate board, so only there; the stack (0030:0100, KB 0) exists since .ramok
+%endif
+        cmp word [0], 0xA55A
+        jne .sized
+        mov word [0], 0x5AA5
+%ifdef M19_BASEMEM
+%ifndef BUG_M20_NO_BUSDRIVE
+        push bp
+        pop bp
+%endif
+%endif
+        cmp word [0], 0x5AA5
+        jne .sized
+%ifndef M17_NO_BASEALIAS
+        ; M17 B1-02: a board that decodes fewer address lines than 640 KB needs (256 KB fitted, decoded modulo 256 KB) passes both words at every KB: the window
+        ; at 256 KB IS KB 0. KB 0 (kept in DI, read once above, restored at the end of this step) must not move while another KB is written. The word written
+        ; here is the complement of DI, so no old content of KB 0 can hide a hit. A hit ends the sizing at this KB: 40:13 = the real size, RAM-SM (F7h), and no
+        ; later write lands on the IVT. Only KB 0 is compared (it is the one that holds the IVT); no never-written cell is read that the old loop did not read.
+        test dx, dx
+        jnz .alias
+        mov di, si              ; KB 0: remember what it held
+%ifndef BUG_M17_BASEALIAS_KB0   ; RED fixture: the compare also runs at KB 0 (against the complement just written there)
+        jmp short .noalias
+%endif
+.alias:
+%ifndef BUG_M17_BASEALIAS_SAME  ; RED fixture: compare against the pattern just written (5AA5h), not the complement
+        mov ax, di
+        not ax
+        mov [0], ax
+%endif
+        cmp [es:0], di
+%ifndef BUG_M17_BASEALIAS_NOCMP ; RED fixture: the compare never branches
+        jne .sized
+%endif
+.noalias:
+%endif
+        mov [0], si
+        inc bp
+        add dx, 0x40
+        cmp bp, %1
+        jb .size
+.sized: mov [0], si
+%endmacro

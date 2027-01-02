@@ -53,6 +53,21 @@ def abswap_off(defs):
     return '-DM19_NO_ABSWAP' in defs
 
 
+V095_NEEDS = {        # v0.95: each change and the switches it does not live with, as src/core/rom.asm decides it (tests/test_fdboot095.py N1 compares the two)
+    'BBOOT_ON': ('M19_NO_BBOOT', 'M19_NO_ABSWAP', 'M18_NO_FD11', 'M14_NO_G3'),
+    'SETUPPW_ON': ('M19_NO_SETUPPW', 'M19_NO_BBOOT', 'M19_NO_ABSWAP', 'M18_NO_FD11', 'M14_NO_G3'),
+    'PARTGEO_ON': ('M19_NO_PARTGEO', 'M19_NO_GEOPACK', 'M18_NO_FD01', 'M18_NO_FD06', 'M18_NO_FD13', 'M14_NO_A15'),
+    'POSTWORDS_ON': ('M19_NO_POSTWORDS',),
+}
+
+
+def v095_on(defs):
+    """the v0.95 changes in a build with these NASM defines (a string or a list): a set of the names src/core/rom.asm defines. They decide Setup rows and help texts"""
+    if isinstance(defs, str):
+        defs = defs.split()
+    return {n for n, sw in V095_NEEDS.items() if not any('-D' + s in defs for s in sw)}
+
+
 def relabel_off(defs):
     """True when the NASM defines (a string or a list) include -DM18_NO_RELABEL (M18.1 relabel, AR-79 D262: the M18 Setup labels are a left-out branch of setup.asm)"""
     if isinstance(defs, str):
@@ -60,7 +75,7 @@ def relabel_off(defs):
     return '-DM18_NO_RELABEL' in defs
 
 
-def active_lines(text, no_uxp, no_uxp2=False, no_beep=False, no_fps1=None, no_fd06=None, no_relabel=None, no_abswap=None, no_speed=None):
+def active_lines(text, no_uxp, no_uxp2=False, no_beep=False, no_fps1=None, no_fd06=None, no_relabel=None, no_abswap=None, no_speed=None, no_mfmset=None, v095=None, no_shadow=None, no_timing=None):
     """-> [(line, assembled)] for every line of `text`: assembled is False inside the M15_NO_UXP / M15_NO_UXP2 branch this switch state leaves out
     (the %if / %else / %endif lines of such a block are returned as not assembled too: they carry no text)"""
     off = {'M15_NO_UXP': bool(no_uxp), 'M15_NO_UXP2': bool(no_uxp2), 'M17_NO_POSTBEEP': bool(no_beep)}
@@ -74,9 +89,17 @@ def active_lines(text, no_uxp, no_uxp2=False, no_beep=False, no_fps1=None, no_fd
         off['M19_NO_ABSWAP'] = bool(no_abswap)
     if no_speed is not None:                # 0.94: a board without a CPU speed line has no "CPU speed" row (a board fact, not a switch): decided only for a caller that passes it
         off['ATLAS_SPEED_CTL'] = not no_speed
+    if no_mfmset is not None:               # 0.95: the "MFM hard disks" row (src/core/priv.inc MFMSET_ON): decided only for a caller that passes it
+        off['MFMSET_ON'] = not no_mfmset
+    if v095 is not None:                    # the set v095_on() gives; names of a feature that is in, like ATLAS_SPEED_CTL
+        off.update({n: n in v095 for n in V095_NEEDS})
+    if no_shadow is not None:               # 0.95: the Chipset page: a board with ATLAS_SHADOW, not built with -DM19_NO_SHADOW (tools/mkhelp.py passes it)
+        off['SHADOW_ON'] = not no_shadow
+    if no_timing is not None:               # 0.95: its wait state rows (ATLAS_TIMING, -DM19_NO_TIMING)
+        off['TIMING_ON'] = not no_timing
     out, stack = [], []          # stack entries: None (another %if) or [is_uxp_block, branch_taken]
     for ln in text.splitlines():
-        m = re.match(r'^\s*%(ifdef|ifndef)\s+(M15_NO_UXP2?|M17_NO_POSTBEEP|M17_NO_FPS1|M18_NO_FD06|M18_NO_RELABEL|M19_NO_ABSWAP|ATLAS_SPEED_CTL)\b', ln)
+        m = re.match(r'^\s*%(ifdef|ifndef)\s+(M15_NO_UXP2?|M17_NO_POSTBEEP|M17_NO_FPS1|M18_NO_FD06|M18_NO_RELABEL|M19_NO_ABSWAP|ATLAS_SPEED_CTL|MFMSET_ON|SHADOW_ON|TIMING_ON|' + '|'.join(V095_NEEDS) + r')\b', ln)
         if m and m.group(2) in off:
             stack.append([True, (m.group(1) == 'ifdef') == off[m.group(2)]])
             out.append((ln, False)); continue
@@ -92,6 +115,6 @@ def active_lines(text, no_uxp, no_uxp2=False, no_beep=False, no_fps1=None, no_fd
     return out
 
 
-def assembled_text(text, no_uxp, no_uxp2=False, no_beep=False, no_fps1=None, no_fd06=None, no_relabel=None, no_abswap=None, no_speed=None):
+def assembled_text(text, no_uxp, no_uxp2=False, no_beep=False, no_fps1=None, no_fd06=None, no_relabel=None, no_abswap=None, no_speed=None, no_mfmset=None, v095=None, no_shadow=None, no_timing=None):
     """the text with the left-out M15_NO_UXP / M15_NO_UXP2 branches removed (line count kept: a left-out line becomes empty)"""
-    return '\n'.join(ln if ok else '' for ln, ok in active_lines(text, no_uxp, no_uxp2, no_beep, no_fps1, no_fd06, no_relabel, no_abswap, no_speed)) + '\n'
+    return '\n'.join(ln if ok else '' for ln, ok in active_lines(text, no_uxp, no_uxp2, no_beep, no_fps1, no_fd06, no_relabel, no_abswap, no_speed, no_mfmset, v095, no_shadow, no_timing)) + '\n'

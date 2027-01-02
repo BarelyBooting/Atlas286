@@ -140,7 +140,8 @@ try:
     RED('A2b equip_fix keeps the old bit 1 (and ax,31FDh -> 31FFh): the stale bit survives with no chip', rd(mr, 0x410) & 2 and mr.flg == 0, f'equip={rd(mr, 0x410):04X}')
 except Skip: skipped("mutation does not apply to a -D build")
 try:
-    i2 = patched('fpu_chk', 60, '807e0000750f', '807e00009090')   # the status-word test removed
+    _w = bytes(IMG0[0][IMG0[1]['fpu_chk']:IMG0[1]['fpu_chk'] + 60]); _j = _w.find(bytes.fromhex('807e000075'))      # the jne displacement is read, not typed (0.95: the block access after it got shorter)
+    i2 = patched('fpu_chk', 60, '807e000075%02x' % (_w[_j + 5] if _j >= 0 else 0), '807e00009090')   # the status-word test removed
     mr = boot_post(hook=hook_dirty_sw, imgsyms=i2)
     RED('A3 FNSTSW result not tested (jne removed): the chip with a pending exception IS reported as a 287', mr.flg == 1, f'flg={mr.flg}')
 except Skip: skipped("mutation does not apply to a -D build")
@@ -190,10 +191,14 @@ try:
 except Skip: skipped("mutation does not apply to a -D build")
 try:
     if defs: raise Skip()
-    _o = bytes(IMG0[0]); _ks = (bytes.fromhex('b0b8e621'), bytes.fromhex('b0f8e621')); _hits = [k for k in _ks if _o.count(k)]
-    assert len(_hits) == 1 and _o.count(_hits[0]) == 2, ('POST_END_MASKS master constant: expected the macro twice (POST and shutdown 04h), one constant', [(k.hex(), _o.count(k)) for k in _ks])
-    _b = bytearray(_o); _i = -1
-    for _n in range(_o.count(_hits[0])): _i = _o.index(_hits[0], _i + 1); _b[_i + 1] |= 0x04       # both expansions of the macro: B8h/F8h -> BCh/FCh: the M16 closed-cascade constant (the line in fpu_unmask that used to open it is gone)
+    _o = bytes(IMG0[0]); _fu = IMG0[1]['fpu_unmask']
+    # an expansion of the macro is `mov al, B8h|F8h` / `out 21h, al` / `call fpu_unmask`; the call is what tells it from another write of the same value (0.95,
+    # M19_NO_SCANIRQ2: the adapter ROM scan writes F8h to 21h too, so the two-byte-pair count of before found a second "constant")
+    _at = [k for k in range(len(_o) - 6) if _o[k] == 0xB0 and _o[k + 1] in (0xB8, 0xF8) and _o[k + 2:k + 5] == bytes.fromhex('e621e8')
+           and (k + 7 + int.from_bytes(_o[k + 5:k + 7], 'little')) & 0xFFFF == _fu & 0xFFFF]
+    assert len(_at) == 2 and len({_o[k + 1] for k in _at}) == 1, ('POST_END_MASKS master constant: expected the macro twice (POST and shutdown 04h), one constant', [(hex(k), hex(_o[k + 1])) for k in _at])
+    _b = bytearray(_o)
+    for _i in _at: _b[_i + 1] |= 0x04       # both expansions of the macro: B8h/F8h -> BCh/FCh: the M16 closed-cascade constant (the line in fpu_unmask that used to open it is gone)
     mr = boot_post(imgsyms=(bytes(_b), IMG0[1]))
     RED('D1 POST_END_MASKS leaves the cascade IRQ2 masked on the master (mov al,B8h -> BCh): IRQ13 can never reach the CPU [%s]' % TAG, not routed(mr) and mr.flg == 1, str(route(mr)['cascade_open']))
 except Skip: skipped("mutation does not apply to a -D build")

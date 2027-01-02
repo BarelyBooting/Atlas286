@@ -457,6 +457,8 @@ def a25(B, tag, d0hi=False, port=0x49):
           m.reached and Screen.read(m).has(b'no answer to D0h; A20 will read it each time', LOG) and rd(m, PH('A20_RES'), 1) == 3, f'A20_RES={rd(m, PH("A20_RES"), 1)}')
     def stale(m):
         m.answer_d0 = False
+        from priv import PRIV_PHYS, m19_basemem, m19_seed
+        if m19_basemem('pb686'): m19_seed(m, PRIV_PHYS >> 4)    # v0.95: a warm start keeps the last session's block only if its code and header are there (base_early): they are
         m.uc.mem_write(PH('KBC_OUT'), bytes([0xCD]))            # what the last session read (a valid copy, bit 0 set) still sits in the block on a warm start
         m.uc.mem_write(0x472, (0x1234).to_bytes(2, 'little')); m.sysflag = True
     m = kpost(B, port=port, d0hi=d0hi, setup=stale, max_insn=400_000_000)

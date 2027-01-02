@@ -83,7 +83,7 @@ class Sys(Machine):
         self.log = []                                   # (port, value) for every OUT, in order
         self.pit_prog = {0: [], 1: [], 2: []}           # channel -> list of (mode, rw, count) as completed
         self._pit_state = {}
-        self.dma = {c: dict(mask=0xF, mode=[None] * 4, cmd=None, clears=0) for c in ('m', 's')}
+        self.dma = {c: dict(mask=0xF, mode=[None] * 4, cmd=None, clears=0, seen=[]) for c in ('m', 's')}
         self.page = {}
         super().__init__(*a, ram_kb=1024, **k)
 
@@ -126,7 +126,8 @@ class Sys(Machine):
             d = self.dma['m' if port == 0x0A else 's']
             d['mask'] = (d['mask'] | 1 << (val & 3)) if val & 4 else d['mask'] & ~(1 << (val & 3))
         elif port in (0x0F, 0xDE):
-            self.dma['m' if port == 0x0F else 's']['mask'] = val & 0xF
+            d = self.dma['m' if port == 0x0F else 's']
+            d['mask'] = val & 0xF; d['seen'].append(val & 0xF)
         elif 0x80 <= port <= 0x8F and port != 0x80:
             self.page[port] = val
         super()._out(uc, port, size, val, ud)
@@ -172,7 +173,9 @@ def run_board(board, defs):
         check(f'G11-dma-init {name}: command 00h', d['cmd'] == 0, f"cmd={d['cmd']}")
     d = m.dma['m']
     check('G11-dma-mode master ch0-3 = single mode, verify, increment (40h-43h)', d['mode'] == [0x40, 0x41, 0x42, 0x43], str([hex(x) if x is not None else None for x in d['mode']]))
-    check('G11-dma-mask master all four channels unmasked', d['mask'] == 0, f"mask={d['mask']:#x}")
+    # 0.95: POST opens the four channels for its own work and closes them before the card ROMs run, so that a bus master's ROM can open its own (tests/test_scsi095.py DMA0, DMA3).
+    # Up to 0.94 they were closed after this test's stopping point, so only the open state was seen here.
+    check('G11-dma-mask master all four channels unmasked by POST, then closed before the card ROMs', d['seen'] == [0, 0xF] and d['mask'] == 0xF, f"mask register writes={[hex(x) for x in d['seen']]}, mask={d['mask']:#x}")
     d = m.dma['s']
     check('G11-dma-cascade slave channel 0 (= DMA channel 4) mode C0h cascade', d['mode'][0] == 0xC0, f"mode[0]={d['mode'][0]}")
     check('G11-dma-mask slave channel 4 (cascade) unmasked, 5-7 masked', d['mask'] == 0xE, f"mask={d['mask']:#x}")

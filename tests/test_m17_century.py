@@ -35,8 +35,10 @@ def fixture(cent):
     return c
 
 
-def after_ld(img, syms, cent):
-    c = fixture(cent); run(img, syms, c, SetupNav().keys('Restore all defaults') + [ENT, KY] + SAVE)      # Load defaults (answered y), then save: test_m11b's 'ld' path
+def after_ld(img, syms, board, cent):
+    c = fixture(cent)
+    keys = SetupNav(board).checked_keys('Restore all defaults', img, syms, c)
+    run(img, syms, c, keys + [ENT, KY] + SAVE)                                    # Load defaults (answered y), then save: test_m11b's 'ld' path
     return list(c)
 
 
@@ -48,18 +50,18 @@ def after_post(img, syms, c):
 def checks(img, syms, board):
     """-> {row: (ok, detail)}"""
     r = {}
-    ld = after_ld(img, syms, 0x19)
+    ld = after_ld(img, syms, board, 0x19)
     bad = fixture(0x19); bad[0x2F] ^= 0xFF                                        # bad standard checksum, RTC valid
     post, reached = after_post(img, syms, bad)
     r['K1 [%s] Load defaults + save keeps the century 19h' % board] = (ld[CENT] == 0x19, '32h=%02X' % ld[CENT])
     r['K2 [%s] POST with a bad standard checksum keeps the century 19h' % board] = (reached and post[CENT] == 0x19, '32h=%02X reached=%s' % (post[CENT], reached))
-    kept = {v: after_ld(img, syms, v)[CENT] for v in (0x19, 0x20, 0x21)}
+    kept = {v: after_ld(img, syms, board, v)[CENT] for v in (0x19, 0x20, 0x21)}
     c19 = cmos_default(); c19[0x3A] = 1; c19[CENT] = 0x19; c19[9] = 0x99; fix_sums(c19); c19[0x10] ^= 0x44      # a corrupted byte, the stored sum left: the defaults load
     p19, reached = after_post(img, syms, c19)
     r['K2b [%s] default CMOS, bad checksum, RTC valid, century 19h: defaults loaded (3Ah cleared), 32h = 19h kept, sums valid' % board] = (
         reached and p19[0x3A] == 0 and p19[CENT] == 0x19 and sums_ok(bytearray(p19)), '32h=%02X 3Ah=%d reached=%s' % (p19[CENT], p19[0x3A], reached))
     r['K3 [%s] Load defaults keeps each real century 19h/20h/21h' % board] = (all(kept[v] == v for v in kept), {'%02X' % k: '%02X' % v for k, v in kept.items()})
-    dflt = {v: after_ld(img, syms, v)[CENT] for v in (0x00, 0x1A, 0x22, 0xFF)}
+    dflt = {v: after_ld(img, syms, board, v)[CENT] for v in (0x00, 0x1A, 0x22, 0xFF)}
     r['K4 [%s] Load defaults writes 20h for a 32h that is not a century (00h, 1Ah, 22h, FFh)' % board] = (all(v == 0x20 for v in dflt.values()), {'%02X' % k: '%02X' % v for k, v in dflt.items()})
     lp = bytearray(128); lp[CENT] = 0x19                                          # blank NVR: 0Dh bit 7 clear = RTC lost power
     lpa, reached = after_post(img, syms, lp)

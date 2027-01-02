@@ -30,6 +30,8 @@ The files are in the [README table](../README.md#looking-for-their-first-real-bo
 
 Two 28-pin ROM sockets take the LOW / EVEN and HIGH / ODD files, in 27256-type chips. If your board has anything else, ask first.
 
+The board needs at least 256 KB of conventional memory. If yours has less than 640 KB, I would love to hear from you: on most chipsets that has only been checked on a CPU model.
+
 ## 2. Back up the original
 
 1. Unplug the machine. Photograph the ROMs so you know which goes where, and which way round.
@@ -42,7 +44,7 @@ Two 28-pin ROM sockets take the LOW / EVEN and HIGH / ODD files, in 27256-type c
 1. **Disconnect any hard disk or CF card that holds something you need.** Start with a video card, keyboard and floppy drive.
 2. [Check your download](INSTALL-AND-RECOVERY.md#checking-files-against-sha256sums), program spare chips, then read them back to make sure.
 3. Unplug, fit the chips, and check pin 1 and the even/odd order.
-4. Switch on. You want the Atlas banner, then `Press DEL to enter Setup`.
+4. Switch on. You want the Atlas banner, then `[DEL] Enter Setup      [F10] Boot Menu`.
 5. Boot DOS from a floppy. Restart with Ctrl+Alt+Del and boot it again.
 
 ## 4. If it doesn't start

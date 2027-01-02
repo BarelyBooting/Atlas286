@@ -148,7 +148,7 @@ def run(b, size=(640, 0), prof='ff', const=None, stop=None, setup=True, insn=200
     end = 0xF0000 + syms[stop or 'post_setup_hook']
     cs, ip = m.boot(end, max_insn=insn, max_resets=60)
     m.reached = (cs << 4) + ip == end and not m.hang
-    m.text = re.sub(' +', ' ', bytes(m.uc.mem_read(0xB8000, 4000))[::2].decode('latin-1').replace('\0', ' '))
+    m.text = re.sub(' +', ' ', bytes(m.uc.mem_read(0xB8000, 4000))[::2].decode('latin-1').replace('\0', ' '))  # screen-textonly: POST report and notice texts only; no colour is asserted here
     m.setup = m.boot19 = None
     if stop or not setup or not m.reached:
         return m

@@ -1,10 +1,15 @@
 # SPDX-License-Identifier: MIT
 """M9d2: the private-block offsets of src/core/priv.inc, parsed (so tests never hardcode them). P['NAME'] = offset in the private block (PRIV_SEG:offset);
 PH(name) = physical address (PRIV_PHYS + offset). PRIV_KB / PRIV_SEG / PRIV_PHYS are parsed from the same file. Since M9d2 nothing private is in the BDA (D18)."""
-import re, pathlib
+import os, re, pathlib
 _src = (pathlib.Path(__file__).resolve().parent.parent / 'src/core/priv.inc').read_text()
 P = {m.group(1): int(m.group(2), 16) for m in re.finditer(r'^([A-Z][A-Z0-9_]*)\s+equ\s+0x([0-9A-Fa-f]+)', _src, re.M)}
 PRIV_KB = int(re.search(r'^PRIV_KB\s+equ\s+(\d+)', _src, re.M).group(1))
+# v0.95: TEST_BASE_KB=256 (320 ... 640) in the environment runs a suite on a machine with that much base memory: harness.Machine takes the RAM above it away and
+# the block's address below follows. For the suites of boards whose block is found at run time; a suite that has 639 or 9FC0h of its own shows it by failing.
+BASE_KB = int(os.environ.get('TEST_BASE_KB') or PRIV_KB + 1)
+if BASE_KB not in range(256, 641, 64): raise SystemExit('TEST_BASE_KB=%d is not a 64 KB step from 256 to 640' % BASE_KB)
+PRIV_KB = BASE_KB - 1
 PRIV_SEG = PRIV_KB * 64
 PRIV_PHYS = PRIV_SEG * 16
 def PH(name):
@@ -26,7 +31,8 @@ SCRATCH_DECL = {
 }
 # equ lines whose value lies in 200h-3FFh but which are NOT private-block offsets (I/O ports and the like); each needs a reason, and the test needs the line to exist
 SCRATCH_NOT_PRIVATE = {'NSZ_LO': 'low memory 0300h in segment 0000h, used while the NEAT code sizes the banks (src/chipset/neat/neat.asm), not the private block',
-                       'M3A_ATA_ALTSTAT': 'ATA alternate-status port 3F6h (src/storage/ata.inc)',
+                       'M3A_ATA_STAT': 'ATA alternate-status port 3F6h (src/storage/ata.inc)',
+                       'M3A_ATA_ALTSTAT': 'the same port, for writes (src/storage/ata.inc)',
                        'POST_SP': 'POST stack pointer 0200h in segment 0000h (src/core/ivt.asm), not the private block'}
 _EQU_RE = re.compile(r'^\s*([A-Za-z_][A-Za-z0-9_]*)\s+equ\s+0x([0-9A-Fa-f]+)\b', re.M)
 
@@ -114,15 +120,48 @@ def m19_basemem(board, defs=()):
     give it, and defs do not give M19_OFF.  Read from the profile and priv.inc, not from the image, so a suite can check the image against it."""
     if not M19_CAP:
         return False
-    prof = _root / 'boards' / board / 'profile.inc'
-    t = prof.read_text(errors='replace') if prof.is_file() else ''
-    on = bool(re.search(r'^\s*%%define\s+%s\b' % M19_CAP, t, re.M)) or M19_CAP in _defnames(defs)
-    return on and M19_OFF not in _defnames(defs)
+    if not (_root / 'boards' / board / 'profile.inc').is_file():
+        return False
+    return M19_CAP in m19_names(board, defs) and M19_OFF not in _defnames(defs)      # v0.95: the pb686 and 86box-neat profiles define it unless M19_NO_LOWMEM
 
-def m19_labels():
-    """the top-level labels of src/core/basemem.asm (priv_loc, priv_ds, top_put, priv_null at the time of writing): an image built with M19_BASEMEM has all
-    of them, any other image none"""
-    return re.findall(r'^([A-Za-z_]\w*):', (_root / 'src/core/basemem.asm').read_text(errors='replace'), re.M)
+def m19_names(board, defs=()):
+    """the M19_* names a build of `board` with `defs` has: `defs`, the profile's %defines, and what the first part of priv.inc (up to the first %macro PV)
+    makes of them.  Only %ifdef / %ifndef / %elifdef / %else / %endif / %define are followed, which is all those files use."""
+    have = _defnames(defs)
+    for text in ((_root / 'boards' / board / 'profile.inc').read_text(errors='replace'), _src[:_src.index('%macro PV 1+')]):
+        for ln, _on in _active(text, have):
+            mm = re.match(r'\s*%define\s+(\w+)', ln)
+            if mm: have.add(mm.group(1))
+    return have
+
+def _active(text, have):
+    """the lines of `text` that a build with the names in `have` assembles (`have` may grow while the lines are taken)"""
+    st = []                                  # [this branch taken, any branch taken so far, the enclosing state]
+    for ln in text.splitlines():
+        mm = re.match(r'\s*%(ifdef|ifndef|elifdef|elifndef|ifidn|if|elif|else|endif)\b\s*(\w*)', ln)
+        if not mm:
+            if all(s[0] for s in st): yield ln, True
+            continue
+        k, n = mm.groups()
+        hit = (n in have) if k in ('ifdef', 'elifdef') else (n not in have) if k in ('ifndef', 'elifndef') else False
+        if k in ('ifdef', 'ifndef', 'if', 'ifidn'): st.append([hit, hit])
+        elif k == 'endif': st.pop()
+        else:
+            hit = (hit or k == 'else') and not st[-1][1]
+            st[-1] = [hit, st[-1][1] or hit]
+
+def m19_topcode(board, defs=()):
+    """v0.95: True when the build writes the top's code into CMOS 3Bh bits 6-4 on every boot (M19_TOPCODE); the pb686 and the 86box-neat do not"""
+    return m19_basemem(board, defs) and 'M19_TOPCODE' in m19_names(board, defs)
+
+def m19_labels(board=None, defs=()):
+    """the top-level labels of src/core/basemem.asm (priv_loc, priv_ds, priv_null and so on): an image built with M19_BASEMEM has the ones its switches leave
+    in (give board and defs), any other image none of them (no board: all of the file's)"""
+    t = (_root / 'src/core/basemem.asm').read_text(errors='replace')
+    if board is not None:
+        have = m19_names(board, defs) | {'M19_BASEMEM'}
+        t = '\n'.join(ln for ln, _on in _active(t, have))
+    return re.findall(r'^([A-Za-z_]\w*):', t, re.M)
 
 def m19_lookup():
     """priv_loc's lookup, read from its source: -> dict(index = the CMOS index it reads (its `mov al, 0xNN` less the NMI bit 80h), mask = its `and al, 0xNN`
@@ -133,7 +172,8 @@ def m19_lookup():
     mask = int(re.search(r'^\s+and\s+al,\s*0x([0-9A-Fa-f]{2})\b', body, re.M).group(1), 16)
     # F-5170-PRIVLOC (2026-11-07): once the run-time locator reads the RAM home, the CMOS read is POST's priv_home (read once); the index is read there
     src = body if re.search(r'^\s+out\s+0x70\b', body, re.M) or '\npriv_home:' not in t else t[t.index('\npriv_home:'):]
-    return dict(index=int(re.search(r'^\s+mov\s+al,\s*0x([0-9A-Fa-f]{2})\b', src, re.M).group(1), 16) & 0x7F, mask=mask,
+    # the index has the NMI bit 80h set; without that test the 0Dh of a RED fixture in priv_loc was taken for it (fixed 2026-12-28)
+    return dict(index=int(re.search(r'^\s+mov\s+al,\s*0x([89A-Fa-f][0-9A-Fa-f])\b', src, re.M).group(1), 16) & 0x7F, mask=mask,
                 base=int(re.search(r'^\s+add\s+ax,\s*0x([0-9A-Fa-f]{4})\b', body, re.M).group(1), 16), shift=(mask & -mask).bit_length() - 1)
 
 def m19_home():

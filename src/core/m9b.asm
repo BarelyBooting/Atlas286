@@ -960,6 +960,11 @@ B3_NB   equ 0x234               ; word: extended blocks to read
 B3_BUF  equ 0x240               ; 256-byte destination of the 87h pieces (to 33Fh)
 B3_CONV equ 10                  ; conventional 64 KB blocks (0 to 9FFFFh)
 B3_XMAX equ 240                 ; extended blocks at most: 15 MB, the INT 15h 88h limit (CMOS 30h/31h cannot say more)
+%ifdef M19_BASEMEM
+%ifndef M19_NO_SCANTOP         ; tools/m19_changes.json: the conventional blocks end at the top of base memory POST found, not at 640 KB
+%define B3_TOP
+%endif
+%endif
 %ifndef BUG_M15_B3_NOCAP
 %define B3_CAP 1
 %endif
@@ -1017,7 +1022,18 @@ nmi_scan:
         call puts
         jmp .done
 %endif
-.c0:    xor bx, bx              ; ---- conventional memory: BX = block
+.c0:
+%ifdef B3_TOP
+        PSEGA                   ; v0.95: the block is the last KB of base memory, so its segment says how many 64 KB blocks there are
+        mov dx, ax
+        shr dx, 12
+        inc dx                  ; DX = 4 (256 KB) to 10 (640 KB); b3_arm keeps it
+        cmp dx, B3_CONV
+        jbe .cn
+        mov dx, B3_CONV         ; the zero block in ROM (the home was written over): all of 0-9FFFFh, as before v0.95
+.cn:
+%endif
+        xor bx, bx              ; ---- conventional memory: BX = block
 .cb:
 %ifndef BUG_M15_B3_NOARM
         call b3_arm
@@ -1042,7 +1058,11 @@ nmi_scan:
         test al, 0xC0
         jnz .cf
         inc bx
+%ifdef B3_TOP
+        cmp bx, dx              ; no reads above the top: nothing answers there, and the PB686's RAM card raises IOCHK on such a read
+%else
         cmp bx, B3_CONV
+%endif
         jb .cb
         jmp .ext
 .cf:    xor di, di              ; a hit in block BX: narrow it, 64 reads of 1 KB
@@ -1100,6 +1120,13 @@ nmi_scan:
         PV mov [B3_NB], ax
         PSEGA
         mov es, ax
+%ifdef M19_BASEMEM
+        mov dx, ax              ; the physical address of B3_BUF in the block found
+        shl dx, 4
+        shr ax, 12
+        add dx, B3_BUF          ; no carry: the block's address ends in FC00h, the zero block's is far below that
+        mov bl, al
+%endif
         mov di, B3_TBL          ; the 87h table: zero, then the two data descriptors (limit 255, present data segment); the source base is set per piece
         mov cx, 24
         xor ax, ax
@@ -1107,8 +1134,18 @@ nmi_scan:
         mov word [es:B3_TBL + 0x10], 0xFF
         mov byte [es:B3_TBL + 0x15], 0x93
         mov word [es:B3_TBL + 0x18], 0xFF
+%ifdef M19_BASEMEM
+%ifndef BUG_M19_SCANPHYS       ; RED fixture: the pieces go to the block's old fixed address whatever the memory size
+        mov [es:B3_TBL + 0x1A], dx
+        mov [es:B3_TBL + 0x1C], bl
+%else
         mov word [es:B3_TBL + 0x1A], (PRIV_PHYS + B3_BUF) & 0xFFFF
         mov byte [es:B3_TBL + 0x1C], (PRIV_PHYS + B3_BUF) >> 16
+%endif
+%else
+        mov word [es:B3_TBL + 0x1A], (PRIV_PHYS + B3_BUF) & 0xFFFF
+        mov byte [es:B3_TBL + 0x1C], (PRIV_PHYS + B3_BUF) >> 16
+%endif
         mov byte [es:B3_TBL + 0x1D], 0x93
         mov bx, 16              ; BX = block (physical address = BX * 10000h), DI = piece
 .xb:    xor di, di
@@ -1242,7 +1279,11 @@ s_nsr3: db ')', 0
 %ifdef BUG_M15_A4W_SHORT
 %define A4W_U(us) 2             ; RED (A4-R1): one PIT clock, whatever the table says
 %else
+%ifdef M19_NO_A4WHI
 %define A4W_U(us) (2 * (((us) * 1193182 + 999999) / 1000000 + 1))
+%else                           ; v0.95: + 257. A PB686 returns the high byte of the count twice (pitlab, 2026-12-29), so the count read there moves in steps of 257 and the first
+%define A4W_U(us) (2 * (((us) * 1193182 + 999999) / 1000000 + 1) + 257)  ; step can come at once: "at least 32 us" could end after almost nothing. 0.1 ms more a wait
+%endif
 %endif
 %endif
 fpu_init:

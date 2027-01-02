@@ -65,6 +65,43 @@ M3A_MAX_CYL         equ 1024
 ; scribble. AX, DX and BP are clobbered; the caller reloads what it needs.
 ; ---------------------------------------------------------------------------
 
+%ifndef M19_NO_GEOPACK
+; v0.95: the five buckets as one loop, a third of the bytes; every N gives the answer of the five written-out copies below (tests/test_fdboot095.py G1).
+m3a_translate:
+        mov     cx, M3A_SPT << 8 | 16
+.h:     mov     al, ch
+        mul     cl
+        mov     bp, ax                  ; BP = H * 63
+        call    m3a_cyls
+        jnc     .x
+        cmp     cl, 255                 ; past 1024 x 255 x 63: CAPPED (R-ATLAS-6), BX = 1024
+        je      .c
+        shl     cl, 1
+        jnz     .h
+        dec     cl                      ; after 128: 255, not 256
+        jmp     short .h
+.c:     clc
+.x:     ret
+
+; m3a_cyls: BP = heads x sectors, SI:DI = N -> CF clear, BX = N / BP; or CF set, BX = 1024, when N > 1024 x BP. Clobbers AX, DX
+m3a_cyls:
+        mov     bx, M3A_MAX_CYL
+        mov     dx, bp                  ; DX:AX = BP x 1024
+        mov     ax, bp
+        shr     dx, 6
+        shl     ax, 10
+        cmp     dx, si
+        jb      .x
+        ja      .d
+        cmp     ax, di
+        jb      .x
+.d:     mov     dx, si                  ; the quotient is at most 1024: the DIV cannot overflow
+        mov     ax, di
+        div     bp
+        xchg    ax, bx
+        clc
+.x:     ret
+%else
 ; One bucket: %1 = head count. Everything below is folded at assembly time.
 %macro M3A_BUCKET 1
     %assign _d      (%1) * M3A_SPT
@@ -108,6 +145,7 @@ m3a_translate:
         clc
 m3a_translate_done:
         ret
+%endif
 
 ; ---------------------------------------------------------------------------
 ; m3a_pack_ah08 -- geometry -> the AH=08h register image.

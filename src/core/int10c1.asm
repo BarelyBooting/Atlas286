@@ -935,7 +935,7 @@ c1_tty:                         ; AL char, BH page, BL = attribute (text; AH = 0
                                 ; VID-1 and VID-6 (issue 11): FFh is an attribute like any other, and a call from an interrupt cannot change ours: it was the private
                                 ; byte I10_ATT with FFh = keep (-DM19_NO_VID1)
         pusha
-        PV cmp byte [CON_RED], 0        ; M7: console redirection mirrors to COM1
+        CON_RED_Q        ; M7: console redirection mirrors to COM1
         je .nm
         call ser_tx
         jnc .nm

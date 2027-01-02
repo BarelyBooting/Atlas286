@@ -181,7 +181,7 @@ def main():
     # ---------------------------------------------------------------- C: controls
     for top in SIZES:
         boot_row('C1', img, syms, top, cmos_valid(top), (), 'healthy CMOS left by an earlier boot (control)', T,
-                 extra=lambda m, r, scr: (T['ok'] in scr and r['c1516'] == top - 1 and (r['c3b'] >> 4) & 7 == (top - 192) // 64, 'valid line %s, CMOS 15h/16h=%d' % (T['ok'] in scr, r['c1516'])))
+                 extra=lambda m, r, scr: (T['ok'] in scr and r['c1516'] == top and (r['c3b'] >> 4) & 7 == (top - 192) // 64, 'valid line %s, CMOS 15h/16h=%d' % (T['ok'] in scr, r['c1516'])))
 
     # ---------------------------------------------------------------- A: blank at power-on, working chip
     for top in SIZES:

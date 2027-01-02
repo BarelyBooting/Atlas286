@@ -36,6 +36,6 @@ for kb, want in ((640, 0), (2048, 1024), (4096, 3072)):
     m, reached = boot(bytearray(good), kb)
     ext = m.cmos[0x31] << 8 | m.cmos[0x30]
     e17 = m.cmos[0x18] << 8 | m.cmos[0x17]
-    check(f'P4 ext sizing, {kb} KB machine', reached and ext == want and e17 == want and m.cmos[0x15] | m.cmos[0x16] << 8 == 639 and m.resets == 2 + want // 1024,
+    check(f'P4 ext sizing, {kb} KB machine', reached and ext == want and e17 == want and m.cmos[0x15] | m.cmos[0x16] << 8 == 640 and m.resets == 2 + want // 1024,
           f'30h/31h={ext} 17h/18h={e17} base={m.cmos[0x15] | m.cmos[0x16] << 8} resets={m.resets}')
 sys.exit(1 if fails else 0)
