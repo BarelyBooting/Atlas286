@@ -383,10 +383,22 @@ def run_all(defs):
     # (h) 91h
     allsrc = ''.join((ROOT / p_).read_text() for p_ in ('src/storage/ata.inc', 'src/core/int13.asm', 'src/storage/atapi.inc', 'src/storage/eltorito.inc', 'src/core/post.asm'))
     # M14 A15: 91h now exists for CHS-mode units, in ONE place (int13.asm hd_idp, inside the M14_NO_A15 switch); LBA drives still get none (tests/test_m14_a15.py R4-LBA)
-    i13s = (ROOT / 'src/core/int13.asm').read_text()
-    idp = i13s.split('\nhd_idp:', 1)[1].split('\nmap_reason:', 1)[0] if '\nhd_idp:' in i13s else ''
-    ck('E1h INITIALIZE DEVICE PARAMETERS (91h) is written in exactly one place, hd_idp in int13.asm (M14 A15, CHS-mode units only), and in none of ata.inc, atapi.inc, eltorito.inc, post.asm',
-       len(re.findall(r'mov\s+al\s*,\s*(0x91|91h)\b', allsrc, re.I)) == 1 and re.search(r'mov\s+al\s*,\s*(0x91|91h)\b', idp, re.I), '')
+    # 0.96: with block transfers the byte is sent by hd_ncmd, which hd_idp calls; the other branch of %ifdef HD_MUL has it in hd_idp itself. One build has one of the two
+    i13s = (ROOT / 'src/core/int13.asm').read_text().replace('\r\n', '\n')
+    al91 = lambda s: re.findall(r'mov\s+al\s*,\s*(?:0x91|91h)\b', s, re.I)
+    at = i13s.find('\n%ifdef HD_MUL\nhd_idp:'); mul = []
+    if at >= 0:                                                    # the two branches: to the %else and the %endif of the same level
+        depth, part = 0, []
+        for ln in i13s[at + 1:].split('\n'):
+            w = ln.split(';')[0].split()[:1]
+            if w and w[0].startswith('%if'): depth += 1
+            elif w == ['%endif']: depth -= 1
+            elif w == ['%else'] and depth == 1: mul.append('\n'.join(part)); part = []
+            if depth == 0: mul.append('\n'.join(part)); break
+            part.append(ln)
+    ck('E1h INITIALIZE DEVICE PARAMETERS (91h) is written in exactly one place of a build, for hd_idp in int13.asm (M14 A15, CHS-mode units only), and in none of ata.inc, atapi.inc, eltorito.inc, post.asm',
+       len(al91(allsrc)) == 2 and len(mul) == 2 and [len(al91(x)) for x in mul] == [1, 1] and len(re.findall(r'mov\s+cl\s*,\s*(?:0x91|91h)\b', allsrc, re.I)) == 1,
+       f"mov al, 91h: {len(al91(allsrc))} in the five files, {[len(al91(x)) for x in mul]} in the two branches of hd_idp")
     # (i) NUL padding in the model strings
     nulm = 'OLD CHS' + '\0' * 33
     ide = AtaIde(disk(LBA8, 1, lba=False, model=nulm), Dev('cd', eltorito_cd(), 'ATLAS CD' + '\0' * 32))
