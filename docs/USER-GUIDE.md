@@ -12,7 +12,7 @@ Atlas 286 is an open-source PC/AT-compatible BIOS, written from scratch. It is q
 
 There are also experimental files for the IBM 5170, which no real 5170 has run ([Trying Atlas on an IBM 5170](IBM-5170.md)), images for 86Box's C&T SCAT and VLSI SCAMP machines, and untested ROMs for more chipsets ([Compatibility](COMPATIBILITY.md)). Other boards are not supported yet.
 
-Atlas needs at least 256 KiB of conventional memory and uses up to 640 KiB. On the PB686 and NEAT that is new in v0.95, and less than 640 KiB there has been checked on a CPU model only.
+Atlas needs at least 256 KiB of conventional memory and uses up to 640 KiB. On the PB686 and NEAT that is new in v0.95, and less than 640 KiB there has been checked on a CPU model and in the 86Box emulator only.
 
 ## The download
 
@@ -26,6 +26,7 @@ To pick files by machine, use [Choose your ROMs](../README.md#choose-your-roms) 
 | `ATLAS286-IBM5170-U27-LOW-EVEN.BIN`, `ATLAS286-IBM5170-U47-HIGH-ODD.BIN` | the experimental pair for an IBM 5170, with a COMBINED file for checking it. Read [Trying Atlas on an IBM 5170](IBM-5170.md) first. |
 | `ATLAS286-SCAT-86BOX.BIN`, `ATLAS286-SCAMP-86BOX.BIN` | C&T SCAT and VLSI SCAMP images for 86Box only, each with a `.manifest.json`. Not for a chip. See [In 86Box](#in-86box). |
 | `ATLAS286-PB686-COMBINED.manifest.json`, `ATLAS286-IBM5170-COMBINED.manifest.json` | what the build says about each image: version, commit, mode and hashes |
+| `MFMFMT.COM` | from v0.95: a DOS program for the [low-level format](#low-level-format-with-mfmfmt) of an old MFM disk |
 | files with `UNTESTED` in the name | ROMs for more chipsets, each looking for its first real board: [which file, and what to do first](../README.md#looking-for-their-first-real-board) |
 | `ATLAS286-SOURCE.tar` | the source |
 | `SHA256SUMS` | a hash for every other file |
@@ -115,7 +116,7 @@ Quick tests a sample: one word in eight, plus the address and data lines. It can
 
 ## Setup
 
-Setup has four pages: Standard, Advanced, Drives and Exit. The NEAT, SCAT and SCAMP ROMs have a fifth, Chipset, before Exit. Bright values can be changed; grey ones are only shown. The two lines under the page explain the selected row, and the last line of the screen lists the keys that work right now.
+Setup has four pages: Standard, Advanced, Drives and Exit. The NEAT, SCAT and SCAMP ROMs have a fifth, Chipset, before Exit. Bright values can be changed; grey ones are only shown. The two lines under the page explain the selected row, and the last line of the screen lists the keys that work right now. [Everything you can set](SETTINGS.md) has every choice and default in one place.
 
 Keys:
 
@@ -151,7 +152,7 @@ Drives page:
 - Swap floppy drives: On or Off. Default: Off. See below.
 - Drive A: and drive B: after the reboot. Read-only. They show which type of drive will answer to each letter.
 - Primary IDE channel: Auto, or None to leave the channel to a card with its own ROM (an XT-IDE or SCSI card, for example).
-- Boot from CD-ROM and Boot from Zip: First, Last or Off.
+- Boot from CD-ROM and Boot from Zip: First, Last or Off. They only work in the PB686 and NEAT ROMs. The other ROMs show the two rows too, but there they do nothing.
 - Geometry from partition table: On or Off. Default: On. See [Disks from another PC](#disks-from-another-pc).
 - MFM hard disks: Enter opens a box for the drive types of [old MFM disks](#old-mfm-hard-disks). The PB686 ROM doesn't have it.
 
@@ -193,7 +194,13 @@ DOS starts from floppy drive A: only. If your boot disk fits the drive you have 
 - A program that runs the floppy controller itself, without the BIOS, still sees the drives as they are cabled. Some disk copiers, Linux and other systems with their own floppy driver work that way. Turn the swap off before you use one, so you don't write to the wrong disk.
 - Loading the defaults turns the swap off. So does a flat CMOS battery that loses the settings.
 
-This option has run on a software model and in the 86Box emulator, where DOS 6.22 started from the second drive. It has not run on a real machine yet, and FORMAT has not been tried in DOS.
+This option has run on a software model, in the 86Box emulator, where DOS 6.22 started from the second drive, and on the two floppy drives of the test PB686. FORMAT has not been tried with it in DOS.
+
+### Copying between two floppy drives
+
+From 0.95, going from one floppy drive to the other and back keeps both motors running, so a copy does not wait for a drive to spin up again at every change. Both stop about two seconds after the last access.
+
+This is tested only in a software model so far.
 
 ### Starting from B:
 
@@ -203,7 +210,7 @@ DOS always starts from the drive it calls A:, so the two drives change letters f
 
 With Swap floppy drives On, B: here means the drive that Setup shows as B: after the swap. Programs that run the floppy controller themselves still see the drives as they are cabled, as with the swap.
 
-This has been checked on a software model only.
+The boot order has been tried on a real PB686. The rest of this has been checked on a software model and in an emulator only.
 
 ### Disks from another PC
 
@@ -232,7 +239,7 @@ If you forget it, start DOS, run `DEBUG`, and type these three lines. The first 
 
 Then restart. Atlas finds that its settings are no longer valid, goes back to the defaults and says so. Set up the drives and the boot order again, and save. Taking out the battery, or a battery that runs flat, clears the password too. So does "Restore all defaults" followed by F10.
 
-This has been checked on a software model only.
+Setting the password and being asked for it have been checked on a software model and in the 86Box emulator, clearing it with `DEBUG` on the software model only. None of it has been tried on a real machine.
 
 ### Old MFM hard disks
 
@@ -295,9 +302,9 @@ On the test PB686, looking up ten files in a folder of 282 took 52 clock ticks (
 
 ## Known issues and limits
 
-- At least 256 KiB of conventional memory is required. On the PB686 and NEAT, less than 640 KiB has been checked on a CPU model only.
+- At least 256 KiB of conventional memory is required. On the PB686 and NEAT, less than 640 KiB has been checked on a CPU model and in the 86Box emulator only.
 - A fixed disk should be an IDE drive or CompactFlash card with LBA. Support for old MFM disks is new and has only been simulated. Setup itself needs no hard disk.
-- First boot after power-on on the test PB686 can stop with `I/O channel check (IOCHK) - system halted`. The next cold start is normally fine. It looks like that machine's own hardware, and the cause is not tracked down ([issue #6](https://github.com/BarelyBooting/Atlas286/issues/6)). The same board has a separate RAM parity fault ([issue #7](https://github.com/BarelyBooting/Atlas286/issues/7)). Details are in [Known limitations](KNOWN-LIMITATIONS.md).
+- The test PB686 used to stop at times with `I/O channel check (IOCHK) - system halted`. That ended when its add-in memory card came out, so we treat it as a fault of that card ([issue #6](https://github.com/BarelyBooting/Atlas286/issues/6)). The same board has a separate RAM parity fault, still open ([issue #7](https://github.com/BarelyBooting/Atlas286/issues/7)). Details are in [Known limitations](KNOWN-LIMITATIONS.md).
 - Keys typed during POST are thrown away. Only Del, F10 and F12 are read. Type commands once the DOS prompt is up. Planned for 1.x.
 - A disk in B: starts as A:. DOS can't start from a drive it calls B:.
 - Most DOS disks partitioned under another BIOS should start as they are, but some may still need repartitioning. See [Disks from another PC](#disks-from-another-pc). Back up the disk first.
@@ -305,4 +312,4 @@ On the test PB686, looking up ten files in a folder of 282 took 52 clock ticks (
 - Programs that clear memory up to 640 KB without asking the BIOS how much there is (some 1986-87 Xenix releases, for example) can overwrite Atlas's working area, and BIOS services may then misbehave until a restart.
 - CD-ROM booting and the secondary IDE channel are tested in 86Box only.
 - An XT-IDE card with XUB in an IBM 5170 hasn't been tried.
-- Not included: chipset settings, a password for starting the PC, a logo screen, and BIOS Boot Specification boot entries.
+- Not included: chipset settings beyond the Chipset page of the NEAT, SCAT and SCAMP ROMs, a password for starting the PC, a logo screen, and BIOS Boot Specification boot entries.

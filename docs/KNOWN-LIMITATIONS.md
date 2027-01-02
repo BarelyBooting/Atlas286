@@ -1,6 +1,8 @@
 <!-- SPDX-License-Identifier: CC-BY-4.0 -->
 # Atlas 286: known limitations
 
+Updated 2027-01-01 for v0.95, which is in preparation.
+
 Updated 2026-12-19: the memory requirement, the fixed-disk scope and the line about the published files were added. They describe v0.9.0-rc.1 as released; nothing in the ROM changed.
 
 ## Memory: 256 to 640 KiB of conventional memory
@@ -10,7 +12,7 @@ From v0.95 every Atlas ROM starts with 256 to 640 KiB of conventional (base) mem
 - Atlas keeps its own working data in the top 1 KiB of the memory it finds. So a machine with 640 KiB reports 639 KB, one with 512 KiB reports 511 KB, and one with 256 KiB reports 255 KB, on the start-up screen, in Setup and in DOS. That reading is correct.
 - Below 256 KiB the machine halts before there is a picture: POST code F6h, two long and four short beeps.
 - Memory between two steps is not used. With 600 KiB, for example, Atlas uses 576.
-- For the PB686 and NEAT ROMs, less than 640 KiB is new in v0.95 and has been checked on a CPU model only. No real PB686 or NEAT board has started Atlas with less than 640 KiB. If you try one, please [tell me how it went](https://github.com/BarelyBooting/Atlas286/issues).
+- For the PB686 and NEAT ROMs, less than 640 KiB is new in v0.95 and has been checked on a CPU model and in the 86Box emulator only. No real PB686 or NEAT board has started Atlas with less than 640 KiB. If you try one, please [tell me how it went](https://github.com/BarelyBooting/Atlas286/issues).
 - An operating system or a program can need more memory than your machine has. Atlas can't change that.
 
 Up to and including v0.94, the PB686 and NEAT ROMs needed all 640 KiB. With less they stopped at POST code F7h with `Base memory is not 640 KB: system halted. Check the RAM.`
@@ -33,7 +35,12 @@ IDE drives without LBA (CHS only) have had little testing on real hardware. If t
 
 Corrected 2026-12-22: this section used to say "CHS-only disks are refused on purpose." That was wrong for v0.9.0-rc.1.
 
-Disks that are slow to spin up (from v0.95): at power-on Atlas waits for a disk that is still spinning up, within the same time limit it always had (31 seconds on the first IDE channel, 10 on the second). With two slow disks on one cable, the one that is ready second may be missed at a cold start. A restart, with both already spinning, finds it. Atlas cannot tell a slower second disk from no disk at all, and it does not make every machine with one disk wait to find out. This was worked out on a software model; it has not been measured with two real drives.
+Disks that are slow to spin up (from v0.95): at power-on Atlas waits for a disk that is still spinning up, within the same time limit it always had (31 seconds on the first IDE channel, 10 on the second). A disk can still be missed at a cold start in two cases:
+
+- It is still spinning up beside a drive on the same cable that is already ready, such as a CompactFlash card or a quicker disk. Some drives, our 1991 Western Digital among them, don't say they are busy while they spin up, and Atlas cannot tell such a drive from an empty position. It stops waiting as soon as the other drive is ready, so that a PC with one drive does not wait at every start for a second one that isn't there. With two slow disks, the one that is ready second may be missed in the same way. A drive that does say it is busy (BSY alone) is still waited for.
+- It is busy and shows BSY, DRQ and ERR all at once, beside a ready drive. On our PB686 the empty second position reads like that, so Atlas takes it to mean "no drive". A busy drive that reads the same way is missed. We have not seen a real drive do that.
+
+A restart, with both drives already spinning, finds a disk that was missed at a cold start. Both cases have been checked on a software model. Two real drives on one cable have not been tried.
 
 ## Our test machine (E1, P1)
 
@@ -94,11 +101,12 @@ The bench PB686 has stopped at power-on with `I/O channel check (IOCHK) - system
 
 - Keys typed during POST are discarded except Del, F10 and F12.
 - Add-in card interrupts (after v0.93): a line that a card's ROM switched on stays on at boot only if its interrupt vector then points outside the BIOS (IRQ3-7, 10-12, 14 and 15). A card ROM that switches a line on and leaves the handler for a later driver finds it off again; a DOS driver normally switches its own line on. The rest of the lines a ROM opened are switched off, so a stray interrupt has nowhere to go. Checked on a CPU model only.
-- A disk in B: starts as A: (from v0.95, in the boot menu and the boot order), and the drive you call A: is B: until the next restart. Setup can also swap the two drives for good (from v0.93). Programs that run the floppy controller without the BIOS do not see either swap. Starting from B: has been checked on a software model and in the 86Box emulator, not on a real machine.
+- A disk in B: starts as A: (from v0.95, in the boot menu and the boot order), and the drive you call A: is B: until the next restart. Setup can also swap the two drives for good (from v0.93). Programs that run the floppy controller without the BIOS do not see either swap. On the test PB686, MS-DOS 6.22 has started from the 1.2 MB drive with the boot order "B: then C:". B: in the F10 menu has been tried on a software model and in the 86Box emulator only.
 - Disks partitioned under another BIOS, or under an early Atlas build: from v0.95 Atlas takes the heads and sectors from the partition table when that and the first FAT partition agree on them. Otherwise it uses the disk's own geometry when it is LBA-capable and fits 1024 cylinders and 16 heads, and such a disk may need repartitioning. That includes disks with 256 heads, partitions that end beyond cylinder 1023, and disks with no FAT partition first. Checked with modelled disks only.
 - The Setup password (from v0.95) only stops casual changes. A line or two in DEBUG clears it, about one wrong password in 2,000 also works, and the ROM monitor on COM1 does not ask for it.
 - CHS calls see at most 8.4 GB of a disk; extended calls see up to 137 GB (LBA28).
 - Disk and diskette buffers above 1 MB (the HMA, FFFF:0010 to FFFF:FFFF): with address bit 20 open (A20) a read or write to such a buffer works on the INT 13h fixed disk, CD-ROM/Zip, El Torito emulated diskette and the diskette itself. A buffer that runs past FFFF:FFFF, or that reaches 100000h while A20 is closed (where a 286 would wrap the address to low memory), is refused before any command: AH=09h, CF set, AL=0, nothing written. A verify has no buffer and is not checked. INT 15h AH=87h uses 24-bit addresses and is not affected.
+- A few programs restart the boot with shutdown code 04h, without a full start-up. After that, DMA channels 0 to 3 stay closed, so a disk card that uses one of them may not read its disk until the next full start (from reading the code; not seen on a real card).
 - Programs that clear memory up to 640 KB without asking the BIOS can overwrite Atlas's working area in the top 1 KB of base memory. On a machine with less memory, they reach for memory that is not there as well.
 
 ## MFM hard disks
@@ -112,11 +120,11 @@ New in 0.95, in every ROM except the PB686's: hard disks on a 16-bit controller 
 - The step rate is 35 microseconds only when every MFM drive has shown at start-up that it follows it. Otherwise it is 3.5 ms.
 - As on an AT, programs are told one cylinder less than the drive has. The last one can still be read and written.
 - For MFM disks the last byte of the INT 41h or 46h table holds the drive type. On other disks it is 0.
-- `MFMFMT.COM` has been run in a CPU model only.
+- `MFMFMT.COM` has been run with a modelled controller and in the 86Box emulator only.
 
 ## Not included yet
 
-Chipset tuning pages, a password for starting the PC, a logo screen, BIOS Boot Specification boot entries, a POST summary table, further POST checks, other boards.
+Chipset settings beyond the Chipset page of the NEAT, SCAT and SCAMP ROMs, a password for starting the PC, a logo screen, BIOS Boot Specification boot entries, a POST summary table, further POST checks, other boards.
 
 ## Provenance
 
