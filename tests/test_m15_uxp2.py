@@ -210,6 +210,13 @@ def x2(board, mon=()):
     gone, came = sorted(set(lo) - set(lf)), sorted(set(lf) - set(lo))
     want_old = {as_bytes('help', c[3]) for c in changes(mon) if c[2] == 'help' and (c[1] is None or board in c[1])}
     want_new = {as_bytes('help', c[4]) for c in changes(mon) if c[2] == 'help' and (c[1] is None or board in c[1])}
+    # The four Setup settings of 0.96 stand on this group (tools/uxpbranch.py SET97_ON), so their help lines go with it. They are read from a build without
+    # only those settings, never typed here, and each one has to be gone with the group off.
+    hs = mkhelp_out(board, ('-DM20_NO_SET97',) + tuple(mon))
+    if hs is None: return False, 'mkhelp refused -DM20_NO_SET97'
+    dependent = set(lf) - set(help_lines(hs))
+    if not dependent: return False, 'REFUSED: no help line goes with M20_NO_SET97 (empty population)'
+    want_new |= dependent
     if not pairs and not gone and not came:
         return False, 'REFUSED: no %s string pair in src and no help text that differs with the switch (empty population)' % SW
     bad = []
