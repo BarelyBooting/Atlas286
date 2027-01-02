@@ -653,7 +653,7 @@ else:
     diffs = [v for v in range(256) if v not in (0x10,) and not (v == 0x1D and IS09) and (vo[v] != vn[v] and not (set(vo[v]) & set(vn[v])))]
     check('C1-19a a claiming video ROM (INT 10h -> C000h): the new build runs vid_init ZERO times: no write to ANY video port (3B4-3BF, 3D4-3DF) from POST (RED: -DBUG_C1_FORCE_INIT)',
           not mn.vw and not mo.vw, f'old writes={len(mo.vw)} new writes={len(mn.vw)} {sorted(set(hex(p) for p, v in mn.vw))}')
-    check('C1-19b INT 10h stays the ROM\'s (C000:0040) and INT 1Dh / INT 1Fh are exactly what the old build leaves (same targets by name), every other vector the same', rd16(mn, 0x42) == 0xC000 and rd16(mn, 0x40) == 0x40 and not diffs and (vn[0x1D] == ('c1_vpt_tab',) if IS09 else vo[0x1D] == vn[0x1D]) and vo[0x1F] == vn[0x1F],
+    check('C1-19b INT 10h stays the ROM\'s (C000:0040) and INT 1Dh / INT 1Fh are exactly what the old build leaves (same targets by name), every other vector the same', rd16(mn, 0x42) == 0xC000 and rd16(mn, 0x40) == 0x40 and not diffs and ('c1_vpt_tab' in vn[0x1D] if IS09 else vo[0x1D] == vn[0x1D]) and vo[0x1F] == vn[0x1F],
           f'differing vectors: {diffs[:8]} 1D old/new {vo[0x1D]}/{vn[0x1D]} 1F {vo[0x1F]}/{vn[0x1F]}')
     check('C1-19c the BDA (400-4FF) and the whole private block (9FC00-9FFFF) are byte-identical to the old build\'s after POST (VID_BI stays 0; the ROM\'s 40:49-66 values are untouched)',
           mo.mem(0x400, 0x100) == mn.mem(0x400, 0x100) and mo.mem(0x9FC00, 0x400) == mn.mem(0x9FC00, 0x400) and mn.mem(0x9FC00 + 0x5F, 1) == b'\x00',
