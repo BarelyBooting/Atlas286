@@ -56,6 +56,8 @@ A One ROM sits in a 28-pin ROM socket in place of a chip and is programmed over 
 2. Read each one back and check that it matches the file exactly before fitting it.
 3. Fit them with the machine off, the even one in U41 and the odd one in U40.
 
+**With an 80287 fitted, set the One ROM data pins to slow and 2 mA.** On the test PB686, faster or stronger data pins disturbed the math chip, and programs that use it could crash or have their memory overwritten. It showed most after a long power-off. With the One ROM command line, firmware v0.8.3, the options are `--data-slew slow --data-drive 2mA` when you build the firmware file. The fault is between these two parts on this board; burned chips have not been tried.
+
 ### In 86Box
 
 These names were checked against the 86Box 6.0 source ([`src/machine/m_at_286.c`](https://github.com/86Box/86Box/blob/v6.0/src/machine/m_at_286.c)). Other 86Box versions may differ. The `roms` folder is your 86Box ROM set; the [86Box manual](https://86box.readthedocs.io/en/latest/usage/roms.html) says where it lives.

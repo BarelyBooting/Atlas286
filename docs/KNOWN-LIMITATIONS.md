@@ -1,7 +1,7 @@
 <!-- SPDX-License-Identifier: CC-BY-4.0 -->
 # Atlas 286: known limitations
 
-Updated 2027-01-01 for v0.95, which is in preparation.
+Updated 2027-01-01 for v0.95.
 
 Updated 2026-12-19: the memory requirement, the fixed-disk scope and the line about the published files were added. They describe v0.9.0-rc.1 as released; nothing in the ROM changed.
 
@@ -92,7 +92,7 @@ The bench PB686 has stopped at power-on with `I/O channel check (IOCHK) - system
 - All four published v0.9.0-rc.4 sets (`50ed128`) booted MS-DOS 6.22 on the test PB686 on 2026-12-24 and passed 17 of 17 kit tests ([Compatibility](COMPATIBILITY.md#atlas-roms-on-a-real-pb686)). Their PB686, IBM 5170 and SCAMP files differ from v0.9.0-rc.3 only in the version, commit and checksum bytes. The SCAT and SCAMP images are for 86Box only.
 - The published `5049eff` PB686, IBM 5170 and SCAMP files (v0.9.0-rc.3) booted MS-DOS 6.22 on the test PB686 on 2026-12-24 and passed 17 of 17 kit tests ([Compatibility](COMPATIBILITY.md#atlas-roms-on-a-real-pb686)). The SCAT file hung in the memory test there; v0.9.0-rc.4 fixes that. The PB686 and IBM 5170 pairs differ from v0.9.0-rc.2 only in the version, commit, date and checksum bytes. The SCAT and SCAMP images are for 86Box only.
 - The published `df7a027` files (v0.9.0-rc.2) have no recorded run on a real board. They differ from v0.9.0-rc.1 only in the version, commit, date and checksum bytes, apart from the new IBM 5170 pair.
-- The published `42ad5d5` files (v0.9.0-rc.1) have no recorded run on the PB686. The board ran `af60eb3`, the emulator ran `6350fda`, and the published set differs from the first in a reworded CMOS checksum warning and the identity fields (commit stamp, date and the checksum-balancing bytes), and from the second in the identity fields only ([Compatibility](COMPATIBILITY.md#which-build-ran-where)). Burned EPROMs are not qualified; the board ran on One ROMs.
+- The published `42ad5d5` files (v0.9.0-rc.1) have no recorded run on the PB686. The board ran `af60eb3`, the emulator ran `6350fda`, and the published set differs from the first in a reworded CMOS checksum warning and the identity fields (commit stamp, date and the checksum-balancing bytes), and from the second in the identity fields only ([Compatibility](COMPATIBILITY.md#which-build-ran-where)). Burned EPROMs are not qualified; the board ran on One ROMs. With an 80287 fitted, One ROMs need [slow 2 mA data pins](USER-GUIDE.md#with-one-rom).
 - The final image ran on the board: 2 clean cold boots and 5 clean warm resets, plus 2 IOCHK halts (E1). The planned endurance gate of 20 cold and 20 warm boots (`docs/QUALIFICATION-0.9.md`) was not completed on the final image. The owner waived it for v0.9.0-rc.1. Results from the earlier build e6d124b are history and do not count for the final image.
 - ATAPI CD-ROM, El Torito boot and the second IDE channel are tested in the emulator only.
 - The 2.88 MB floppy type is modelled in software only.

@@ -60,6 +60,11 @@ The same day, the same drive, a test ROM that sends one command for a run of sec
 - 30 December, with the WDAC280: CheckIt 3.0 passed its clock tests, the alarm included, and its system board tests. Our alarm test passed, our math coprocessor test had 44 passes, no failures and 1 part not run, and 113 files written to the disk were checked back without an error.
 - 30 December, with an 80 GB Seagate ST380215A: the size showed as 76319 MB, and the PC reached DOS on 7 of 7 cold starts.
 - 31 December: MS-DOS 6.22 started from the 1.2 MB drive, with the boot order "B: then C:".
+- 1 January 2027, with a build of the v0.95 release code: 2 of 2 cold starts after at least 40 minutes without power, and each time our benchmark ran to the end without a failed check.
+- 1 January: Ctrl+Alt+Del on the real keyboard restarted the PC, with the DOS prompt back in about 15 seconds.
+- 1 January: a 1.44 MB disk in drive A: was formatted with `/S`, 16 files were written to it and read back without a difference, and the PC started from it.
+
+Writing and reading a whole 1.2 MB disk is not confirmed. This PC's 5.25-inch drive had errors on its inner tracks (from about track 59), also with v0.93, and on 1 January a noise ended the floppy tests. It counts as needing repair.
 
 Keeping both floppy motors running when a program goes from one drive to the other (new in 0.95) is tested only in a software model so far.
 

@@ -5,8 +5,9 @@ Newest first. Each release's files are on the [releases page](https://github.com
 
 ## 0.95
 
-In preparation
+January 2027
 
+- The user guide now gives the One ROM setting to use when an 80287 is fitted: slow data pins at 2 mA. Without it, programs that use the math chip could crash on the test PB686.
 - A new page, [Everything you can set](docs/SETTINGS.md), lists every Setup setting with its choices, its default and which ROMs have it.
 - The start-up screen says things a little differently: the title names the board without "ROM for", a test build reads `v0.95-test` with its commit in brackets, the processor line reads `12 MHz (Fast)`, the memory line says which test ran (`Quick memory test` or `Thorough test`), port addresses end in "h", and the key line is `[DEL] Enter Setup` and `[F10] Boot Menu`, with the keys in yellow. The key line and a test build's first line read the same on COM1, so a script that waits for the old `Press DEL` text has to change. The [user guide](docs/USER-GUIDE.md#the-memory-numbers) now explains why a 640 KB PC shows 639 and 635 KB.
 - The real-time clock alarm works. Programs can set it and switch it off through the BIOS (INT 1Ah, functions 06h and 07h), and Atlas calls their alarm routine (INT 4Ah) when the time comes. Before, both calls answered "not supported", which is why CheckIt 3.0 failed its alarm test. On the PB686 a test build of 0.95 passed that test, and our own alarm test too.
