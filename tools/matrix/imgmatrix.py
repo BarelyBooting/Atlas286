@@ -25,7 +25,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent.parent
 sys.path.insert(0, str(ROOT / "tools"))
-import relcheck
+import relcheck, fixedmap
 
 
 class Refused(Exception):
@@ -84,6 +84,15 @@ def below(syms, tgt):
     return (best[0], tgt - best[1]) if best else None
 
 
+def in_block(syms, off):
+    """The declared block of entries.asm (tools/fixedmap.py BLOCKS, D434) whose code covers `off` in this image, else None: its start symbol is at the declared address and its end
+    symbol is past `off` and inside the limit.  The same rule as tests/test_m15_entries.py (DEVIATION)."""
+    for a, (lim, n) in fixedmap.BLOCKS.items():
+        if a < off < lim and syms.get(n) == a and off < (syms.get(n + "_end") or 0) <= lim:
+            return n
+    return None
+
+
 def classify_entry(img, off, names_at, syms=None):
     """What the bytes at image offset `off` are.  kind: jmp (E9 to a named handler), jmp-unnamed (E9, target is no symbol), fill (FFh), other."""
     b = img[off:off + 3]
@@ -123,6 +132,8 @@ def entry_facts(img, syms, claimed_addrs):
             continue
         f = classify_entry(img, off, names_at, syms)
         f["symbols"] = names_at.get(off, [])
+        if in_block(syms, off):
+            f["block"] = in_block(syms, off)
         if off == 0xFFF0:                                   # the reset vector is a far JMP (EA off seg), not a near one
             if img[off] == 0xEA:
                 tgt = int.from_bytes(img[off + 1:off + 3], "little")
@@ -341,6 +352,8 @@ def moved(full_facts, full_img, img, syms, addrs, full_syms=None, defs=None):
         x, y, off = f["entries"][a], full_facts["entries"][a], parse_addr(a)
         if off is None:
             continue
+        if (x.get("block") or x["kind"] == "fill") and (y.get("block") or y["kind"] == "fill"):      # nothing of Atlas is promised here: a block that covers the address may shift or end before it
+            continue
         why = [w for w, c in (("kind %s -> %s" % (y["kind"], x["kind"]), _norm_kind(x["kind"]) != _norm_kind(y["kind"])),
                               ("symbols at the address %s -> %s" % (y.get("symbols"), x.get("symbols")), x.get("symbols") is not None and y.get("symbols") is not None and x["symbols"] != y["symbols"]),
                               ("own check %s -> %s" % (y.get("ok"), x.get("ok")), "ok" in y and x.get("ok") != y.get("ok"))) if c]
@@ -411,6 +424,8 @@ def row_shape(e):
     m = re.search(r"::TABLE 0x[0-9A-Fa-f]+,\s*(\w+)", src)
     if m:
         return "table:" + m.group(1)
+    if "::BLOCK" in src:
+        return "block:" + fixedmap.BLOCKS[off][1]
     return ("iret" if "::IRET_AT" in src else "none" if "::DEVIATION" in src else {0xFFF0: "farjmp", 0xE05B: "code", 0xFFF5: "date", 0xFFFE: "model", 0xFFFF: "checksum"}.get(off, "jmp"))
 
 
@@ -430,10 +445,14 @@ def compare_entries(contract, facts_entries):
         if sh.startswith("table:"):
             has = k != "fill" and sh[6:] in f.get("symbols", [])
             txt = "%s at the address, symbol(s) here: %s (%s)" % ("data" if k != "fill" else "FFh fill", ", ".join(f.get("symbols", [])) or "none", f["bytes"])
+        elif sh.startswith("block:"):                       # 0.95 (D434): code or data some boards have here; a board without the block must show FFh
+            here = sh[6:] in f.get("symbols", [])
+            has = here == (k != "fill")
+            txt = "%s (%s)" % ("block %s" % sh[6:] if here and has else "no block %s in this build, FFh fill" % sh[6:] if has else "block %s and the bytes do not agree" % sh[6:], f["bytes"])
         elif sh == "iret":
             has, txt = k == "iret", "%s (%s)" % ("IRET (CFh)" if k == "iret" else k, f["bytes"])
         elif sh == "none":
-            has, txt = k != "fill", ("FFh fill (%s)" % f["bytes"]) if k == "fill" else "%s (%s)" % (k, f["bytes"])
+            has, txt = k != "fill" and not f.get("block"), ("FFh fill (%s)" % f["bytes"]) if k == "fill" else ("nothing of its own, inside block %s (%s)" % (f["block"], f["bytes"])) if f.get("block") else "%s (%s)" % (k, f["bytes"])
         elif sh in ("date", "model", "checksum"):
             has = bool(f.get("ok"))
             txt = {"date": "%r, the pinned date gives %r" % (f.get("text"), f.get("expect")), "model": "byte %s" % f["bytes"], "checksum": "byte %s, whole image sums to 0 mod 256: %s" % (f["bytes"], f.get("ok"))}[sh]

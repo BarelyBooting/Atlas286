@@ -158,7 +158,20 @@ for bd in BOARDS:
     mutate_row("R11", "iret", "present", lambda m2, o2: m2.__setitem__(o2, 0x90), "IRET byte replaced")
     mutate_row("R12", "model", "present", flip, "model byte changed")
     mutate_row("R13", "checksum", "present", flip, "checksum byte changed (whole image no longer sums to 0)")
-    mutate_row("R14", "none", "absent", lambda m2, o2: m2.__setitem__(o2, 0xE9), "a byte appears where the data file says nothing is")
+    none = [a2 for a2 in addrs if shape_of[a2] == "none"]
+    free, cov = [a2 for a2 in none if base["entries"][a2]["kind"] == "fill"], [a2 for a2 in none if base["entries"][a2].get("block")]
+    if not free and not cov: cannot("R14 " + bd, "no row claimed absent is free or inside a block")
+    for a2 in free[:1]:
+        mm = bytearray(img); mm[im.parse_addr(a2)] = 0xE9; f2 = facts(bytes(mm), syms)
+        check("R14 %s: a byte appears where the data file says nothing is at %s -> DISAGREE (baseline %s)" % (bd, a2, verdict(base, a2)), verdict(base, a2) == "AGREE" and verdict(f2, a2) == "DISAGREE", "image: %s" % next(x["image"] for x in f2["cmp"] if x["addr"] == a2))
+    for a2 in cov:                                          # 0.95: the address lies inside a declared block (D434). Without that block's end in the map the same bytes are unexplained
+        s2 = copy.deepcopy(syms); n2 = base["entries"][a2]["block"]; s2[n2 + "_end"] = im.parse_addr(a2); f2 = facts(img, s2)
+        check("R14b %s: %s is covered by block %s; with a block that ends before it -> DISAGREE (baseline %s)" % (bd, a2, n2, verdict(base, a2)), verdict(base, a2) == "AGREE" and verdict(f2, a2) == "DISAGREE", "image: %s" % next(x["image"] for x in f2["cmp"] if x["addr"] == a2))
+    blk = [a2 for a2 in addrs if shape_of[a2].startswith("block:")]
+    if not blk: cannot("R18 " + bd, "no block row in the data file")
+    for a2 in blk:                                          # the block row, both ways: a block wiped out, or bytes where the build has no block
+        o2 = im.parse_addr(a2); had = base["entries"][a2]["kind"] != "fill"; mm = bytearray(img); mm[o2:o2 + 8] = (b"\xff" if had else b"\x01") * 8; f2 = facts(bytes(mm), syms)
+        check("R18 %s: %s, %s -> DISAGREE (baseline %s)" % (bd, a2, "its block overwritten with FFh" if had else "bytes appear in a build without the block", verdict(base, a2)), verdict(base, a2) == "AGREE" and verdict(f2, a2) == "DISAGREE", "image: %s" % next(x["image"] for x in f2["cmp"] if x["addr"] == a2))
     # the stale rows this task fixed, driven the other way: the data file says the opposite of the bytes
     for tag, shape, claimed_now, claimed_wrong in (("R15", "iret", "present", "absent"),):
         c4 = copy.deepcopy(contract)
