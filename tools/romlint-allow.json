@@ -39,11 +39,13 @@
   {
    "board": "*",
    "match": "mon_cmds",
+   "needs": "mon_window",
    "reason": "serial monitor command table, CMD macro rows of name strings and handler words (src/core/serial.asm)"
   },
   {
    "board": "*",
    "match": "bda_tab",
+   "needs": "mon_window",
    "reason": "serial monitor BDA field table, BD macro rows of offsets and label strings (src/core/serial.asm)"
   },
   {

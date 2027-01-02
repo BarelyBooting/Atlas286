@@ -133,6 +133,12 @@ def speed_ctl(board, root=ROOT):
     return p.exists() and re.search(r'^\s*%define\s+ATLAS_SPEED_CTL\b', p.read_text(encoding='utf-8'), re.M) is not None
 
 
+def atapi_on(board, root=ROOT):
+    """0.96: the board has the CD-ROM and Zip code (ATLAS_ATAPI in its profile.inc): only such a board has the two "Boot from" rows"""
+    p = pathlib.Path(root) / 'boards' / board / 'profile.inc'
+    return p.exists() and re.search(r'^\s*%define\s+ATLAS_ATAPI\b', p.read_text(encoding='utf-8'), re.M) is not None
+
+
 def timing_on(board, root=ROOT):
     """0.95: the Chipset page has the wait states and the bus clock (ATLAS_TIMING in the board's profile.inc, and no -DM19_NO_TIMING)"""
     p = pathlib.Path(root) / 'boards' / board / 'profile.inc'
@@ -161,7 +167,7 @@ def mfmset_off(board, root=ROOT):
 
 def read_setup(path, board='pb686'):
     """-> dict(pages=[(label, [FLD,...])], labels={u_x: text}, enums={name: [labels]}, text=<source>)"""
-    text = uxpbranch.assembled_text(pathlib.Path(path).read_text(encoding='utf-8'), uxp_off(), uxp2_off(), beep_off(), fps1_off(), fd06_off(), relabel_off(), abswap_off(), not speed_ctl(board), mfmset_off(board), v095(), not shadow_on(board), not timing_on(board))     # M15 UXP, UXP2, M17 B2-16, FPS-1, M18 FD-06: only what this build assembles
+    text = uxpbranch.assembled_text(pathlib.Path(path).read_text(encoding='utf-8'), uxp_off(), uxp2_off(), beep_off(), fps1_off(), fd06_off(), relabel_off(), abswap_off(), not speed_ctl(board), mfmset_off(board), v095(), not shadow_on(board), not timing_on(board), not atapi_on(board))     # M15 UXP, UXP2, M17 B2-16, FPS-1, M18 FD-06: only what this build assembles
     lines = text.splitlines()
     labels = {}
     for ln in lines:
@@ -260,7 +266,8 @@ def facts(setup, root):
     f['DEF_BOOT'] = enum_default(setup, dt, 'u_boot')
     ser = enum_default(setup, dt, 'u_smir')
     f['DEF_SERIAL'] = ser if ser == 'Off' else 'On at ' + ser
-    f['DEF_MON'] = enum_default(setup, dt, 'u_smon')
+    if any(fld[0] == 'u_smon' for _, rows in setup['pages'] for fld in rows):      # 0.96: the row is there only with -DATLAS_MONITOR
+        f['DEF_MON'] = enum_default(setup, dt, 'u_smon')
     # the clock after "RTC lost power": the `mov byte [es:SHB + n], v` lines between `jz .nortc` and `.nortc:` in cmos_post
     blk = cmos.split('jz .nortc', 1)[1].split('.nortc:', 1)[0]
     r = {int(a): int(b, 0) for a, b in re.findall(r'mov byte \[es:SHB \+ (\d+)\],\s*(0x[0-9A-Fa-f]+|\d+)', blk)}
@@ -302,19 +309,19 @@ def parse_help(text, where='help.txt'):
         if not ln.strip() or ln.startswith('#'):
             continue
         if ln.startswith('= "'):
-            if not re.fullmatch(r'= "[^"\']{2,}"', ln):
+            if not re.fullmatch(r'= "[^"\']{2,}"( \| (has|not)=(%s))?' % '|'.join(tuple(uxpbranch.V095_NEEDS) + uxpbranch.OPT_IN), ln):
                 raise Refused('%s:%d: bad phrase (want `= "<two or more characters, no quotes>"`)' % (where, n))
             cur = None
             continue
         if ln[0] in '@$' and (len(ln) == 1 or ln[1] == ' '):
             parts = [p.strip() for p in ln[1:].split('|')]
-            boards, uxp, uxp2, beep, fps1, fd06, relabel, abswap, timing, mfm = (None,) * 10
+            boards, uxp, uxp2, beep, fps1, fd06, relabel, abswap, timing, mfm, atapi = (None,) * 11
             has = {}
-            while parts and re.fullmatch(r'(has|not)=(%s)' % '|'.join(uxpbranch.V095_NEEDS), parts[-1]):      # v0.95: `| has=BBOOT_ON` / `| not=BBOOT_ON`, last on the line
+            while parts and re.fullmatch(r'(has|not)=(%s)' % '|'.join(tuple(uxpbranch.V095_NEEDS) + uxpbranch.OPT_IN), parts[-1]):      # v0.95: `| has=BBOOT_ON` / `| not=BBOOT_ON`, last on the line
                 k, _, v = parts.pop().partition('=')
                 has[v] = k == 'has'
             while parts and (parts[-1].startswith('board=') or parts[-1].startswith('uxp=') or parts[-1].startswith('uxp2=') or parts[-1].startswith('beep=') or parts[-1].startswith('fps1=')
-                             or parts[-1].startswith('fd06=') or parts[-1].startswith('relabel=') or parts[-1].startswith('abswap=') or parts[-1].startswith('timing=') or parts[-1].startswith('mfm=')):
+                             or parts[-1].startswith('fd06=') or parts[-1].startswith('relabel=') or parts[-1].startswith('abswap=') or parts[-1].startswith('timing=') or parts[-1].startswith('mfm=') or parts[-1].startswith('atapi=')):
                 q = parts.pop()
                 if q.startswith('board='):
                     boards = set(q[6:].split(','))
@@ -336,16 +343,18 @@ def parse_help(text, where='help.txt'):
                     abswap = q[7:]
                 elif q in ('mfm=on', 'mfm=off'):
                     mfm = q[4:]
+                elif q in ('atapi=on', 'atapi=off'):
+                    atapi = q[6:]
                 else:
                     raise Refused('%s:%d: bad qualifier `%s` (want uxp=on, uxp=off, uxp2=on, uxp2=off, beep=on, beep=off, fps1=on or fps1=off)' % (where, n, q))
             if ln[0] == '@':
                 if len(parts) != 2 or not re.fullmatch(r'(\d+|C)\.(\d+|\*)', parts[0]):
                     raise Refused('%s:%d: bad item header (want `@ <page>.<row> | <label>`)' % (where, n))
-                cur = dict(mfm=mfm, kind='@', key=parts[0], label=parts[1], boards=boards, uxp=uxp, uxp2=uxp2, beep=beep, fps1=fps1, fd06=fd06, relabel=relabel, abswap=abswap, timing=timing, has=has, lines=[], lineno=n)
+                cur = dict(atapi=atapi, mfm=mfm, kind='@', key=parts[0], label=parts[1], boards=boards, uxp=uxp, uxp2=uxp2, beep=beep, fps1=fps1, fd06=fd06, relabel=relabel, abswap=abswap, timing=timing, has=has, lines=[], lineno=n)
             else:
                 if len(parts) != 1 or not re.fullmatch(r'[a-z][a-z0-9_]*', parts[0]):
                     raise Refused('%s:%d: bad string header (want `$ <id>`, lower case letters, digits, _)' % (where, n))
-                cur = dict(mfm=mfm, kind='$', key=parts[0], label=None, boards=boards, uxp=uxp, uxp2=uxp2, beep=beep, fps1=fps1, fd06=fd06, relabel=relabel, abswap=abswap, timing=timing, has=has, lines=[], lineno=n)
+                cur = dict(atapi=atapi, mfm=mfm, kind='$', key=parts[0], label=None, boards=boards, uxp=uxp, uxp2=uxp2, beep=beep, fps1=fps1, fd06=fd06, relabel=relabel, abswap=abswap, timing=timing, has=has, lines=[], lineno=n)
             recs.append(cur)
         else:
             if cur is None:
@@ -354,11 +363,15 @@ def parse_help(text, where='help.txt'):
     return recs
 
 
-def phrases(text):
-    """the `= "<phrase>"` lines of help.txt, in order: phrase n is the byte 80h + n in a packed text"""
-    p = re.findall(r'^= "(.*)"\r?$', text, re.M)
-    if len(p) > 128 or len(set(p)) != len(p):
-        raise Refused('%d phrases, %d different: at most 128, each once' % (len(p), len(set(p))))
+def phrases(text, every=False):
+    """the `= "<phrase>"` lines of help.txt, in order: phrase n is the byte 80h + n in a packed text. A `| has=NAME` / `| not=NAME` phrase of a build that does
+    not have it keeps its number and is empty (every=True: all of them, for reading any build's image)"""
+    have = v095()
+    found = re.findall(r'^= "(.*?)"(?: \| (has|not)=(\w+))?\r?$', text, re.M)
+    p = [t if every or not k or (n in have) == (k == 'has') else '' for t, k, n in found]
+    some = [t for t in p if t]
+    if len(p) > 128 or len(set(some)) != len(some):
+        raise Refused('%d phrases, %d different: at most 128, each once' % (len(some), len(set(some))))
     return p
 
 
@@ -398,6 +411,8 @@ def pack(t, ph, self_=None):
 def _starts(ph):
     d = {}
     for n, p in enumerate(ph):
+        if not p:                                       # a phrase this build does not have: its number is taken, nothing is packed with it
+            continue
         if len(p) < 2:
             raise Refused('phrase %r: at least two characters' % p)
         d.setdefault(p[:2], []).append((p, n))
@@ -412,7 +427,7 @@ def phrase_table(ph):
 def expand(data, text=None):
     """bytes of an image or of a packed text -> the same with every phrase written out, for tests that look for a help text in a ROM. A code byte that happens to be 80h + n
     is replaced too, so the result is for searching only, not for offsets."""
-    ph = phrases((ROOT / 'src/setup/help.txt').read_text(encoding='utf-8') if text is None else text)
+    ph = phrases((ROOT / 'src/setup/help.txt').read_text(encoding='utf-8') if text is None else text, every=True)
     return re.sub(rb'[\x80-\xff]', lambda m: ph[m[0][0] - 0x80].encode() if m[0][0] - 0x80 < len(ph) else m[0], data)
 
 
@@ -442,7 +457,7 @@ def resolve(help_text, setup, board, root=ROOT, where='help.txt'):
     state7 = 'off' if abswap_off() else 'on'
     state8 = 'off' if mfmset_off(board) else 'on'
     recs = [r for r in recs if r.get('uxp') in (None, state) and r.get('uxp2') in (None, state2) and r.get('beep') in (None, state3) and r.get('fps1') in (None, state4)
-            and r.get('timing') in (None, 'on' if timing_on(board, root) else 'off') and r.get('fd06') in (None, state5) and r.get('relabel') in (None, state6) and r.get('abswap') in (None, state7) and r.get('mfm') in (None, state8) and all((n in v095()) == w for n, w in r.get('has', {}).items())]          # M15 UXP, UXP2, M17 B2-16, FPS-1: a record for the other switch state belongs to the other build
+            and r.get('timing') in (None, 'on' if timing_on(board, root) else 'off') and r.get('fd06') in (None, state5) and r.get('relabel') in (None, state6) and r.get('abswap') in (None, state7) and r.get('mfm') in (None, state8) and r.get('atapi') in (None, 'on' if atapi_on(board, root) else 'off') and all((n in v095()) == w for n, w in r.get('has', {}).items())]          # M15 UXP, UXP2, M17 B2-16, FPS-1: a record for the other switch state belongs to the other build
     items = item_list(setup)
     fl = facts(setup, root)
     keys = {'%d.%d' % (p, r): (lab, fld) for p, r, lab, fld in items}
@@ -565,7 +580,7 @@ def build(help_text, setup, board, root=ROOT, where='help.txt'):
             out.append('hs_%s: %s' % (s, db(schosen[s]['text'][0])))
     if ph:
         out.append('hp_tab:')
-        out += ['        db %d, %s' % (len(q), db(p, False, p)) for p, q in zip(ph, phrase_table(ph))]
+        out += ['        db %d, %s' % (len(q), db(p, False, p)) if q else '        db 0' for p, q in zip(ph, phrase_table(ph))]
         us = ustrings(setup, root)
         out[1:1] = ['%ifdef HELP_DEFS'] + [x for n, t in us.items() for x in ("%%define UT_%s '%s'" % (n, t), '%%define UP_%s %s' % (n, db(arrows(t), False)))] + ['%macro HELP_CHIPSET 0'] + gap + ['%endmacro', '%else']
         out.append('%endif')

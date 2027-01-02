@@ -100,12 +100,22 @@ CHIP_F    equ 0x136             ; byte: chipset settings in this start (src/chip
 %ifndef M14_NO_A15
 %ifndef M14_NO_A16
 %define HD_SMALL
+%ifndef M20_NO_MULT
+%define HD_MUL                   ; 0.96: block mode (READ/WRITE MULTIPLE) for runs of two or more sectors
 %endif
 %endif
 %endif
 %endif
 %endif
 %endif
+%endif
+%endif
+
+; CMOS 3Ch is shared: bits 2-0 the COM1 rate, bits 4-3 two settings of 0.96 (SET97_ON, rom.asm), bit 5 no block mode (0.96, BLKSET_ON, rom.asm), bits 7-6 the MFM disks (0.95). RATE_MASK: a reader of the rate masks it.
+%ifdef MFM_ON
+%define RATE_MASK
+%elifdef BLKSET_ON
+%define RATE_MASK
 %endif
 
 ; POPF_I: load the flags on the stack, as POPF does, through an IRET (popf_i, svc.asm). Intel's 80286 B-2/B-3 information sheet (21 November 1984, item 4):
@@ -146,6 +156,7 @@ PRIV_HOME equ 0x12              ; F-5170-PRIVLOC: M19_BASEMEM boards keep the bl
 %define M19_BASEMEM
 %endif
 %endif
+; ATLAS_MONITOR (0.96; off by default): the ROM monitor on COM1 and the console redirection (src/core/serial.asm), their Setup rows and help. Used with -DATLAS_MONITOR.
 ; CON_RED_Q: ZF clear = the console is redirected to COM1. DS = 40h; keeps every register.
 %macro CON_RED_Q 0
 %ifdef RED_HINT
@@ -186,9 +197,11 @@ PRIV_HOME equ 0x12              ; F-5170-PRIVLOC: M19_BASEMEM boards keep the bl
 ; looked the block up only to read CON_RED = 0 there. The rule: bit 0 clear = redirection is off, no look-up; bit 0 set = ask the block, through the checked look-up as
 ; before. So a value a program leaves in 40:12 can at most cost that look-up again or end the redirection; it can never start one. The locator ignores bit 0 and
 ; still refuses bits 7 and 3-1, a zero code and a wrong header. priv_home writes the whole byte (bit 0 clear) on every POST; only ser_init sets bit 0, later.
+%ifdef ATLAS_MONITOR
 %ifndef M19_NO_PRIVLOC
 %ifndef M19_NO_REDHINT
 %define RED_HINT
+%endif
 %endif
 %endif
 %ifdef RED_HINT
@@ -340,7 +353,7 @@ AT_SHIFT  equ 0x24              ; ATAPI sector size shift of the INT 13h call in
 HD_PRES   equ 0x25              ; M12 (D43, D45): number of ATA hard disks EXPOSED as INT 13h fixed disks 80h.. (0, 1 or 2; was 0/1). 40:75 counts fixed disks, HD + Zip
 NMI_FLG   equ 0x26              ; 1 once POST is over (NMI may be unmasked)
 AT_CUR    equ 0x27              ; ATAPI device index (0 master, 1 slave) of the INT 13h call in progress
-CON_RED   equ 0x28              ; serial: INT 10h console redirected to COM1
+CON_RED   equ 0x28              ; serial: INT 10h console redirected to COM1 (-DATLAS_MONITOR only; otherwise reserved, not to be reused)
 AT_T0     equ 0x29              ; type of ATAPI device 0: 0 none, 1 CD-ROM, 2 Zip-class
 AT_T1     equ 0x2A              ; ... device 1
 AT_CHG    equ 0x2B              ; bit n = device n reported UNIT ATTENTION since last consumed
@@ -511,6 +524,7 @@ RTC_SV2   equ 0x149             ; M15 RTCCLN: master 8259 mask bit 2 (IRQ2, the 
 ; arrays above have four entries here; with -DM18_NO_FD13 they stay where they were (3Eh, 140h, 142h). HD_UNIT and HD_CUR hold a unit 0-3; HD_CUR is 0 at rest (INT 13h sets it back).
 HD_ST     equ 0x150             ; M18 FD-13: 4 bytes (150-153): HD_ST (M12, D43; meanings as above) of units 0-3
 PH_HDS    equ 0x154             ; M18 FD-13: 4 bytes (154-157): PH_HDS (M14 A15) of units 0-3
+HD_BLK    equ 0x140             ; 0.96: 4 bytes (140-143, the old places of PH_HDS and PH_SPT): sectors a block of units 0-3 as the drive took them (SET MULTIPLE MODE), 0 or 1 = none
 PH_SPT    equ 0x158             ; M18 FD-13: 4 bytes (158-15B): PH_SPT (M14 A15) of units 0-3
                                 ; v0.95: 1 with PH_HDS = 0: an LBA unit whose geometry came from its partition table (part_geo); Setup says so
 %endif
@@ -524,6 +538,11 @@ OSH_OPEN  equ 0x14A             ; M15 OSH: the INT 15h 90h waits now open, one b
 %ifndef M19_NO_ABSWAP
 FD_SWAP   equ 0x15C             ; M19 A:/B: swap (tools/m19_changes.json): 1 = INT 13h floppy drive N is the drive on select line N XOR 1, 0 = straight. Set by fd_init at every
                                 ; POST from CMOS 3Bh bit 3 (fd_swapt); read by FDPHYS (src/storage/floppy.inc). 1 only with both drives set in CMOS 10h
+%endif
+
+%ifdef SET97_ON
+HD_OPT    equ 0x15D             ; 0.96: byte: the HO_ bits of src/core/rom.asm. Bits 3-0: from IDENTIFY (hd_unit), used only with bit 7, which set97_post sets when Setup's "Drive write cache" is Off;
+                                ; one is cleared when its drive refuses. Bits 6-4: three more settings as they were at this start
 %endif
 
 %ifndef M19_NO_CARD04

@@ -112,7 +112,8 @@ def floppy_post(image, sy):
     try:
         c = cmos_default(); c[0x10] = 4 << 4; fix_sums(c)
         m = RFL(image, sy, c, ram_kb=640)
-        m.uc.mem_write(0xF0000 + sy['mon_window'], bytes([0xC3])); m.uc.mem_write(0xF0000 + sy['post_setup_hook'], bytes([0xC3]))
+        if 'mon_window' in sy: m.uc.mem_write(0xF0000 + sy['mon_window'], bytes([0xC3]))
+        m.uc.mem_write(0xF0000 + sy['post_setup_hook'], bytes([0xC3]))
         m.add_card(0x3D4)
         cs, ip = m.boot(0xF0000 + sy['int19'], max_insn=60_000_000)
         m.reached = (cs << 4) + ip == 0xF0000 + sy['int19']

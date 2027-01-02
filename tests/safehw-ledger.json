@@ -30,12 +30,18 @@
       "0xC0": "CFA ERASE SECTORS", "0xCF": "WRITE STREAM"
     },
     "note_denied": "A denied byte is a FAIL even if someone adds it to the capabilities below: the test refuses a ledger that lists a denied byte. 30h (WRITE SECTORS) is deliberately NOT denied: it is the one media-modifying command, allowed for exactly one emitter. 0x42 is listed because READ VERIFY EXT is not used; plain VERIFY (40h) is.",
+    "denied_allowed": [["m3a_ata_write", "0xC5"], ["hd_ncmd", "0xC6"], ["hd_ncmd", "0xEF"]],
+    "note_denied_allowed": "0.96, 2026-12-31, block mode: WRITE MULTIPLE (C5h) and SET MULTIPLE MODE (C6h) stay denied everywhere except in the one routine named here for each. WRITE MULTIPLE writes what WRITE SECTORS writes, with one DRQ for several sectors. SET MULTIPLE MODE changes a setting that the drive forgets at power-off. 0.96, 2027-01-01, one of the four settings approved that day: SET FEATURES (EFh) in hd_ncmd, always with subcommand 82h (write cache off), only when Setup says Off and IDENTIFY names a write cache; the drive forgets it at power-off.",
     "capabilities": [
+      {"name": "READ MULTIPLE", "byte": "0xC4", "class": "read", "emitters": ["m3a_ata_read"], "paths": "as READ SECTORS, two sectors or more, a drive that accepted SET MULTIPLE MODE"},
+      {"name": "WRITE MULTIPLE", "byte": "0xC5", "class": "write", "emitters": ["m3a_ata_write"], "paths": "as WRITE SECTORS, two sectors or more, a drive that accepted SET MULTIPLE MODE"},
+      {"name": "SET MULTIPLE MODE", "byte": "0xC6", "class": "init", "emitters": ["hd_ncmd"], "paths": "detection, disk reset, INT 13h AH=14h, and after a refused run", "callers": {"hd_ncmd": ["hd_idp", "hd_mult", "hd_wcoff"]}},
+      {"name": "SET FEATURES 82h", "byte": "0xEF", "class": "init", "emitters": ["hd_ncmd"], "paths": "Setup, Drive write cache = Off: POST, disk reset, INT 13h AH=14h", "callers": {"hd_wcoff": ["hd_reset", "hd_wcch"], "hd_wcch": ["atp_diag", "hd_diag", "set97_post"]}},
       {"name": "IDENTIFY DEVICE", "byte": "0xEC", "class": "identify", "emitters": ["m3a_ata_identify"], "paths": "disk detection (hd_unit)", "callers": {"m3a_ata_identify": ["hd_unit"]}},
       {"name": "READ SECTORS", "byte": "0x20", "class": "read", "emitters": ["m3a_ata_read"], "paths": "INT 13h read (xfer mode 0), boot read, detection reads", "callers": {"m3a_ata_read": ["xfer", "part_geo"]}, "note": "part_geo (v0.95, src/storage/partgeo.inc): POST reads sector 0 and the first partition's boot sector of each LBA disk, to see the geometry it was partitioned with. Two reads at most, no write."},
       {"name": "READ VERIFY SECTORS", "byte": "0x40", "class": "verify", "emitters": ["m3a_ata_verify"], "paths": "INT 13h verify (xfer mode 2)", "callers": {"m3a_ata_verify": ["xfer"]}},
       {"name": "WRITE SECTORS", "byte": "0x30", "class": "write", "emitters": ["m3a_ata_write"], "paths": "INT 13h write only: AH=03h and AH=43h", "callers": {"m3a_ata_write": ["xfer"]}},
-      {"name": "INITIALIZE DEVICE PARAMETERS", "byte": "0x91", "class": "init", "emitters": ["hd_idp"], "paths": "initialisation: hd_reset, hd_unit (geometry), INT 13h AH=09h", "callers": {"hd_idp": ["hd_reset", "hd_unit", "int13"]}},
+      {"name": "INITIALIZE DEVICE PARAMETERS", "byte": "0x91", "class": "init", "emitters": ["hd_ncmd"], "paths": "initialisation: hd_reset, hd_unit (geometry), INT 13h AH=09h", "callers": {"hd_idp": ["hd_reset", "hd_unit", "int13"]}},
       {"name": "EXECUTE DEVICE DIAGNOSTIC", "byte": "0x90", "class": "init", "emitters": ["hd_edd"], "paths": "initialisation and INT 13h AH=14h", "callers": {"hd_edd": ["atp_diag", "hd_diag"]}},
       {"name": "SEEK", "byte": "0x70", "class": "seek", "emitters": ["hd_seek"], "callers": {"hd_seek": ["int13"]}, "paths": "INT 13h AH=0Ch and 47h on an ATA disk, after the range and ready checks", "note": "0.95, 2026-12-30: moves the heads only, no data. An aborted command is success. MFM disks have their own SEEK below."},
       {"name": "RECALIBRATE", "byte": "0x10", "class": "seek", "emitters": ["hd_seek"], "paths": "INT 13h AH=11h on an ATA disk, after the ready check", "note": "0.95, 2026-12-30: as SEEK."},
@@ -75,7 +81,7 @@
     "unreferenced_emitters": {},
     "dead_code_asserted": {},
     "unreachable_without_atapi": {"atapi_init": "assembled on boards whose profile does not define ATLAS_ATAPI, where POST never calls it; found 2026-12-29 by the check on every ATA command emitter. With ATLAS_ATAPI it must be reached"},
-    "disk_family_emitters_expected": ["m3a_ata_identify", "m3a_ata_read", "m3a_ata_verify", "m3a_ata_write", "hd_idp", "hd_edd", "hd_seek"],
+    "disk_family_emitters_expected": ["m3a_ata_identify", "m3a_ata_read", "m3a_ata_verify", "m3a_ata_write", "hd_ncmd", "hd_edd", "hd_seek"],
     "atapi_family_emitters_expected": ["atapi_cmd", "atapi_init", "atapi_reset", "atp_reset"],
     "caller_dispatch": {
       "routine": "int13",
@@ -129,7 +135,7 @@
     "helper_callers": {
       "cmos_wr": {
         "cmos_commit": ["0x0E", "var"], "rtc_write": ["0x0B", "var"], "cmos_post": ["0x0A", "0x0B", "0x32"],
-        "dow_fix": ["0x06", "0x0B"], "mt_pm": ["0x0F"], "mt_report": ["0x30", "0x31"], "c_cmos": ["var"], "rtc_runa": ["0x0A"],
+        "dow_fix": ["0x06", "0x0B"], "mt_pm": ["0x0F"], "mt_report": ["0x30", "0x31"], "rtc_runa": ["0x0A"],
         "shadow_post": ["0x35"], "tm_mark": ["0x34"], "tm_clear": ["0x34", "0x36", "0x37"],
         "top_put": ["0x3B", "0x3E", "0x3F"]
       },
@@ -270,8 +276,14 @@
     "note": "OUT sites whose DX is a base loaded from a table or a register (UART, CRTC and LPT bases from the BDA, or an argument): not resolvable by a straight DX walk. Each is pinned by routine; the test also refuses the routine if its body names a sensitive port or calls a sensitive-port helper, and refuses an unresolved emitter in any routine not listed. The proof that these never reach 1F7h/3F5h/70h/71h/64h rests on the BDA bases being 3F8/2F8 (COM), 3B4/3D4 (CRTC), 378 (LPT); that is stated, not measured here.",
     "routines": {
       "c1_setmode": "CRTC base from the BDA (40:63)", "crtc_probe": "CRTC base by probe", "crtc_wr": "CRTC base in DX argument", "vid_mode": "CRTC mode register = base + 4",
-      "int14": "UART base from the BDA", "ser_init": "UART base argument", "ser_probe": "UART probe", "ser_tx": "UART base from the BDA", "mout": "monitor console UART",
+      "int14": "UART base from the BDA", "ser_init": "UART base argument", "ser_probe": "UART probe", "ser_tx": "UART base from the BDA",
       "int17": "LPT base from the BDA", "lpt_init": "LPT base from a table", "nmi_report": "monitor console UART", "setup_main": "CRTC base from the BDA (40:63)"
     }
+  },
+  "monitor": {
+    "define": "ATLAS_MONITOR",
+    "note": "0.96: the ROM monitor on COM1 is off unless -DATLAS_MONITOR is given; its CMOS write (the cmos set command) and its console UART output are ledgered only for such a build",
+    "helper_callers": {"cmos_wr": {"c_cmos": ["var"]}},
+    "unresolved_dx_routines": {"mout": "monitor console UART"}
   }
 }

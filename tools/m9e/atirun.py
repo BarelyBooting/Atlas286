@@ -14,7 +14,7 @@ def run(defs=(), mono=False, ee=None, audit=False, rom=None, max_insn=400_000_00
     ports = atiemu.AtiPorts() if rom is None or len(rom) > 4096 else atiemu.NullPorts()
     ports.ee_words = ee
     m = atiemu.make_machine(Machine, img, syms, cmos_default(), ports, rom)
-    m.uc.mem_write(0xF0000 + syms['mon_window'], bytes([0xC3]))
+    if 'mon_window' in syms: m.uc.mem_write(0xF0000 + syms['mon_window'], bytes([0xC3]))
     m.uc.mem_write(0xF0000 + syms['post_setup_hook'], bytes([0xC3]))
     st = {'insn': 0, 'rombytes': 0, 'j': None, 'first': None, 'writes8a': []}
     bk = 0xF0000 + syms['entry.back']

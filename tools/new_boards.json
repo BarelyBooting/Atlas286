@@ -63,10 +63,52 @@
      "by": "asked for by the coordinating session, 2026-12-28, for v0.94"
     },
     {
-     "commit": "f022232",
+     "commit": "213114d",
      "date": "2026-12-31",
      "reason": "version 0.95: the items under 0.95 in CHANGELOG.md, each behind its switch in tools/m19_changes.json; with every switch added since 0.94 defined, this board builds the 0.94 bytes (b6d9394) outside the stamp",
-     "by": "asked for by the coordinating session, 2026-12-31, for v0.95"
+     "by": "added by the test-repair lane for v0.95, 2026-12-31; not separately accepted by the owner"
+    },
+    {
+     "commit": "e1b0430",
+     "date": "2026-12-31",
+     "reason": "version 0.96: the ROM monitor on COM1, console redirection to COM1 and their two Setup rows are not in the image unless -DATLAS_MONITOR is given; this commit also holds the block mode change of 6ff035d and 8950fdb, which had no declaration of its own",
+     "by": "the owner's decision of 2026-12-31 for version 0.96"
+    },
+    {
+     "commit": "584af65",
+     "date": "2026-12-31",
+     "reason": "version 0.96, the disk and video changes merged with the above: each drive command byte at its own OUT (f3d8c04), faster scroll, clear, teletype and write string on CGA, MDA and Hercules cards (3069ae4), 29 instructions fewer in a one-sector disk call (03eeb16)",
+     "by": "the owner's decision of 2026-12-31 for version 0.96"
+    },
+    {
+     "commit": "525536f",
+     "date": "2027-01-01",
+     "reason": "version 0.96: the one-sector disk shortcut (03eeb16, named in the entry above) is taken out again; the three files it changed are as before it",
+     "by": "Claude, in the work on version 0.96 the owner approved on 2026-12-31"
+    },
+    {
+     "commit": "010c2ad",
+     "date": "2027-01-01",
+     "reason": "version 0.96: the end-of-write DRQ check only after WRITE MULTIPLE, and cld for every sector of a block read",
+     "by": "Claude, in the work on version 0.96 the owner approved on 2026-12-31"
+    },
+    {
+     "commit": "bb53701",
+     "date": "2027-01-01",
+     "reason": "version 0.96: the Setup row \"Fast disk transfers\" (CMOS 3Ch bit 5, set = no block mode), and the COM1 rate in the same byte is read without the other bits",
+     "by": "the owner's yes of 2027-01-01 to a Setup choice for block mode"
+    },
+    {
+     "commit": "b143130",
+     "date": "2027-01-01",
+     "reason": "version 0.96: Setup has no \"Boot from CD-ROM\" and \"Boot from Zip\" rows on a board without the CD-ROM and Zip code; the two settings in CMOS stay as they are",
+     "by": "asked for by the coordinating session, 2027-01-01, for v0.96"
+    },
+    {
+     "commit": "8ba2e9a",
+     "date": "2027-01-01",
+     "reason": "version 0.96: four Setup settings, all off or as before by default: keyboard repeat (CMOS 3Ch bit 4), boot sector write warning (3Ch bit 3), drive write cache (38h bit 4), pause on the start-up report (38h bit 3)",
+     "by": "the four settings, approved 2027-01-01"
     }
    ]
   },
@@ -131,10 +173,52 @@
      "by": "asked for by the coordinating session, 2026-12-28, for v0.94"
     },
     {
-     "commit": "f022232",
+     "commit": "213114d",
      "date": "2026-12-31",
      "reason": "version 0.95: the items under 0.95 in CHANGELOG.md, each behind its switch in tools/m19_changes.json; with every switch added since 0.94 defined, this board builds the 0.94 bytes (b6d9394) outside the stamp",
-     "by": "asked for by the coordinating session, 2026-12-31, for v0.95"
+     "by": "added by the test-repair lane for v0.95, 2026-12-31; not separately accepted by the owner"
+    },
+    {
+     "commit": "e1b0430",
+     "date": "2026-12-31",
+     "reason": "version 0.96: the ROM monitor on COM1, console redirection to COM1 and their two Setup rows are not in the image unless -DATLAS_MONITOR is given; this commit also holds the block mode change of 6ff035d and 8950fdb, which had no declaration of its own",
+     "by": "the owner's decision of 2026-12-31 for version 0.96"
+    },
+    {
+     "commit": "584af65",
+     "date": "2026-12-31",
+     "reason": "version 0.96, the disk and video changes merged with the above: each drive command byte at its own OUT (f3d8c04), faster scroll, clear, teletype and write string on CGA, MDA and Hercules cards (3069ae4), 29 instructions fewer in a one-sector disk call (03eeb16)",
+     "by": "the owner's decision of 2026-12-31 for version 0.96"
+    },
+    {
+     "commit": "525536f",
+     "date": "2027-01-01",
+     "reason": "version 0.96: the one-sector disk shortcut (03eeb16, named in the entry above) is taken out again; the three files it changed are as before it",
+     "by": "Claude, in the work on version 0.96 the owner approved on 2026-12-31"
+    },
+    {
+     "commit": "010c2ad",
+     "date": "2027-01-01",
+     "reason": "version 0.96: the end-of-write DRQ check only after WRITE MULTIPLE, and cld for every sector of a block read",
+     "by": "Claude, in the work on version 0.96 the owner approved on 2026-12-31"
+    },
+    {
+     "commit": "bb53701",
+     "date": "2027-01-01",
+     "reason": "version 0.96: the Setup row \"Fast disk transfers\" (CMOS 3Ch bit 5, set = no block mode), and the COM1 rate in the same byte is read without the other bits",
+     "by": "the owner's yes of 2027-01-01 to a Setup choice for block mode"
+    },
+    {
+     "commit": "b143130",
+     "date": "2027-01-01",
+     "reason": "version 0.96: Setup has no \"Boot from CD-ROM\" and \"Boot from Zip\" rows on a board without the CD-ROM and Zip code; the two settings in CMOS stay as they are",
+     "by": "asked for by the coordinating session, 2027-01-01, for v0.96"
+    },
+    {
+     "commit": "8ba2e9a",
+     "date": "2027-01-01",
+     "reason": "version 0.96: four Setup settings, all off or as before by default: keyboard repeat (CMOS 3Ch bit 4), boot sector write warning (3Ch bit 3), drive write cache (38h bit 4), pause on the start-up report (38h bit 3)",
+     "by": "the four settings, approved 2027-01-01"
     }
    ]
   },
@@ -175,10 +259,52 @@
      "by": "asked for by the coordinating session, 2026-12-28, for v0.94"
     },
     {
-     "commit": "f022232",
+     "commit": "213114d",
      "date": "2026-12-31",
      "reason": "version 0.95: the items under 0.95 in CHANGELOG.md, each behind its switch in tools/m19_changes.json; with every switch added since 0.94 defined, this board builds the 0.94 bytes (b6d9394) outside the stamp",
-     "by": "asked for by the coordinating session, 2026-12-31, for v0.95"
+     "by": "added by the test-repair lane for v0.95, 2026-12-31; not separately accepted by the owner"
+    },
+    {
+     "commit": "e1b0430",
+     "date": "2026-12-31",
+     "reason": "version 0.96: the ROM monitor on COM1, console redirection to COM1 and their two Setup rows are not in the image unless -DATLAS_MONITOR is given; this commit also holds the block mode change of 6ff035d and 8950fdb, which had no declaration of its own",
+     "by": "the owner's decision of 2026-12-31 for version 0.96"
+    },
+    {
+     "commit": "584af65",
+     "date": "2026-12-31",
+     "reason": "version 0.96, the disk and video changes merged with the above: each drive command byte at its own OUT (f3d8c04), faster scroll, clear, teletype and write string on CGA, MDA and Hercules cards (3069ae4), 29 instructions fewer in a one-sector disk call (03eeb16)",
+     "by": "the owner's decision of 2026-12-31 for version 0.96"
+    },
+    {
+     "commit": "525536f",
+     "date": "2027-01-01",
+     "reason": "version 0.96: the one-sector disk shortcut (03eeb16, named in the entry above) is taken out again; the three files it changed are as before it",
+     "by": "Claude, in the work on version 0.96 the owner approved on 2026-12-31"
+    },
+    {
+     "commit": "010c2ad",
+     "date": "2027-01-01",
+     "reason": "version 0.96: the end-of-write DRQ check only after WRITE MULTIPLE, and cld for every sector of a block read",
+     "by": "Claude, in the work on version 0.96 the owner approved on 2026-12-31"
+    },
+    {
+     "commit": "bb53701",
+     "date": "2027-01-01",
+     "reason": "version 0.96: the Setup row \"Fast disk transfers\" (CMOS 3Ch bit 5, set = no block mode), and the COM1 rate in the same byte is read without the other bits",
+     "by": "the owner's yes of 2027-01-01 to a Setup choice for block mode"
+    },
+    {
+     "commit": "b143130",
+     "date": "2027-01-01",
+     "reason": "version 0.96: Setup has no \"Boot from CD-ROM\" and \"Boot from Zip\" rows on a board without the CD-ROM and Zip code; the two settings in CMOS stay as they are",
+     "by": "asked for by the coordinating session, 2027-01-01, for v0.96"
+    },
+    {
+     "commit": "8ba2e9a",
+     "date": "2027-01-01",
+     "reason": "version 0.96: four Setup settings, all off or as before by default: keyboard repeat (CMOS 3Ch bit 4), boot sector write warning (3Ch bit 3), drive write cache (38h bit 4), pause on the start-up report (38h bit 3)",
+     "by": "the four settings, approved 2027-01-01"
     }
    ]
   },
@@ -219,10 +345,52 @@
      "by": "asked for by the coordinating session, 2026-12-28, for v0.94"
     },
     {
-     "commit": "f022232",
+     "commit": "213114d",
      "date": "2026-12-31",
      "reason": "version 0.95: the items under 0.95 in CHANGELOG.md, each behind its switch in tools/m19_changes.json; with every switch added since 0.94 defined, this board builds the 0.94 bytes (b6d9394) outside the stamp",
-     "by": "asked for by the coordinating session, 2026-12-31, for v0.95"
+     "by": "added by the test-repair lane for v0.95, 2026-12-31; not separately accepted by the owner"
+    },
+    {
+     "commit": "e1b0430",
+     "date": "2026-12-31",
+     "reason": "version 0.96: the ROM monitor on COM1, console redirection to COM1 and their two Setup rows are not in the image unless -DATLAS_MONITOR is given; this commit also holds the block mode change of 6ff035d and 8950fdb, which had no declaration of its own",
+     "by": "the owner's decision of 2026-12-31 for version 0.96"
+    },
+    {
+     "commit": "584af65",
+     "date": "2026-12-31",
+     "reason": "version 0.96, the disk and video changes merged with the above: each drive command byte at its own OUT (f3d8c04), faster scroll, clear, teletype and write string on CGA, MDA and Hercules cards (3069ae4), 29 instructions fewer in a one-sector disk call (03eeb16)",
+     "by": "the owner's decision of 2026-12-31 for version 0.96"
+    },
+    {
+     "commit": "525536f",
+     "date": "2027-01-01",
+     "reason": "version 0.96: the one-sector disk shortcut (03eeb16, named in the entry above) is taken out again; the three files it changed are as before it",
+     "by": "Claude, in the work on version 0.96 the owner approved on 2026-12-31"
+    },
+    {
+     "commit": "010c2ad",
+     "date": "2027-01-01",
+     "reason": "version 0.96: the end-of-write DRQ check only after WRITE MULTIPLE, and cld for every sector of a block read",
+     "by": "Claude, in the work on version 0.96 the owner approved on 2026-12-31"
+    },
+    {
+     "commit": "bb53701",
+     "date": "2027-01-01",
+     "reason": "version 0.96: the Setup row \"Fast disk transfers\" (CMOS 3Ch bit 5, set = no block mode), and the COM1 rate in the same byte is read without the other bits",
+     "by": "the owner's yes of 2027-01-01 to a Setup choice for block mode"
+    },
+    {
+     "commit": "b143130",
+     "date": "2027-01-01",
+     "reason": "version 0.96: Setup has no \"Boot from CD-ROM\" and \"Boot from Zip\" rows on a board without the CD-ROM and Zip code; the two settings in CMOS stay as they are",
+     "by": "asked for by the coordinating session, 2027-01-01, for v0.96"
+    },
+    {
+     "commit": "8ba2e9a",
+     "date": "2027-01-01",
+     "reason": "version 0.96: four Setup settings, all off or as before by default: keyboard repeat (CMOS 3Ch bit 4), boot sector write warning (3Ch bit 3), drive write cache (38h bit 4), pause on the start-up report (38h bit 3)",
+     "by": "the four settings, approved 2027-01-01"
     }
    ]
   },
@@ -263,10 +431,52 @@
      "by": "asked for by the coordinating session, 2026-12-28, for v0.94"
     },
     {
-     "commit": "f022232",
+     "commit": "213114d",
      "date": "2026-12-31",
      "reason": "version 0.95: the items under 0.95 in CHANGELOG.md, each behind its switch in tools/m19_changes.json; with every switch added since 0.94 defined, this board builds the 0.94 bytes (b6d9394) outside the stamp",
-     "by": "asked for by the coordinating session, 2026-12-31, for v0.95"
+     "by": "added by the test-repair lane for v0.95, 2026-12-31; not separately accepted by the owner"
+    },
+    {
+     "commit": "e1b0430",
+     "date": "2026-12-31",
+     "reason": "version 0.96: the ROM monitor on COM1, console redirection to COM1 and their two Setup rows are not in the image unless -DATLAS_MONITOR is given; this commit also holds the block mode change of 6ff035d and 8950fdb, which had no declaration of its own",
+     "by": "the owner's decision of 2026-12-31 for version 0.96"
+    },
+    {
+     "commit": "584af65",
+     "date": "2026-12-31",
+     "reason": "version 0.96, the disk and video changes merged with the above: each drive command byte at its own OUT (f3d8c04), faster scroll, clear, teletype and write string on CGA, MDA and Hercules cards (3069ae4), 29 instructions fewer in a one-sector disk call (03eeb16)",
+     "by": "the owner's decision of 2026-12-31 for version 0.96"
+    },
+    {
+     "commit": "525536f",
+     "date": "2027-01-01",
+     "reason": "version 0.96: the one-sector disk shortcut (03eeb16, named in the entry above) is taken out again; the three files it changed are as before it",
+     "by": "Claude, in the work on version 0.96 the owner approved on 2026-12-31"
+    },
+    {
+     "commit": "010c2ad",
+     "date": "2027-01-01",
+     "reason": "version 0.96: the end-of-write DRQ check only after WRITE MULTIPLE, and cld for every sector of a block read",
+     "by": "Claude, in the work on version 0.96 the owner approved on 2026-12-31"
+    },
+    {
+     "commit": "bb53701",
+     "date": "2027-01-01",
+     "reason": "version 0.96: the Setup row \"Fast disk transfers\" (CMOS 3Ch bit 5, set = no block mode), and the COM1 rate in the same byte is read without the other bits",
+     "by": "the owner's yes of 2027-01-01 to a Setup choice for block mode"
+    },
+    {
+     "commit": "b143130",
+     "date": "2027-01-01",
+     "reason": "version 0.96: Setup has no \"Boot from CD-ROM\" and \"Boot from Zip\" rows on a board without the CD-ROM and Zip code; the two settings in CMOS stay as they are",
+     "by": "asked for by the coordinating session, 2027-01-01, for v0.96"
+    },
+    {
+     "commit": "8ba2e9a",
+     "date": "2027-01-01",
+     "reason": "version 0.96: four Setup settings, all off or as before by default: keyboard repeat (CMOS 3Ch bit 4), boot sector write warning (3Ch bit 3), drive write cache (38h bit 4), pause on the start-up report (38h bit 3)",
+     "by": "the four settings, approved 2027-01-01"
     }
    ]
   },
@@ -307,10 +517,52 @@
      "by": "asked for by the coordinating session, 2026-12-28, for v0.94"
     },
     {
-     "commit": "f022232",
+     "commit": "213114d",
      "date": "2026-12-31",
      "reason": "version 0.95: the items under 0.95 in CHANGELOG.md, each behind its switch in tools/m19_changes.json; with every switch added since 0.94 defined, this board builds the 0.94 bytes (b6d9394) outside the stamp",
-     "by": "asked for by the coordinating session, 2026-12-31, for v0.95"
+     "by": "added by the test-repair lane for v0.95, 2026-12-31; not separately accepted by the owner"
+    },
+    {
+     "commit": "e1b0430",
+     "date": "2026-12-31",
+     "reason": "version 0.96: the ROM monitor on COM1, console redirection to COM1 and their two Setup rows are not in the image unless -DATLAS_MONITOR is given; this commit also holds the block mode change of 6ff035d and 8950fdb, which had no declaration of its own",
+     "by": "the owner's decision of 2026-12-31 for version 0.96"
+    },
+    {
+     "commit": "584af65",
+     "date": "2026-12-31",
+     "reason": "version 0.96, the disk and video changes merged with the above: each drive command byte at its own OUT (f3d8c04), faster scroll, clear, teletype and write string on CGA, MDA and Hercules cards (3069ae4), 29 instructions fewer in a one-sector disk call (03eeb16)",
+     "by": "the owner's decision of 2026-12-31 for version 0.96"
+    },
+    {
+     "commit": "525536f",
+     "date": "2027-01-01",
+     "reason": "version 0.96: the one-sector disk shortcut (03eeb16, named in the entry above) is taken out again; the three files it changed are as before it",
+     "by": "Claude, in the work on version 0.96 the owner approved on 2026-12-31"
+    },
+    {
+     "commit": "010c2ad",
+     "date": "2027-01-01",
+     "reason": "version 0.96: the end-of-write DRQ check only after WRITE MULTIPLE, and cld for every sector of a block read",
+     "by": "Claude, in the work on version 0.96 the owner approved on 2026-12-31"
+    },
+    {
+     "commit": "bb53701",
+     "date": "2027-01-01",
+     "reason": "version 0.96: the Setup row \"Fast disk transfers\" (CMOS 3Ch bit 5, set = no block mode), and the COM1 rate in the same byte is read without the other bits",
+     "by": "the owner's yes of 2027-01-01 to a Setup choice for block mode"
+    },
+    {
+     "commit": "b143130",
+     "date": "2027-01-01",
+     "reason": "version 0.96: Setup has no \"Boot from CD-ROM\" and \"Boot from Zip\" rows on a board without the CD-ROM and Zip code; the two settings in CMOS stay as they are",
+     "by": "asked for by the coordinating session, 2027-01-01, for v0.96"
+    },
+    {
+     "commit": "8ba2e9a",
+     "date": "2027-01-01",
+     "reason": "version 0.96: four Setup settings, all off or as before by default: keyboard repeat (CMOS 3Ch bit 4), boot sector write warning (3Ch bit 3), drive write cache (38h bit 4), pause on the start-up report (38h bit 3)",
+     "by": "the four settings, approved 2027-01-01"
     }
    ]
   },
@@ -351,10 +603,52 @@
      "by": "asked for by the coordinating session, 2026-12-28, for v0.94"
     },
     {
-     "commit": "f022232",
+     "commit": "213114d",
      "date": "2026-12-31",
      "reason": "version 0.95: the items under 0.95 in CHANGELOG.md, each behind its switch in tools/m19_changes.json; with every switch added since 0.94 defined, this board builds the 0.94 bytes (b6d9394) outside the stamp",
-     "by": "asked for by the coordinating session, 2026-12-31, for v0.95"
+     "by": "added by the test-repair lane for v0.95, 2026-12-31; not separately accepted by the owner"
+    },
+    {
+     "commit": "e1b0430",
+     "date": "2026-12-31",
+     "reason": "version 0.96: the ROM monitor on COM1, console redirection to COM1 and their two Setup rows are not in the image unless -DATLAS_MONITOR is given; this commit also holds the block mode change of 6ff035d and 8950fdb, which had no declaration of its own",
+     "by": "the owner's decision of 2026-12-31 for version 0.96"
+    },
+    {
+     "commit": "584af65",
+     "date": "2026-12-31",
+     "reason": "version 0.96, the disk and video changes merged with the above: each drive command byte at its own OUT (f3d8c04), faster scroll, clear, teletype and write string on CGA, MDA and Hercules cards (3069ae4), 29 instructions fewer in a one-sector disk call (03eeb16)",
+     "by": "the owner's decision of 2026-12-31 for version 0.96"
+    },
+    {
+     "commit": "525536f",
+     "date": "2027-01-01",
+     "reason": "version 0.96: the one-sector disk shortcut (03eeb16, named in the entry above) is taken out again; the three files it changed are as before it",
+     "by": "Claude, in the work on version 0.96 the owner approved on 2026-12-31"
+    },
+    {
+     "commit": "010c2ad",
+     "date": "2027-01-01",
+     "reason": "version 0.96: the end-of-write DRQ check only after WRITE MULTIPLE, and cld for every sector of a block read",
+     "by": "Claude, in the work on version 0.96 the owner approved on 2026-12-31"
+    },
+    {
+     "commit": "bb53701",
+     "date": "2027-01-01",
+     "reason": "version 0.96: the Setup row \"Fast disk transfers\" (CMOS 3Ch bit 5, set = no block mode), and the COM1 rate in the same byte is read without the other bits",
+     "by": "the owner's yes of 2027-01-01 to a Setup choice for block mode"
+    },
+    {
+     "commit": "b143130",
+     "date": "2027-01-01",
+     "reason": "version 0.96: Setup has no \"Boot from CD-ROM\" and \"Boot from Zip\" rows on a board without the CD-ROM and Zip code; the two settings in CMOS stay as they are",
+     "by": "asked for by the coordinating session, 2027-01-01, for v0.96"
+    },
+    {
+     "commit": "8ba2e9a",
+     "date": "2027-01-01",
+     "reason": "version 0.96: four Setup settings, all off or as before by default: keyboard repeat (CMOS 3Ch bit 4), boot sector write warning (3Ch bit 3), drive write cache (38h bit 4), pause on the start-up report (38h bit 3)",
+     "by": "the four settings, approved 2027-01-01"
     }
    ]
   },
@@ -395,10 +689,52 @@
      "by": "asked for by the coordinating session, 2026-12-28, for v0.94"
     },
     {
-     "commit": "f022232",
+     "commit": "213114d",
      "date": "2026-12-31",
      "reason": "version 0.95: the items under 0.95 in CHANGELOG.md, each behind its switch in tools/m19_changes.json; with every switch added since 0.94 defined, this board builds the 0.94 bytes (b6d9394) outside the stamp",
-     "by": "asked for by the coordinating session, 2026-12-31, for v0.95"
+     "by": "added by the test-repair lane for v0.95, 2026-12-31; not separately accepted by the owner"
+    },
+    {
+     "commit": "e1b0430",
+     "date": "2026-12-31",
+     "reason": "version 0.96: the ROM monitor on COM1, console redirection to COM1 and their two Setup rows are not in the image unless -DATLAS_MONITOR is given; this commit also holds the block mode change of 6ff035d and 8950fdb, which had no declaration of its own",
+     "by": "the owner's decision of 2026-12-31 for version 0.96"
+    },
+    {
+     "commit": "584af65",
+     "date": "2026-12-31",
+     "reason": "version 0.96, the disk and video changes merged with the above: each drive command byte at its own OUT (f3d8c04), faster scroll, clear, teletype and write string on CGA, MDA and Hercules cards (3069ae4), 29 instructions fewer in a one-sector disk call (03eeb16)",
+     "by": "the owner's decision of 2026-12-31 for version 0.96"
+    },
+    {
+     "commit": "525536f",
+     "date": "2027-01-01",
+     "reason": "version 0.96: the one-sector disk shortcut (03eeb16, named in the entry above) is taken out again; the three files it changed are as before it",
+     "by": "Claude, in the work on version 0.96 the owner approved on 2026-12-31"
+    },
+    {
+     "commit": "010c2ad",
+     "date": "2027-01-01",
+     "reason": "version 0.96: the end-of-write DRQ check only after WRITE MULTIPLE, and cld for every sector of a block read",
+     "by": "Claude, in the work on version 0.96 the owner approved on 2026-12-31"
+    },
+    {
+     "commit": "bb53701",
+     "date": "2027-01-01",
+     "reason": "version 0.96: the Setup row \"Fast disk transfers\" (CMOS 3Ch bit 5, set = no block mode), and the COM1 rate in the same byte is read without the other bits",
+     "by": "the owner's yes of 2027-01-01 to a Setup choice for block mode"
+    },
+    {
+     "commit": "b143130",
+     "date": "2027-01-01",
+     "reason": "version 0.96: Setup has no \"Boot from CD-ROM\" and \"Boot from Zip\" rows on a board without the CD-ROM and Zip code; the two settings in CMOS stay as they are",
+     "by": "asked for by the coordinating session, 2027-01-01, for v0.96"
+    },
+    {
+     "commit": "8ba2e9a",
+     "date": "2027-01-01",
+     "reason": "version 0.96: four Setup settings, all off or as before by default: keyboard repeat (CMOS 3Ch bit 4), boot sector write warning (3Ch bit 3), drive write cache (38h bit 4), pause on the start-up report (38h bit 3)",
+     "by": "the four settings, approved 2027-01-01"
     }
    ]
   },
@@ -439,10 +775,52 @@
      "by": "asked for by the coordinating session, 2026-12-28, for v0.94"
     },
     {
-     "commit": "f022232",
+     "commit": "213114d",
      "date": "2026-12-31",
      "reason": "version 0.95: the items under 0.95 in CHANGELOG.md, each behind its switch in tools/m19_changes.json; with every switch added since 0.94 defined, this board builds the 0.94 bytes (b6d9394) outside the stamp",
-     "by": "asked for by the coordinating session, 2026-12-31, for v0.95"
+     "by": "added by the test-repair lane for v0.95, 2026-12-31; not separately accepted by the owner"
+    },
+    {
+     "commit": "e1b0430",
+     "date": "2026-12-31",
+     "reason": "version 0.96: the ROM monitor on COM1, console redirection to COM1 and their two Setup rows are not in the image unless -DATLAS_MONITOR is given; this commit also holds the block mode change of 6ff035d and 8950fdb, which had no declaration of its own",
+     "by": "the owner's decision of 2026-12-31 for version 0.96"
+    },
+    {
+     "commit": "584af65",
+     "date": "2026-12-31",
+     "reason": "version 0.96, the disk and video changes merged with the above: each drive command byte at its own OUT (f3d8c04), faster scroll, clear, teletype and write string on CGA, MDA and Hercules cards (3069ae4), 29 instructions fewer in a one-sector disk call (03eeb16)",
+     "by": "the owner's decision of 2026-12-31 for version 0.96"
+    },
+    {
+     "commit": "525536f",
+     "date": "2027-01-01",
+     "reason": "version 0.96: the one-sector disk shortcut (03eeb16, named in the entry above) is taken out again; the three files it changed are as before it",
+     "by": "Claude, in the work on version 0.96 the owner approved on 2026-12-31"
+    },
+    {
+     "commit": "010c2ad",
+     "date": "2027-01-01",
+     "reason": "version 0.96: the end-of-write DRQ check only after WRITE MULTIPLE, and cld for every sector of a block read",
+     "by": "Claude, in the work on version 0.96 the owner approved on 2026-12-31"
+    },
+    {
+     "commit": "bb53701",
+     "date": "2027-01-01",
+     "reason": "version 0.96: the Setup row \"Fast disk transfers\" (CMOS 3Ch bit 5, set = no block mode), and the COM1 rate in the same byte is read without the other bits",
+     "by": "the owner's yes of 2027-01-01 to a Setup choice for block mode"
+    },
+    {
+     "commit": "b143130",
+     "date": "2027-01-01",
+     "reason": "version 0.96: Setup has no \"Boot from CD-ROM\" and \"Boot from Zip\" rows on a board without the CD-ROM and Zip code; the two settings in CMOS stay as they are",
+     "by": "asked for by the coordinating session, 2027-01-01, for v0.96"
+    },
+    {
+     "commit": "8ba2e9a",
+     "date": "2027-01-01",
+     "reason": "version 0.96: four Setup settings, all off or as before by default: keyboard repeat (CMOS 3Ch bit 4), boot sector write warning (3Ch bit 3), drive write cache (38h bit 4), pause on the start-up report (38h bit 3)",
+     "by": "the four settings, approved 2027-01-01"
     }
    ]
   },
@@ -483,10 +861,52 @@
      "by": "asked for by the coordinating session, 2026-12-28, for v0.94"
     },
     {
-     "commit": "f022232",
+     "commit": "213114d",
      "date": "2026-12-31",
      "reason": "version 0.95: the items under 0.95 in CHANGELOG.md, each behind its switch in tools/m19_changes.json; with every switch added since 0.94 defined, this board builds the 0.94 bytes (b6d9394) outside the stamp",
-     "by": "asked for by the coordinating session, 2026-12-31, for v0.95"
+     "by": "added by the test-repair lane for v0.95, 2026-12-31; not separately accepted by the owner"
+    },
+    {
+     "commit": "e1b0430",
+     "date": "2026-12-31",
+     "reason": "version 0.96: the ROM monitor on COM1, console redirection to COM1 and their two Setup rows are not in the image unless -DATLAS_MONITOR is given; this commit also holds the block mode change of 6ff035d and 8950fdb, which had no declaration of its own",
+     "by": "the owner's decision of 2026-12-31 for version 0.96"
+    },
+    {
+     "commit": "584af65",
+     "date": "2026-12-31",
+     "reason": "version 0.96, the disk and video changes merged with the above: each drive command byte at its own OUT (f3d8c04), faster scroll, clear, teletype and write string on CGA, MDA and Hercules cards (3069ae4), 29 instructions fewer in a one-sector disk call (03eeb16)",
+     "by": "the owner's decision of 2026-12-31 for version 0.96"
+    },
+    {
+     "commit": "525536f",
+     "date": "2027-01-01",
+     "reason": "version 0.96: the one-sector disk shortcut (03eeb16, named in the entry above) is taken out again; the three files it changed are as before it",
+     "by": "Claude, in the work on version 0.96 the owner approved on 2026-12-31"
+    },
+    {
+     "commit": "010c2ad",
+     "date": "2027-01-01",
+     "reason": "version 0.96: the end-of-write DRQ check only after WRITE MULTIPLE, and cld for every sector of a block read",
+     "by": "Claude, in the work on version 0.96 the owner approved on 2026-12-31"
+    },
+    {
+     "commit": "bb53701",
+     "date": "2027-01-01",
+     "reason": "version 0.96: the Setup row \"Fast disk transfers\" (CMOS 3Ch bit 5, set = no block mode), and the COM1 rate in the same byte is read without the other bits",
+     "by": "the owner's yes of 2027-01-01 to a Setup choice for block mode"
+    },
+    {
+     "commit": "b143130",
+     "date": "2027-01-01",
+     "reason": "version 0.96: Setup has no \"Boot from CD-ROM\" and \"Boot from Zip\" rows on a board without the CD-ROM and Zip code; the two settings in CMOS stay as they are",
+     "by": "asked for by the coordinating session, 2027-01-01, for v0.96"
+    },
+    {
+     "commit": "8ba2e9a",
+     "date": "2027-01-01",
+     "reason": "version 0.96: four Setup settings, all off or as before by default: keyboard repeat (CMOS 3Ch bit 4), boot sector write warning (3Ch bit 3), drive write cache (38h bit 4), pause on the start-up report (38h bit 3)",
+     "by": "the four settings, approved 2027-01-01"
     }
    ]
   },
@@ -527,10 +947,52 @@
      "by": "asked for by the coordinating session, 2026-12-28, for v0.94"
     },
     {
-     "commit": "f022232",
+     "commit": "213114d",
      "date": "2026-12-31",
      "reason": "version 0.95: the items under 0.95 in CHANGELOG.md, each behind its switch in tools/m19_changes.json; with every switch added since 0.94 defined, this board builds the 0.94 bytes (b6d9394) outside the stamp",
-     "by": "asked for by the coordinating session, 2026-12-31, for v0.95"
+     "by": "added by the test-repair lane for v0.95, 2026-12-31; not separately accepted by the owner"
+    },
+    {
+     "commit": "e1b0430",
+     "date": "2026-12-31",
+     "reason": "version 0.96: the ROM monitor on COM1, console redirection to COM1 and their two Setup rows are not in the image unless -DATLAS_MONITOR is given; this commit also holds the block mode change of 6ff035d and 8950fdb, which had no declaration of its own",
+     "by": "the owner's decision of 2026-12-31 for version 0.96"
+    },
+    {
+     "commit": "584af65",
+     "date": "2026-12-31",
+     "reason": "version 0.96, the disk and video changes merged with the above: each drive command byte at its own OUT (f3d8c04), faster scroll, clear, teletype and write string on CGA, MDA and Hercules cards (3069ae4), 29 instructions fewer in a one-sector disk call (03eeb16)",
+     "by": "the owner's decision of 2026-12-31 for version 0.96"
+    },
+    {
+     "commit": "525536f",
+     "date": "2027-01-01",
+     "reason": "version 0.96: the one-sector disk shortcut (03eeb16, named in the entry above) is taken out again; the three files it changed are as before it",
+     "by": "Claude, in the work on version 0.96 the owner approved on 2026-12-31"
+    },
+    {
+     "commit": "010c2ad",
+     "date": "2027-01-01",
+     "reason": "version 0.96: the end-of-write DRQ check only after WRITE MULTIPLE, and cld for every sector of a block read",
+     "by": "Claude, in the work on version 0.96 the owner approved on 2026-12-31"
+    },
+    {
+     "commit": "bb53701",
+     "date": "2027-01-01",
+     "reason": "version 0.96: the Setup row \"Fast disk transfers\" (CMOS 3Ch bit 5, set = no block mode), and the COM1 rate in the same byte is read without the other bits",
+     "by": "the owner's yes of 2027-01-01 to a Setup choice for block mode"
+    },
+    {
+     "commit": "b143130",
+     "date": "2027-01-01",
+     "reason": "version 0.96: Setup has no \"Boot from CD-ROM\" and \"Boot from Zip\" rows on a board without the CD-ROM and Zip code; the two settings in CMOS stay as they are",
+     "by": "asked for by the coordinating session, 2027-01-01, for v0.96"
+    },
+    {
+     "commit": "8ba2e9a",
+     "date": "2027-01-01",
+     "reason": "version 0.96: four Setup settings, all off or as before by default: keyboard repeat (CMOS 3Ch bit 4), boot sector write warning (3Ch bit 3), drive write cache (38h bit 4), pause on the start-up report (38h bit 3)",
+     "by": "the four settings, approved 2027-01-01"
     }
    ]
   },
@@ -571,10 +1033,52 @@
      "by": "asked for by the coordinating session, 2026-12-28, for v0.94"
     },
     {
-     "commit": "f022232",
+     "commit": "213114d",
      "date": "2026-12-31",
      "reason": "version 0.95: the items under 0.95 in CHANGELOG.md, each behind its switch in tools/m19_changes.json; with every switch added since 0.94 defined, this board builds the 0.94 bytes (b6d9394) outside the stamp",
-     "by": "asked for by the coordinating session, 2026-12-31, for v0.95"
+     "by": "added by the test-repair lane for v0.95, 2026-12-31; not separately accepted by the owner"
+    },
+    {
+     "commit": "e1b0430",
+     "date": "2026-12-31",
+     "reason": "version 0.96: the ROM monitor on COM1, console redirection to COM1 and their two Setup rows are not in the image unless -DATLAS_MONITOR is given; this commit also holds the block mode change of 6ff035d and 8950fdb, which had no declaration of its own",
+     "by": "the owner's decision of 2026-12-31 for version 0.96"
+    },
+    {
+     "commit": "584af65",
+     "date": "2026-12-31",
+     "reason": "version 0.96, the disk and video changes merged with the above: each drive command byte at its own OUT (f3d8c04), faster scroll, clear, teletype and write string on CGA, MDA and Hercules cards (3069ae4), 29 instructions fewer in a one-sector disk call (03eeb16)",
+     "by": "the owner's decision of 2026-12-31 for version 0.96"
+    },
+    {
+     "commit": "525536f",
+     "date": "2027-01-01",
+     "reason": "version 0.96: the one-sector disk shortcut (03eeb16, named in the entry above) is taken out again; the three files it changed are as before it",
+     "by": "Claude, in the work on version 0.96 the owner approved on 2026-12-31"
+    },
+    {
+     "commit": "010c2ad",
+     "date": "2027-01-01",
+     "reason": "version 0.96: the end-of-write DRQ check only after WRITE MULTIPLE, and cld for every sector of a block read",
+     "by": "Claude, in the work on version 0.96 the owner approved on 2026-12-31"
+    },
+    {
+     "commit": "bb53701",
+     "date": "2027-01-01",
+     "reason": "version 0.96: the Setup row \"Fast disk transfers\" (CMOS 3Ch bit 5, set = no block mode), and the COM1 rate in the same byte is read without the other bits",
+     "by": "the owner's yes of 2027-01-01 to a Setup choice for block mode"
+    },
+    {
+     "commit": "b143130",
+     "date": "2027-01-01",
+     "reason": "version 0.96: Setup has no \"Boot from CD-ROM\" and \"Boot from Zip\" rows on a board without the CD-ROM and Zip code; the two settings in CMOS stay as they are",
+     "by": "asked for by the coordinating session, 2027-01-01, for v0.96"
+    },
+    {
+     "commit": "8ba2e9a",
+     "date": "2027-01-01",
+     "reason": "version 0.96: four Setup settings, all off or as before by default: keyboard repeat (CMOS 3Ch bit 4), boot sector write warning (3Ch bit 3), drive write cache (38h bit 4), pause on the start-up report (38h bit 3)",
+     "by": "the four settings, approved 2027-01-01"
     }
    ]
   },
@@ -627,10 +1131,52 @@
      "by": "asked for by the coordinating session, 2026-12-28, for v0.94"
     },
     {
-     "commit": "f022232",
+     "commit": "213114d",
      "date": "2026-12-31",
      "reason": "version 0.95: the items under 0.95 in CHANGELOG.md, each behind its switch in tools/m19_changes.json; with every switch added since 0.94 defined, this board builds the 0.94 bytes (b6d9394) outside the stamp",
-     "by": "asked for by the coordinating session, 2026-12-31, for v0.95"
+     "by": "added by the test-repair lane for v0.95, 2026-12-31; not separately accepted by the owner"
+    },
+    {
+     "commit": "e1b0430",
+     "date": "2026-12-31",
+     "reason": "version 0.96: the ROM monitor on COM1, console redirection to COM1 and their two Setup rows are not in the image unless -DATLAS_MONITOR is given; this commit also holds the block mode change of 6ff035d and 8950fdb, which had no declaration of its own",
+     "by": "the owner's decision of 2026-12-31 for version 0.96"
+    },
+    {
+     "commit": "584af65",
+     "date": "2026-12-31",
+     "reason": "version 0.96, the disk and video changes merged with the above: each drive command byte at its own OUT (f3d8c04), faster scroll, clear, teletype and write string on CGA, MDA and Hercules cards (3069ae4), 29 instructions fewer in a one-sector disk call (03eeb16)",
+     "by": "the owner's decision of 2026-12-31 for version 0.96"
+    },
+    {
+     "commit": "525536f",
+     "date": "2027-01-01",
+     "reason": "version 0.96: the one-sector disk shortcut (03eeb16, named in the entry above) is taken out again; the three files it changed are as before it",
+     "by": "Claude, in the work on version 0.96 the owner approved on 2026-12-31"
+    },
+    {
+     "commit": "010c2ad",
+     "date": "2027-01-01",
+     "reason": "version 0.96: the end-of-write DRQ check only after WRITE MULTIPLE, and cld for every sector of a block read",
+     "by": "Claude, in the work on version 0.96 the owner approved on 2026-12-31"
+    },
+    {
+     "commit": "bb53701",
+     "date": "2027-01-01",
+     "reason": "version 0.96: the Setup row \"Fast disk transfers\" (CMOS 3Ch bit 5, set = no block mode), and the COM1 rate in the same byte is read without the other bits",
+     "by": "the owner's yes of 2027-01-01 to a Setup choice for block mode"
+    },
+    {
+     "commit": "b143130",
+     "date": "2027-01-01",
+     "reason": "version 0.96: Setup has no \"Boot from CD-ROM\" and \"Boot from Zip\" rows on a board without the CD-ROM and Zip code; the two settings in CMOS stay as they are",
+     "by": "asked for by the coordinating session, 2027-01-01, for v0.96"
+    },
+    {
+     "commit": "8ba2e9a",
+     "date": "2027-01-01",
+     "reason": "version 0.96: four Setup settings, all off or as before by default: keyboard repeat (CMOS 3Ch bit 4), boot sector write warning (3Ch bit 3), drive write cache (38h bit 4), pause on the start-up report (38h bit 3)",
+     "by": "the four settings, approved 2027-01-01"
     }
    ]
   },
@@ -671,10 +1217,52 @@
      "by": "asked for by the coordinating session, 2026-12-28, for v0.94"
     },
     {
-     "commit": "f022232",
+     "commit": "213114d",
      "date": "2026-12-31",
      "reason": "version 0.95: the items under 0.95 in CHANGELOG.md, each behind its switch in tools/m19_changes.json; with every switch added since 0.94 defined, this board builds the 0.94 bytes (b6d9394) outside the stamp",
-     "by": "asked for by the coordinating session, 2026-12-31, for v0.95"
+     "by": "added by the test-repair lane for v0.95, 2026-12-31; not separately accepted by the owner"
+    },
+    {
+     "commit": "e1b0430",
+     "date": "2026-12-31",
+     "reason": "version 0.96: the ROM monitor on COM1, console redirection to COM1 and their two Setup rows are not in the image unless -DATLAS_MONITOR is given; this commit also holds the block mode change of 6ff035d and 8950fdb, which had no declaration of its own",
+     "by": "the owner's decision of 2026-12-31 for version 0.96"
+    },
+    {
+     "commit": "584af65",
+     "date": "2026-12-31",
+     "reason": "version 0.96, the disk and video changes merged with the above: each drive command byte at its own OUT (f3d8c04), faster scroll, clear, teletype and write string on CGA, MDA and Hercules cards (3069ae4), 29 instructions fewer in a one-sector disk call (03eeb16)",
+     "by": "the owner's decision of 2026-12-31 for version 0.96"
+    },
+    {
+     "commit": "525536f",
+     "date": "2027-01-01",
+     "reason": "version 0.96: the one-sector disk shortcut (03eeb16, named in the entry above) is taken out again; the three files it changed are as before it",
+     "by": "Claude, in the work on version 0.96 the owner approved on 2026-12-31"
+    },
+    {
+     "commit": "010c2ad",
+     "date": "2027-01-01",
+     "reason": "version 0.96: the end-of-write DRQ check only after WRITE MULTIPLE, and cld for every sector of a block read",
+     "by": "Claude, in the work on version 0.96 the owner approved on 2026-12-31"
+    },
+    {
+     "commit": "bb53701",
+     "date": "2027-01-01",
+     "reason": "version 0.96: the Setup row \"Fast disk transfers\" (CMOS 3Ch bit 5, set = no block mode), and the COM1 rate in the same byte is read without the other bits",
+     "by": "the owner's yes of 2027-01-01 to a Setup choice for block mode"
+    },
+    {
+     "commit": "b143130",
+     "date": "2027-01-01",
+     "reason": "version 0.96: Setup has no \"Boot from CD-ROM\" and \"Boot from Zip\" rows on a board without the CD-ROM and Zip code; the two settings in CMOS stay as they are",
+     "by": "asked for by the coordinating session, 2027-01-01, for v0.96"
+    },
+    {
+     "commit": "8ba2e9a",
+     "date": "2027-01-01",
+     "reason": "version 0.96: four Setup settings, all off or as before by default: keyboard repeat (CMOS 3Ch bit 4), boot sector write warning (3Ch bit 3), drive write cache (38h bit 4), pause on the start-up report (38h bit 3)",
+     "by": "the four settings, approved 2027-01-01"
     }
    ]
   },
@@ -715,10 +1303,52 @@
      "by": "asked for by the coordinating session, 2026-12-28, for v0.94"
     },
     {
-     "commit": "f022232",
+     "commit": "213114d",
      "date": "2026-12-31",
      "reason": "version 0.95: the items under 0.95 in CHANGELOG.md, each behind its switch in tools/m19_changes.json; with every switch added since 0.94 defined, this board builds the 0.94 bytes (b6d9394) outside the stamp",
-     "by": "asked for by the coordinating session, 2026-12-31, for v0.95"
+     "by": "added by the test-repair lane for v0.95, 2026-12-31; not separately accepted by the owner"
+    },
+    {
+     "commit": "e1b0430",
+     "date": "2026-12-31",
+     "reason": "version 0.96: the ROM monitor on COM1, console redirection to COM1 and their two Setup rows are not in the image unless -DATLAS_MONITOR is given; this commit also holds the block mode change of 6ff035d and 8950fdb, which had no declaration of its own",
+     "by": "the owner's decision of 2026-12-31 for version 0.96"
+    },
+    {
+     "commit": "584af65",
+     "date": "2026-12-31",
+     "reason": "version 0.96, the disk and video changes merged with the above: each drive command byte at its own OUT (f3d8c04), faster scroll, clear, teletype and write string on CGA, MDA and Hercules cards (3069ae4), 29 instructions fewer in a one-sector disk call (03eeb16)",
+     "by": "the owner's decision of 2026-12-31 for version 0.96"
+    },
+    {
+     "commit": "525536f",
+     "date": "2027-01-01",
+     "reason": "version 0.96: the one-sector disk shortcut (03eeb16, named in the entry above) is taken out again; the three files it changed are as before it",
+     "by": "Claude, in the work on version 0.96 the owner approved on 2026-12-31"
+    },
+    {
+     "commit": "010c2ad",
+     "date": "2027-01-01",
+     "reason": "version 0.96: the end-of-write DRQ check only after WRITE MULTIPLE, and cld for every sector of a block read",
+     "by": "Claude, in the work on version 0.96 the owner approved on 2026-12-31"
+    },
+    {
+     "commit": "bb53701",
+     "date": "2027-01-01",
+     "reason": "version 0.96: the Setup row \"Fast disk transfers\" (CMOS 3Ch bit 5, set = no block mode), and the COM1 rate in the same byte is read without the other bits",
+     "by": "the owner's yes of 2027-01-01 to a Setup choice for block mode"
+    },
+    {
+     "commit": "b143130",
+     "date": "2027-01-01",
+     "reason": "version 0.96: Setup has no \"Boot from CD-ROM\" and \"Boot from Zip\" rows on a board without the CD-ROM and Zip code; the two settings in CMOS stay as they are",
+     "by": "asked for by the coordinating session, 2027-01-01, for v0.96"
+    },
+    {
+     "commit": "8ba2e9a",
+     "date": "2027-01-01",
+     "reason": "version 0.96: four Setup settings, all off or as before by default: keyboard repeat (CMOS 3Ch bit 4), boot sector write warning (3Ch bit 3), drive write cache (38h bit 4), pause on the start-up report (38h bit 3)",
+     "by": "the four settings, approved 2027-01-01"
     }
    ]
   },
@@ -759,10 +1389,52 @@
      "by": "asked for by the coordinating session, 2026-12-28, for v0.94"
     },
     {
-     "commit": "f022232",
+     "commit": "213114d",
      "date": "2026-12-31",
      "reason": "version 0.95: the items under 0.95 in CHANGELOG.md, each behind its switch in tools/m19_changes.json; with every switch added since 0.94 defined, this board builds the 0.94 bytes (b6d9394) outside the stamp",
-     "by": "asked for by the coordinating session, 2026-12-31, for v0.95"
+     "by": "added by the test-repair lane for v0.95, 2026-12-31; not separately accepted by the owner"
+    },
+    {
+     "commit": "e1b0430",
+     "date": "2026-12-31",
+     "reason": "version 0.96: the ROM monitor on COM1, console redirection to COM1 and their two Setup rows are not in the image unless -DATLAS_MONITOR is given; this commit also holds the block mode change of 6ff035d and 8950fdb, which had no declaration of its own",
+     "by": "the owner's decision of 2026-12-31 for version 0.96"
+    },
+    {
+     "commit": "584af65",
+     "date": "2026-12-31",
+     "reason": "version 0.96, the disk and video changes merged with the above: each drive command byte at its own OUT (f3d8c04), faster scroll, clear, teletype and write string on CGA, MDA and Hercules cards (3069ae4), 29 instructions fewer in a one-sector disk call (03eeb16)",
+     "by": "the owner's decision of 2026-12-31 for version 0.96"
+    },
+    {
+     "commit": "525536f",
+     "date": "2027-01-01",
+     "reason": "version 0.96: the one-sector disk shortcut (03eeb16, named in the entry above) is taken out again; the three files it changed are as before it",
+     "by": "Claude, in the work on version 0.96 the owner approved on 2026-12-31"
+    },
+    {
+     "commit": "010c2ad",
+     "date": "2027-01-01",
+     "reason": "version 0.96: the end-of-write DRQ check only after WRITE MULTIPLE, and cld for every sector of a block read",
+     "by": "Claude, in the work on version 0.96 the owner approved on 2026-12-31"
+    },
+    {
+     "commit": "bb53701",
+     "date": "2027-01-01",
+     "reason": "version 0.96: the Setup row \"Fast disk transfers\" (CMOS 3Ch bit 5, set = no block mode), and the COM1 rate in the same byte is read without the other bits",
+     "by": "the owner's yes of 2027-01-01 to a Setup choice for block mode"
+    },
+    {
+     "commit": "b143130",
+     "date": "2027-01-01",
+     "reason": "version 0.96: Setup has no \"Boot from CD-ROM\" and \"Boot from Zip\" rows on a board without the CD-ROM and Zip code; the two settings in CMOS stay as they are",
+     "by": "asked for by the coordinating session, 2027-01-01, for v0.96"
+    },
+    {
+     "commit": "8ba2e9a",
+     "date": "2027-01-01",
+     "reason": "version 0.96: four Setup settings, all off or as before by default: keyboard repeat (CMOS 3Ch bit 4), boot sector write warning (3Ch bit 3), drive write cache (38h bit 4), pause on the start-up report (38h bit 3)",
+     "by": "the four settings, approved 2027-01-01"
     }
    ]
   },
@@ -803,10 +1475,52 @@
      "by": "asked for by the coordinating session, 2026-12-28, for v0.94"
     },
     {
-     "commit": "f022232",
+     "commit": "213114d",
      "date": "2026-12-31",
      "reason": "version 0.95: the items under 0.95 in CHANGELOG.md, each behind its switch in tools/m19_changes.json; with every switch added since 0.94 defined, this board builds the 0.94 bytes (b6d9394) outside the stamp",
-     "by": "asked for by the coordinating session, 2026-12-31, for v0.95"
+     "by": "added by the test-repair lane for v0.95, 2026-12-31; not separately accepted by the owner"
+    },
+    {
+     "commit": "e1b0430",
+     "date": "2026-12-31",
+     "reason": "version 0.96: the ROM monitor on COM1, console redirection to COM1 and their two Setup rows are not in the image unless -DATLAS_MONITOR is given; this commit also holds the block mode change of 6ff035d and 8950fdb, which had no declaration of its own",
+     "by": "the owner's decision of 2026-12-31 for version 0.96"
+    },
+    {
+     "commit": "584af65",
+     "date": "2026-12-31",
+     "reason": "version 0.96, the disk and video changes merged with the above: each drive command byte at its own OUT (f3d8c04), faster scroll, clear, teletype and write string on CGA, MDA and Hercules cards (3069ae4), 29 instructions fewer in a one-sector disk call (03eeb16)",
+     "by": "the owner's decision of 2026-12-31 for version 0.96"
+    },
+    {
+     "commit": "525536f",
+     "date": "2027-01-01",
+     "reason": "version 0.96: the one-sector disk shortcut (03eeb16, named in the entry above) is taken out again; the three files it changed are as before it",
+     "by": "Claude, in the work on version 0.96 the owner approved on 2026-12-31"
+    },
+    {
+     "commit": "010c2ad",
+     "date": "2027-01-01",
+     "reason": "version 0.96: the end-of-write DRQ check only after WRITE MULTIPLE, and cld for every sector of a block read",
+     "by": "Claude, in the work on version 0.96 the owner approved on 2026-12-31"
+    },
+    {
+     "commit": "bb53701",
+     "date": "2027-01-01",
+     "reason": "version 0.96: the Setup row \"Fast disk transfers\" (CMOS 3Ch bit 5, set = no block mode), and the COM1 rate in the same byte is read without the other bits",
+     "by": "the owner's yes of 2027-01-01 to a Setup choice for block mode"
+    },
+    {
+     "commit": "b143130",
+     "date": "2027-01-01",
+     "reason": "version 0.96: Setup has no \"Boot from CD-ROM\" and \"Boot from Zip\" rows on a board without the CD-ROM and Zip code; the two settings in CMOS stay as they are",
+     "by": "asked for by the coordinating session, 2027-01-01, for v0.96"
+    },
+    {
+     "commit": "8ba2e9a",
+     "date": "2027-01-01",
+     "reason": "version 0.96: four Setup settings, all off or as before by default: keyboard repeat (CMOS 3Ch bit 4), boot sector write warning (3Ch bit 3), drive write cache (38h bit 4), pause on the start-up report (38h bit 3)",
+     "by": "the four settings, approved 2027-01-01"
     }
    ]
   }

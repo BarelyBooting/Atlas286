@@ -78,6 +78,8 @@ test_m15_rtccln
 # version 0.95: MFM disks on a model of a WD1003-class controller, and the low-level format program
 test_mfm
 test_mfmfmt
+# the bench programs ATLTEST and FPUID on a played PC, each row with a planted fault (NASM and Unicorn only)
+test_benchtools
 test_rc1_fix_noatapi_b
 test_m19_alias128
 
@@ -119,6 +121,15 @@ test_m21_extbus
 # a keyboard that wakes late (CPU model; about 2 min)
 test_m21_kbdlate
 test_m20_ui
+# 0.96 disk: block mode, READ / WRITE / SET MULTIPLE, on a modelled drive (NASM and Unicorn only; about 35 s)
+test_m20_mult
+# 0.96: the four Setup settings of that version, on a modelled machine and drives (NASM and Unicorn only; about 3 min)
+test_m20_set97
+# 0.96 video: the built-in INT 10h old build against new (NASM and Unicorn only), and TEXTSPD.COM on a modelled DOS
+test_m20_video
+test_m20_textspd
+# 0.96: the ROM monitor and console redirection are not in the images (NASM and Unicorn only; about 1 min)
+test_m20_nomon
 # POPF with interrupts off, early 80286 steppings (NASM and Unicorn only; about 2 min)
 test_popf
 test_m17_ff53

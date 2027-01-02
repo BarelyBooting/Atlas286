@@ -140,10 +140,10 @@ Advanced page:
 - Boot order: C: then A:, A: then C:, C: only, or B: then C:. For the last one, see [Starting from B:](#starting-from-b).
 - Memory test: Quick tests a sample at a cold start; Thorough tests every cell, except in the first 4 KB and the top 1 KB ([the memory numbers](#the-memory-numbers)).
 - NUM LOCK at boot: On or Off.
+- Keyboard repeat: Normal or Fast. Default: Normal, the keyboard's own speed. Fast repeats a held key after a quarter of a second, 30 times a second. Used after the reboot. A DOS program such as MODE can change it later.
 - Beep after POST: one short beep when the boot starts.
+- Pause on the start-up report: Off or On. Default: Off. On waits for a key at every start, warm starts too. DEL, F10 and F12 do what they always do; any other key starts the PC. Keys pressed before the question don't count. If no keyboard answers, the PC starts without waiting.
 - Serial POST mirror: copies the start-up text to COM1 at the speed you pick (8N1).
-- ROM monitor on COM1: a debugging aid that listens briefly on COM1 before booting. It can change memory and CMOS. A release image has it Off by default.
-- Console redirection to COM1: keys from COM1 reach DOS and BIOS text goes to COM1. Not with an EGA or VGA card, and Setup itself can't be used over COM1.
 - RAM parity check: On halts the machine on a parity error and says so. Default: Off.
 - CPU speed (PB686 only): 12 MHz (Fast) or 8 MHz (Slow). Ctrl+Alt+keypad minus switches it until the next start.
 - Video: read-only, Colour or Monochrome 80x25.
@@ -154,9 +154,18 @@ Drives page:
 - Swap floppy drives: On or Off. Default: Off. See below.
 - Drive A: and drive B: after the reboot. Read-only. They show which type of drive will answer to each letter.
 - Primary IDE channel: Auto, or None to leave the channel to a card with its own ROM (an XT-IDE or SCSI card, for example).
-- Boot from CD-ROM and Boot from Zip: First, Last or Off. They only work in the PB686 and NEAT ROMs. The other ROMs show the two rows too, but there they do nothing.
+- Boot from CD-ROM and Boot from Zip: First, Last or Off. Only the PB686 and NEAT ROMs have these rows, because only they can start from such a drive.
 - Geometry from partition table: On or Off. Default: On. See [Disks from another PC](#disks-from-another-pc).
+- Fast disk transfers: Auto or Off. Default: Auto. Auto moves several sectors at a time on drives that offer it. Choose Off if an old drive or CF card gives disk errors or damaged files. One setting for all IDE disks and cards, used after the reboot.
+- Drive write cache: Drive's default or Off. Default: Drive's default, and then Atlas sends the drive nothing. Off tells each IDE disk that has a write cache to stop using it, at start-up and after a disk reset. Writing gets slower. A drive that refuses works as before. Going back to the default may need a power-off, because a drive can keep its cache off until then. CD-ROM, Zip and MFM drives are left alone.
+- Boot sector write warning: Off or On. Default: Off. On asks "Change boot sector of hard disk 0? Y/N" on the top line of the screen before a program writes or formats the first sector of a hard disk. Y goes on. N, Esc or 30 seconds without an answer refuse it: nothing is written, and the program gets a write-protect error. FDISK writes that sector, so it makes Atlas ask. Turn the warning off before you install a system, because an installer may show graphics. It has limits:
+  - It only sees programs that use the BIOS. Windows, OS/2 and others with their own disk drivers are not seen.
+  - It guards the first sector of the disk, where the partition table is. SYS and FORMAT write the first sector of a partition, which is a different one.
+  - With graphics on the screen Atlas can't show the question, so it beeps twice and refuses. A program that puts a card into graphics without the BIOS, as some do on a Hercules card, gets a question nobody can see, and the refusal after 30 seconds.
+  - Y and N are read as on a US keyboard, or as your keyboard driver translates them.
 - MFM hard disks: Enter opens a box for the drive types of [old MFM disks](#old-mfm-hard-disks). The PB686 ROM doesn't have it.
+
+On a PB686, a 0.96 test build has run Drive write cache at Off (the drive, an 80 GB Seagate, answered that its cache was off), the boot sector write warning (N and no answer refused the write, Y let it through) and the pause on the start-up report. Keyboard repeat at Fast has not been felt on real keys yet.
 
 Chipset page (NEAT, SCAT and SCAMP ROMs only):
 

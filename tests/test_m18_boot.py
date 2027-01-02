@@ -341,7 +341,7 @@ def fd11_timeout_live(board, defs):
 
 def fd11_serial(board, defs):
     u = S.Uart(0x3F8, '16550')
-    r = Rig(board, defs, 'A+B+C+CD', order=2, ext=0x03, cls=S.M11, uarts=[u], rx=b'1')
+    r = Rig(board, defs + ('-DATLAS_MONITOR',), 'A+B+C+CD', order=2, ext=0x03, cls=S.M11, uarts=[u], rx=b'1')      # 0.96: console redirection is a build option
     u.tx.clear()
     at, dl = r.go([F10])
     tx = bytes(u.tx).decode('latin1')

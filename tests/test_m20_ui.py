@@ -117,7 +117,7 @@ CASES = {'colour': {}, 'monochrome': dict(mono=True), 'settings lost': dict(bad=
 
 
 def com_of(im, kw, keys=''):
-    r = Run(im, **kw); r.keys(keys); r.go('mon_window'); return r.com()
+    r = Run(im, **kw); r.keys(keys); r.go('a20_final'); return r.com()
 
 
 def com1(im, plain, kw, keys=''):
@@ -175,7 +175,7 @@ def grid(s, mono):
 def stays(im, ide, extra):
     """the names are drawn once: where they are when the memory test starts is where they are at the end; a drive in `extra` ((label, value) ...) gets a row under hard disk 0;
     the last group is not there before the drives are known"""
-    was = []; r = Run(im, ide=ide, at='mon_window', spoil=lambda r: was.append(r.screen())); s = r.screen(); any_ = set(range(256))
+    was = []; r = Run(im, ide=ide, at='a20_final', spoil=lambda r: was.append(r.screen())); s = r.screen(); any_ = set(range(256))
     at = [{k: x.where('Memory test' if x is was[0] and k == 'Quick memory test' else k, any_) for k in LABELS} for x in (was[0], s)]      # 0.95: the memory label names the test once it runs
     n = at[0]['Hard disk 0'][0] + 1
     more = [' '.join(''.join(s.cell(n + i, c)[0] for c in range(80)).split()) for i in range(len(extra) + 1)]
@@ -204,7 +204,7 @@ def wiped(im):
 
 
 def lingers(im):
-    r = Run(im); ok = r.go('mon_window'); s = r.screen()
+    r = Run(im); ok = r.go('a20_final'); s = r.screen()
     return ok and s.where('Atlas 286 BIOS', {0x1F}) == (0, 0) and s.where('Processor', {0x0B}) is not None and s.lacks('Shift holds'), s.where('Atlas 286 BIOS', set(range(256)))
 
 
@@ -217,15 +217,15 @@ def held(im):
         if n[0] % 4 == 0: u.mem_write(0x46C, ((rd() + 5) & 0xFFFF).to_bytes(2, 'little'))
         if (rd() - a) & 0xFFFF > 3000: u.emu_stop()
     h = uc.hook_add(UC_HOOK_CODE, f, None, r.lin('rtc_poll'), r.lin('rtc_poll'))
-    r.go('mon_window'); uc.hook_del(h)
+    r.go('a20_final'); uc.hook_del(h)
     return last[0]                              # POST sets the tick count from the clock again after the window
 
 
 # ---- the boot menu --------------------------------------------------------------------------------------------------------------------------------
 def pick(im, keys):
     """what the menu chose (BOOT_SEL), and the screen before and after it"""
-    r = Run(im); r.keys('F'); ok = r.go('mon_window', 'mn_sel'); up = r.screen(); before = None
-    r.keys(keys); done = r.go('mon_window')
+    r = Run(im); r.keys('F'); ok = r.go('a20_final', 'mn_sel'); up = r.screen(); before = None
+    r.keys(keys); done = r.go('a20_final')
     return ok and done, sel(r), up, r
 
 
@@ -243,7 +243,7 @@ def priv(r):
 
 def menu_back(im):
     """Esc: the screen is the one from before the menu, but for the hint that Shift holds it and the cursor's line"""
-    a = Run(im); a.go('mon_window'); ok, _, up, b = pick(im, 'X')
+    a = Run(im); a.go('a20_final'); ok, _, up, b = pick(im, 'X')
     same = a.raw()[:16 * 160] == b.raw()[:16 * 160]
     return ok and same and up.where('One-time boot: choose a device', {0x70}) is not None, 'same %s' % same
 
@@ -272,7 +272,7 @@ def boards():
 
 def halted(im, ax):
     """an NMI with port 61h saying AX, on a full screen: the text, what to try under it, both whole on the last rows"""
-    r = Run(im, at='mon_window'); m = r.m; uc = m.uc; n = len(r.com())
+    r = Run(im, at='a20_final'); m = r.m; uc = m.uc; n = len(r.com())
     uc.mem_write(0xB8000, b'.\x07' * 2000); uc.mem_write(0x450, bytes([0, 24])); m.p61 = ax
     uc.reg_write(UC_X86_REG_SS, 0x30); uc.reg_write(UC_X86_REG_SP, 0xE0); uc.reg_write(UC_X86_REG_CS, 0xF000)
     uc.emu_start(r.lin('nmi_int'), r.lin('post_fatal'), 0, 3_000_000)
@@ -292,6 +292,21 @@ def halts():
 # v0.95: 39h and 3Ah are masked (0-3, 0-1): their other bits are the Setup password's
 SET93 = {(0x10, 0xF0), (0x10, 0x0F), (0x39, 3), (0x3A, 1), (0x3B, 1), (0x3B, 2), (0x3B, 4), (0x3B, 8), (0x3C, 0xFF), (0x3D, 1), (0x3D, 2), (0x3D, 0x0C),
          (0x3D, 0x30), (0x3D, 0x40), (0x3D, 0x80)} | {(r, 'clock') for r in (8, 7, 9, 4, 2, 0)}
+GONE96 = {(0x3D, 1), (0x3D, 2)}      # 0.96, the owner's decision: the ROM monitor and console redirection rows are in a -DATLAS_MONITOR image only
+
+CDZIP = {(0x3D, 0x0C), (0x3D, 0x30)}      # 0.96: CD-ROM and Zip: on the boards with that code (ATLAS_ATAPI) only
+
+
+def cdzip(board):
+    """the Drives page of `board` as drawn: the two "Boot from" rows exactly where the board has the code, no gap under "Primary IDE channel"; a save keeps their bits"""
+    import test_setup as TS
+    from setupnav import SetupNav
+    from screen import setup_any
+    nav = SetupNav(board); c = cmos_default(); c[0x3D] |= 0x18; fix_sums(c); want = c[0x3D]      # CD-ROM Last, Zip First
+    m, _ = TS.run(*build((), board=board), c, nav.keys('Fast disk transfers') + [TS.RT] + TS.SAVE); saved = m.reset_req and c[0x3C] == 0x20 and c[0x3D] == want and TS.sums_ok(c)
+    s = Screen.read(TS.run(*build((), board=board), c, nav.keys('Fast disk transfers'))[0]); t = [s.row_text(r, setup_any()).strip() for r in range(4, 18)]
+    n = [i for i, x in enumerate(t) if x.startswith('Primary IDE channel')][0]; below = [x for x in t[n:] if x]
+    return [x.split('  ')[0] + ':' + x.split()[-1] for x in below if x.startswith('Boot from')], t[n:n + len(below)] == below and below[-3 - ('mf_tables' in build((), board=board)[1])].startswith('Fast disk transfers'), saved, below
 
 
 def settings(im):
@@ -308,8 +323,9 @@ def settings(im):
             if (reg, mask) == (0x3A, 1): got.add((0x3A, 0xFF))              # 0.95: the memory test is bit 0; bits 7 and 6 are the shadow RAM settings
             if w(f + i * 8): lines.append(place & 15)
         if lines != sorted(set(lines)): twice.append(names[-1])
-    if 'mf_tables' in syms: got = {(r, 0xFF if (r, k) == (0x3C, 0x07) else k) for r, k in got}      # 0.95: bits 7 and 6 of 3Ch are the MFM disks', so the field is narrower there
-    return SET93 - got, names, twice
+    if 'mf_tables' in syms or 'en_blk' in syms: got = {(r, 0xFF if (r, k) == (0x3C, 0x07) else k) for r, k in got}      # 0.95, 0.96: bits 7-5 of 3Ch are disk settings, so the field is narrower there
+    expect = SET93 - (set() if 'con_red' in syms else GONE96) - (set() if mkhelp.atapi_on(BOARD) else CDZIP)
+    return (expect - got) | (got & (SET93 - expect)), names, twice      # missing, or there although the build has no monitor
 
 
 CHIPSETS = {'pb686': 'TI TACT82000', 'ibm5170': 'none (discrete board)'}        # the boards whose chipset cannot be read: what each was built for
@@ -329,7 +345,7 @@ def words(im, mono):
     """0.95, the words of the start screen: (ok, what is wrong). A CHS disk, so that its line has the comma COM1 keeps; two and four serial ports; the Thorough test"""
     y, w_ = (0x0F, 0x07) if mono else (0x0E, 0x0F)                 # the key line: a key, a word
     chs = lambda: AtaIde(AtaDev(615 * 4 * 17, lba=False, chs=(615, 4, 17), model='CHS DISK', sparse=True))
-    r = Run(im, mono=mono, at='mon_window', ide=chs(), ncom=2); s = r.screen(); com = r.com().decode('latin1'); bad = []
+    r = Run(im, mono=mono, at='a20_final', ide=chs(), ncom=2); s = r.screen(); com = r.com().decode('latin1'); bad = []
     row_ = lambda s, n: ''.join(s.cell(n, c)[0] for c in range(80))
     name = re.findall(r"^%define ATLAS_BOARD '([^']+)'", (ROOT / 'boards' / BOARD / 'profile.inc').read_text(encoding='utf-8'), re.M)[0]
     top = row_(s, 0)
@@ -339,7 +355,7 @@ def words(im, mono):
     if not (hd and re.search(r' MB  CHS  CHS DISK', hd[0]) and ' MB, CHS\r' in com): bad.append(('disk line', hd, ' MB, CHS\r' in com))
     ser = lambda s: [row_(s, n)[:40].rstrip() for n in range(25) if row_(s, n).startswith('Serial ports')]
     if ser(s) != ['Serial ports      3F8h  2F8h']: bad.append(('two ports', ser(s)))
-    four = ser(Run(im, mono=mono, at='mon_window', ncom=4).screen())
+    four = ser(Run(im, mono=mono, at='a20_final', ncom=4).screen())
     if four != ['Serial ports      3F8h 2F8h 3E8h 2E8h']: bad.append(('four ports', four))
     k = s.where('[DEL] Enter Setup      [F10] Boot Menu', {y, w_})
     if k is None: bad.append(('key line', [row_(s, n) for n in range(25) if 'DEL' in row_(s, n)]))
@@ -347,7 +363,7 @@ def words(im, mono):
         got = [s.attr(k[0], c) for c in range(38)]
         want = [y] * 5 + [w_] * 18 + [y] * 5 + [w_] * 10
         if got != want: bad.append(('key colours', got))
-    t = Run(im, mono=mono, at='mon_window', thorough=True).screen()
+    t = Run(im, mono=mono, at='a20_final', thorough=True).screen()
     q = [s.where('Quick memory test', {LABEL[int(mono)]}), t.where('Thorough test', {LABEL[int(mono)]})]
     if None in q or not t.lacks('Quick memory') or not s.lacks('(quick)') or not t.lacks('(thorough)'): bad.append(('memory label', q))
     return not bad, bad or 'title, processor group, disk, ports, key line, memory label'
@@ -372,7 +388,7 @@ PATHS = {'quick': (dict(), 'Quick memory test', r'\d+ KB OK'), 'thorough': (dict
 
 def whole_labels(im, mono, path):
     kw, mem, val = PATHS[path]
-    s = Run(im, mono=mono, at='mon_window', **kw).screen()
+    s = Run(im, mono=mono, at='a20_final', **kw).screen()
     want = [('Processor', 'Math coprocessor'), ('Chipset', ''), ('', ''), ('Base memory', 'Extended memory'), (mem, ''), ('', ''), ('Floppy A', 'Floppy B'),
             ('Hard disk 0', ''), ('', ''), ('Serial ports', 'Parallel ports'), ('Boot order', 'CMOS settings')]
     got = labels(s, mono)
@@ -383,20 +399,27 @@ def whole_labels(im, mono, path):
 
 def main():
     im, plain = image(), image('-DM20_NO_UI')
+    have = {p.parent.name: mkhelp.atapi_on(p.parent.name) for p in sorted((ROOT / 'boards').glob('*/profile.inc'))}
+    for b in ('pb686', '86box-neat', 'ibm5170', '86box-scat'):
+        rows_, tight, saved, below = cdzip(b)
+        row('CD-ROM and Zip rows [%s]: %s, no gap in the page, their bits kept by a save' % (b, 'there' if have[b] else 'not there, the board has no such code'),
+            rows_ == (['Boot from CD-ROM (ATAPI):Last', 'Boot from Zip (ATAPI):First'] if have[b] else []) and tight and saved, (tight, saved, below))
+    row('boards of both kinds exist', set(have.values()) == {True, False}, have)
     for n, kw in CASES.items():
-        row('COM1 gets the 0.93 text, byte for byte: %s' % n, *com1(im, plain, kw))
+        opt = ('-DATLAS_MONITOR',) if kw.get('redirect') else ()      # 0.96: console redirection is in a build with the monitor option only
+        row('COM1 gets the 0.93 text, byte for byte: %s' % n, *com1(image(*opt), image('-DM20_NO_UI', *opt), kw))
     row('COM1 gets the 0.93 text, byte for byte: boot menu, Esc', *com1(im, plain, {}, 'FX'))
     row('COM1 gets the 0.93 text, byte for byte: boot menu, 2', *com1(im, plain, {}, 'F2'))
     red('BUG_M20_HUSH (lines in the report skip COM1)', *com1(image('-DBUG_M20_HUSH'), plain, {}))
     for mono in (False, True):
-        r = Run(im, mono=mono, at='mon_window'); row('the report says what POST found, %s' % ('monochrome' if mono else 'colour'), *report(r))
-        r = Run(im, mono=mono, bad=True, at='mon_window'); row('a warning is under the report and marked, %s' % ('monochrome' if mono else 'colour'), *warned(r))
+        r = Run(im, mono=mono, at='a20_final'); row('the report says what POST found, %s' % ('monochrome' if mono else 'colour'), *report(r))
+        r = Run(im, mono=mono, bad=True, at='a20_final'); row('a warning is under the report and marked, %s' % ('monochrome' if mono else 'colour'), *warned(r))
     two, cd = (lambda: AtaIde(AtaDev(4096), AtaDev(8192))), (lambda: AtaIde(AtaDev(4096), Dev('cd', bytes(2048 * 40), 'ATLAS CD MODEL')))
     row('no row of the report moves while POST runs: one disk', *stays(im, None, ()))
     row('no row of the report moves while POST runs: two disks', *stays(im, two(), (('Hard disk 1', 'MB'),)))
     row('no row of the report moves while POST runs: a disk and a CD drive', *stays(im, cd(), (('CD/Zip slave', 'ATLAS CD MODEL'),)))
     red('BUG_M20_JUMP (a row goes at the end of POST)', *stays(image('-DBUG_M20_JUMP'), None, ()))
-    red('BUG_M20_HIDE (a warning taken off the screen)', *warned(Run(image('-DBUG_M20_HIDE'), bad=True, at='mon_window')))
+    red('BUG_M20_HIDE (a warning taken off the screen)', *warned(Run(image('-DBUG_M20_HIDE'), bad=True, at='a20_final')))
     row('only these lines are kept for COM1: each says a check passed or a disk is absent, or what the report shows itself', hidden() == ['s_a20ok', 's_cmos_ok', 's_extinit', 's_flt', 's_hd0', 's_kbrok', 's_sfheld', 's_spdfast', 's_spdlost', 's_spdslow'], hidden())
     row('screen cleared in the middle of POST: plain lines from there on', *wiped(im))
     red('BUG_M20_NOLOOK (values land on a cleared screen)', *wiped(image('-DBUG_M20_NOLOOK')))
@@ -419,10 +442,11 @@ def main():
     red('M19_NO_POSTWORDS (the 0.94 words)', *words(image('-DM19_NO_POSTWORDS'), False))
     sp = build((), board='pb686')
     for fast, said, want in ((True, 'fast (12 MHz', '80286 12 MHz (Fast)'), (False, 'slow (8 MHz', '80286 8 MHz (Slow)')):
-        r = Run(sp, at='mon_window', cpu286=True, fast=fast); g = value(r.screen(), 'Processor', 0)
+        r = Run(sp, at='a20_final', cpu286=True, fast=fast); g = value(r.screen(), 'Processor', 0)
         row('pb686: the processor line reads the speed first: %s' % want, g is not None and g[0] == want and said.encode() in r.com(), (g, [x for x in lines(r.com()) if x.startswith('CPU speed')]))
     lost, names, twice = settings(im)
-    row('Setup has every setting 0.93 had, one item to a line', not lost and not twice, (lost, twice))
+    row('Setup has every setting 0.93 had, the two monitor rows aside, one item to a line', not lost and not twice, (lost, twice))
+    lost = settings(image('-DATLAS_MONITOR'))[0]; row('with -DATLAS_MONITOR Setup has all of them', not lost, lost)
     row('Exit is the last page', names[:3] == ['Standard', 'Advanced', 'Drives'] and names[-1] == 'Exit' and names[3:-1] in ([], ['Chipset']), names)
     lost = settings(image('-DM18_NO_FD06'))[0]; red('M18_NO_FD06 (a setting left out)', not lost, lost)
     boards()

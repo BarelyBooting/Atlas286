@@ -30,7 +30,7 @@ class KM2(KM):
 def boot2(mode='ack', cmos=None, refresh=True, max_insn=12_000_000):
     m = KM2(img, syms, cmos if cmos is not None else cmos_default(), mode=mode)
     m.refresh = refresh                                  # False: 61h bit 4 never moves (Z3)
-    m.uc.mem_write(0xF0000 + syms['mon_window'], bytes([0xC3]))
+    if 'mon_window' in syms: m.uc.mem_write(0xF0000 + syms['mon_window'], bytes([0xC3]))
     m.uc.mem_write(0xF0000 + syms['post_setup_hook'], bytes([0xC3]))
     m.add_card(0x3D4)
     cs, ip = m.boot(0xF0000 + syms['int19'], max_insn=max_insn, max_resets=6)

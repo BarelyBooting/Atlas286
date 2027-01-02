@@ -375,7 +375,7 @@ def post_text(board, defs, **kw):
             return super()._out(uc, port, size, val, ud)
     img, syms = b
     m = (NoF4 if refuse_f4 else KB.KBRM)(img, syms, KB.cmos_b1(False), port=0x49, ram_kb=2048, **kw)      # as KB.mk does
-    m.uc.mem_write(0xF0000 + syms['mon_window'], bytes([0xC3]))
+    if 'mon_window' in syms: m.uc.mem_write(0xF0000 + syms['mon_window'], bytes([0xC3]))
     m.uc.mem_write(0xF0000 + syms['post_setup_hook'], bytes([0xC3]))
     m.add_card(0x3D4)
     m.syms = syms

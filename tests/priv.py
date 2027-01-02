@@ -22,6 +22,7 @@ def PH(name):
 SCRATCH_ZONE = (0x200, 0x3FF)                 # inclusive, offsets from PRIV_SEG:0000
 # name -> (offset, size in bytes, owner, source file that must carry `NAME equ 0x...`)
 SCRATCH_DECL = {
+    'BS_SAV':  (0x340, 80,    '0.96 bs_ask: the 40 screen cells under its question', 'src/storage/bswarn.inc'),
     'B3_TBL':  (0x200, 0x30,  'M15 B3 nmi_scan: the 87h descriptor table', 'src/core/m9b.asm'),
     'B3_NMIF': (0x230, 1,     'M15 B3: NMI_FLG as found',                   'src/core/m9b.asm'),
     'B3_M70':  (0x231, 1,     'M15 B3: nmi_report left port 70h at BCh',     'src/core/m9b.asm'),
@@ -74,12 +75,17 @@ def scratch_source_problems(decl=None, texts=None, root=None):
 # claims must not overlap in bits; 3Eh/3Fh are the checksum of 38h-3Dh.
 CMOS_RANGE = (0x38, 0x3F)
 CMOS_LEDGER = {
-    0x38: [(0xFF, 'cmos.asm', 'signature A2h (the range is ours only with it)')],
+    0x38: [(0xE7, 'cmos.asm', 'signature A2h, or A3h from a development build (the range is ours only with it)'),
+           (0x10, 'set97_post / Setup', '0.96: drive write cache Off (0 = the drive\'s default, as every older save has it)'),
+           (0x08, 'setup.asm post_setup_hook / Setup', '0.96: pause on the start-up report (0 = no)')],
     0x39: [(0xFF, 'svc.asm INT 19h / Setup', 'boot order: 0 C: then A:, 1 A: then C:, 2 C: only')],
     0x3A: [(0xFF, 'memtest.asm / Setup', 'RAM test mode: 0 Quick, 1 Thorough')],
     0x3B: [(0x01, 'cmos.asm 842 / Setup', 'NUM LOCK at boot'),
            (0x02, 'post.asm post_beep / Setup', 'M17 B2-16: no beep after POST (1 = Off; 0 = beep, so existing CMOS beeps)')],
-    0x3C: [(0xFF, 'serial.asm / m9b.asm nmi_report', 'serial mirror rate: 0..4 baud steps, 5 = mirror off')],
+    0x3C: [(0x07, 'serial.asm / m9b.asm nmi_report', 'serial mirror rate: 0..4 baud steps, 5 = mirror off'),
+           (0x10, 'set97_kbd / Setup', '0.96: keyboard repeat Fast (0 = Normal)'),
+           (0x08, 'bswarn.inc / Setup', '0.96: boot sector write warning (0 = Off)'),
+           (0x20, 'int13.asm hd_unit / Setup', '0.96: no block mode (1 = Off; 0 = Auto, so existing CMOS has it)')],
     0x3D: [(0x01, 'cmos.asm def_rel / serial.asm', 'ROM monitor Off (1 = Off)'),
            (0x02, 'serial.asm', 'INT 10h console redirected to COM1 (CON_RED)'),
            (0x0C, 'svc.asm / eltorito.inc', 'CD-ROM boot position bits 3-2'),

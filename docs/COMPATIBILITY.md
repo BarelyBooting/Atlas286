@@ -28,6 +28,7 @@ The PB686 files of `09721f3`, `ee1b8b3`, `b322c5d`, `50ed128` and `5049eff`, and
 
 | ROM | Files | Result on the PB686 |
 |---|---|---|
+| PB686 | published v0.95 | Started DOS on 5 of 5 cold starts on 2 January 2027 |
 | PB686 | published v0.91, read back exact after programming | Reached DOS on 13 of 13 cold starts on 26 December |
 | **WD / Faraday FE3400** | published v0.9.0-rc.7, read back exact after programming | Booted DOS, 17 of 17, back to DOS after a warm reset, and the network copy below, on 26 December. Development build `525f84a` did the same on 25 December |
 | **ZyMOS POACH** and **C&T SCAT** | published v0.9.0-rc.6, read back exact after programming | Booted DOS, 17 of 17, back to DOS after a warm reset, and the network copy below, on 25 December |
@@ -52,6 +53,22 @@ What it shows: the shared code (POST, the memory test, disks and the BIOS servic
 The wait was changed once more on 30 December, because the PB686's empty second position reads like a busy drive. With that change and the drive alone, three restarts took 8.3 to 8.6 seconds each and printed no `IDE slave` line.
 
 The same day, the same drive, a test ROM that sends one command for a run of sectors: 5 files, 652 KB, written at 87 KB/s (24 KB/s with one command a sector) and read back at 160 KB/s (110), 0 differences. Calls at track, cylinder and bad-sector edges gave the same answers as the one-sector ROM. A test ROM before it stopped at the second sector of every run: this drive sends the next sector only after its status register is read, which v0.95 now does for every sector.
+
+### A 0.96 test build: the new settings and sound
+
+1 and 2 January 2027 [I], the same PB686, with a 0.96 test build, not a published file.
+
+- Drive write cache at Off: the drive, an 80 GB Seagate, answered that its write cache was off.
+- Boot sector write warning: N refused the write, and no answer refused it after about 30 seconds, both with the write-protect error (AH=03h). Y let it through. The sector was unchanged each time.
+- Pause on the start-up report: the start stopped, and the space bar let it go on.
+- Keyboard repeat at Fast has not been felt on a real keyboard yet.
+
+Sound cards in the same PB686, with MS-DOS 6.22:
+
+- A Sound Blaster Pro compatible Packard Bell card made by Aztech passed our Sound Blaster Pro, AdLib and OPL3 tests with 0.95 and with the 0.96 test build. Wolfenstein 3D's self-playing demo ran on it with sound.
+- A PicoGUS 2.0, one card that can stand in for several, played sound with the 0.96 test build in these modes: PicoGUS 2.0 in Gravis Ultrasound, Sound Blaster (1.x, 2.0, Pro 1, Pro 2 and 16), AdLib, Tandy 3-voice and CMS mode. All but AdLib mode were also tried while the disk was being read. Sound Blaster mode also ran with 0.95.
+- PicoGUS 2.0 in MPU-401 mode sent MIDI data and raised its interrupt. No synthesizer was connected.
+- In one case the PicoGUS's FM timer behaves differently from the Aztech card's ([reported to the project](https://github.com/polpo/picogus/issues/161)). Its joystick port and CD-ROM support were not tested.
 
 ### 0.95 test builds on the PB686
 

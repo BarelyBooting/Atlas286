@@ -6,6 +6,7 @@ COULD-NOT-RUN lines, exit code, the deliberate-RED counts in tools/smoke-baselin
     python tools/ci_suites.py .github/ci-suites.txt --shard 2 [--log-dir DIR] [--timeout SECONDS]
 
 The list file has one suite name per line (tests/<name>.py), '#' comments, and `[shard N]` headings; a line before any heading belongs to every shard.
+Words after the name are handed to the suite as its arguments (`test_m15_imgmatrix --part 1/2`).
 A line `<name> cnr: <text>` declares the one case of that suite that cannot run in this repository: its COULD-NOT-RUN line begins `COULD-NOT-RUN <text>`.
 When that is the only thing wrong (exit 2, some PASS lines, no other COULD-NOT-RUN line, no unexpected FAIL) the suite is reported as COULD-NOT-RUN
 (declared), counted apart and never as a PASS, and it does not turn the job red. Anything else in that suite is judged as without the declaration.
@@ -19,7 +20,7 @@ import m16_test as m  # noqa: E402
 
 
 def read_list(path, shard):
-    """-> [(suite, declared COULD-NOT-RUN text or None)]"""
+    """-> [(suite, with its arguments if it has any, declared COULD-NOT-RUN text or None)]"""
     names, cur = [], None
     for raw in pathlib.Path(path).read_text(encoding='utf-8').splitlines():
         line = raw.split('#', 1)[0].strip()
@@ -58,22 +59,25 @@ def main(argv=None):
     expect = m.load_expected_fail()
     rows = []
     ndecl = nplanted = 0
-    for n, text in names:
+    for entry, text in names:
+        n, *args = entry.split()
+        label = ' '.join([n, *args])
         p = ROOT / 'tests' / (n + '.py')
         if not p.exists():
-            rows.append((n, m.CNR, 0.0, 'no such suite: tests/%s.py' % n))
-            print('%-13s %s  %s' % (m.CNR, n, rows[-1][3]), flush=True)
+            rows.append((label, m.CNR, 0.0, 'no such suite: tests/%s.py' % n))
+            print('%-13s %s  %s' % (m.CNR, label, rows[-1][3]), flush=True)
             continue
-        r = m.run_one(ROOT, p, a.timeout, expect_fail=expect.get(n, 0))
+        r = m.run_one(ROOT, p, a.timeout, defs=args, expect_fail=expect.get(n, 0))
         planted = r['metrics'].get('planted', 0)      # set only when the FAIL lines are the recorded deliberate ones and the suite exited 0
         nplanted += planted
         head = 'NOTE %d %s; the count matches tools/smoke-baseline.json.\n' % (planted, m.PLANTED) if planted else ''
-        (logs / (n + '.log')).write_text(head + r['log'], encoding='utf-8', errors='replace')
+        log = n + ''.join('_' + re.sub(r'[^\w-]', '-', x.lstrip('-')) for x in args) + '.log'      # two parts of one suite: two logs
+        (logs / log).write_text(head + r['log'], encoding='utf-8', errors='replace')
         if declared_only(r, text):
             ndecl += 1
             r['detail'] = 'DECLARED, the rest passed (%d PASS): %s' % (r['metrics']['passed'], r['detail'])
-        rows.append((n, r['status'], r['seconds'], r['detail']))
-        print('%-13s %-24s %7.1f s  %s' % (r['status'], n, r['seconds'], r['detail']), flush=True)
+        rows.append((label, r['status'], r['seconds'], r['detail']))
+        print('%-13s %-24s %7.1f s  %s' % (r['status'], label, r['seconds'], r['detail']), flush=True)
     npass = sum(1 for r in rows if r[1] == m.PASS)
     print('\nSUMMARY %d suites: %d PASS, %d FAIL, %d COULD-NOT-RUN (%d of them declared in the list), %.0f s' % (
         len(rows), npass, sum(1 for r in rows if r[1] == m.FAIL), sum(1 for r in rows if r[1] == m.CNR), ndecl, sum(r[2] for r in rows)))

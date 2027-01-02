@@ -48,8 +48,8 @@ VCOL    equ 38                  ; the value column
         db %2, %3, %4, %5
         dw %6
 %endmacro
-%ifdef MFM_ON
-SMIR_M  equ 0x07                ; 0.95: bits 7 and 6 of 3Ch belong to the MFM disks
+%ifdef RATE_MASK
+SMIR_M  equ 0x07                ; 0.95, 0.96: bits 7-5 of 3Ch are disk settings (priv.inc)
 %else
 SMIR_M  equ 0xFF
 %endif
@@ -139,6 +139,27 @@ post_setup_hook:
         B111_RELOAD
 %endif
         add dx, 27              ; about 1.5 s
+%ifdef SET97_ON
+; 0.96, "Pause on the start-up report": the window does not end by itself. DEL, F10 and F12 do what they always do, any other key goes on, at a warm start too.
+; SI: 0 = no pause, 1 = keys typed before the question are still being taken out, 2 = the next key counts. Without a keyboard (POST had no answer from it) no pause.
+        xor si, si
+        PV test byte [HD_OPT], HO_PAU
+        jz .w
+%ifndef BUG_PAUSE_NOKBD         ; RED fixture: the PC waits for a key that cannot come
+        test byte [0x97], 0x80
+        jnz .w
+%endif
+        call ps_unh             ; the Shift hint: nothing scrolls away by itself now
+        mov si, u_paus
+        call puts
+        mov al, 3
+        call ps_mark
+%ifdef BUG_PAUSE_AHEAD          ; RED fixture: a key typed earlier ends the pause
+        mov si, 2
+%else
+        mov si, 1
+%endif
+%endif
 %ifdef M18_NO_FD11
 .w:     mov ah, 1
         int 0x16
@@ -164,18 +185,33 @@ post_setup_hook:
         cmp ah, 0x86
         je PS_BM
 %endif
+%ifdef SET97_ON
+        cmp si, 2
+        jne .w                  ; no pause: another key is ignored, as ever
+        jmp ps_unh
+%endif
 %endif
 %ifndef POST_SCREEN
         cmp ah, 0x53
         je setup_main
 %endif
 .n:
+%ifdef SET97_ON
+        test si, si
+        jz .np
+        mov si, 2               ; no key is waiting any more
+.np:
+%endif
 %ifndef M18_NO_RTCRUN
 %ifndef BUG_M18_RTC_NOWIN       ; RED fixture (D242): the window does not read the RTC, so rtc_fin waits after it
         call rtc_poll           ; M18 D242: the RTC check reads register 0Ah once a pass, alongside the key wait
 %endif
 %endif
         mov ax, [0x6C]
+%ifdef SET97_ON
+        test si, si
+        jnz .w                  ; the clock ends no pause
+%endif
 %ifndef M17_NO_BOUNDED
         cmp ax, bx
         je .st
@@ -220,10 +256,14 @@ u_del:  db 'Press DEL to enter Setup, F10 for the boot menu', 13, 10, 0
 u_del:  db '[DEL] Enter Setup      [F10] Boot Menu', 13, 10, 0      ; ps_keys (src/core/postscr.asm) knows where the two keys are
 %endif
 
+%ifdef SET97_ON
+u_paus: db 'Paused: press any other key to start the PC', 13, 10, 0
+%endif
+
 ; M18 FD-11 (D176, D212, D223 items 1 and 2; tools/m18_changes.json): the boot menu. Lists what INT 19h can boot this time, numbered 1-n: A:, C: (80h,
 ; a fixed disk that is not the Zip), CD-ROM, Zip. v0.95: B: too; it starts as A: (bboot, svc.asm). With M19_NO_BBOOT it is not offered (D228 item 11: a DOS boot sector on B: reads drive 0). A digit leaves the choice in BOOT_SEL for INT 19h to try once; CMOS is not written. Esc, or about 10 s
-; (B1-11 bounded), keeps the normal order; other keys (an F10 repeat) are ignored. Shown on the COM1 mirror; with console redirection a digit or Esc
-; typed on COM1 counts too (ser_pump). DS = 40h on entry; returns to POST.
+; (B1-11 bounded), keeps the normal order; other keys (an F10 repeat) are ignored. Shown on the COM1 mirror; with console redirection (-DATLAS_MONITOR
+; only) a digit or Esc typed on COM1 counts too (ser_pump). DS = 40h on entry; returns to POST.
 boot_menu:
         push ds
         PDS
@@ -1936,6 +1976,7 @@ f_std:  FLD u_date, 1, 8, 1, 0x00, 12
         FLD u_extm, 2, 0, 0, 12, ro_ext
 N_STD   equ ($ - f_std) / 8
 f_adv:
+%ifndef SET97_ON
 %ifdef BBOOT_ON
         FLD u_boot, 0, 0x39, 0x03, 0, en_boot
 %else
@@ -1951,6 +1992,7 @@ f_adv:
         FLD u_beep, 0, 0x3B, 0x02, 3, en_mon       ; M17 B2-16: CMOS 3Bh bit 1, set = no beep (en_mon is On, Off with the bit as the index)
 %endif
         FLD u_smir, 0, 0x3C, SMIR_M, 5, en_ser
+%ifdef ATLAS_MONITOR
         FLD u_smon, 0, 0x3D, 0x01, 6, en_mon
         FLD u_scon, 0, 0x3D, 0x02, 7, en_onoff
         FLD u_par, 0, 0x3D, 0x80, 9, en_onoff
@@ -1959,6 +2001,50 @@ f_adv:
         FLD u_vid, 2, 0, 0, 12, ro_video
 %else
         FLD u_vid, 2, 0, 0, 11, ro_video           ; M12: moved here from the Standard page
+%endif
+%else                                              ; 0.96: no ROM monitor and no redirection rows, the rows below them stand two lines higher
+        FLD u_par, 0, 0x3D, 0x80, 7, en_onoff
+%ifdef ATLAS_SPEED_CTL
+        FLD u_spd, SPD_T, SPD_R, SPD_M, 8, SPD_X
+        FLD u_vid, 2, 0, 0, 10, ro_video
+%else
+        FLD u_vid, 2, 0, 0, 9, ro_video
+%endif
+%endif
+%else                                              ; 0.96: two rows more, so the rows from "Serial POST mirror" down stand two lines lower (one in a build with the monitor's rows)
+        FLD u_boot, 0, 0x39, 0x03, 0, en_boot
+%ifdef SETUPPW_ON
+        FLD u_post, 0, 0x3A, 0x01, 1, en_post
+%else
+        FLD u_post, 0, 0x3A, POST_M, 1, en_post
+%endif
+        FLD u_num, 0, 0x3B, NUM_M, 2, en_onoff
+        FLD u_kbr, 0, 0x3C, 0x10, 3, en_kbr        ; S97_KBD
+%ifndef M17_NO_POSTBEEP
+        FLD u_beep, 0, 0x3B, 0x02, 4, en_mon
+%endif
+        FLD u_pau, 0, 0x38, 0x08, 5, en_onoff      ; S97_PAU
+%ifdef ATLAS_MONITOR
+        FLD u_smir, 0, 0x3C, SMIR_M, 6, en_ser
+        FLD u_smon, 0, 0x3D, 0x01, 7, en_mon
+        FLD u_scon, 0, 0x3D, 0x02, 8, en_onoff
+        FLD u_par, 0, 0x3D, 0x80, 10, en_onoff
+%ifdef ATLAS_SPEED_CTL
+        FLD u_spd, SPD_T, SPD_R, SPD_M, 11, SPD_X
+        FLD u_vid, 2, 0, 0, 13, ro_video
+%else
+        FLD u_vid, 2, 0, 0, 12, ro_video
+%endif
+%else
+        FLD u_smir, 0, 0x3C, SMIR_M, 7, en_ser
+        FLD u_par, 0, 0x3D, 0x80, 9, en_onoff
+%ifdef ATLAS_SPEED_CTL
+        FLD u_spd, SPD_T, SPD_R, SPD_M, 10, SPD_X
+        FLD u_vid, 2, 0, 0, 12, ro_video
+%else
+        FLD u_vid, 2, 0, 0, 11, ro_video
+%endif
+%endif
 %endif
 N_ADV   equ ($ - f_adv) / 8
 f_drv:                                             ; M19 made this page for the swap; 0.94 moved the other rows about drives here from Advanced. Floppies first, then hard disks, as on the Standard page and in the report
@@ -1971,13 +2057,44 @@ f_drv:                                             ; M19 made this page for the 
 %ifndef M18_NO_FD06
         FLD u_ide, 0, 0x3B, 0x04, 6, en_auto       ; M18 FD-06 (D176; tools/m18_changes.json): CMOS 3Bh bit 2, set = None (hd_init leaves the channel to an option ROM)
 %endif
+%ifdef ATLAS_ATAPI
         FLD u_cdb, 0, 0x3D, 0x0C, 7, en_xb
         FLD u_zpb, 0, 0x3D, 0x30, 8, en_xb
 %ifdef PARTGEO_ON
         FLD u_pgeo, 0, 0x3B, 0x80, 9, en_mon       ; v0.95: CMOS 3Bh bit 7, set = Off (part_geo, src/storage/geometry.inc)
 %endif
+%ifdef BLKSET_ON
+        FLD u_blk, 0, 0x3C, BLK_OFF, 10, en_blk    ; 0.96: CMOS 3Ch bit 5, set = Off (hd_unit, src/core/int13.asm)
+%endif
+%ifdef SET97_ON
+        FLD u_wc, 0, 0x38, 0x10, 11, en_wc         ; 0.96: S97_WC
+        FLD u_bsw, 0, 0x3C, 0x08, 12, en_onoff     ; S97_BSW
 %ifdef MFMSET_ON
-        FLD u_mfm, 3, 0, 0, 10, 4                  ; 0.95: opens the panel of src/setup/mfmset.inc
+        FLD u_mfm, 3, 0, 0, 13, 4
+%endif
+%else
+%ifdef MFMSET_ON
+        FLD u_mfm, 3, 0, 0, 11, 4                  ; 0.95: opens the panel of src/setup/mfmset.inc
+%endif
+%endif
+%else                                              ; 0.96: no CD-ROM and Zip code (INT 19h never reads 3Dh bits 5-2), so no rows for it: those below stand two lines higher. The bits stay as they are
+%ifdef PARTGEO_ON
+        FLD u_pgeo, 0, 0x3B, 0x80, 7, en_mon
+%endif
+%ifdef BLKSET_ON
+        FLD u_blk, 0, 0x3C, BLK_OFF, 8, en_blk
+%endif
+%ifdef SET97_ON
+        FLD u_wc, 0, 0x38, 0x10, 9, en_wc
+        FLD u_bsw, 0, 0x3C, 0x08, 10, en_onoff
+%ifdef MFMSET_ON
+        FLD u_mfm, 3, 0, 0, 11, 4
+%endif
+%else
+%ifdef MFMSET_ON
+        FLD u_mfm, 3, 0, 0, 9, 4
+%endif
+%endif
 %endif
 N_DRV   equ ($ - f_drv) / 8
 f_exit: FLD u_save, 3, 0, 0, 0, 0
@@ -2082,8 +2199,10 @@ en_boot: db 4
 en_boot: db 3
         dw u_b0, u_b1, u_b2
 %endif
+%ifdef ATLAS_ATAPI
 en_xb:  db 3
         dw u_off, u_first, u_last
+%endif
 en_post: db 2
         dw u_quick, u_thor
 %ifndef M19_NO_ABSWAP
@@ -2102,6 +2221,24 @@ en_auto: db 2
 %ifdef PARTGEO_ON
         USTR u_pgeo, 'Geometry from partition table'
         USTR u_lbap, 'LBA28, as partitioned'
+%endif
+%ifdef BLKSET_ON
+en_blk: db 2
+        dw u_auto, u_off
+        USTR u_blk, 'Fast disk transfers'
+%endif
+%ifdef SET97_ON
+en_kbr: db 2
+        dw u_normal, u_fast
+en_wc:  db 2
+        dw u_wcd, u_off
+        USTR u_kbr, 'Keyboard repeat'
+        USTR u_pau, 'Pause on the start-up report'
+        USTR u_wc, 'Drive write cache'
+        USTR u_bsw, 'Boot sector write warning'
+        USTR u_normal, 'Normal'
+        USTR u_fast, 'Fast'
+u_wcd:  db 'Drive', 39, 's default', 0
 %endif
 %ifdef M15_A1
 en_speed: db 2
@@ -2160,8 +2297,10 @@ U_VERL  equ $ - u_ver - 1
         USTR u_extm, 'Extended memory (measured)'
         USTR u_vid, 'Video'
         USTR u_boot, 'Boot order'
+%ifdef ATLAS_ATAPI
         USTR u_cdb, 'Boot from CD-ROM (ATAPI)'
         USTR u_zpb, 'Boot from Zip (ATAPI)'
+%endif
 %ifdef MFMSET_ON
 %ifndef MFS_LABEL               ; (else in src/setup/mfmset.inc, the same text: tools/mkhelp.py reads it here)
         USTR u_mfm, 'MFM hard disks'
@@ -2173,8 +2312,10 @@ U_VERL  equ $ - u_ver - 1
         USTR u_fsk, 'Floppy seek at boot'
 %endif
         USTR u_par, 'RAM parity check (NMI)'
+%ifdef ATLAS_ATAPI
         USTR u_first, 'First'
         USTR u_last, 'Last'
+%endif
 %ifdef M15_NO_UXP2             ; M15 UXP2 UX-S-01 (D98): the row picks the memory test depth, so it is named as POST names it (`Memory test (Quick)`)
         USTR u_post, 'POST'
 %else
@@ -2188,8 +2329,10 @@ U_VERL  equ $ - u_ver - 1
         USTR u_spd, 'CPU speed'
 %endif
         USTR u_smir, 'Serial POST mirror (COM1 8N1)'
+%ifdef ATLAS_MONITOR
         USTR u_smon, 'ROM monitor on COM1 (handshake)'
         USTR u_scon, 'Console redirection to COM1'
+%endif
         USTR u_r96, '9600'
         USTR u_r192, '19200'
         USTR u_r384, '38400'

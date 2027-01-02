@@ -7,6 +7,7 @@
   monitor.py COM5 --enter -c "db 0:400 20" -c bda     run read-only commands, then 'boot'
   commands that change state (eb ew o ob ow cmos set load go reset) are refused unless --allow-write is given
   monitor.py COM5 --enter --allow-write --load prog.bin --at 0:8000 --go    load (checksum = -sum, one byte) then go
+From 0.96 the released ROMs have no monitor: --enter and the commands need a build with ATLAS_NASM_DEFS=-DATLAS_MONITOR.
 """
 import argparse, sys, time
 import serial

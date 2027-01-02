@@ -81,7 +81,7 @@ class Scat(Machine):
         if sysflag:
             self.kbc_status |= 4
         self.add_card(0x3D4)
-        self.uc.mem_write(0xF0000 + syms['mon_window'], b'\xC3')          # no timer in the model
+        if 'mon_window' in syms: self.uc.mem_write(0xF0000 + syms['mon_window'], b'\xC3')          # no timer in the model
         for s, f in (('chipset_init', self._ini), ('scat_size', self._siz)):
             self.uc.hook_add(UC_HOOK_CODE, f, None, 0xF0000 + syms[s], 0xF0000 + syms[s])
         self.remap()

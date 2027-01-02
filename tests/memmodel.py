@@ -98,7 +98,7 @@ def run(defs=(), ram_kb=1280, thorough=False, faults=(), warm=False, poison=True
     img, syms = build(tuple(defs), board=board)
     fin = 0xF0000 + syms['int19']
     m = B1M(img, syms, cmos_b1(thorough), ram_kb=ram_kb, poison=poison)
-    m.uc.mem_write(0xF0000 + syms['mon_window'], bytes([0xC3]))
+    if 'mon_window' in syms: m.uc.mem_write(0xF0000 + syms['mon_window'], bytes([0xC3]))
     m.uc.mem_write(0xF0000 + syms['post_setup_hook'], bytes([0xC3]))
     m.snap = None
     a = 0xF0000 + syms['post_scratch_clear']

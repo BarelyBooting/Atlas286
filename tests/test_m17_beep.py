@@ -90,7 +90,7 @@ def post(B, cmos=None, tick='dead', selftest=None, warm=False, max_insn=60_000_0
     m = BM(img, syms, c, tick=tick, kbc=None, sysflag=False, ram_kb=1024)
     if selftest is not None: m.selftest = selftest
     if silent: m.kbc_status = 0x00              # M18 IS-17: the 8042 never sets output-buffer-full, so the self-test is never answered (F2)
-    m.uc.mem_write(0xF0000 + syms['mon_window'], bytes([0xC3]))
+    if 'mon_window' in syms: m.uc.mem_write(0xF0000 + syms['mon_window'], bytes([0xC3]))
     m.uc.mem_write(0xF0000 + syms['post_setup_hook'], bytes([0xC3]))
     m.add_card(0x3D4)
     fin = 0xF0000 + syms['int19']

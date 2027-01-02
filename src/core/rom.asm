@@ -72,6 +72,50 @@
 %endif
 %endif
 %endif
+%ifndef M20_NO_MULT             ; 0.96: Setup's "Fast disk transfers", CMOS 3Ch bit 5: in every build with block mode (HD_MUL, priv.inc: the same names), on the CMOS shadow FD-06 loads
+%ifndef M18_NO_FD06
+%ifndef M19_NO_SMALLHD
+%ifndef M19_NO_ENTRYSEG
+%ifndef M19_NO_PVONCE
+%ifndef M19_NO_ATAWT
+%ifndef M18_NO_FD13
+%ifndef M14_NO_A15
+%ifndef M14_NO_A16
+%define BLKSET_ON
+BLK_OFF equ 0x20                ; of CMOS 3Ch: set = Off, clear = Auto, as every CMOS saved before has it
+%endif
+%endif
+%endif
+%endif
+%endif
+%endif
+%endif
+%endif
+%endif
+%ifndef M20_NO_SET97            ; 0.96: keyboard repeat, drive write cache, the pause on the report, the boot sector write warning. On top of both changes named below
+%ifndef M17_NO_S2MARK
+%ifndef M15_NO_KBR
+%ifdef BLKSET_ON
+%ifdef POST_SCREEN
+%define SET97_ON
+; CMOS 3Ch bit 4 = keyboard repeat Fast, bit 3 = boot sector write warning On; 38h bit 4 = drive write cache Off, bit 3 = pause On. All clear = as before. 3Dh bits 1-0
+; are free as well and are NOT used: until 0.95 they were the ROM monitor and console redirection, so they can hold anything. No older version wrote 38h (the
+; signature, A2h or A3h) with bits 4-3 set; one that finds them set takes its settings for invalid and loads the defaults.
+S97_KBD equ 0x10                ; of 3Ch
+S97_BSW equ 0x08
+S97_WC  equ 0x10                ; of 38h
+S97_PAU equ 0x08
+S97_SIG equ 0xE6                ; what is left of 38h to compare with A2h: without bits 4-3 and bit 0 (a development build's save)
+HO_WC   equ 0x0F                ; of the private byte HD_OPT: units 0-3 whose write cache is to be off,
+HO_WCO  equ 0x80                ; but only with this bit, set when POST has judged the CMOS: before that a reset must send a drive nothing,
+HO_BSW  equ 0x10                ; and the other three
+HO_KBD  equ 0x20
+HO_PAU  equ 0x40
+%endif
+%endif
+%endif
+%endif
+%endif
 %ifndef M19_NO_SETUPPW          ; the Setup password. On top of BBOOT_ON: its bits share 39h with the boot order, whose readers mask since then
 %ifdef BBOOT_ON
 %define SETUPPW_ON
@@ -104,6 +148,7 @@ PW_BITS equ 0x3EFC              ; of the word at CMOS 39h: 39h bits 7-2 and 3Ah 
 %include "src/core/serial.asm"
 %include "src/setup/setup.asm"
 %include "src/core/postscr.asm"     ; 0.94: no byte without POST_SCREEN
+%include "src/storage/bswarn.inc"   ; 0.96: the boot sector write warning, and what POST does with the four settings
 %include "src/core/ivt.asm"         ; M12 (D42): POST stack out of the IVT, IVT settled before the option-ROM scan (lands in the free space after setup, not in post.asm's E05B region)
 %include "src/core/basemem.asm"     ; M19: the block's locator and its ROM fallback (ATLAS_BASE_LOCATE: every board since v0.95), in the same free space
 %include "src/core/post.asm"

@@ -21,7 +21,7 @@ def cold(defs=(), stuck=()):
     """a cold POST to INT 19h, then fill every kept region with pseudo-random bytes and mark word 0 of every KB of base memory (the base sizing probe touches those words)."""
     img, syms = build(tuple(defs), board=board)
     m = B1M(img, syms, cmos_b1(), ram_kb=RAMKB)
-    m.uc.mem_write(0xF0000 + syms['mon_window'], bytes([0xC3]))
+    if 'mon_window' in syms: m.uc.mem_write(0xF0000 + syms['mon_window'], bytes([0xC3]))
     m.uc.mem_write(0xF0000 + syms['post_setup_hook'], bytes([0xC3]))
     m.add_card(0x3D4)
     m.snap = None

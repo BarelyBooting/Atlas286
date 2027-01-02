@@ -82,7 +82,8 @@ def sc_sv18(board, defs):
     if k not in _cache: _cache[k] = build(defs, board=board)
     img, syms = _cache[k]
     m = B1M(img, syms, cmos_b1(), ram_kb=640, poison=True)
-    m.uc.mem_write(0xF0000 + syms['mon_window'], b'\xC3'); m.uc.mem_write(0xF0000 + syms['post_setup_hook'], b'\xC3')
+    if 'mon_window' in syms: m.uc.mem_write(0xF0000 + syms['mon_window'], b'\xC3')
+    m.uc.mem_write(0xF0000 + syms['post_setup_hook'], b'\xC3')
     m.add_card(0x3D4)
     m.boot(0xF0000 + syms['int19'], max_insn=150_000_000, max_resets=40)
     v = [int.from_bytes(m.mem(4 * i, 4), 'little') for i in range(256)]

@@ -74,7 +74,8 @@ LIVE, PUSHED = 0x0002 | DF, 0x0002 | IF | DF            # entry flags (IF clear,
 
 def posted(img, syms):
     m = B1M(img, syms, cmos_b1(), ram_kb=1024, poison=False)
-    m.uc.mem_write(0xF0000 + syms['mon_window'], b'\xC3'); m.uc.mem_write(0xF0000 + syms['post_setup_hook'], b'\xC3')
+    if 'mon_window' in syms: m.uc.mem_write(0xF0000 + syms['mon_window'], b'\xC3')
+    m.uc.mem_write(0xF0000 + syms['post_setup_hook'], b'\xC3')
     m.add_card(0x3D4); m.ide = AtaIde(master=boot_disk()); m.extra = []
     cs, ip = m.boot(0xF0000 + syms['int19'], max_insn=150_000_000, max_resets=40)
     m.reached = (cs, ip) == (0xF000, syms['int19'])

@@ -575,6 +575,9 @@ memtest_post:
 %endif
         mov al, 0x38                            ; the Atlas range is ours only with its signature (first boot / foreign CMOS: Quick)
         call cmos_rd
+%ifdef SET97_ON
+        and al, S97_SIG | 1     ; 0.96: bits 4-3 are settings
+%endif
         cmp al, 0xA2
 %ifndef M17_NO_S2MARK
 %ifndef BUG_M17_S2_MTSIG       ; RED fixture: the release signature only

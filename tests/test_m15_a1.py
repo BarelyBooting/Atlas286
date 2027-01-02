@@ -69,7 +69,7 @@ def mk2(Bd, port=0x49, cmos=None, answer_d0=True):
     img, syms = Bd
     from memmodel import cmos_b1
     m = KM2(img, syms, cmos if cmos is not None else cmos_b1(False), port=port, answer_d0=answer_d0, ram_kb=2048)
-    m.uc.mem_write(0xF0000 + syms['mon_window'], bytes([0xC3]))
+    if 'mon_window' in syms: m.uc.mem_write(0xF0000 + syms['mon_window'], bytes([0xC3]))
     m.uc.mem_write(0xF0000 + syms['post_setup_hook'], bytes([0xC3]))
     m.add_card(0x3D4)
     m.syms = syms

@@ -176,7 +176,7 @@ def post(im, b, c, ins=False, vga=None, ide=None, **k):
     if ide: ide.m, m.ide = m, ide
     m.ins = ins
     m.add_card(0x3D4)
-    for h in ('mon_window', 'post_setup_hook'):
+    for h in [h for h in ('mon_window', 'post_setup_hook') if h in im[1]]:
         m.uc.mem_write(0xF0000 + im[1][h], b'\xC3')
     if vga:
         m.fake_vga = lambda: m.uc.mem_write(0xC0000, vga)

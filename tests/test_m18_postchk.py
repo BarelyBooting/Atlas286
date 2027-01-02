@@ -68,7 +68,7 @@ def ext_cmos(kb):
 def run(board, defs=(), fault=None, cmos=None, ram_kb=3072, window=False, auto=False):
     img, syms = build(tuple(defs), board=board)
     m = B1M(img, syms, cmos if cmos is not None else cmos_b1(False), ram_kb=ram_kb)
-    m.uc.mem_write(0xF0000 + syms['mon_window'], bytes([0xC3]))
+    if 'mon_window' in syms: m.uc.mem_write(0xF0000 + syms['mon_window'], bytes([0xC3]))
     m.rd = {'win': 0, 'fin': 0}                     # reads of RTC register 0Ah (rtc_rd calls): in the Del window, and inside rtc_fin
     m.at_setup = None
     m.nrf = 0                                       # passes of hw_chk's refresh loop (.rf)

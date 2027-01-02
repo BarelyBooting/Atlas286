@@ -121,11 +121,16 @@ try:
         man, img, names = combined(c, release=True)
         st = relcheck.stamp_of(img)
         head = relcheck.head7(c)
-        good('V3 the release banner is "Atlas 286 BIOS v%s" and nothing more; the monitor banner has the same version' % V,
-             b'Atlas 286 BIOS v%s\r\n\0' % V.encode() in img and b'Atlas monitor v%s (help for commands)' % V.encode() in img and st['version'] == V and st['commit'] == '' and man.get('version') == V, (st, man.get('version')))
+        good('V3 the release banner is "Atlas 286 BIOS v%s" and nothing more; no monitor banner in the shipped image' % V,
+             b'Atlas 286 BIOS v%s\r\n\0' % V.encode() in img and b'Atlas monitor' not in img and st['version'] == V and st['commit'] == '' and man.get('version') == V, (st, man.get('version')))
         good('V3 no release file name carries the version or the commit', names and not any(V in n or head in n or 'RELEASE' in n for n in names), names)
         vr, vo = verify(c)
         good('V3 tools/verify-build.py says VERIFIED for that release (exit 0)', vr == 0 and 'VERIFIED' in vo, (vr, vo.strip()[-200:]))
+
+    cm, _ = m.make_base(ROOT, snap, WORK, 'v3m')      # 0.96: the monitor is a build option; a release takes no define, so this one is built under the test knob
+    rcm, outm = build(cm, release=True, MKBUILD_BUG='defs', MKBUILD_TESTMODE='1', ATLAS_NASM_DEFS='-DATLAS_MONITOR')
+    mimg = combined(cm, release=True)[1] if not rcm else b''
+    good('V3 with -DATLAS_MONITOR (test knob) the monitor banner has the same version', not rcm and b'Atlas monitor v%s (help for commands)' % V.encode() in mimg, (rcm, outm.strip()[-200:]))
 
     rc, out = build(c)
     good('V3b the development banner is "Atlas 286 BIOS v%s-test (<commit>)"' % V, rc == 0 and b'Atlas 286 BIOS v%s-test (%s)\r\n\0' % (V.encode(), relcheck.head7(c).encode()) in combined(c)[1], out[-200:])

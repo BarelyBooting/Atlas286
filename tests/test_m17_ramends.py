@@ -49,7 +49,8 @@ def find_patch(img, lo, hi, old, new):
 
 def machine(img, syms, ram_kb, base_kb=640, poison=True):
     m = B1M(img, syms, cmos_b1(), ram_kb=max(ram_kb, 640), poison=poison)
-    m.uc.mem_write(0xF0000 + syms['mon_window'], b'\xC3'); m.uc.mem_write(0xF0000 + syms['post_setup_hook'], b'\xC3')
+    if 'mon_window' in syms: m.uc.mem_write(0xF0000 + syms['mon_window'], b'\xC3')
+    m.uc.mem_write(0xF0000 + syms['post_setup_hook'], b'\xC3')
     m.add_card(0x3D4)
     if base_kb < 640: m.uc.mem_unmap(base_kb * 1024, 0xA0000 - base_kb * 1024)       # the board has base_kb of base RAM: open bus above it
     return m

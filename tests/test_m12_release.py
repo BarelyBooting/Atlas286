@@ -21,6 +21,9 @@ from cmos_defaults import tables as cmos_tables      # M17 FPS-1: the def_rel ne
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 PY = sys.executable
+# 0.96: the ROM monitor is a build option, and only its help states a default that differs between a development and a release build.  A release takes no define, so the
+# rows about that text build one under the test knob MKBUILD_BUG=defs
+MONENV = {'ATLAS_NASM_DEFS': '-DATLAS_MONITOR'}
 res = {}
 def ck(name, ok, detail=''):
     res[name] = (bool(ok), detail)
@@ -105,8 +108,8 @@ def run_all(clone):
     ck('P2 development build verifies', verify(clone, dm)[0] == 0 if dm else False, verify(clone, dm)[1] if dm else '')
     ck('P3 development file names are the unchanged CANDIDATE-NOT-BURNED names',
        files(clone, B, '*.BIN') == ['ATLAS286-PB686-CANDIDATE-NOT-BURNED-COMBINED.BIN', 'ATLAS286-PB686-CANDIDATE-NOT-BURNED-U40-HIGH-ODD.BIN', 'ATLAS286-PB686-CANDIDATE-NOT-BURNED-U41-LOW-EVEN.BIN'], files(clone, B, '*.BIN'))
-    ck('P4 development stamp is "v<version> test <commit>"; monitor default On, help On',
-       d.get('stamp') == 'v%s-test (%s)' % (ver, sh) and d.get('mode') == 'development' and d.get('monitor_default') == 'On' and d.get('help_default') == 'On', d.get('stamp'))
+    ck('P4 development stamp is "v<version> test <commit>"; monitor default On (the CMOS byte), help n/a (no monitor in the image)',
+       d.get('stamp') == 'v%s-test (%s)' % (ver, sh) and d.get('mode') == 'development' and d.get('monitor_default') == 'On' and d.get('help_default') == 'n/a', d.get('stamp'))
     ck('P5 manifest numbers are re-computed here from the files (sizes, plain 16-bit sum, sha256) and the clean flag, defs, board are right',
        d and all(f['size'] == (clone / 'build' / B / f['name']).stat().st_size and f['sum16'] == '%04X' % (sum((clone / 'build' / B / f['name']).read_bytes()) & 0xFFFF)
                  and f['sha256'] == hashlib.sha256((clone / 'build' / B / f['name']).read_bytes()).hexdigest() for f in d['files']) and d['clean'] is True and d['defs'] == [] and d['board'] == B and len(d['files']) == 3,
@@ -120,8 +123,8 @@ def run_all(clone):
     ck('P8 release file names (D426): exactly ATLAS286-PB686-{COMBINED,U41-LOW-EVEN,U40-HIGH-ODD}.BIN + manifest, no version, commit, RELEASE or CANDIDATE/NOT-BURNED',
        rm is not None and sorted(f['name'] for f in r['files']) == sorted(('ATLAS286-PB686-COMBINED.BIN', 'ATLAS286-PB686-U41-LOW-EVEN.BIN', 'ATLAS286-PB686-U40-HIGH-ODD.BIN')) and rm.name == 'ATLAS286-PB686-COMBINED.manifest.json',
        [f['name'] for f in r.get('files', [])])
-    ck('P9 release stamp is the version alone, the image says so, the manifest has the full commit, mode release, monitor Off, help Off, clean',
-       r.get('stamp') == 'v' + ver and b'Atlas 286 BIOS v%s\r\n' % ver.encode() in (rm.parent / 'ATLAS286-PB686-COMBINED.BIN').read_bytes() and r.get('commit') == sh and str(r.get('commit_full')).startswith(sh) and len(str(r.get('commit_full'))) == 40 and r.get('mode') == 'release' and r.get('monitor_default') == 'Off' and r.get('help_default') == 'Off' and r.get('clean') is True and r.get('defs') == [], r.get('stamp'))
+    ck('P9 release stamp is the version alone, the image says so, the manifest has the full commit, mode release, monitor Off, help n/a, clean',
+       r.get('stamp') == 'v' + ver and b'Atlas 286 BIOS v%s\r\n' % ver.encode() in (rm.parent / 'ATLAS286-PB686-COMBINED.BIN').read_bytes() and r.get('commit') == sh and str(r.get('commit_full')).startswith(sh) and len(str(r.get('commit_full'))) == 40 and r.get('mode') == 'release' and r.get('monitor_default') == 'Off' and r.get('help_default') == 'n/a' and r.get('clean') is True and r.get('defs') == [], r.get('stamp'))
     ck('P10 the development images are untouched by a release build (same bytes) and still verify',
        (clone / 'build' / B / 'ATLAS286-PB686-CANDIDATE-NOT-BURNED-COMBINED.BIN').read_bytes() == dev_bytes and verify(clone, dm)[0] == 0)
     ck('P11 the directory form verifies both manifests', verify(clone, clone / 'build' / B)[0] == 0, verify(clone, clone / 'build' / B)[1])
@@ -178,10 +181,15 @@ def run_all(clone):
     # ---------------------------------------------------------------- C consistency / manifest
     cases = [('devdefs', 'release stamp but development defaults (the footgun itself)'), ('nasmdev', 'assembler without RELEASE_BUILD, help says Off'),
              ('helpdev', 'help generator without RELEASE, CMOS Off, help says On'), ('stampmark', 'release build with a test stamp')]
+    rc, out = build(clone, B, release=True, MKBUILD_BUG='defs', **MONENV)
+    ck('C-H0 control for helpdev: a release with the monitor (test knob) passes the consistency guard', rc == 0 and man(clone, B, 'release') is not None, out[-300:])
+    goodm = tmp_copy(clone, B)       # for the V group: a release set whose help states the monitor default
+    clean_release(clone, B)
     for bug, what in cases:
-        rc, out = build(clone, B, release=True, MKBUILD_BUG=bug)
+        pre, env = ('defs,', MONENV) if bug == 'helpdev' else ('', {})
+        rc, out = build(clone, B, release=True, MKBUILD_BUG=pre + bug, **env)
         ck('C %s (%s): release build refused by the consistency guard, no release file left' % (bug, what), rc != 0 and 'REFUSED' in out and not files(clone, B, '*RELEASE*'), out[-300:])
-        rc, out = build(clone, B, release=True, MKBUILD_BUG=bug + ',consistency,manifestmark')
+        rc, out = build(clone, B, release=True, MKBUILD_BUG=pre + bug + ',consistency,manifestmark', **env)
         rm = man(clone, B, 'release')
         ck('C-RED %s,consistency,manifestmark: the broken release IS produced (so C is that guard)' % bug, rc == 0 and rm is not None, out[-300:])
         rcv, outv = verify(clone, rm) if rm else (0, 'no manifest')
@@ -221,9 +229,12 @@ def run_all(clone):
     mp = good / [p for p in os.listdir(good) if p.endswith('.manifest.json')][0]
     ck('V0 control: the untouched release copy verifies', verify(clone, mp)[0] == 0, verify(clone, mp)[1])
     comb = [f['name'] for f in json.loads(mp.read_text())['files'] if f['role'] == 'combined'][0]
-    def tamper(label, fn, expect, mode_edit=None, rename=None):
-        t = tmp_copy(good, None, good)
-        m = json.loads((t / mp.name).read_text())
+    def tamper(label, fn, expect, mode_edit=None, rename=None, base=None):
+        base = base or good
+        mpath = base / [p for p in os.listdir(base) if p.endswith('.manifest.json')][0]
+        t = tmp_copy(base, None, base)
+        m = json.loads((t / mpath.name).read_text())
+        comb = [f['name'] for f in m['files'] if f['role'] == 'combined'][0]
         b = bytearray((t / comb).read_bytes())
         fn(b, m)
         # keep every number consistent so ONLY the derived checks can catch it: rebalance one pad byte, rewrite halves, sizes, sums, hashes
@@ -234,8 +245,8 @@ def run_all(clone):
         (t / ev).write_bytes(bytes(b[0::2])); (t / od).write_bytes(bytes(b[1::2]))
         for f in m['files']:
             x = (t / f['name']).read_bytes(); f['size'] = len(x); f['sum16'] = '%04X' % (sum(x) & 0xFFFF); f['sha256'] = hashlib.sha256(x).hexdigest()
-        (t / mp.name).write_text(json.dumps(m))
-        rc, out = verify(clone, t / mp.name)
+        (t / mpath.name).write_text(json.dumps(m))
+        rc, out = verify(clone, t / mpath.name)
         ck('V %s: verifier refuses (numbers kept consistent so only the derived check can catch it)' % label, rc != 0 and expect in out, out[-300:])
     def no_marker(b, m): i = bytes(b).index(b'Atlas 286 BIOS v'); b[i:i + 5] = b'Atlaz'
     def lose_rel(b, m):
@@ -256,7 +267,11 @@ def run_all(clone):
     def set_dev_mode(b, m): m['mode'] = 'development'
     tamper('banner damaged', no_marker, 'banner')
     tamper('def_rel entry zeroed (release stamp, development CMOS default)', lose_rel, 'ROM monitor')
-    tamper('help text changed to On', help_on, 'help')
+    mpm = goodm / [p for p in os.listdir(goodm) if p.endswith('.manifest.json')][0]
+    # a release manifest that lists a define is refused outright, so the control is: those refusal lines and nothing else
+    probs = [l for l in verify(clone, mpm)[1].splitlines() if l.startswith('  - ')]
+    ck('V0m control: the untouched copy of the release with the monitor is refused only for being a test build with a define', bool(probs) and all('test-only artefact' in l or 'release manifest lists defines' in l for l in probs), probs)
+    tamper('help text changed to On', help_on, 'help text', base=goodm)
     t = tmp_copy(good, None, good)
     m = json.loads((t / mp.name).read_text()); m['mode'] = 'development'; (t / mp.name).write_text(json.dumps(m))
     rc, out = verify(clone, t / mp.name)

@@ -3,6 +3,27 @@
 
 Newest first. Each release's files are on the [releases page](https://github.com/BarelyBooting/Atlas286/releases).
 
+## 0.96 (in preparation)
+
+Four new settings in Setup. All four start out the way 0.95 works, also on a PC that comes from an older version. A 0.96 test build ran on a PB686 on 1 and 2 January 2027. With "Drive write cache" at Off, the drive (an 80 GB Seagate) answered that its write cache was off. The boot sector write warning refused the write at N and after about 30 seconds with no answer, both with the write-protect error (AH=03h), and let it through at Y; the sector was unchanged each time. The pause stopped the start, and the space bar let it go on. "Keyboard repeat" at Fast has not been felt on a real keyboard yet.
+
+- "Keyboard repeat", Normal or Fast. Fast makes a held key repeat after a quarter of a second, 30 times a second.
+- "Pause on the start-up report", Off or On. On waits for a key at every start, so you can read the report. DEL and F10 work during the pause. If no keyboard answers, the PC starts without waiting.
+- "Drive write cache", Drive's default or Off. Off tells every IDE disk that has a write cache not to use it, at start-up and after a disk reset. Going back to the drive's default may need a power-off, because a drive can keep its cache off until then.
+- "Boot sector write warning", Off or On. On asks before a program writes or formats the first sector of a hard disk through the BIOS. If you answer no, or nobody answers for 30 seconds, nothing is written and the program gets a write-protect error. With graphics on the screen Atlas can't ask, so it refuses the write. Programs and systems with their own disk drivers don't use the BIOS, and are not seen.
+
+Sound cards were also tried on the PB686. A Sound Blaster Pro compatible card passed our tests, and Wolfenstein 3D's demo ran on it with sound. A PicoGUS 2.0 in its Gravis Ultrasound, Sound Blaster, AdLib, Tandy 3-voice and CMS modes played sound too. Details are in [Compatibility](docs/COMPATIBILITY.md#a-096-test-build-the-new-settings-and-sound).
+
+Going back to an older version: first set "Pause on the start-up report" to Off and "Drive write cache" to Drive's default. If either is still changed, the older version takes its settings for invalid and loads its defaults.
+
+The other changes:
+
+- Large hard disk reads and writes are faster on drives that can move several sectors at a time (most IDE drives from the early 1990s on). Atlas now asks the drive for its block size at start-up, 16 sectors at most, and uses it for every read or write of two or more sectors. On a PB686 at 12 MHz with an 80 GB Seagate drive, reads of 127 sectors per call went from 2273 to 2586 KB/s. A drive without this feature works as before. If an old drive or CF card doesn't get on with it, set "Fast disk transfers" to Off on the Drives page of Setup.
+- On a PC with an MFM disk type set in Setup, the report of a hardware fault (an NMI) now goes to COM1 at the speed you chose, and stays off COM1 if you turned the copy off. Before, it always went out at 9600. Checked on a software model only.
+- On CGA, MDA and Hercules cards, scrolling, clearing the screen and printing text through the BIOS take fewer instructions. Not yet measured on a real card. EGA and VGA cards use their own BIOS and are not affected.
+- Two debugging aids are no longer in the ROMs, to make room: the ROM monitor on COM1 and console redirection to COM1. Their two rows are gone from Setup, and a PC that had redirection on now behaves as if it were off. The start-up text is still copied to COM1, and programs can still use the serial ports.
+- Setup shows "Boot from CD-ROM" and "Boot from Zip" only in the two ROMs that can do it, for the PB686 and the NEAT. In the other 17 the rows did nothing.
+
 ## 0.95
 
 January 2027

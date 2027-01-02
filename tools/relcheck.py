@@ -8,7 +8,8 @@ derive(image_bytes, board, root) -> dict:
     cmos_rel    the def_rel table found in the image (after def_tab + def_drv, both taken from src/core/cmos.asm)
     rel_sites   how many `mov si, def_rel` instructions (BE lo hi, then `call def_apply`) in the image point at that table (0 = the release defaults are never applied)
     monitor     'On' / 'Off': 3Dh bit 0 after def_tab (+ def_rel when it is applied) -- what Load defaults / POST defaults produce
-    help        'On' / 'Off': which of the two possible help texts (tools/mkhelp.py, development / release) the image contains COMPLETELY
+    help        'On' / 'Off': which of the two possible help texts (tools/mkhelp.py, development / release) the image contains COMPLETELY;
+                'n/a' when the help states no ROM monitor default (0.96: every image built without -DATLAS_MONITOR).  'monitor' stays the CMOS default byte either way
 Raises Refused for anything it cannot derive unambiguously (no banner, two banners, a table not found, help text matching neither or both)."""
 import hashlib, os, pathlib, re, subprocess, sys
 
@@ -277,7 +278,7 @@ def cmos_defaults(img, root):
 
 
 def help_default(img, board, root, defs=None):
-    """which release state's complete help text the image contains -> 'On' / 'Off' (the ROM monitor default the help states).
+    """which release state's complete help text the image contains -> 'On' / 'Off' (the ROM monitor default the help states), 'n/a' when it states none.
     defs = the build's own -D switches (the manifest's `defs`; None = the ATLAS_NASM_DEFS of this process, as at build time): the help text depends on some of them
     (M14: -DM14_NO_A15 keeps the M13 wording), so each of the two candidate texts is derived with them, as tools/build.py and mkhelp.py do."""
     root = pathlib.Path(root)
@@ -298,16 +299,18 @@ def help_default(img, board, root, defs=None):
             lines = [t for rec in list(r['chosen'].values()) + list(r['schosen'].values()) for t in rec['text']]
             ph = mkhelp.phrases(text)           # the image holds each text with its repeated phrases packed, and the phrases themselves
             ok = all(img.count(t.encode('latin1')) >= 1 for t in [mkhelp.pack(t, ph) + '\0' for t in lines] + [chr(len(p)) + p for p in mkhelp.phrase_table(ph)])
-            found[rel] = (ok, r['fl']['DEF_MON'])
+            found[rel] = (ok, r['fl'].get('DEF_MON'))
     finally:
         if old is None:
             os.environ.pop('ATLAS_NASM_DEFS', None)
         else:
             os.environ['ATLAS_NASM_DEFS'] = old
     good = [v[1] for v in found.values() if v[0]]
+    if good == [None, None]:      # 0.96: no ROM monitor in the image, so no help text states a default and the two possible texts are the same
+        return 'n/a'
     if len(good) != 1:
         raise Refused('the help text in the image matches %d of the 2 possible texts (development / release), exactly 1 is required' % len(good))
-    return good[0]
+    return good[0] or 'n/a'
 
 
 def derive(img, board, root=ROOT, defs=None):
@@ -337,7 +340,7 @@ def image_problems(d, expect_mode):
     want = '%s/%s/%s' % (st['date'][5:7], st['date'][8:10], st['date'][2:4])
     if d['bios_date'] != want:
         p.append('BIOS date at F000:FFF5 is %r but the stamp date %s gives %r' % (d['bios_date'], st['date'], want))
-    if d['monitor'] != d['help']:
+    if d['help'] != 'n/a' and d['monitor'] != d['help']:
         p.append('help text states ROM monitor default %s but the CMOS defaults in the image give %s' % (d['help'], d['monitor']))
     if expect_mode == 'release':
         if kind != 'release':

@@ -48,7 +48,7 @@ def booted(B, cmos=None):
     m = Irq(*B, cmos or cmos_default(), ram_kb=1024)
     m.hits, m.armed = [], True
     m.add_card(0x3D4)
-    m.uc.mem_write(0xF0000 + B[1]['mon_window'], b'\xC3')          # no timer in the model
+    if 'mon_window' in B[1]: m.uc.mem_write(0xF0000 + B[1]['mon_window'], b'\xC3')          # no timer in the model
     end = 0xF0000 + B[1]['int19']
     cs, ip = m.boot(end, max_insn=80_000_000)
     m.done = (cs << 4) + ip == end
@@ -143,6 +143,7 @@ def board(bd):
         got.append((order, m.mem(PH('BOOT_ORD'), 1)[0]) + ((0x40 | order, m.mem(PH('BOOT_EXT'), 1)[0]) if atapi else ()))
     check('B1 %s: INT 19h takes the boot settings that are in CMOS' % bd, all(g[0] == g[1] and (len(g) == 2 or g[2] == g[3]) for g in got), '(39h, BOOT_ORD%s) %s; taken with IF = 1: %s' % (', 3Dh, BOOT_EXT' if atapi else '', got, m.hits[:4] or 'none'))
 
+    m = booted(build(tuple(DEFS) + ('-DATLAS_MONITOR',), board=bd))          # 0.96: the monitor's `cmos set` is a build option
     m.hits = []
     old = bytes(m.cmos)
     monitor(m, b'cmos set 2d 5a')

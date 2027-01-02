@@ -266,6 +266,7 @@ def font_check(img, glyphs, want):
 
 # ---- ROM -------------------------------------------------------------------------------------------------------------------------------------
 from harness import build
+MON = ('-DATLAS_MONITOR',)      # 0.96: some relabelled words are the monitor's (bda names, its load line): every image of this block has the monitor
 g_main, g_alts = mkfont.load_all()
 if SW not in g_alts:
     refuse('the font sheet has no %%alt %s section' % SW)
@@ -277,10 +278,10 @@ for c in FORCED:
 print('INFO glyphs redrawn under -D%s (from the sheet): %s; kept by AR-88, reviewed to B, shapes forced by the 5-wide grid, no RED: %s'
       % (SW, ' '.join('%02Xh' % c for c in ALT), ' '.join('%02Xh' % c for c in FORCED)))
 for board in BOARDS:
-    new, syms = build((), board=board)
+    new, syms = build(MON, board=board)
     hinc = ROOT / 'build' / board / 'help.inc'          # the generated Setup help strings are in the image too
     kept = kept_strings(ALLSRC, hinc.read_text(encoding='latin1').splitlines() if hinc.exists() else ())
-    old, osyms = build(('-D' + SW,), board=board)
+    old, osyms = build(MON + ('-D' + SW,), board=board)
     for nm, a, s in (('new', new, syms), ('old', old, osyms)):
         if len(a) != 0x10000:
             refuse('%s image is %d bytes' % (nm, len(a)))
@@ -292,8 +293,8 @@ for board in BOARDS:
     red(f'R2 [{board}] -- the default check FAILS on the -D{SW} image', not ok, msg)
     ok, msg = side(new, syms, ROM, 'old', kept=kept)
     red(f'R3 [{board}] -- the fallback check FAILS on the default image', not ok, msg)
-    unew, usyms = build(('-DM15_NO_UXP',), board=board)
-    uold, uosyms = build(('-DM15_NO_UXP', '-D' + SW), board=board)
+    unew, usyms = build(MON + ('-DM15_NO_UXP',), board=board)
+    uold, uosyms = build(MON + ('-DM15_NO_UXP', '-D' + SW), board=board)
     own = usyms.get('s_optbig1') != usyms.get('s_optwd1')
     ok, msg = side(unew, usyms, ROM, 'new', kept=kept)
     check(f'R4 [{board}] -DM15_NO_UXP: the new text everywhere, s_optbig1 with bytes of its own ({own})', ok and own, msg)

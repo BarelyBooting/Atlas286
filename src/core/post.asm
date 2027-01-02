@@ -955,6 +955,9 @@ entry:                          ; the POST body, reached from F000:E05B (reset_e
         call atapi_init         ; M8: ATAPI CD-ROM / Zip on the primary channel
 %endif
         call cmos_post          ; M3: RTC init, checksum check, defaults, measured values
+%ifdef SET97_ON
+        call set97_post         ; 0.96: the four settings, from the shadow cmos_post has just judged; the write cache (src/storage/bswarn.inc)
+%endif
 %ifndef BUG_NO_DOW
         call dow_fix            ; M9d: CMOS day of week from the date (F5)
 %endif
@@ -1097,6 +1100,9 @@ entry:                          ; the POST body, reached from F000:E05B (reset_e
 %ifndef BUG_NO_LEDPOST
         call led_post           ; M9e (F6): keyboard LEDs from 40:17 (NUM LOCK per Setup), polled, bounded
 %endif
+%ifdef SET97_ON
+        call set97_kbd          ; 0.96: keyboard repeat Fast; nothing is sent for Normal
+%endif
 %ifndef NO_F1_KBDMSG
         test byte [0x97], 0x80  ; F1: the keyboard did not take the LED command (3 tries each): say so, go on (no halt: a headless AT is legal; Setup's halt-on-error is G2)
         jz .kbok
@@ -1133,8 +1139,10 @@ entry:                          ; the POST body, reached from F000:E05B (reset_e
         call rtc_ticks_init     ; M18 D244 (the owner's AR-62): 40:6C/6E set from the RTC again after the POST checks and the Del window, so a cold POST
                                 ; (whose tick check waits for IRQ 0) and a warm one (which skips it) both hand INT 19h the RTC time
 %endif
-        POST 0x0C               ; serial monitor break-in window
+        POST 0x0C               ; Setup window passed, boot next (with -DATLAS_MONITOR: the serial monitor's break-in window)
+%ifdef ATLAS_MONITOR
         call mon_window         ; M7: ~1 s break-in window (handshake only)
+%endif
 %ifndef M15_NO_PMCLN
         call a20_final          ; M9b: A20 closed before the boot. M15 PMCLN: before ser_post_end, so a failed close's POST line reaches COM1 as well as the screen
 %endif

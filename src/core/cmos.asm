@@ -5,7 +5,7 @@
 ; 30-31h ext KB measured by POST (outside checksum), 32h century.
 ; ATLAS EXTENDED RANGE 38h-3Fh (docs/M3.md): 38h signature A2h, 39h bits 1-0 boot order (0 C:,A: / 1 A:,C: / 2 C: only /
 ; 3 B:,C:), 3Ah bit 0 POST (0 quick / 1 thorough), 39h bits 7-2 and 3Ah bits 5-1 the Setup password (setup.asm, 0 = none), 3Bh bit 0 NUM LOCK at boot, bit 1 beep,
-; bit 2 IDE channel, bit 3 floppy swap, bits 6-4 top of base memory, bit 7 = 1 no geometry from the partition table (partgeo.inc), 3Ch-3Dh reserved, 3Eh/3Fh checksum (hi,lo) over 38h-3Dh.
+; bit 2 IDE channel, bit 3 floppy swap, bits 6-4 top of base memory, bit 7 = 1 no geometry from the partition table (partgeo.inc), 3Ch bits 2-0 COM1 rate (serial.asm), bits 4-3 and 38h bits 4-3 the settings of 0.96 (SET97_ON, rom.asm), bit 5 no block mode (int13.asm), bits 7-6 MFM type set by hand (mfm.inc), 3Dh boot and test options (setup.asm), 3Eh/3Fh checksum (hi,lo) over 38h-3Dh.
 ; All edits go through a RAM shadow of the 128 bytes at 0000:0800 and are written back only by cmos_commit.
 SHB     equ 0x800
 %macro DMOFF 0                  ; RED-case switch: a build that ignores the RTC data-mode bit
@@ -102,6 +102,7 @@ cmos_sums:                      ; recompute both checksums in the shadow (ES=0)
 
 ; M17 S2 (D122 item 7, D126, D128; switch M17_NO_S2MARK): the signature 38h names the kind of build that last saved the Atlas range, A2h release, A3h development.
 ; Both kinds accept both (cmos_post, memtest_post). A release POST that finds A3h with a valid 38h-3Dh sum and the ROM monitor On turns only the monitor Off.
+; 0.96: that last step only with -DATLAS_MONITOR. Without the monitor no POST or Setup code acts on 3Dh bits 0 and 1; the defaults still write what they wrote.
 %ifndef M17_NO_S2MARK
 %ifdef RELEASE_BUILD
 ATL_SIG equ 0xA2
@@ -116,7 +117,16 @@ cmos_commit:                    ; shadow -> CMOS 0Eh, 10h-3Fh with fresh checksu
         push es
         xor ax, ax
         mov es, ax
-%ifndef M17_NO_S2MARK
+%ifdef SET97_ON
+%ifndef BUG_S97_SIGLOST         ; RED fixture: a save drops the two settings in 38h
+        mov al, [es:SHB + 0x38]
+        and al, S97_WC | S97_PAU        ; 0.96: two settings live beside the signature
+        or al, ATL_SIG
+        mov [es:SHB + 0x38], al
+%else
+        mov byte [es:SHB + 0x38], ATL_SIG
+%endif
+%elifndef M17_NO_S2MARK
         mov byte [es:SHB + 0x38], ATL_SIG       ; M17 S2: every save names its build kind (the range is valid on every path that saves: cmos_post sets 38h first)
 %endif
 %ifdef BUG_COMMIT_FOREIGN
@@ -798,11 +808,18 @@ cmos_post:                      ; RTC init + validity + checksum check at POST; 
         jne .badA
         cmp al, [es:SHB + 0x3F]
         jne .badA
+%ifdef SET97_ON
+        mov al, [es:SHB + 0x38]
+        and al, S97_SIG         ; A2h or A3h, with or without the two settings of 0.96
+        cmp al, 0xA2
+        je .sumok
+%else
         cmp byte [es:SHB + 0x38], 0xA2
         je .sumok
 %ifndef M17_NO_S2MARK
         cmp byte [es:SHB + 0x38], 0xA3  ; M17 S2: a development build's save is a valid range too
         je .sumok
+%endif
 %endif
 .badA:
 %ifdef ATLAS_FOREIGN_CMOS      ; M5: standard range valid, Atlas range 38h-3Dh not ours yet: initialise only that range
@@ -920,10 +937,17 @@ cmos_post:                      ; RTC init + validity + checksum check at POST; 
         mov si, s_rtc_bad
         jmp .say
 .report:
+%ifdef ATLAS_MONITOR
 %ifndef M17_NO_S2MARK
 %ifdef RELEASE_BUILD
 %ifndef BUG_M17_S2_NOPROOF     ; RED fixture: without the marker test
-        cmp byte [es:SHB + 0x38], 0xA3  ; M17 S2 (D128): only A3h with valid sums is proof (here both sums passed and no range was reset: BP = 0 or 4, and 4 wrote A2h)
+%ifdef SET97_ON
+        mov al, [es:SHB + 0x38]
+        and al, ~(S97_WC | S97_PAU) & 0xFF
+        cmp al, 0xA3
+%else
+        cmp byte [es:SHB + 0x38], 0xA3
+%endif                          ; M17 S2 (D128): only A3h with valid sums is proof (here both sums passed and no range was reset: BP = 0 or 4, and 4 wrote A2h)
         jne .s2n
 %endif
         test byte [es:SHB + 0x3D], 1    ; bit 0 = 1 is Off
@@ -935,6 +959,7 @@ cmos_post:                      ; RTC init + validity + checksum check at POST; 
         or byte [es:SHB + 0x3D], 1      ; the monitor Off, nothing else; the save below writes 38h = A2h and both sums
 %endif
 .s2n:
+%endif
 %endif
 %endif
         mov si, s_cmos_ok
@@ -997,7 +1022,7 @@ cmos_post:                      ; RTC init + validity + checksum check at POST; 
         call puts
 .held:
 %endif
-%ifdef BUG_M17_S2_NOSUM        ; RED fixture: the bit set in CMOS after the save, the sums not repaired
+%ifdef BUG_M17_S2_NOSUM        ; RED fixture: the bit set in CMOS after the save, the sums not repaired (bit 3 of CMOS_ST is set only with -DATLAS_MONITOR)
 %ifdef RELEASE_BUILD
         PV test byte [CMOS_ST], 8
         jz .s2x

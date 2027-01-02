@@ -93,7 +93,7 @@ class Gate(Machine):
         if sysflag:
             self.kbc_status |= 4
         self.add_card(0x3D4)
-        self.uc.mem_write(0xF0000 + syms['mon_window'], b'\xC3')          # no timer in the model
+        if 'mon_window' in syms: self.uc.mem_write(0xF0000 + syms['mon_window'], b'\xC3')          # no timer in the model
         a = 0xF0000 + syms['chipset_init']
         self.uc.hook_add(UC_HOOK_CODE, self._init, None, a, a)
 

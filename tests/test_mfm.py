@@ -66,7 +66,7 @@ def mach(board, ide, c, defs=(), until='int19', roms=(), esc=False):
     if (board, defs) not in _img: _img[board, defs] = build(defs, board=board)
     img, syms = _img[board, defs]
     m = Machine(img, syms, c, ram_kb=640)
-    for s in ('mon_window', 'post_setup_hook'): m.uc.mem_write(0xF0000 + syms[s], b'\xC3')
+    for s in [s for s in ('mon_window', 'post_setup_hook') if s in syms]: m.uc.mem_write(0xF0000 + syms[s], b'\xC3')
     m.add_card(0x3D4)
     m.ide, m.extra = ide, list(roms)
 

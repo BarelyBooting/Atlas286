@@ -137,7 +137,7 @@ def timed(board, defs, c8, c0=RET):
     img, syms = get(board, defs)
     m = Machine(img, syms, cmos_default(), ram_kb=640)
     m.fake_vga = lambda: m.uc.mem_write(0xC0000, c0)
-    m.uc.mem_write(0xF0000 + syms['mon_window'], bytes([0xC3]))
+    if 'mon_window' in syms: m.uc.mem_write(0xF0000 + syms['mon_window'], bytes([0xC3]))
     m.uc.mem_write(0xF0000 + syms['post_setup_hook'], bytes([0xC3]))
     m.add_card(0x3D4)
     m.extra = [(0xC8000, c8)]
@@ -201,7 +201,7 @@ def o6(board, defs):
     for stop in ('memtest_post', 'int19'):
         m = Machine(img, syms, cmos_default(), ram_kb=640)
         m.add_card(0x3D4)
-        m.uc.mem_write(0xF0000 + syms['mon_window'], bytes([0xC3]))
+        if 'mon_window' in syms: m.uc.mem_write(0xF0000 + syms['mon_window'], bytes([0xC3]))
         m.uc.mem_write(0xF0000 + syms['post_setup_hook'], bytes([0xC3]))
         m.extra = [(0xC8000, RET)]
         a = 0xF0000 + syms[stop]

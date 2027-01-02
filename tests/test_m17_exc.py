@@ -105,7 +105,7 @@ def boot(img, syms, rate=0):
     c[0x3C] = rate
     fix_sums(c)
     m = XM(img, syms, c, ram_kb=640)
-    m.uc.mem_write(0xF0000 + syms['mon_window'], bytes([0xC3]))
+    if 'mon_window' in syms: m.uc.mem_write(0xF0000 + syms['mon_window'], bytes([0xC3]))
     m.uc.mem_write(0xF0000 + syms['post_setup_hook'], bytes([0xC3]))
     m.add_card(0x3D4)
     fin = 0xF0000 + syms['int19']

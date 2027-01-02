@@ -96,7 +96,7 @@ class NM(B1M):
 
 def post(img, syms, latch0=False, rom_c8=None, ram_kb=640):
     m = NM(img, syms, cmos_b1(False), latch0=latch0, ram_kb=ram_kb)
-    m.uc.mem_write(0xF0000 + syms['mon_window'], bytes([0xC3]))
+    if 'mon_window' in syms: m.uc.mem_write(0xF0000 + syms['mon_window'], bytes([0xC3]))
     m.uc.mem_write(0xF0000 + syms['post_setup_hook'], bytes([0xC3]))
     m.add_card(0x3D4)
     if rom_c8 is not None: m.extra = [(0xC8000, rom_c8)]

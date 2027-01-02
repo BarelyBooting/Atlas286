@@ -420,7 +420,13 @@ int13:
         jmp .out
 .read:  xor dl, dl
         jmp .chs
-.write: mov dl, 1
+.write:
+%ifdef SET97_ON
+        test byte [es:HD_OPT], HO_BSW   ; 0.96: the boot sector write warning. ES = the private block
+        jnz .wbs
+.wb1:
+%endif
+        mov dl, 1
         jmp .chs
 .verify: mov dl, 2
 .chs:   mov al, [bp+14]         ; count
@@ -500,7 +506,15 @@ int13:
         jmp .fail
 .x42:   xor dl, dl
         jmp .ext
-.x43:   mov dl, 1
+.x43:
+%ifdef SET97_ON
+%ifndef BUG_BSW_NOEDD           ; RED fixture: AH=43h is not looked at
+        test byte [es:HD_OPT], HO_BSW
+        jnz .xbs
+%endif
+.xb1:
+%endif
+        mov dl, 1
         jmp .ext
 .xvfy:  mov dl, 2
 .ext:
@@ -639,6 +653,47 @@ int13:
         pop es
         pop ds
         retf 2
+%ifdef SET97_ON
+; 0.96, the warning is on. A range holds sector 0 only if it starts there. A call that is refused anyway (a count of 0 or too high, a bad packet) goes on without a question
+.wbs:
+%ifdef BUG_BSW_CYL              ; RED fixture: bits 7-6 of CL, the cylinder's high bits, left out
+        mov ax, [bp+12]
+        and al, 0x3F
+        cmp ax, 1
+%else
+        cmp word [bp+12], 1     ; cylinder 0, sector 1
+%endif
+        jne .wb1
+        cmp byte [bp+11], 0     ; head 0
+        jne .wb1
+        mov al, [bp+14]
+%ifdef BUG_BSW_ONE              ; RED fixture: only a write of exactly one sector
+        cmp al, 1
+        jne .wb1
+%endif
+        dec al
+        js .wb1                 ; 0, or more than 128
+        call bs_ask
+        jnc .wb1
+        mov byte [bp+14], 0     ; no sector done
+.wb3:   mov ah, 0x03            ; write protected
+        jmp .fail
+.xbs:   push ds
+        mov ds, [bp+18]
+        mov si, [bp+2]
+        mov ax, [si+8]
+        or ax, [si+10]
+        or ax, [si+12]
+        or ax, [si+14]
+        pop ds
+        jnz .xb1                ; not sector 0
+        call edd_pkt
+        jbe .xb1                ; refused (CF), or nothing to do (ZF)
+        call bs_ask
+        jnc .xb1
+        call edd_zero
+        jmp short .wb3
+%endif
 %ifdef M19_BASEMEM
 .fail0: mov bx, 0x40            ; M19 (SAFEHW S4): .fail and .out for the 05h-07h refusal, without HD_CUR := 0: hd_sel never ran, so HD_CUR is as at rest
         mov ds, bx
@@ -897,7 +952,16 @@ xfer:
         shr dh, 6               ; 127 -> 1: again, one at a time; 1 -> 0: that was already the one-at-a-time pass
         jz .e
         cmp ah, M3A_RSN_ERR     ; the drive ended the command itself (ERR): it takes the next one
+%ifdef HD_MUL
+        jne .rs
+%ifndef BUG_MULT_NORESEND       ; RED fixture: block mode switched off by another program stays off
+        call hd_multch          ; 0.96: it may have refused C4h/C5h because another program changed the block size: give it ours again, for the next call
+%endif
+        jmp .lp
+.rs:
+%else
         je .lp
+%endif
 %ifndef BUG_MULTI_NORESET
         push ax                 ; a run that stalled: the drive may still be in its data phase, where it takes no command. Reset first (hd_reset sends a
         push dx                 ; CHS disk its geometry again). It did not come back: no redo, so a dead drive is not waited for twice more
@@ -1093,6 +1157,64 @@ hd_tf:  ATPD SECCNT
 ; track. Select A0h/B0h with heads - 1 in the low nibble, BSY clear, the count register = sectors, 91h, BSY clear again. CF set: the drive refused
 ; it (ERR) or did not finish within the run-time bound. A real CHS drive forgets this on every reset and power loss, so it is sent after IDENTIFY,
 ; after every SRST (hd_reset: AH=00h/0Dh and the timeout recovery) and at AH=09h. Clobbers AX, DX.
+%ifdef HD_MUL
+hd_idp: push cx
+        mov cx, ax
+        mov al, bl
+        shl al, 4
+        or al, 0xA0
+        dec cl
+        or al, cl               ; heads - 1
+        mov cl, 0x91
+        call hd_ncmd
+        pop cx
+        ret
+; 0.96: hd_ncmd -- a command without data: AL = drive/head, CL = the command (C6h, 0.96 EFh with 82h, else 91h is sent: nothing else can be), CH = the count register. CF set: refused (ERR) or not finished in time. Clobbers AX, DX.
+hd_ncmd:
+        ATP DRVHEAD
+        out dx, al
+        call .w                 ; BSY clear before the command; a stale ERR is the previous command's
+        jnc .go
+        cmp ah, M3A_RSN_ERR
+        jne .f
+.go:    ATP SECCNT
+        mov al, ch
+        out dx, al
+        cmp cl, M3A_CMD_SETMUL
+        je .mul
+%ifdef SET97_ON
+        cmp cl, M3A_CMD_SETFEA
+        je .fea
+%endif
+        ATP CMD
+        mov al, 0x91
+        out dx, al
+        jmp short .sent
+%ifdef SET97_ON
+.fea:   ATP ERROR               ; (written, this port is the Features register)
+        mov al, 0x82            ; "disable write cache", the one subcommand there is here
+        out dx, al
+        ATP CMD
+        mov al, M3A_CMD_SETFEA
+        out dx, al
+        jmp short .sent
+%endif
+.mul:   ATP CMD
+        mov al, M3A_CMD_SETMUL
+        out dx, al
+.sent:
+        call .w                 ; ERR (ABRT) = refused
+        jc .f
+        ATP STATUS              ; end of the command
+        in al, dx
+        clc
+        ret
+.f:     stc
+        ret
+.w:     call m3a_ata_settle
+        xor ah, ah
+        jmp m3a_ata_wait
+%else
 hd_idp: push cx
         mov cx, ax
         mov al, bl
@@ -1125,6 +1247,81 @@ hd_idp: push cx
 .f:     stc
 .x:     pop cx
         ret
+%endif
+%endif
+
+%ifdef HD_MUL
+; 0.96: hd_mult -- SET MULTIPLE MODE (C6h) for unit BL with the block size HD_BLK holds (0 or 1: nothing is sent). A drive that refuses it, or does not finish,
+; gets HD_BLK = 0 and is served one sector per DRQ as before: never an error for the caller. The setting is in the drive and a reset clears it, so it is sent
+; after IDENTIFY, after every SRST (hd_reset) and after EXECUTE DEVICE DIAGNOSTIC. Leaves unit BL selected. Preserves all registers.
+; hd_multch -- the same for both units of the channel HD_CUR is on.
+hd_multch:
+        push bx
+        PV mov bl, [HD_CUR]
+        and bl, 2
+        call hd_mult
+        inc bx
+        call hd_mult
+        pop bx
+        ret
+hd_mult:
+        pusha
+        xor bh, bh
+        PV mov ch, [bx + HD_BLK]
+        cmp ch, 2
+        jb .x
+        mov al, bl
+        shl al, 4
+        or al, 0xA0
+        mov cl, M3A_CMD_SETMUL
+        call hd_ncmd
+        jnc .x
+        PV mov byte [bx + HD_BLK], 0
+.x:     popa
+        ret
+%endif
+
+%ifdef SET97_ON
+; 0.96: hd_wcoff -- the write cache of unit BL off (SET FEATURES EFh, 82h), if its HD_OPT bit says so and the disk is in use. A drive that refuses it, or does not
+; finish, loses the bit: it is asked once and never an error for the caller. A reset can turn the cache on again, so this is sent after every SRST (hd_reset) and after
+; EXECUTE DEVICE DIAGNOSTIC, and by set97_post for the first time. Leaves unit BL selected. Preserves all registers. hd_wcch -- both units of the channel HD_CUR is on.
+hd_wcch:
+        push bx
+        PV mov bl, [HD_CUR]
+        and bl, 2
+        call hd_wcoff
+        inc bx
+        call hd_wcoff
+        pop bx
+        ret
+hd_wcoff:
+%ifndef BUG_WC_EARLY            ; RED fixture: a reset before set97_post sends it whatever the setting is
+        PV test byte [HD_OPT], HO_WCO
+        jz .r
+%endif
+        pusha
+        xor bh, bh
+        mov cl, bl
+        mov ah, 1
+        shl ah, cl
+        PV test [HD_OPT], ah
+        jz .x
+        PV cmp byte [bx + HD_ST], 1
+        jne .x
+        push ax
+        mov al, bl
+        shl al, 4
+        or al, 0xA0
+        mov cx, M3A_CMD_SETFEA
+        call hd_ncmd
+        pop ax
+%ifndef BUG_WC_AGAIN            ; RED fixture: a drive that refuses is asked after every reset
+        jnc .x
+        not ah
+        PV and [HD_OPT], ah
+%endif
+.x:     popa
+.r:     ret
 %endif
 
 map_reason:                     ; AH = M3A_RSN_*, AL = ATA error reg (for ERR) -> AH = INT 13h status
@@ -1588,7 +1785,11 @@ hd_reset:
 %ifndef M14_NO_A15
 .ip:    PV mov al, [bx + PH_HDS] ; M14 A15: the reset put a CHS unit back to its power-up translation: set its geometry again (91h)
         test al, al
+%ifdef HD_MUL
+        jz .mu
+%else
         jz .nx
+%endif
 %ifndef BUG_A15_NO91RESET
         PV mov ah, [bx + PH_SPT]
 %ifdef MFM_ON
@@ -1597,6 +1798,17 @@ hd_reset:
         call hd_idp
 %endif
         jc .f
+%endif
+%endif
+%ifdef HD_MUL
+.mu:
+%ifndef BUG_MULT_NORESET        ; RED fixture: the block size is not sent again after a reset
+        call hd_mult            ; 0.96: and to its power-up block size
+%endif
+%ifdef SET97_ON
+%ifndef BUG_WC_NORESET          ; RED fixture: the write cache stays as the reset left it
+        call hd_wcoff
+%endif
 %endif
 %endif
 .nx:    inc cl
@@ -1628,6 +1840,13 @@ hd_diag:
 %endif
         call hd_edd
         jc .f
+%ifdef HD_MUL
+        call hd_multch          ; both units ran the diagnostic
+%ifdef SET97_ON
+        call hd_wcch
+%endif
+        clc
+%endif
         ret
 .f:     mov ah, 0x20
         stc
@@ -1805,7 +2024,13 @@ hd_init:
 %endif
         mov al, [es:SHB + 0x38]
 %ifndef BUG_FD06_NOSIG          ; RED fixture: 3Bh read without the signature (a CMOS that never held the Atlas range can turn the disks off)
-%ifndef M17_NO_S2MARK
+%ifdef SET97_ON
+%ifndef BUG_S97_HDSIG           ; RED fixture: 38h with a setting of 0.96 in it is taken for invalid here: no setting for the hard disks counts, no MFM disk is found
+        and al, S97_SIG         ; A2h or A3h, with or without the two settings of 0.96
+%else
+        and al, 0xFE
+%endif
+%elifndef M17_NO_S2MARK
         and al, 0xFE            ; A2h, or A3h (a development build's save)
 %endif
         cmp al, 0xA2
@@ -2146,6 +2371,40 @@ hd_unit:
 %endif
         xor ax, ax
         mov es, ax
+%ifdef HD_MUL
+        PV mov bl, [HD_CUR]     ; 0.96: IDENTIFY word 47, low byte: the most sectors a block. The largest power of two in it, 16 at most (drives of the time know
+        xor bh, bh              ; 2, 4, 8, 16; more than 16 gains nothing measurable at 286 speeds)
+        mov ah, [es:0x600+94]
+%ifdef BLKSET_ON
+%ifndef BUG_BLKSET_IGNORED      ; RED fixture: block mode whatever Setup says
+        test byte [es:SHB + 0x3C], BLK_OFF      ; Setup, Drives page: "Fast disk transfers" Off: no block size, so no C6h is ever sent and every run uses 20h / 30h,
+        jz .bka                 ; which a drive still in multiple mode takes as it always does. The shadow is hd_init's
+        xor ah, ah
+.bka:
+%endif
+%endif
+        mov al, 16
+.bk:    cmp al, ah
+        jbe .bks
+        shr al, 1
+        jnz .bk
+.bks:   PV mov [bx + HD_BLK], al
+%endif
+%ifdef SET97_ON
+%ifndef BUG_WC_BLIND            ; RED fixture: every disk is taken to have a write cache
+        mov al, [es:0x600+167]          ; word 83: bits 15-14 = 01b say that words 82 and 83 mean something (an old drive has 0000h or FFFFh there)
+        and al, 0xC0
+        cmp al, 0x40
+        jne .nwc
+        test byte [es:0x600+164], 0x20  ; word 82 bit 5: a write cache
+        jz .nwc
+%endif
+        mov cl, bl
+        mov al, 1
+        shl al, cl
+        PV or [HD_OPT], al
+.nwc:
+%endif
         mov bx, 0x600
 %ifdef BUG_CHSLBA
         jmp .have               ; RED (M12): the pre-M12 behaviour: any disk that answers IDENTIFY is used, LBA or not (capacity from the CHS words below)
@@ -2406,6 +2665,9 @@ hd_unit:
         mov byte [bx + HD_ST], 1
         inc byte [HD_PRES]
         pop ds
+%ifdef HD_MUL
+        call hd_mult            ; 0.96: BL = the unit. (An MFM unit comes here without IDENTIFY data: its HD_BLK is 0 and nothing is sent)
+%endif
         mov al, dl
         add al, '0'
         push ax

@@ -136,7 +136,7 @@ def post(im, c, stop='post_setup_hook', drives=None):
     """a cold POST to `stop`"""
     img, syms = im
     m = Two(img, syms, c, ram_kb=640, drives=drives or [drive(t, 0xA1 + i) for i, t in enumerate(types_of(c[0x10]))])
-    m.uc.mem_write(0xF0000 + syms['mon_window'], b'\xC3')
+    if 'mon_window' in syms: m.uc.mem_write(0xF0000 + syms['mon_window'], b'\xC3')
     if stop != 'post_setup_hook': m.uc.mem_write(0xF0000 + syms['post_setup_hook'], b'\xC3')
     again(m, stop)
     return m

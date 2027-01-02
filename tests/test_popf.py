@@ -75,7 +75,7 @@ def by_hand(m, n, fl, code):
 def booted(B, cmos, warm):
     m = Popf(*B, cmos, ram_kb=2048)
     m.add_card(0x3D4)
-    m.uc.mem_write(0xF0000 + B[1]['mon_window'], b'\xC3')          # no timer in the model
+    if 'mon_window' in B[1]: m.uc.mem_write(0xF0000 + B[1]['mon_window'], b'\xC3')          # no timer in the model
     if warm: m.uc.mem_write(0x472, b'\x34\x12')
     m.watch()
     end = 0xF0000 + B[1]['int19']

@@ -81,7 +81,7 @@ class M12(B1M):
         s = B['syms']; self.B = B
         self.add_card(0x3D4)
         self.phase = 'early'; self.log = []; self.snap = {}; self.stk = []
-        self.uc.mem_write(0xF0000 + s['mon_window'], bytes([0xC3]))
+        if 'mon_window' in s: self.uc.mem_write(0xF0000 + s['mon_window'], bytes([0xC3]))
         for name, ph in (('install_vectors', 'post'), ('scan_begin', 'scan'), ('scan_end', 'after')):
             a = 0xF0000 + s[name]
             self.uc.hook_add(UC_HOOK_CODE, lambda uc, ad, sz, ud, ph=ph, n=name: self._phase(ph, n), None, a, a)
@@ -396,8 +396,8 @@ for board in ('pb686', '86box-neat'):
     bw = owned_bad(mw.snap['end'], own)
     upw = [(hex(a), w) for a, sz, w, ph in mw.log if a >= 0x300 and ph != 'early' and not w.startswith('EXTERNAL')]
     check(f'W1 [{board}] warm POST (Ctrl-Alt-Del, upper IVT pre-filled with junk): owned vectors as derived at INT 19h, no upper-IVT write after ivt_settle', mw.reached and not bw and not upw, f'wrong {bw[:4]} late upper writes {upw[:3]}')
-    monitor_v05(B, board, suite)
-    monitor_v05(get_build(('-DM17_NO_PRTSC',), board), board + ' -DM17_NO_PRTSC', suite)      # M17 B2-04: the switch restores the M16 IVT; 05h is the default again and V05 must pass
+    monitor_v05(get_build(('-DATLAS_MONITOR',), board), board, suite)      # 0.96: V05 is read through the monitor, a build option
+    monitor_v05(get_build(('-DATLAS_MONITOR', '-DM17_NO_PRTSC'), board), board + ' -DM17_NO_PRTSC', suite)      # M17 B2-04: the switch restores the M16 IVT; 05h is the default again and V05 must pass
 
 # the hook test's population: an empty hook list would be a refusal, not a pass
 check('P1 the sentinel ROM\'s hook list is the whole IVT minus the video domain (derived: 253 vectors)', len(HOOK) == 253, str(len(HOOK)))
@@ -423,7 +423,7 @@ def r_owned_lifetime(B):
 def r_hooks(B):
     f0 = tally['FAIL']; hooks(B, 'RED'); return tally['FAIL'] > f0
 def r_clobber(B):
-    f0 = tally['FAIL']; ownership(B, 'RED'); f1 = tally['FAIL']; monitor_v05(B, 'RED', suite); return f1 > f0 and tally['FAIL'] > f1
+    f0 = tally['FAIL']; ownership(B, 'RED'); f1 = tally['FAIL']; monitor_v05(get_build(B['defs'] + ('-DATLAS_MONITOR',), B['board']), 'RED', suite); return f1 > f0 and tally['FAIL'] > f1
 def r_timer(B):
     f0 = tally['FAIL']; m, _ = hooks(B, 'RED'); f1 = tally['FAIL']; timer_chain(m, 'RED'); return tally['FAIL'] > f1
 def r_hooks_late(B):

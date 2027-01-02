@@ -92,7 +92,7 @@ def mk(B, port=0x49, answer_d0=True, ram_kb=2048, saved_speed=None):
     c = cmos_b1(False)
     if saved_speed is not None: c[0x34] = saved_speed       # M15 A1 (D77): POST applies the saved speed (CMOS 34h bit 0) to the port; K6 gives it the port's own bit, as on a real PB686 where they agree
     m = KM(img, syms, c, port=port, answer_d0=answer_d0, ram_kb=ram_kb)
-    m.uc.mem_write(0xF0000 + syms['mon_window'], bytes([0xC3]))
+    if 'mon_window' in syms: m.uc.mem_write(0xF0000 + syms['mon_window'], bytes([0xC3]))
     m.uc.mem_write(0xF0000 + syms['post_setup_hook'], bytes([0xC3]))
     m.add_card(0x3D4)
     m.syms = syms

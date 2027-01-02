@@ -81,7 +81,7 @@ class M9(Machine):
 
 def mk(cmos=None, **kw):
     m = M9(img, syms, cmos if cmos is not None else cmos_default(), **kw)
-    m.uc.mem_write(0xF0000 + syms['mon_window'], bytes([0xC3]))        # the break-in window is M7's
+    if 'mon_window' in syms: m.uc.mem_write(0xF0000 + syms['mon_window'], bytes([0xC3]))        # the break-in window is M7's
     m.uc.mem_write(0xF0000 + syms['post_setup_hook'], bytes([0xC3]))   # run on through the end of POST to INT 19h
     m.snap = None                                                      # M9d2: the private block as it is just before POST zeroes its scratch (a code hook: Unicorn ignores a late 'until')
     a = 0xF0000 + syms['post_scratch_clear']
@@ -285,7 +285,8 @@ def vga_rom():
 class MV(M9):
     def fake_vga(self): self.uc.mem_write(0xC0000, vga_rom())
 mv = MV(img, syms, cmos_default(), ram_kb=RAMKB)
-mv.uc.mem_write(0xF0000 + syms['mon_window'], bytes([0xC3])); mv.uc.mem_write(0xF0000 + syms['post_setup_hook'], bytes([0xC3]))
+if 'mon_window' in syms: mv.uc.mem_write(0xF0000 + syms['mon_window'], bytes([0xC3]))
+mv.uc.mem_write(0xF0000 + syms['post_setup_hook'], bytes([0xC3]))
 mv.add_card(0x3D4)
 cs, ip = mv.boot(fin, max_insn=12_000_000, max_resets=6)
 b = mv.mem(0x400, 0x100)
@@ -430,7 +431,8 @@ def vga_bios_rom():
 class MR(M9):
     def fake_vga(self): self.uc.mem_write(0xC0000, vga_bios_rom())
 mr = MR(img, syms, cmos_default(), ram_kb=640)
-mr.uc.mem_write(0xF0000 + syms['mon_window'], bytes([0xC3])); mr.uc.mem_write(0xF0000 + syms['post_setup_hook'], bytes([0xC3]))
+if 'mon_window' in syms: mr.uc.mem_write(0xF0000 + syms['mon_window'], bytes([0xC3]))
+mr.uc.mem_write(0xF0000 + syms['post_setup_hook'], bytes([0xC3]))
 mr.boot(fin, max_insn=12_000_000)
 eq = rd(mr, 0x410)
 check('F5a INT 11h with a video option ROM (EGA/VGA) owning INT 10h: initial-video bits 5-4 = 00 (IBM convention), not the CMOS "colour 80x25" guess', (eq >> 4 & 3) == 0 and go(mr, 0x11)['ax'] == eq, f'11h={eq:04X}')
@@ -472,22 +474,23 @@ class MU(M9):
             elif r in u.r: u.r[r] = val
             return
         super()._out(uc, port, size, val, ud)
+mimg, msyms = build(defs + ('-DATLAS_MONITOR',), board=board)      # 0.96: the monitor is a build option; F5c-F5f use it, the other rows the shipped form
 def monitor(rx):
     u = Uart(0x3F8)
-    m = MU(img, syms, cmos_default(), ram_kb=640, uart=u)
-    m.uc.mem_write(0xF0000 + syms['post_setup_hook'], bytes([0xC3]))
+    m = MU(mimg, msyms, cmos_default(), ram_kb=640, uart=u)
+    m.uc.mem_write(0xF0000 + msyms['post_setup_hook'], bytes([0xC3]))
     m.add_card(0x3D4)
-    m.boot(0xF0000 + syms['post_setup_hook'])
+    m.boot(0xF0000 + msyms['post_setup_hook'])
     u.tx.clear(); u.rx[:] = list(rx); m.polls = 0
     try: m.call('mon_window', max_insn=8_000_000)
     except UcError: pass
     return bytes(u.tx).decode('latin1')
 cmds = []
-a = syms['mon_cmds']
-while img[a] != 0:
+a = msyms['mon_cmds']
+while mimg[a] != 0:
     n = a
-    while img[n] != 0: n += 1
-    cmds.append(img[a:n].decode()); a = n + 3
+    while mimg[n] != 0: n += 1
+    cmds.append(mimg[a:n].decode()); a = n + 3
 t = monitor(b'ATLAS!' + b'help\r' + b'boot\r')
 lines = [l for l in t.replace('\r', '').split('\n')]
 hl = [l for l in lines if l and not l.startswith('Atlas monitor') and not l.startswith('Serial monitor') and not l.startswith('>')]
@@ -519,7 +522,7 @@ for mono in (False, True):
             row = rs[r]
             if name != 'Exit' and not (row[35:38] == '   ' and row[38] != ' ' and row[4:35].strip()): bad.append((mono, page, r, row[:60]))
             if name == 'Exit' and not row[4:76].strip(): bad.append((mono, page, r, row[:60]))
-check('F5g Setup: on every row of every page (colour and mono) the label ends before column 35 and the value starts at column 38 (the longest label, "ROM monitor on COM1 (handshake)", used to touch it)', not bad, str(bad[:4]))
+check('F5g Setup: on every row of every page (colour and mono) the label ends before column 35 and the value starts at column 38 (a long label used to touch it)', not bad, str(bad[:4]))
 sys.path.insert(0, 'tools')
 import mkhelp                                # M11: the expected help text comes from src/setup/help.txt through the generator's own parser
 HELP_BOOT1 = mkhelp.resolve((ROOT / 'src/setup/help.txt').read_text(encoding='utf-8'), mkhelp.read_setup(ROOT / 'src/setup/setup.asm'), board, ROOT)['chosen']['%d.0' % NAV.page('Drives')]['text'][0]

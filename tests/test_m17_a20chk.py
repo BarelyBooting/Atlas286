@@ -316,7 +316,7 @@ def post(defs, board, stuck, ram_kb=1280, cmos30=None, mt_kb=None, thorough=Fals
     if cmos30 is not None:
         c[0x30], c[0x31] = cmos30 & 255, cmos30 >> 8                                # outside both checksum ranges
     m = StuckA20(img, syms, c) if stuck else B1M(img, syms, c, ram_kb=ram_kb)
-    m.uc.mem_write(0xF0000 + syms['mon_window'], bytes([0xC3]))
+    if 'mon_window' in syms: m.uc.mem_write(0xF0000 + syms['mon_window'], bytes([0xC3]))
     m.uc.mem_write(0xF0000 + syms['post_setup_hook'], bytes([0xC3]))
     m.snap = None
     a = 0xF0000 + syms['post_scratch_clear']

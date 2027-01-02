@@ -875,6 +875,11 @@ nmi_report:
 %endif
         jmp short $+2
         in al, 0x71
+%ifdef RATE_MASK
+%ifndef BUG_RATE_NOMASK_NMI     ; RED fixture: the same here
+        and al, 0x07            ; 0.96: bits 7-5 are disk settings (priv.inc). 0.95 took a disk type set by hand for a wrong rate: 9600, and never off
+%endif
+%endif
         cmp al, 5
         je .txt                 ; mirror off in Setup: screen only
         jb .rt

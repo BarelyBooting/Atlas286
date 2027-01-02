@@ -1,9 +1,12 @@
 ; SPDX-License-Identifier: MIT
-; Atlas 286 (universal) M7 (D13): serial. INT 14h, COM port detect, POST mirror to COM1, break-in window, ROM monitor.
+; Atlas 286 (universal) M7 (D13): serial. INT 14h, COM port detect, POST mirror to COM1. Break-in window, ROM monitor and console redirection: only in a -DATLAS_MONITOR build.
 %include "build/version.inc"
-; Own code from public 16550/INT 14h conventions. BDA: 40:00-07 COM1-4, 40:7C-7F timeouts, SER_MIR = POST mirror active,
-; CON_RED = console redirection (both in the private block, priv.inc) (INT 10h out / INT 16h in). CMOS 3Ch = mirror rate (0 9600, 1 19200, 2 38400, 3 57600,
-; 4 115200, 5 off), 3Dh bit 0 = monitor OFF, bit 1 = console redirection ON. Zero = default (9600, monitor on, redirect off).
+; Own code from public 16550/INT 14h conventions. BDA: 40:00-07 COM1-4, 40:7C-7F timeouts, SER_MIR = POST mirror active (in the private block, priv.inc).
+; CMOS 3Ch bits 2-0 = mirror rate (0 9600, 1 19200, 2 38400, 3 57600, 4 115200, 5 off).
+; 0.96: the ROM monitor on COM1 and the console redirection are not in any ROM image. -DATLAS_MONITOR puts both back (never a release: a release takes no define).
+; Without it CMOS 3Dh bits 0 and 1 and the private byte CON_RED are reserved: nothing acts on them, Setup keeps the bits, they stay inside the checksum.
+; With it: CON_RED = console redirection (INT 10h out / INT 16h in), 3Dh bit 0 = monitor OFF, bit 1 = console redirection ON; zero = monitor on, redirect off.
+%ifdef ATLAS_MONITOR
 ; Monitor RAM (segment 0): MB_BUF 0A00h.. (line), 0A48h.. vars; its stack is 0000:6F00 down. Loads are refused below 7000h.
 MB_BUF  equ 0x0A00
 MB_NTOK equ 0x0A48
@@ -16,6 +19,7 @@ MB_TOK  equ 0x0A54              ; 6 words
 MB_STK  equ 0x6F00
 HS_LEN  equ 6
 s_hs:   db 'ATLAS!'
+%endif
 ser_ports: dw 0x3F8, 0x2F8, 0x3E8, 0x2E8
 ser_div: dw 12, 6, 3, 2, 1
 ; bauddiv (INT 14h divisors) is at F000:E729 since M15 L0: src/core/entries.asm
@@ -65,6 +69,7 @@ post_mirror:                    ; from POST putc: AL = char
         push ax
         mov ax, 0x40
         mov ds, ax
+%ifdef ATLAS_MONITOR
         CON_RED_Q
         je .m
         push ds
@@ -80,7 +85,9 @@ post_mirror:                    ; from POST putc: AL = char
         je .go
 %endif
         jmp short .x            ; redirect on and INT 10h is ours: tty mirrors, do not double
-.m:     PV cmp byte [SER_MIR], 0
+.m:
+%endif
+        PV cmp byte [SER_MIR], 0
         je .x
 .go:    pop ax
         push ax
@@ -202,6 +209,7 @@ ser_init:                       ; POST, after the BDA exists
         loop .p
         mov word [0x7C], 0x0101
         mov word [0x7E], 0x0101
+%ifdef ATLAS_MONITOR
         mov al, 0x3D
         call cmos_rd
         and al, 2
@@ -212,10 +220,13 @@ ser_init:                       ; POST, after the BDA exists
         or [PRIV_HOME], al      ; DS = 40h, AL = 0 or 1
 %endif
 %endif
+%endif
         mov al, 0x3C
         call cmos_rd
-%ifdef MFM_ON
-        and al, 0x07            ; 0.95: bits 7 and 6 say that a hard disk type was set by hand (src/storage/mfm.inc)
+%ifdef RATE_MASK
+%ifndef BUG_RATE_NOMASK         ; RED fixture: the rate read with the bits of the other settings
+        and al, 0x07            ; 0.95, 0.96: bits 7-5 are disk settings (priv.inc)
+%endif
 %endif
         cmp al, 5
         jbe .ok
@@ -226,7 +237,7 @@ ser_init:                       ; POST, after the BDA exists
         jz .done
         cmp bl, 5
         jne .on
-        xor bl, bl              ; mirror off: COM1 still runs at 9600 for the monitor
+        xor bl, bl              ; mirror off: COM1 is still set up, at 9600
         jmp short .cfg
 .on:    PV mov byte [SER_MIR], 1
 .cfg:   xor bh, bh
@@ -250,6 +261,7 @@ ser_init:                       ; POST, after the BDA exists
         popa
         ret
 
+%ifdef ATLAS_MONITOR
 ser_pump:                       ; DS = 40h. Console redirection: COM1 bytes -> keyboard buffer as (char, 0)
         CON_RED_Q
         je .r
@@ -289,6 +301,7 @@ ser_pump:                       ; DS = 40h. Console redirection: COM1 bytes -> k
         sti
 %endif
 .r:     ret
+%endif
 
 ; ---- INT 14h: AH 0 init, 1 send, 2 receive, 3 status. DX = 0-3. AH bit 7 set = timeout / no such port.
 int14:  sti
@@ -552,6 +565,7 @@ tk_now:                         ; DX:AX = BDA tick count (40:6E:6C), read until 
         ret
 %endif
 
+%ifdef ATLAS_MONITOR
 ; ---- break-in window ----
 mon_window:
         pusha
@@ -1606,3 +1620,4 @@ s_help:  db 'help | ?                  this list', 13, 10
          db 'boot                      leave the monitor, continue to INT 19h', 13, 10
          db 'reset                     warm reset (as Ctrl-Alt-Del)', 13, 10, 0
 %endif
+%endif                              ; ATLAS_MONITOR: the break-in window and the monitor

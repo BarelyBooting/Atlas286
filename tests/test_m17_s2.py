@@ -43,7 +43,7 @@ from test_setup import UP, DN, LF, RT, TAB, ENT, KY, SAVE, RTC_REGS, run
 from setupnav import SetupNav
 
 BOARDS = ('pb686', '86box-neat')
-BASE = ('-DATLAS_EXT_PROBE',)
+BASE = ('-DATLAS_EXT_PROBE', '-DATLAS_MONITOR')      # 0.96: turning a monitor Off is part of a build that has the monitor; without one nothing acts on 3Dh bit 0
 REL = ('-DRELEASE_BUILD',)
 KEPT = [0x0E] + list(range(0x10, 0x80))       # the bytes M2 compares (00h-0Dh are the clock and its status)
 REDS = (('M17_NO_S2MARK', ('M1', 'M6'), 'the M16 configuration: A3h is not a valid Atlas range'),

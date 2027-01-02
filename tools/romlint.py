@@ -28,7 +28,8 @@ What is flagged (FAIL):
 Ranges.  The map's .text symbols (every global and local label) cut the image into ranges, symbol to next symbol, the last to the image end.  Each range is
 swept linearly from its first byte; a byte Capstone cannot decode is skipped and counted (a 386 form is always decodable, so it cannot hide there).
 Excluded as data only: a range whose symbol the allowlist names (tools/romlint-allow.json: board, match = a regex that must match the whole symbol name,
-reason).  Every entry needs a reason and must match at least one symbol (else FAIL, a stale entry), and every byte of an excluded range must come from a data
+reason).  Every entry needs a reason and must match at least one symbol (else FAIL, a stale entry;
+an entry with "needs": SYMBOL is for an optional part and is passed over in an image without that symbol), and every byte of an excluded range must come from a data
 line of the build's own listing (db/dw/dd/dq/dt, times ... dX, incbin): an excluded range that holds one instruction byte is a FAIL, so the allowlist cannot
 hide code.  A data directive inside a range that is not excluded is linted like code: that is the hand-coded `db 66h` case.  The listing is checked against
 the image first (every listed byte equals the image byte, outside the stamp and balance bytes), else COULD-NOT-RUN.
@@ -198,6 +199,7 @@ def lint_image(img, syms, board='?', allow=(), listing=None):
     excl = {}          # symbol address -> end of the data run excluded from it
     for e in allow:
         if e['board'] not in ('*', board): continue
+        if e.get('needs') and not any(n == e['needs'] for _, n in syms): continue      # 0.96: a table of an optional part (the monitor), absent from this image
         hit = sorted({a for a, n in syms if re.fullmatch(e['match'], n)})
         if not hit: res['problems'].append('allowlist entry %s %r matches no symbol in the map (stale entry)' % (e['board'], e['match'])); continue
         if kinds is None: raise Refused('%s: the allowlist excludes ranges but no listing was given to prove they are data' % board)

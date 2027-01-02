@@ -7,7 +7,7 @@ The two tables below are **generated from the ROM source** by `python tools/b3/g
 ## 1. How a failure is reported
 Every failure path prints its message through `post_say` (SI = the message label). If the label is in the table, in this order:
 1. **Checkpoint:** `OUT 80h, code` (a POST card shows the last code; after a fatal error it stays).
-2. **Serial line** (only while the COM1 POST mirror is on, i.e. Setup "Serial mirror" not Off, before the break-in window ends): an empty line, then `POSTERR <code hex> <class F|N> <id>` and CR LF. One parseable line per condition; the human text follows on the next line, as before. Conditions that happen before the serial port is set up send nothing (the beeps and the checkpoint are all there is).
+2. **Serial line** (only while the COM1 POST mirror is on, i.e. Setup "Serial mirror" not Off, until POST ends): an empty line, then `POSTERR <code hex> <class F|N> <id>` and CR LF. One parseable line per condition; the human text follows on the next line, as before. Conditions that happen before the serial port is set up send nothing (the beeps and the checkpoint are all there is).
 3. **Screen text:** unchanged (a caller with a dynamic part prints that part first: "Option ROM at C800" + the OPT-WD text, "Floppy A: " + the FD-xxx text, the KB figure after "Extended memory reduced to ").
 4. **Class F (fatal):** the Class column of the table says how each row ends; it is generated from the source. The usual ending is `post_fatal`: the beep pattern for ever (or silence for a pattern of 00h), interrupts off. The two CPU-exception rows EBh and ECh end differently, in `src/core/exc.asm`: the pattern exactly EXC_BEEPS times (3), then NMI masked, CLI, and `exc_halt: HLT / JMP exc_halt`. Neither the table nor `post_fatal` changed. *Superseded 2026-10-23, kept: "the beep pattern, repeated for ever, interrupts off (`post_fatal`)."* **Class N (non-fatal):** POST goes on; **no beeps** (a headless, keyboard-less machine must not shriek; a Setup "halt on error" policy of All / All but keyboard / No errors is G2 and is not built).
 A fatal condition that happens **before there is a stack, RAM or video** (8042 self-test, not even the first KB of RAM) enters at `post_fatal_early`: checkpoint and beeps only, no stack used.
@@ -75,7 +75,7 @@ Class N for `NOBOOT` is deliberate: INT 18h must keep interrupts on so Ctrl-Alt-
 | 09h | option ROM scan C0000-DFFFF, 2 KB steps, checksum verified, watchdog'd |
 | 0Ah | video mode set (unless a ROM's text screen is kept), banner, base memory line |
 | 0Bh | Setup hook (Del key window) |
-| 0Ch | serial monitor break-in window |
+| 0Ch | Setup window passed, boot next (with -DATLAS_MONITOR: the serial monitor's break-in window) |
 | 99h | INT 19h returned (no boot): halted |
 <!-- END GENERATED: checkpoints -->
 

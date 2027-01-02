@@ -153,7 +153,7 @@ def audit_cmos():
 def run(defs, board):
     img, syms = build(tuple(defs), board=board)
     m = Audit(img, syms, audit_cmos())
-    m.uc.mem_write(0xF0000 + syms['mon_window'], bytes([0xC3]))
+    if 'mon_window' in syms: m.uc.mem_write(0xF0000 + syms['mon_window'], bytes([0xC3]))
     m.uc.mem_write(0xF0000 + syms['post_setup_hook'], bytes([0xC3]))
     m.add_card(0x3D4)
     cs, ip = m.boot(0xF0000 + syms['int19'], max_insn=14_000_000, max_resets=6)

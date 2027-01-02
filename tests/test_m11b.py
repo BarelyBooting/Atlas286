@@ -33,6 +33,20 @@ SETUP = ROOT / 'src/setup/setup.asm'
 DOC = ROOT / 'docs/M11b.md'
 GOLDEN = ROOT / 'results/m11b/cmos-golden-8e70952.json'
 OLD_REV = '8e70952'
+MON = '-DATLAS_MONITOR'      # 0.96: the R rows are about the ROM monitor's default, its Setup row and help; they run on builds that have the monitor. The other rows run on the shipped form
+
+
+def monitor_nav(board):
+    """SetupNav of a build with the monitor (its Advanced page has two more rows)"""
+    old = os.environ.get('ATLAS_NASM_DEFS')
+    os.environ['ATLAS_NASM_DEFS'] = MON + ' -DM17_NO_S2MARK'      # as the images below: without the S2 mark the rows of 0.96's four settings are not there either
+    try:
+        return SetupNav(board)
+    finally:
+        if old is None:
+            os.environ.pop('ATLAS_NASM_DEFS', None)
+        else:
+            os.environ['ATLAS_NASM_DEFS'] = old
 
 
 def build_env(defs, board, env=None):
@@ -254,7 +268,7 @@ def release_checks(img, syms, board, release, tag='', defs=GOOD_DEFS):
         mm = Machine(img, syms, ca, ram_kb=640); mm.boot(0xF0000 + syms['post_setup_hook'])
         res['R3 [%s] %s build: POST that initialises only the Atlas range (foreign CMOS) gives 3Dh = %02X%s' % (board, k, want3d, tag)] = (ca[0x3D] == want3d and ca[0x38] == 0xA2, f'3Dh={ca[0x3D]:02X} 38h={ca[0x38]:02X}')
     # the help text must state the default that Load defaults really produced (the stale-refusal guard, as F2 does for the floppy)
-    NAV = SetupNav(board)
+    NAV = monitor_nav(board)
     m2 = TS.setup_machine(img, syms, bytearray(base), NAV.keys('ROM monitor on COM1 (handshake)'))
     m2.call('setup_main')
     raw = bytes(m2.uc.mem_read(0xB8000, 4000))
@@ -331,8 +345,8 @@ OWNED_OTHER = {0x0E} | set(range(0x10, 0x40))
 ROW_NOTE = {0x0E: 'diagnostic status', 0x10: 'floppy A:/B: types', 0x11: 'reserved (AT)', 0x12: 'hard disk 0/1 type', 0x13: 'reserved (AT)', 0x14: 'equipment',
             0x15: 'base memory KB lo', 0x16: 'base memory KB hi', 0x17: 'extended memory KB lo (config)', 0x18: 'extended memory KB hi (config)',
             0x19: 'hard disk 0 type (user table)', 0x2E: 'checksum hi (10h-2Dh)', 0x2F: 'checksum lo', 0x30: 'extended KB lo (measured by POST)', 0x31: 'extended KB hi (measured)',
-            0x32: 'century', 0x33: 'board BIOS (PB686: stock Phoenix)', 0x34: 'board BIOS (PB686: bit 0 = CPU speed)', 0x38: 'Atlas signature A2h', 0x39: 'boot order',
-            0x3A: 'POST quick/thorough', 0x3B: 'NUM LOCK at boot', 0x3C: 'serial mirror speed', 0x3D: 'CD/Zip/monitor/console/seek/parity bits', 0x3E: 'checksum hi (38h-3Dh)', 0x3F: 'checksum lo'}
+            0x32: 'century', 0x33: 'board BIOS (PB686: stock Phoenix)', 0x34: 'board BIOS (PB686: bit 0 = CPU speed)', 0x38: 'Atlas signature A2h; bits 4-3: write cache off, pause on the report', 0x39: 'boot order',
+            0x3A: 'POST quick/thorough', 0x3B: 'NUM LOCK at boot', 0x3C: 'serial mirror speed, keyboard repeat, boot sector write warning, block mode off', 0x3D: 'CD/Zip/monitor/console/seek/parity bits', 0x3E: 'checksum hi (38h-3Dh)', 0x3F: 'checksum lo'}
 
 
 def owned(board):
@@ -714,7 +728,7 @@ def main():
     failed = False
     cnr = 0                       # could-not-run count: neither pass nor fail (exit 3 when nothing failed)
     golden = load_golden()
-    imgs = {}
+    imgs, mimgs = {}, {}
     for board in ('pb686', '86box-neat'):
         print('=== good build', board)
         imgs[board] = build(('-DATLAS_EXT_PROBE', '-DM17_NO_S2MARK'), board=board)      # M17 S2 (D128): after a development save 38h is A3h, an M17 expectation that tests/test_m17_s2.py owns; this suite keeps the M16 configuration of S2 (D124) (R3, O6), and so does every build below, so each RED is compared like with like (33 deliberate FAILs, D123)
@@ -722,7 +736,8 @@ def main():
         r = {}
         rb, bad = boot_checks(img, syms, board)
         r.update(rb)
-        r.update(release_checks(img, syms, board, False))
+        mimgs[board] = build(('-DATLAS_EXT_PROBE', '-DM17_NO_S2MARK', MON), board=board)
+        r.update(release_checks(*mimgs[board], board, False))
         r.update(rtc_checks(img, syms, board))
         ro, _ = ownership_checks(img, syms, board, golden)
         r.update(ro)
@@ -754,15 +769,15 @@ def main():
         caught &= ok
     # R: wrong-kind images and the lost table entry
     for board in ('pb686', '86box-neat'):
-        dimg, dsyms = imgs[board]
-        rimg, rsyms = build(('-DATLAS_EXT_PROBE', '-DM17_NO_S2MARK', '-DRELEASE_BUILD'), board=board)
+        dimg, dsyms = mimgs[board]
+        rimg, rsyms = build(('-DATLAS_EXT_PROBE', '-DM17_NO_S2MARK', '-DRELEASE_BUILD', MON), board=board)
         rr = release_checks(rimg, rsyms, board, True, ' (release image, release expectation)')
         show(rr)
         failed |= not all(ok for ok, _ in rr.values())
         names = ('R1', 'R2', 'R4', 'R5') + (('R3',) if board == 'pb686' else ())
         caught &= must_fail('release image checked as a development image [%s]' % board, release_checks(rimg, rsyms, board, False, ' (release image, development expectation)'), names)
         caught &= must_fail('development image checked as a release image [%s]' % board, release_checks(dimg, dsyms, board, True, ' (development image, release expectation)'), names)
-        bimg, bsyms = build(('-DATLAS_EXT_PROBE', '-DM17_NO_S2MARK', '-DRELEASE_BUILD', '-DBUG_REL_NODEF'), board=board)
+        bimg, bsyms = build(('-DATLAS_EXT_PROBE', '-DM17_NO_S2MARK', '-DRELEASE_BUILD', '-DBUG_REL_NODEF', MON), board=board)
         caught &= must_fail('-DRELEASE_BUILD -DBUG_REL_NODEF [%s] (the release table lost its entry; help still says Off)' % board, release_checks(bimg, bsyms, board, True, ' (BUG_REL_NODEF)'), ('R1', 'R2', 'R4') + (('R3',) if board == 'pb686' else ()))
     # M17 FPS-1 (D154 I2, 2026-10-24): the R and O6 expectations are derived from cmos.asm under the build's defines.  The fallback -DM17_NO_FPS1 keeps the M11b
     # tables and is judged by them (3Dh 00h / 01h, the golden unchanged); each kind of image judged by the other's derivation must fail R1, R2 (R3) and O6.
@@ -770,9 +785,9 @@ def main():
         names = ('R1', 'R2') + (('R3',) if board == 'pb686' else ())
         pick = lambda rr: {k: v for k, v in rr.items() if k.split(' ')[0] in names or k.startswith('O6 ')}
         nd = GOOD_DEFS + (NO_FPS1,)
-        dimg, dsyms = imgs[board]
-        nimg, nsyms = build(nd, board=board)
-        nrimg, nrsyms = build(nd + ('-DRELEASE_BUILD',), board=board)
+        dimg, dsyms = mimgs[board]
+        nimg, nsyms = build(nd + (MON,), board=board)
+        nrimg, nrsyms = build(nd + ('-DRELEASE_BUILD', MON), board=board)
         rn = pick(release_checks(nimg, nsyms, board, False, ' (-DM17_NO_FPS1 image, its own expectation)', defs=nd))
         rn.update(pick(release_checks(nrimg, nrsyms, board, True, ' (-DM17_NO_FPS1 release image, its own expectation)', defs=nd)))
         ro, _ = ownership_checks(nimg, nsyms, board, golden, defs=nd)

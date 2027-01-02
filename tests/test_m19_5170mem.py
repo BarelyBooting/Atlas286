@@ -59,7 +59,7 @@ def mk(base_kb, cmos=None):
     if base_kb < 640:
         lo = base_kb * 1024
         m.uc.mem_unmap(lo, 0xA0000 - lo)  # base RAM ends at base_kb: the rest of 0-9FFFFh is open bus
-    m.uc.mem_write(0xF0000 + syms['mon_window'], bytes([0xC3]))
+    if 'mon_window' in syms: m.uc.mem_write(0xF0000 + syms['mon_window'], bytes([0xC3]))
     m.uc.mem_write(0xF0000 + syms['post_setup_hook'], bytes([0xC3]))
     m.add_card(0x3D4)
     return m
@@ -220,7 +220,8 @@ class M70(Machine):
         return super()._out(uc, port, size, val, ud)
 m = M70(img, syms, cmos_default(), ram_kb=1024)
 m.uc.mem_unmap(512 * 1024, 0xA0000 - 512 * 1024)
-m.uc.mem_write(0xF0000 + syms['mon_window'], bytes([0xC3])); m.uc.mem_write(0xF0000 + syms['post_setup_hook'], bytes([0xC3])); m.add_card(0x3D4)
+if 'mon_window' in syms: m.uc.mem_write(0xF0000 + syms['mon_window'], bytes([0xC3]))
+m.uc.mem_write(0xF0000 + syms['post_setup_hook'], bytes([0xC3])); m.add_card(0x3D4)
 cs, ip = m.boot(fin, max_insn=12_000_000, max_resets=6)
 if (cs, ip) != (0xF000, syms['int19']) or 'priv_loc' not in syms:
     check('B7 NMI after a block access', False, 'POST did not reach INT 19h (at=%X:%X) or the build has no priv_loc: could not run (FAIL, not a pass)' % (cs, ip))

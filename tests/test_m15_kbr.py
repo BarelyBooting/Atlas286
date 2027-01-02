@@ -86,7 +86,7 @@ class KBRM(K13.KM):
                     s.kev.append(('at', name)); s.marks.setdefault(name, []).append(s.n64)
                     if fn: fn()
                 uc.hook_add(UC_HOOK_CODE, cb, None, a, a)
-        for n in ('spd_apply', 'a20_post', 'led_post', 'kbr_post', 'mon_window', 'int19', 'entry.cold'):
+        for n in ('spd_apply', 'a20_post', 'led_post', 'kbr_post', 'mon_window', 'a20_final', 'int19', 'entry.cold'):
             at(n)
         if late_at:
             at(late_at, lambda: s.q.extend(late_bytes))
@@ -142,7 +142,7 @@ def mk(B, port=0x49, saved_speed=None, **kw):
         c[0x34] = (c[0x34] & ~1) | saved_speed
         fix_sums(c)
     m = KBRM(img, syms, c, port=port, ram_kb=2048, **kw)
-    m.uc.mem_write(0xF0000 + syms['mon_window'], bytes([0xC3]))
+    if 'mon_window' in syms: m.uc.mem_write(0xF0000 + syms['mon_window'], bytes([0xC3]))
     m.uc.mem_write(0xF0000 + syms['post_setup_hook'], bytes([0xC3]))
     m.add_card(0x3D4)
     m.syms = syms
@@ -213,8 +213,8 @@ def run_checks(B, tag, board, only=None):
         spent = (k1 - k0) if k0 is not None and k1 is not None else None
         bound = kbr_read_bound()
         rl = na_lines(m)        # D146: fixture invalidated by an intentional contract change; semantic assertion retained; no acceptance threshold relaxed (was: the one line starting 'Keyboard reset')
-        ck('KB3', m.reached and 'mon_window' in m.marks and len(rl) == 1 and 'no answer' in rl[0] and spent is not None and bound is not None and spent <= bound,
-           f'reached={m.reached} monitor window reached={"mon_window" in m.marks} reset lines={rl} KBR status reads={spent} bound={bound} '
+        ck('KB3', m.reached and 'a20_final' in m.marks and len(rl) == 1 and 'no answer' in rl[0] and spent is not None and bound is not None and spent <= bound,
+           f'reached={m.reached} end of POST (a20_final) reached={"a20_final" in m.marks} reset lines={rl} KBR status reads={spent} bound={bound} '
            f'(= {spent / 1e6 if spent else 0:.2f} s at about 1 us per ISA read, INFERRED)')
     if want('KB4'):
         m = post(mk(B, stale_after45=(0xAA,), extra_after_reset=(0xFA,)))

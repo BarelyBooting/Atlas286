@@ -24,8 +24,11 @@ def main():
         j = i + len(anchor)
         t = t[:j] + "\n        mov al, '%s'\n        call mk" % letter + t[j:]
 
-    t = t.replace('start:  mov si, s_banner', "start:  call mk_init\n        mov al, 'a'\n        call mk\n        mov si, s_banner", 1)
-    after('        call out\n        ; ---- 1. presence', 'b') if False else None
+    class Src(str):                # every anchor must still be in the source: a marker that was quietly left out would name the wrong stage
+        def replace(self, a, b, n=-1):
+            if a not in self: raise SystemExit('REFUSED: not in fpuid.asm any more: %r' % a)
+            return Src(str.replace(self, a, b, n))
+    t = Src(t).replace('start:  cld\n', "start:  cld\n        call mk_init\n        mov al, 'a'\n        call mk\n", 1)
     # b: right after the banner call
     t = t.replace("        call out\n        ; ---- 1. presence", "        call out\n        mov al, 'b'\n        call mk\n        ; ---- 1. presence", 1)
     if len(sys.argv) > 2 and sys.argv[2] == 'k':     # variant: read the status byte into a register first and announce it (is it the memory read that stops?)
@@ -35,8 +38,8 @@ def main():
     t = t.replace("        fnstsw [sw]\n", "        fnstsw [sw]\n        mov al, 'e'\n        call mk\n", 1)
     t = t.replace("        jne nofpu\n        fnstcw [cw]", "        jne nofpu\n        mov al, 'f'\n        call mk\n        fnstcw [cw]", 1)
     t = t.replace("nofpu:  mov si, s_none", "nofpu:  mov al, 'h'\n        call mk\n        mov si, s_none", 1)
-    t = t.replace("done:   call flush\n", "done:   call flush\n        mov al, 'i'\n        call mk\n", 1)
-    t = t.replace("        mov ax, 0x4C00\n        int 0x21\n\nint02:", "        mov al, 'j'\n        call mk\n        mov ax, 0x4C00\n        int 0x21\n\nint02:", 1)
+    t = t.replace("        call out\n        call flush\n        mov cl, '1'\n", "        call out\n        call flush\n        mov al, 'i'\n        call mk\n        mov cl, '1'\n", 1)
+    t = t.replace(".x:     mov al, [s_xc]\n", ".x:     mov al, 'j'\n        call mk\n        mov al, [s_xc]\n", 1)
     t += '''
 mk_init:
         mov dx, 0x3FB

@@ -62,7 +62,7 @@ class KM(Machine):
 
 def boot_post(mode='ack', cmos=None, hold=True):
     m = KM(img, syms, cmos if cmos is not None else cmos_default(), mode=mode)
-    m.uc.mem_write(0xF0000 + syms['mon_window'], bytes([0xC3]))
+    if 'mon_window' in syms: m.uc.mem_write(0xF0000 + syms['mon_window'], bytes([0xC3]))
     m.uc.mem_write(0xF0000 + syms['post_setup_hook'], bytes([0xC3]))
     m.add_card(0x3D4)
     cs, ip = m.boot(fin, max_insn=14_000_000, max_resets=6)     # D239 item 3 (a timing pin): was 12,000,000. P3 (keyboard never answers) needs 11,698,910 instructions

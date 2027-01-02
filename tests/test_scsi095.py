@@ -453,7 +453,7 @@ class Run:
             m.preformat(boot=None)
             for i in range(18): m.trk[(0, 0)]['data'][i + 1][:] = disk_pat('FLOP', i)
             if floppy == 'data': m.trk[(0, 0)]['data'][1][510:512] = b'\0\0'
-        m.uc.mem_write(0xF0000 + s.sy['mon_window'], b'\xC3')
+        if 'mon_window' in s.sy: m.uc.mem_write(0xF0000 + s.sy['mon_window'], b'\xC3')
         s.n18 = 0; s.at19 = None
         hk = lambda sym, f: m.uc.hook_add(UC_HOOK_CODE, lambda uc, a, sz, ud: f(), None, 0xF0000 + s.sy[sym], 0xF0000 + s.sy[sym])
         if plant == 'cascade':                                           # IRQ 2 is closed while the ROMs run

@@ -60,7 +60,7 @@ def boot(drop, sysflag=False, code=0, magic=None, until=end, trap=False):
     u = Uart(0x3F8)
     m = M(img, syms, c, ram_kb=4096, drop=drop, sysflag=sysflag, uart=u)
     m.add_card(0x3D4)
-    m.uc.mem_write(0xF0000 + syms['mon_window'], bytes([0xC3]))      # no timer in the model
+    if 'mon_window' in syms: m.uc.mem_write(0xF0000 + syms['mon_window'], bytes([0xC3]))      # no timer in the model
     if magic is not None:
         for i, v in enumerate(magic): wr(m, 0x580 + 2 * i, v)
     if trap:

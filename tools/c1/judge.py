@@ -29,17 +29,17 @@ for n in names:
     if t is not None:
         c = counts(t, r'RESULT: (\d+) PASS, (\d+) FAIL, (\d+) SKIP')
         vga = n.startswith('vga-')
-        want = (10, 0, 7) if himem else (17, 0, 0) if vga else (16, 0, 1)      # a CGA/MDA machine has no VGA BIOS: T13 (INT 10h AX=1A00h) is a SKIP by design, never a pass
-        why = '' if vga else ' (the 1 SKIP is T13, "no VGA BIOS: CGA, MDA or EGA": %s)' % ('confirmed in the log' if 'SKIP  T13' in (t or '') else 'NOT T13: look')
-        rows.append((f'{n} ATLTEST', 'PASS' if c == want and (vga or 'SKIP  T13' in t) else 'FAIL', (f'{c} (expected {want})' + why) if c else 'no RESULT line'))
+        want = (9, 0, 9) if himem else (17, 0, 1) if vga else (16, 0, 2)       # 18 rows. These VMs have no math chip: T6 is a SKIP. A CGA/MDA machine has no VGA BIOS: T13 (INT 10h AX=1A00h) is a SKIP by design, never a pass
+        why = '' if vga else ' (the SKIPs are T6 and T13, "no VGA BIOS: CGA, MDA or EGA": %s)' % ('confirmed in the log' if 'SKIP  T13' in (t or '') else 'NOT T13: look')
+        rows.append((f'{n} ATLTEST', 'PASS' if c == want and (vga or 'SKIP  T13' in t) and 'END OF RUN' in t else 'FAIL', (f'{c} (expected {want})' + why) if c else 'no RESULT line'))
     t = rd(f'{n}-F1TEST.LOG')
     if t is not None:
         c = counts(t, r'F1TEST: (\d+) PASS, (\d+) FAIL; SKIP count (\d+)')
         rows.append((f'{n} F1TEST', 'PASS' if c == (40, 0, 0) else 'FAIL', f'{c} (baseline (40, 0, 0))'))
 for n in sorted(p.name.split('-ATLTEST')[0] for p in R.glob('*modetests-ATLTEST.LOG')):
     c = counts(rd(f'{n}-ATLTEST.LOG'), r'RESULT: (\d+) PASS, (\d+) FAIL, (\d+) SKIP')
-    want = (14, 0, 3) if n.startswith('vga-') else (13, 0, 4)
-    rows.append((f'{n} ATLTEST /R', 'PASS' if c == want else 'FAIL', f'{c} (/R skips the 4 CPU-reset tests; expected {want}; without a VGA BIOS T13 is a SKIP)'))
+    want = (13, 0, 5) if n.startswith('vga-') else (12, 0, 6)
+    rows.append((f'{n} ATLTEST /R', 'PASS' if c == want and 'END OF RUN' in rd(f'{n}-ATLTEST.LOG') else 'FAIL', f'{c} (/R skips the 3 CPU-reset tests and T17, which judges their resumes, and T6 has no math chip; expected {want}; without a VGA BIOS T13 is a SKIP)'))
     c = counts(rd(f'{n}-F1TEST.LOG'), r'F1TEST: (\d+) PASS, (\d+) FAIL; SKIP count (\d+)')
     rows.append((f'{n} F1TEST', 'PASS' if c == (40, 0, 0) else 'FAIL', f'{c}'))
 import smoke_screen as ss

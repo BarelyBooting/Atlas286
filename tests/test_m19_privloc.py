@@ -99,7 +99,7 @@ def post(img, syms, kb):
     m = PM(img, syms, cmos_default(), ram_kb=1024)
     if kb < 640:
         m.uc.mem_unmap(kb * 1024, 0xA0000 - kb * 1024)
-    m.uc.mem_write(0xF0000 + syms['mon_window'], bytes([0xC3]))
+    if 'mon_window' in syms: m.uc.mem_write(0xF0000 + syms['mon_window'], bytes([0xC3]))
     m.uc.mem_write(0xF0000 + syms['post_setup_hook'], bytes([0xC3]))
     m.add_card(0x3D4)
     try:

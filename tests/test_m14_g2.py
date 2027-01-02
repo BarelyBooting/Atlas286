@@ -215,7 +215,7 @@ def hook_absent(m):
 def cold_post(B, absent=False, kbc=None):
     img, syms = B
     m = G2M(img, syms, cmos_default(), kbc=kbc, sysflag=False, ram_kb=1024)
-    m.uc.mem_write(0xF0000 + syms['mon_window'], bytes([0xC3]))
+    if 'mon_window' in syms: m.uc.mem_write(0xF0000 + syms['mon_window'], bytes([0xC3]))
     m.uc.mem_write(0xF0000 + syms['post_setup_hook'], bytes([0xC3]))
     m.add_card(0x3D4)
     if absent: hook_absent(m)
@@ -377,7 +377,7 @@ class G2K(KBC.KM):
 def kpost(B, until='int19', max_insn=150_000_000, setup=None, hooks=(), port=0x49, d0hi=False):
     img, syms = B
     m = G2K(img, syms, KBC.cmos_b1(False), port=port, ram_kb=2048, d0hi=d0hi)
-    m.uc.mem_write(0xF0000 + syms['mon_window'], bytes([0xC3]))
+    if 'mon_window' in syms: m.uc.mem_write(0xF0000 + syms['mon_window'], bytes([0xC3]))
     m.uc.mem_write(0xF0000 + syms['post_setup_hook'], bytes([0xC3]))
     m.add_card(0x3D4); m.syms = syms
     if setup: setup(m)
@@ -556,19 +556,20 @@ if __name__ == '__main__':
         k = (defs, board)
         if k not in cache: cache[k] = build(defs, board=board)
         return cache[k]
+    MON = {'B5': ('-DATLAS_MONITOR',)}      # 0.96: B5 looks at the monitor window too; that window is a build option
     for it in want:
         for bd in BOARDS[it]:
-            ITEMS[it](B((), bd), bd)
+            ITEMS[it](B(MON.get(it, ()), bd), bd)
     for it in want:
         for defs, kw in GREEN.get(it, []):
             for bd in BOARDS[it]:
-                ITEMS[it](B(defs, bd), bd + ' GREEN ' + ' '.join(d[2:] for d in defs), **kw)
+                ITEMS[it](B(MON.get(it, ()) + defs, bd), bd + ' GREEN ' + ' '.join(d[2:] for d in defs), **kw)
     good_fails = tally['FAIL']
     missed = []
     for it in want:
         for defs, names in REDS.get(it, []):
             RES.clear()
-            ITEMS[it](B(defs, 'pb686'), 'RED ' + ' '.join(d[2:] for d in defs))
+            ITEMS[it](B(MON.get(it, ()) + defs, 'pb686'), 'RED ' + ' '.join(d[2:] for d in defs))
             for n in names:
                 hit = [k for k, v in RES.items() if k.startswith(n + ' ') and not v]
                 print(('PASS RED' if hit else 'FAIL RED'), ' '.join(defs), ('caught by ' if hit else 'NOT CAUGHT by ') + n)
@@ -576,7 +577,7 @@ if __name__ == '__main__':
     for it in want:
         for defs, names in ACCEPTED.get(it, []):
             RES.clear()
-            ITEMS[it](B(defs, 'pb686'), 'ACCEPT ' + ' '.join(d[2:] for d in defs))
+            ITEMS[it](B(MON.get(it, ()) + defs, 'pb686'), 'ACCEPT ' + ' '.join(d[2:] for d in defs))
             for n in names:
                 hit = [k for k, v in RES.items() if k.startswith(n + ' ') and v]
                 print(('PASS ACCEPTED' if hit else 'FAIL ACCEPTED'), ' '.join(defs), ('accepted on the PB686 profile by ' if hit else 'unexpectedly CAUGHT by ') + n)

@@ -10,7 +10,7 @@ Reads src/ boards/ tests/safehw-ledger.json; the REDs run on scratch copies, nev
     A-FLAG    (a2) every ATLAS_* name tested by %if* anywhere in src is %define'd in at least one boards/*/profile.inc, or %define'd in src (a derived macro),
               or is one that tools/build.py writes into build/version.inc (the build's own names: version, commit, date, banner form), read from that statement
               of build.py, and only while src includes that file.  The set comes from the profiles; no profile at all is a refusal, and so is an included
-              version.inc with no names found for it.
+              version.inc with no names found for it.  0.96: or is one of the OFF-by-default build options of tools/uxpbranch.py OPT_IN (ATLAS_MONITOR).
     A-COND    (D120 (7), 2026-10-21) a board conditional the two rules above cannot see, on the raw %if*/%elif* line (comment stripped, string literals KEPT):
               a board or chipset name anywhere on it, string literals included (`%ifidni __BOARD__, "pb686"`); in any form other than %ifdef/%ifndef (and
               their %elif forms), a name containing BOARD or CHIPSET (`%if BOARD_ID = 2`, `%if ATLAS_BOARD_ID = 2` with the define in a profile); in
@@ -145,6 +145,13 @@ def build_defs(root):
     return names
 
 
+def opt_in(root):
+    """0.96: the OFF-by-default build options (tools/uxpbranch.py OPT_IN): NASM takes them from the command line, no board has them"""
+    p = root / 'tools' / 'uxpbranch.py'
+    m = re.search(r'(?m)^OPT_IN = \(([^)]*)\)', p.read_text(encoding='utf-8')) if p.is_file() else None
+    return set(re.findall(r"'(\w+)'", m.group(1))) if m else set()
+
+
 def guard_a(root):
     F = []
     toks = board_tokens(root)
@@ -205,7 +212,7 @@ def guard_a(root):
     if vinc and not bdefs:
         F.append(('A-REFUSE', 'src includes build/version.inc, but no %define was found in the statement of tools/build.py that writes it'))
     for nm in sorted(tested):
-        if nm not in prof_defs and nm not in src_defs and nm not in bdefs:
+        if nm not in prof_defs and nm not in src_defs and nm not in bdefs and nm not in opt_in(root):
             F.append(('A-FLAG', '%s is tested (%s) but no board profile defines it, it is not a derived macro and tools/build.py does not write it into version.inc' % (nm, ', '.join(tested[nm][:3]))))
     # (a3) A-COND: board conditionals in string or numeric form (D120 (7))
     vals = collections.defaultdict(dict)

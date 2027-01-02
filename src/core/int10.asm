@@ -337,12 +337,14 @@ scroll:                         ; AH 06/07, AL lines (0 = clear), BH attr, CX up
         ret
 
 tty:    pusha                   ; AL char; AH = 0: keep the attribute, else BL = the attribute (VID-1/VID-6, issue 11; -DM19_NO_VID1: from [I10_ATT], FFh = keep)
+%ifdef ATLAS_MONITOR
         CON_RED_Q      ; M7: console redirection mirrors to COM1
         je .nm
         call ser_tx
         jnc .nm
         PV mov byte [CON_RED], 0
 .nm:
+%endif
         mov bh, [0x62]
         call getpos
         cmp al, 7

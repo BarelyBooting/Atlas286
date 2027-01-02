@@ -50,16 +50,23 @@ def routine_of(e): return e['routine']
 
 
 def for_build(L, scan):
-    """the ledger as it applies to this build: where the board defines ata.mfm.define (0.95, the MFM driver) that section's capabilities and callers are merged in.
+    """the ledger as it applies to this build: where the board defines ata.mfm.define (0.95, the MFM driver) that section's capabilities and callers are merged in;
+    0.96: where the build defines monitor.define (the ROM monitor, off unless named) its CMOS caller and its unresolved-DX routine are.
     -> (ledger, {(routine, byte)} that may emit a denied byte: the pairs the section names, and only there)"""
+    mon = L.get('monitor')
+    if mon and mon['define'] in scan.defs:
+        L = json.loads(json.dumps(L))
+        for hname, byr in mon['helper_callers'].items(): L['cmos']['helper_callers'][hname].update(byr)
+        L['unresolved_dx_emitters']['routines'].update(mon['unresolved_dx_routines'])
     m = L['ata'].get('mfm')
-    if not m or m['define'] not in scan.defs: return L, set()
+    base = {(r, H(b)) for r, b in L['ata'].get('denied_allowed', [])}
+    if not m or m['define'] not in scan.defs: return L, base
     L = json.loads(json.dumps(L))
     for cap in L['ata']['capabilities']:
         for sink in cap.get('callers', {}):
             if sink in m['callers']: cap['callers'][sink] = m['callers'][sink]
     L['ata']['capabilities'] += m['capabilities']
-    return L, {(r, H(b)) for r, b in m['denied_allowed']}
+    return L, base | {(r, H(b)) for r, b in m['denied_allowed']}
 
 
 def rules(scan, board, L):
@@ -736,7 +743,7 @@ def main():
     cnt['fd_out_call_sites'] = ip['fd_out_call_sites']
     cnt['out_sites_total'] = {b: base['info'][b]['out_total'] for b in BOARDS}
     cnt['unresolved_dx_emitters'] = {b: base['info'][b]['unresolved_emitters'] for b in BOARDS}
-    spec_believed_sites = 8                   # the spec fact table said 7; one of them was the never-called compare routine, out of the image since 0.95 (6). 2026-12-30: +2, hd_seek's SEEK and RECALIBRATE (8)
+    spec_believed_sites = 12                  # the spec fact table said 7; one of them was the never-called compare routine, out of the image since 0.95 (6). 2026-12-30: +2, hd_seek's SEEK and RECALIBRATE (8). 0.96: +3, READ / WRITE / SET MULTIPLE (11). 0.96: +1, SET FEATURES 82h in hd_ncmd (12)
     disk_sites = ip['ata_disk']
     check('SH-2', 'S2 (c) derived: ATA command emitters %s (disk family %s, ATAPI family %s); the spec fact table less the removed dead routine = the disk family (%s): ATAPI adds %d sites, FINDING F-1' % (cnt['ata_command_emitters'], cnt['ata_command_emitters_disk_family'], cnt['ata_command_emitters_atapi_family'], 'agrees' if disk_sites == spec_believed_sites else 'DISAGREES', ip['ata_atapi']),
           disk_sites == spec_believed_sites and ip['ata_other'] == 0, cnt)
@@ -823,6 +830,10 @@ def main():
         [('src/storage/ata.inc', None, '\nred_erase:\n' + CMDOUT % '0xF4' + '        ret\n')], ['ATA-DENIED', 'LST-ATA-DENIED'])
     red('SH-2', 'R2c the WRITE command byte moved to an unledgered routine (WRITE 30h in a new routine)',
         [('src/storage/ata.inc', None, '\nred_w:\n' + CMDOUT % 'M3A_CMD_WRITE' + '        ret\n')], ['ATA-UNLEDGERED', 'LST-ATA-UNLEDGERED'])
+    red('SH-2', 'R2f 0.96: WRITE MULTIPLE (C5h) sent by the READ routine',
+        [('src/storage/ata.inc', 'mov     al, M3A_CMD_READMUL', 'mov     al, M3A_CMD_WRITEMUL')], ['ATA-DENIED', 'LST-ATA-DENIED'], must=('C5h', 'm3a_ata_read'))
+    red('SH-2', 'R2g 0.96: SET MULTIPLE MODE (C6h) in a new routine',
+        [('src/storage/ata.inc', None, '\nred_setmul:\n' + CMDOUT % 'M3A_CMD_SETMUL' + '        ret\n')], ['ATA-DENIED', 'LST-ATA-DENIED'], must=('C6h', 'red_setmul'))
     red('SH-2', 'R2d 0.95: FORMAT TRACK (50h) in another MFM routine than mf_track (the Verify of mf_try)',
         [('src/storage/mfm.inc', '        mov al, 0x41\n        out dx, al', '        mov al, 0x50\n        out dx, al')], ['ATA-DENIED', 'LST-ATA-DENIED'], must=('mf_try',))
     red('SH-2', 'R2e 0.95: a second caller of mf_track (POST)',
