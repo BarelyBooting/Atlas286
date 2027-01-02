@@ -143,8 +143,9 @@ def u1(board, full_defs, off_defs):
     F, O = mkhelp.expand(bf[0]), mkhelp.expand(bo[0])       # the help texts are packed in the image
     pairs = string_pairs()
     hf, ho = help_strings(mkhelp_out(board, full_defs)), help_strings(mkhelp_out(board, off_defs))
-    for k in sorted(set(hf) | set(ho)):
-        if hf.get(k) != ho.get(k): pairs.append(('help.inc ' + k, ho.get(k), hf.get(k)))
+    # by text, not by label: a label is the row's number on its page, and the four rows of 0.96 go with this group, so the rows below them have other numbers
+    tf, to = {v: k for k, v in hf.items() if v}, {v: k for k, v in ho.items() if v}
+    pairs += [('help.inc ' + to[t], t, None) for t in sorted(set(to) - set(tf), key=to.get)] + [('help.inc ' + tf[t], None, t) for t in sorted(set(tf) - set(to), key=tf.get)]
     if not pairs: return False, 'REFUSED: no M15_NO_UXP string pair in src and no help text that differs with the switch (empty population)'
     bad, seen = [], 0
     for name, ob, fb in pairs:
@@ -375,7 +376,7 @@ def post_text(board, defs, **kw):
             return super()._out(uc, port, size, val, ud)
     img, syms = b
     m = (NoF4 if refuse_f4 else KB.KBRM)(img, syms, KB.cmos_b1(False), port=0x49, ram_kb=2048, **kw)      # as KB.mk does
-    m.uc.mem_write(0xF0000 + syms['mon_window'], bytes([0xC3]))
+    if 'mon_window' in syms: m.uc.mem_write(0xF0000 + syms['mon_window'], bytes([0xC3]))
     m.uc.mem_write(0xF0000 + syms['post_setup_hook'], bytes([0xC3]))
     m.add_card(0x3D4)
     m.syms = syms

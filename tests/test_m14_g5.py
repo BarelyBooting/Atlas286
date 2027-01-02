@@ -533,7 +533,7 @@ def hung_boot(B, roms, max_s=120):
     T = dict(cpu_mhz=12.0, rom_us=0.0, io_us=0.0, vram_us=0.0, clocks=6, rom_clocks=3000, max_s=max_s)
     ports = atiemu.NullPorts()
     m = atiemu.make_machine(Machine, B['img'], B['syms'], cmos_default(), ports, D59.RETROM)
-    m.uc.mem_write(0xF0000 + B['syms']['mon_window'], bytes([0xC3]))
+    if 'mon_window' in B['syms']: m.uc.mem_write(0xF0000 + B['syms']['mon_window'], bytes([0xC3]))
     m.uc.mem_write(0xF0000 + B['syms']['post_setup_hook'], bytes([0xC3]))
     m.add_card(0x3D4)
     m.extra = list(roms)

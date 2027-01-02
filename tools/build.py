@@ -4,7 +4,7 @@
 Assembles with NASM 3.02 (explicit path, not PATH; ATLAS_NASM can name another full path), checks size, patches the last byte so the byte sum is 0 mod 256."""
 import json, subprocess, sys, pathlib, datetime
 
-VERSION = "0.95"     # the one version number (D426): 0.91, 0.92 and so on to 1.0. One number is one release; never reuse one. The boot screen shows "Atlas 286 BIOS v0.91"; a test build adds "-test" and its commit: "v0.95-test (ea94571)"
+VERSION = "0.96"     # the one version number (D426): 0.91, 0.92 and so on to 1.0. One number is one release; never reuse one. The boot screen shows "Atlas 286 BIOS v0.91"; a test build adds "-test" and its commit: "v0.95-test (ea94571)"
 IDENT_TEXT = "M18"     # the text a build carries in identity test mode (ATLAS_IDENTITY_REFVER, tools/m16_identity.py) when VERSION is longer than the reference's 3-character "M15"/"M17" field
 root = pathlib.Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(root / "tools"))

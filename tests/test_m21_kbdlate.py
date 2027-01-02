@@ -69,7 +69,8 @@ def bda(m, a, n=1): return int.from_bytes(m.mem(0x400 + a, n), 'little')
 def run(B, wake, mode):
     img, syms = B
     m = Late(img, syms, K.cmos_b1(False), wake, mode, port=0x49, ram_kb=1024)
-    m.uc.mem_write(0xF0000 + syms['mon_window'], b'\xC3'); m.uc.mem_write(0xF0000 + syms['post_setup_hook'], b'\xC3')
+    if 'mon_window' in syms: m.uc.mem_write(0xF0000 + syms['mon_window'], b'\xC3')
+    m.uc.mem_write(0xF0000 + syms['post_setup_hook'], b'\xC3')
     m.add_card(0x3D4); m.syms = syms
     K.post(m, max_insn=200_000_000)
     m.lines = [l for l in K.text(m).replace('\r', '').split('\n') if l.startswith('Keyboard') and 'system flag' not in l]

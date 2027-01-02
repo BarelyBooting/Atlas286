@@ -80,7 +80,14 @@ mf_int: push ds                 ; from int13.hd: AL = the fixed disk's index, DS
         mov si, ax
         add si, si
         jmp [cs:si + .tab]
-.tab:   dw .rst, .st, .rd, .wr, .vf, .fmt, .bad, .bad, .par, .idp, .rdl, .wrl, .sk, .rst0, .bad, .bad, .rdy, .rcl, .bad, .bad, .dgn, .typ
+%ifdef SET97_ON
+%define MF_WR bs_mfwr
+%define MF_WRL bs_mfwrl
+%else
+%define MF_WR .wr
+%define MF_WRL .wrl
+%endif
+.tab:   dw .rst, .st, .rd, MF_WR, .vf, .fmt, .bad, .bad, .par, .idp, .rdl, MF_WRL, .sk, .rst0, .bad, .bad, .rdy, .rcl, .bad, .bad, .dgn, .typ
 .bda:   push 0x40
         pop ds
         ret
@@ -97,12 +104,16 @@ mf_int: push ds                 ; from int13.hd: AL = the fixed disk's index, DS
         sub [GW_TOTLO], ax
         sbb [GW_TOTHI], dx
         jmp int13.type
+%ifndef SET97_ON                ; 0.96: writes enter at bs_mfwr and bs_mfwrl (src/storage/bswarn.inc): this block is full
 .wrl:   mov dl, 5
         jmp short .io
+%endif
 .rdl:   mov dl, 4
         jmp short .io
+%ifndef SET97_ON
 .wr:    mov dl, 1
         jmp short .io
+%endif
 .vf:    mov dl, 2
         jmp short .io
 .bad:   mov ah, 0x01
@@ -280,7 +291,12 @@ mf_int: push ds                 ; from int13.hd: AL = the fixed disk's index, DS
 .f3:    pop si
         test cx, cx
         jnz .fb                 ; an entry that is not in the manual: nothing is sent
+%ifdef SET97_ON
+        call bs_mfmt            ; 0.96: the boot sector write warning; DH = the head
+        jc .f1
+%else
         mov dh, [bp + 11]
+%endif
         call mf_track
         jmp .r
 .fmt9:  mov ah, 0x09

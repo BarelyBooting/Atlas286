@@ -109,7 +109,8 @@ def rtc_a(Bd):
     if k not in RTC_A:
         c = KB.cmos_b1(False); c[0x0D] = 0
         m = RMM(Bd[0], Bd[1], c, port=0x49, ram_kb=2048, neat=BOARD_OF.get(id(Bd[1])) == '86box-neat')
-        m.uc.mem_write(0xF0000 + Bd[1]['mon_window'], bytes([0xC3])); m.uc.mem_write(0xF0000 + Bd[1]['post_setup_hook'], bytes([0xC3])); m.add_card(0x3D4); m.syms = Bd[1]
+        if 'mon_window' in Bd[1]: m.uc.mem_write(0xF0000 + Bd[1]['mon_window'], bytes([0xC3]))
+        m.uc.mem_write(0xF0000 + Bd[1]['post_setup_hook'], bytes([0xC3])); m.add_card(0x3D4); m.syms = Bd[1]
         KB.post(m)
         RTC_A[k] = m.cmos[0x0A]
     return RTC_A[k]
@@ -127,7 +128,7 @@ def cmos_start(ra=None):
 def mk(Bd, cmos=None, ra=None):
     img, syms = Bd
     m = RMM(img, syms, bytearray(cmos) if cmos is not None else cmos_start(ra), port=0x49, ram_kb=2048, neat=BOARD_OF.get(id(syms)) == '86box-neat')
-    m.uc.mem_write(0xF0000 + syms['mon_window'], bytes([0xC3]))
+    if 'mon_window' in syms: m.uc.mem_write(0xF0000 + syms['mon_window'], bytes([0xC3]))
     m.uc.mem_write(0xF0000 + syms['post_setup_hook'], bytes([0xC3]))
     m.add_card(0x3D4)
     m.syms = syms

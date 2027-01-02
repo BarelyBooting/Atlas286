@@ -724,6 +724,12 @@ atp_diag:
         jc .f
         call atp_sig
         jne .f
+%ifdef HD_MUL
+        call hd_multch          ; 0.96: a hard disk on this channel ran the diagnostic too
+%endif
+%ifdef SET97_ON
+        call hd_wcch
+%endif
 %ifndef M19_NO_ATPPACK
 .ok:    xor ah, ah
         jmp short .end

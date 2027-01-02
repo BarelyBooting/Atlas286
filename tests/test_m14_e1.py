@@ -88,7 +88,7 @@ def run(img, syms, held=False, rate=0, com=True, uart_mess=False):
     fix_sums(c)
     m = EM(img, syms, c, latch0=False, ram_kb=640)
     m.com_present = com
-    m.uc.mem_write(0xF0000 + syms['mon_window'], bytes([0xC3]))
+    if 'mon_window' in syms: m.uc.mem_write(0xF0000 + syms['mon_window'], bytes([0xC3]))
     m.uc.mem_write(0xF0000 + syms['post_setup_hook'], bytes([0xC3]))
     m.add_card(0x3D4)
     fin = 0xF0000 + syms['int19']

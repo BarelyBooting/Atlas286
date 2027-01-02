@@ -8,6 +8,8 @@ prefixed with the PC's local time, plus a raw byte copy in serial-<port>.bin.
 If --arm-file exists, it sends the 'ATLAS!' handshake every 50 ms until the
 monitor prompt appears, runs READ-ONLY monitor commands, sends 'boot', and deletes
 the arm file, so the break-in happens once. Nothing is sent while unarmed.
+From 0.96 the released ROMs have no monitor (only a build with -DATLAS_MONITOR
+answers): do not arm it on one, the handshake would be sent without end and DOS would read it.
 """
 import os, sys, time, datetime, serial
 

@@ -24,13 +24,15 @@ The first command writes the images into `build/pb686/release/`. A release build
 | `ATLAS286-PB686-COMBINED.BIN` | the whole 64 KB image |
 | `ATLAS286-PB686-COMBINED.manifest.json` | version, commit, mode and hashes |
 
-`python tools/build.py boards/pb686` without `--release` makes a development image in `build/pb686/`: the ROM monitor defaults On and the file names say `CANDIDATE-NOT-BURNED`. Do not burn one.
+`python tools/build.py boards/pb686` without `--release` makes a development image in `build/pb686/`: the file names say `CANDIDATE-NOT-BURNED`. Do not burn one.
+
+The ROM monitor on COM1 and console redirection to COM1 are not in the released ROMs (from 0.96). The source is still in the tree: a development build with `ATLAS_NASM_DEFS=-DATLAS_MONITOR` puts both back. `--release` refuses it, like any other define.
 
 ## Checking which release an image is
 
 File names are the same in every release, so look at these.
 
-1. The version on the POST screen and the first serial line. A released ROM shows `Atlas 286 BIOS v0.94`. A test build shows its commit too, for example `Atlas 286 BIOS v0.95-test (b322c5d)` (before 0.95: `v0.94 test b322c5d`). One version number means one build.
+1. The version on the POST screen and the first serial line. A released ROM shows `Atlas 286 BIOS v0.94`. A test build shows its commit too, for example `Atlas 286 BIOS v0.96-test (a7a1065)` (before 0.95: `v0.94 test b322c5d`). One version number means one build.
 2. The `.manifest.json` beside each image. It records the version, the full commit, the commit date, the build mode, and the size, 16-bit sum and SHA-256 of every file.
 3. The SHA-256 of the image file: `sha256sum build/pb686/release/ATLAS286-PB686-COMBINED.BIN`, to compare with the manifest and with the `SHA256SUMS` published with the release.
 

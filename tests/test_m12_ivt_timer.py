@@ -84,7 +84,7 @@ Tfast = dict(cpu_mhz=12.0, rom_us=0.0, io_us=0.0, vram_us=0.0, clocks=6, rom_clo
 def run(img, syms, r):
     ports = atiemu.NullPorts()
     m = atiemu.make_machine(Machine, img, syms, cmos_default(), ports, r)
-    m.uc.mem_write(0xF0000 + syms['mon_window'], bytes([0xC3]))
+    if 'mon_window' in syms: m.uc.mem_write(0xF0000 + syms['mon_window'], bytes([0xC3]))
     m.uc.mem_write(0xF0000 + syms['post_setup_hook'], bytes([0xC3]))
     st = {}
     snap = {}

@@ -137,7 +137,8 @@ class Fakes:
 def boot(board, defs):
     img, syms = build(tuple(defs), board=board)
     m = B1M(img, syms, cmos_b1(), ram_kb=640, poison=False)
-    m.uc.mem_write(0xF0000 + syms['mon_window'], b'\xC3'); m.uc.mem_write(0xF0000 + syms['post_setup_hook'], b'\xC3')
+    if 'mon_window' in syms: m.uc.mem_write(0xF0000 + syms['mon_window'], b'\xC3')
+    m.uc.mem_write(0xF0000 + syms['post_setup_hook'], b'\xC3')
     m.add_card(0x3D4)
     a = 0xF0000 + syms['int19']
     cs, ip = m.boot(a, max_insn=150_000_000, max_resets=40)

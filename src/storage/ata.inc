@@ -681,6 +681,41 @@ ata_ack:
         ret
 %endif
 
+%ifdef HD_MUL
+; ---------------------------------------------------------------------------
+; 0.96 block mode. A drive that took SET MULTIPLE MODE (C6h, hd_mult) gives or takes HD_BLK sectors per DRQ under C4h / C5h. A single sector keeps 20h / 30h:
+; it gains nothing, and the one-at-a-time redo in xfer then never depends on the block size.
+;   ata_blk     in  CL = sectors, DS = the private block.  out  CF set = send the block command, BL = sectors a DRQ. Clobbers BH.
+;   ata_blkend  after the last sector of a block read: BSY clear, no ERR, DRQ clear. CF set, AH = the reason, if not. Another program may have given the drive
+;               another block size; then the counts do not meet, DRQ is still up here (or never came), and xfer resets the drive and reads the run again.
+; ---------------------------------------------------------------------------
+M3A_CMD_READMUL  equ 0xC4
+M3A_CMD_WRITEMUL equ 0xC5
+M3A_CMD_SETFEA   equ 0xEF               ; 0.96: SET FEATURES; hd_ncmd sends it with 82h only
+M3A_CMD_SETMUL   equ 0xC6
+ata_blk:
+        mov     bl, 1
+        cmp     cl, bl
+        je      .x                      ; (CF clear)
+        PVD     mov bl, [HD_CUR]
+        xor     bh, bh
+        PVD     mov bl, [bx + HD_BLK]
+        cmp     bl, 2
+        cmc                             ; CF set: 2 or more, the block command
+        jc      .x
+        mov     bl, 1
+.x:     ret
+ata_blkend:
+        xor     ah, ah
+        call    INNER(m3a_ata_wait)
+        jc      .x
+        test    al, M3A_ST_DRQ          ; (CF clear)
+        jz      .x
+        mov     ah, M3A_RSN_NODRQ
+        stc
+.x:     ret
+%endif
+
 ; ---------------------------------------------------------------------------
 ; m3a_ata_read -- READ SECTORS into the CALLER'S buffer.
 ;   in   AL    = sector count, 1..128. Zero is REJECTED, not read as 256.
@@ -744,9 +779,22 @@ m3a_ata_read:
         mov     si, cx                  ; SI = sectors remaining
         mov     di, bx                  ; ES:DI = the caller's buffer
 
+%ifdef HD_MUL
+        call    ata_blk                 ; AL = the command, BL = sectors a DRQ
+%endif
+%ifdef HD_MUL
+        jc      .mult                   ; each command byte stands at its own OUT: tests/test_m15_safehw_static.py proves every byte sent, in the source and in the image
+%endif
         ATPD     CMD
         mov     al, M3A_CMD_READ
         out     dx, al
+%ifdef HD_MUL
+        jmp     short .sent
+.mult:  ATPD     CMD
+        mov     al, M3A_CMD_READMUL
+        out     dx, al
+.sent:
+%endif
         call    SETTLE_BODY          ; status is not valid for 400 ns
 
 .sector_loop:
@@ -769,12 +817,34 @@ m3a_ata_read:
 %else
         call    ata_ack                 ; v0.95: STATUS once a sector, after DRQ and before the data; DX = the data port
 %endif
+%ifdef HD_MUL
+        mov     bh, bl
+.blk:   cld                             ; for every sector: POPF_I below restores the flags of before
+        rep     insw
+        POPF_I                          ; interrupts get their turn after every sector, inside a block too
+        dec     si
+        jz      .last
+        dec     bh
+        jz      .sector_loop
+        pushf
+        cli
+        mov     cx, 256                 ; the next sector of the block: DX is still the data port, no DRQ to wait for
+        jmp     short .blk
+.last:  cmp     bl, 1
+        je      .one
+%ifndef BUG_MULT_NOENDCHK       ; RED fixture: the end of a block read is not checked
+        call    ata_blkend              ; the block size is a setting in the drive: a block command must end with DRQ clear
+        jc      .fail
+%endif
+.one:
+%else
         cld
         rep     insw                    ; 186+ block input; the target is a 286
         POPF_I                          ; DI has advanced by 512
 
         dec     si
         jnz     .sector_loop
+%endif
 
         ; The ONE deliberate 1F7h read: end-of-command, the read that is
         ; supposed to clear a pending interrupt.
@@ -797,7 +867,12 @@ m3a_ata_read:
         in      al, dx
         test    al, M3A_ST_DRQ
         jz      .dr1
+%ifdef HD_MUL
+        mov     ch, bl                  ; a whole block may be waiting
+        xor     cl, cl
+%else
         mov     cx, 256
+%endif
         ATPD     DATA
 .drw:   in      ax, dx
         loop    .drw
@@ -964,9 +1039,22 @@ m3a_ata_write:
         mov     di, cx                  ; DI = sectors remaining
         mov     si, bx                  ; SI = source offset in ES
 
+%ifdef HD_MUL
+        call    ata_blk
+%endif
+%ifdef HD_MUL
+        jc      .mult                   ; each command byte stands at its own OUT: tests/test_m15_safehw_static.py proves every byte sent, in the source and in the image
+%endif
         ATPD     CMD
         mov     al, M3A_CMD_WRITE
         out     dx, al
+%ifdef HD_MUL
+        jmp     short .sent
+.mult:  ATPD     CMD
+        mov     al, M3A_CMD_WRITEMUL
+        out     dx, al
+.sent:
+%endif
         call    SETTLE_BODY
 
 .sector_loop:
@@ -987,6 +1075,10 @@ m3a_ata_write:
         call    ata_ack
 %endif
 %endif
+%ifdef HD_MUL
+        mov     bh, bl
+.blk:
+%endif
         push    ds
         push    es
         pop     ds
@@ -1004,7 +1096,17 @@ m3a_ata_write:
         POPF_I                          ; SI has advanced by 512
 
         dec     di
+%ifdef HD_MUL
+        jz      .last
+        dec     bh
+        jz      .sector_loop
+        pushf
+        cli
+        jmp     short .blk              ; the next sector of the block (DX = the data port)
+.last:
+%else
         jnz     .sector_loop
+%endif
 
         ; After the last sector: BSY clear, then ERR (via the wait) or DF.
         xor     ah, ah
@@ -1012,6 +1114,14 @@ m3a_ata_write:
         jc      .fail
         test    al, M3A_ST_DF
         jnz     .df
+%ifdef HD_MUL
+        test    al, M3A_ST_DRQ          ; it still wants data after a block command: its block is not the size we think
+        jz      .ended
+        cmp     bl, 1                   ; without the block command there is no size to get wrong: a write that took its data is good, as before 0.96
+        mov     ah, M3A_RSN_NODRQ
+        jne     .fail
+.ended:
+%endif
         ATPD     STATUS                  ; the one deliberate 1F7h read
         in      al, dx
         xor     ah, ah

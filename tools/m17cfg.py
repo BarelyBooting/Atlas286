@@ -18,7 +18,9 @@ The population is a grep of src/ and boards/ (.asm/.inc) for M17_NO_* (as tools/
   - a name is in the source only in comments: no %ifdef / %ifndef / %elifdef / %elifndef tests it (a dead or misspelt switch);
   - a manifest entry lacks a field or names a switch twice.
 A tree with NEITHER a manifest NOR a switch (M16 and earlier) has no M16 configuration to build: m16_config() returns state 'none' and no defines,
-so the old rulers behave exactly as before there."""
+so the old rulers behave exactly as before there.
+0.96: a tree where the ROM monitor and console redirection are an option (`%ifdef ATLAS_MONITOR`, off unless named) also gets -DATLAS_MONITOR in both
+configurations: the old bytes have them in."""
 import argparse, json, pathlib, re, sys
 
 PREFIX = "M17_NO_"
@@ -43,6 +45,12 @@ def _rxs(prefix):
 
 class Refused(Exception):
     pass
+
+
+def option_defs(root):
+    """0.96: the OFF-by-default options of the tree at root that the old images have in"""
+    rx = re.compile(r"(?m)^\s*%ifdef\s+ATLAS_MONITOR\b")
+    return ["-DATLAS_MONITOR"] if any(rx.search(t) for _, t in _texts(root)) else []
 
 
 def _texts(root):
@@ -150,7 +158,7 @@ def m16_config(root):
     if ents is None:
         return dict(state="none", switches=[], defs=[])
     sw = sorted(pop)
-    return dict(state="m17", switches=sw, defs=["-D" + n for n in sw])
+    return dict(state="m17", switches=sw, defs=["-D" + n for n in sw] + option_defs(root))
 
 
 def m17_config(root):
@@ -165,7 +173,7 @@ def m17_config(root):
     sw = sorted(n for n in pop if not n.startswith(PREFIX))
     if not [n for n in sw if n.startswith(pfx)]:
         raise Refused("no %s* switch in src/boards: there is no M17 configuration to build" % pfx)
-    return dict(state="m18", switches=sw, defs=["-D" + n for n in sw])
+    return dict(state="m18", switches=sw, defs=["-D" + n for n in sw] + option_defs(root))
 
 
 def m16_config_defs(root):

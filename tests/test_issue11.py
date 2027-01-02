@@ -398,8 +398,15 @@ def t_kbd6():
 
 
 def t_kbd7():
-    com1(RV['KB']()['KM'])
-    K, m = kbm()
+    ns = RV['KB']()
+    com1(ns['KM'])
+    keep = ns['img'], ns['syms'], ns['fin']       # 0.96: console redirection is a build option; this row runs on such a build
+    img, syms = build(('-DATLAS_MONITOR',), board=ns['board'])
+    ns['img'], ns['syms'], ns['fin'] = img, syms, 0xF0000 + syms['int19']
+    try:
+        K, m = kbm()
+    finally:
+        ns['img'], ns['syms'], ns['fin'] = keep
     rx = m.rx = []
     from capstone import Cs, CS_ARCH_X86, CS_MODE_16
     a = m.syms['ser_pump']
@@ -463,12 +470,12 @@ def nest(m, n, **regs):
 
 
 # =============================================================================== video
-def vm(cards=(0x3D4,), rom=False, until='post_setup_hook'):
+def vm(cards=(0x3D4,), rom=False, until='post_setup_hook', defs=()):
     V = VI()
-    im, sy = build((), board='pb686')
+    im, sy = build(defs, board='pb686')
     m = V['CM'](im, sy, cmos_default(), ram_kb=640)
     if until != 'post_setup_hook':
-        for s in ('mon_window', 'post_setup_hook'): m.uc.mem_write(0xF0000 + sy[s], b'\xc3')
+        for s in [s for s in ('mon_window', 'post_setup_hook') if s in sy]: m.uc.mem_write(0xF0000 + sy[s], b'\xc3')
     for c in cards: m.add_card(c)
     if rom: m.extra.append((0xC0000, V['vrom']()))
     cs, ip = m.boot(0xF0000 + sy[until], max_insn=40_000_000)
@@ -502,7 +509,7 @@ def t_vid1():
 
 def t_vid6():
     com1(VI()['CM'])
-    m = vm()
+    m = vm(defs=('-DATLAS_MONITOR',))              # 0.96: console redirection is a build option
     m.rx = []
     wr(m, PH('CON_RED'), 1, 1); wr(m, 0x412, m.mem(0x412, 1)[0] | 1, 1); wr(m, 0x400, 0x3F8)
     wr(m, 0x5000, ord('X'), 1)

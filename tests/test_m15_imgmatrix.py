@@ -1,5 +1,7 @@
 # SPDX-License-Identifier: MIT
-"""M15 desk-b: tools/matrix/imgmatrix.py (matrix facts read from BUILT IMAGE BYTES), driven in BOTH directions.  Usage: python tests/test_m15_imgmatrix.py  (exit 1 on FAIL, 2 on COULD-NOT-RUN)
+"""M15 desk-b: tools/matrix/imgmatrix.py (matrix facts read from BUILT IMAGE BYTES), driven in BOTH directions.  Usage: python tests/test_m15_imgmatrix.py [--part I/N] [--list-boards]  (exit 1 on FAIL, 2 on COULD-NOT-RUN)
+--part I/N runs every Nth board of the sorted live board list, from the Ith on; no argument runs all. GitHub's extended run lists parts 1/3 to 3/3, because all boards
+on one runner take more than an hour; tests/test_ci_suites.py fails unless the listed parts hold every board exactly once. --list-boards prints the boards of this run and builds nothing.
 
 GREEN: both boards build; the ROM id parses once; every entry row of the maintained data file gets a verdict; the vector table has VEC_N entries and every handler is named;
 an independent second reading of the same bytes (raw `img[off] == 0xE9`, no classifier) agrees with the tool on which claimed-present rows are near JMPs.
@@ -15,7 +17,7 @@ M15 tools11 (vec_table paired BY VECTOR NUMBER, not by position): V1 two rows' v
   S10 the real switch image that drops a vector PASSes with its own switch and FAILs judged with none or with another switch.
 Instrument checks: two builds of the same tree are byte-identical (so a nonzero switch footprint means something); diff_footprint sees a one-byte change.
 Subjects are derived from the live population (the first AGREE row), never typed."""
-import sys, json, copy, pathlib
+import sys, json, copy, pathlib, re
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "tools" / "matrix"))
 import imgmatrix as im
@@ -45,6 +47,21 @@ BOARDS = sorted(p.name for p in (ROOT / "boards").iterdir() if (p / "board.json"
 if not BOARDS:
     cannot("setup", "no boards")
     sys.exit(2)
+ARGS = [x for x in sys.argv[1:] if x != "--list-boards"]
+if ARGS:                                        # an argument that is not understood must not run something else than was asked for
+    spec = re.fullmatch(r"([1-9]\d*)/([1-9]\d*)", ARGS[1]) if len(ARGS) == 2 and ARGS[0] == "--part" else None
+    if not spec or int(spec[1]) > int(spec[2]):
+        cannot("setup", "bad arguments %s: use --part I/N with 1 <= I <= N" % ARGS)
+        sys.exit(2)
+    every = len(BOARDS)
+    BOARDS = BOARDS[int(spec[1]) - 1::int(spec[2])]
+    if not BOARDS:
+        cannot("setup", "no board in part %s" % ARGS[1])
+        sys.exit(2)
+    print("INFO part %s: %d of %d boards: %s" % (ARGS[1], len(BOARDS), every, " ".join(BOARDS)), flush=True)
+if "--list-boards" in sys.argv[1:]:
+    print("BOARDS", *BOARDS)
+    sys.exit(0)
 
 
 def facts(img, syms):

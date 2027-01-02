@@ -21,6 +21,7 @@ import sys, pathlib
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 sys.path[:0] = [str(ROOT / 'tests')]
 boards_asked, sys.argv = sys.argv[1:], sys.argv[:1]
+MON = ('-DATLAS_MONITOR',)      # 0.96: console redirection, the thing this suite tests, is a build option; every image here has it
 import test_m19_privloc as V
 from test_m19_privloc import *
 from priv import PH
@@ -69,7 +70,7 @@ def start(img, syms, red, com1=True, mirror=True, plant=False):
     c = cmos_default(); c[0x3C] = 0 if mirror else 5; setting(c, red)
     m = RM(img, syms, c, ram_kb=1024)
     m.u = Uart(0x3F8) if com1 else None
-    for n in ('mon_window', 'post_setup_hook'): m.uc.mem_write(0xF0000 + syms[n], b'\xC3')
+    for n in [n for n in ('mon_window', 'post_setup_hook') if n in syms]: m.uc.mem_write(0xF0000 + syms[n], b'\xC3')
     m.add_card(0x3D4)
     m.uc.mem_write(HOME, b'\xFF')                                        # power-on junk
     m.at_ser, m.look, m.c1 = [], 0, 0
@@ -202,7 +203,7 @@ def main():
         print('COULD-NOT-RUN no board to test (empty population: refused, not a pass)'); return 2
     cmp_boards = 0
     for b in boards:
-        img, syms = build((), board=b)
+        img, syms = build(MON, board=b)
         for n, f, what in NAMES:
             try: rows = f(img, syms)
             except RuntimeError as e: rows = [(False, str(e))]
@@ -211,12 +212,12 @@ def main():
         for d, f, n, kw in (('BUG_RED_TRUST', k6, 'K6', dict(values=SINGLE)), ('BUG_RED_NOHINT', k3, 'K3', {}), ('BUG_RED_NOHINT', k5, 'K5', {}),
                             ('BUG_RED_OLDMASK', k3, 'K3', {}), ('BUG_RED_OLDMASK', k6, 'K6', dict(values=SINGLE, reds=(0,))),
                             ('M19_NO_REDHINT', k3, 'K3', {}), ('BUG_RED_CMOSCMP', k4, 'K4', {})):
-            i2, s2 = build(('-D' + d,), board=b)
+            i2, s2 = build(MON + ('-D' + d,), board=b)
             if d == 'BUG_RED_CMOSCMP':
                 if not (m19_topcode(b, ()) and 'cmos_vfy' in s2): print('NOT-APPLICABLE RED %s %s: this board does not make the comparison' % (d, b)); continue
                 cmp_boards += 1
             r, t = fails(f, i2, s2, **kw); check('RED %s %s: fails %s' % (d, b, n), r, t)
-        build((), board=b)
+        build((), board=b)                                                # leave the shipped form's test image in build/
     if not boards_asked or boards_asked == ['--all']: check('RED BUG_RED_CMOSCMP was tried on at least one board', cmp_boards > 0, cmp_boards)
     print('%d passed, %d failed, on %d boards' % (V.tally['PASS'], V.tally['FAIL'], len(boards)))
     return 1 if V.tally['FAIL'] else 0

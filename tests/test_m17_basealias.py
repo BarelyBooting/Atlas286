@@ -138,7 +138,7 @@ def image(defs, board):
 def post(defs, board, kind='plain', fit_kb=640, preset=None, max_insn=60_000_000):
     img, syms = image(defs, board)
     m = BaseBoard(img, syms, kind, fit_kb, preset)
-    m.uc.mem_write(0xF0000 + syms['mon_window'], b'\xC3')
+    if 'mon_window' in syms: m.uc.mem_write(0xF0000 + syms['mon_window'], b'\xC3')
     m.uc.mem_write(0xF0000 + syms['post_setup_hook'], b'\xC3')
     m.add_card(0x3D4)
     m.com = bytearray()
@@ -217,7 +217,8 @@ def info_mirror(board):
     img, syms = image((), board)
     m = BaseBoard(img, syms, 'plain')
     m.window_alias(44 * 1024, 300 * 1024, 0x400)                     # KB 300 and KB 44 are the same cells
-    m.uc.mem_write(0xF0000 + syms['mon_window'], b'\xC3'); m.uc.mem_write(0xF0000 + syms['post_setup_hook'], b'\xC3')
+    if 'mon_window' in syms: m.uc.mem_write(0xF0000 + syms['mon_window'], b'\xC3')
+    m.uc.mem_write(0xF0000 + syms['post_setup_hook'], b'\xC3')
     m.add_card(0x3D4)
     fatal, fin = 0xF0000 + syms['post_fatal'], 0xF0000 + syms['int19']
     m.uc.hook_add(UC_HOOK_CODE, lambda uc, ad, sz, ud: uc.emu_stop(), None, fatal, fatal)

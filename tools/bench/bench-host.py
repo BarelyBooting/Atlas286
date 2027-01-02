@@ -8,6 +8,8 @@
   python tools/bench/bench-host.py --verify-card <copy of the card's \\RESULTS folder>                   offline: SUMMARY/MANIFEST of a collected card vs the staged expectations
   python tools/bench/bench-host.py --selftest
 
+From 0.96 the released ROMs have no monitor: the run needs the candidate built with ATLAS_NASM_DEFS=-DATLAS_MONITOR.
+
 What it does (docs/BENCH-M12-RUNALL.md):
   * listens on COM1 for the whole run and keeps every byte (serial-all.bin) and every line with host time (serial-all.log);
   * at each POST banner (power-on or reboot) it reuses tools/serial/rs232-suite.py unchanged (run_suite): ATLAS! break-in, READ-ONLY monitor commands,

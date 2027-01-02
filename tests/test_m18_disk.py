@@ -90,7 +90,8 @@ def run(board, defs, rom):
     if k not in _cache: _cache[k] = build(defs, board=board)
     img, syms = _cache[k]
     m = B1M(img, syms, cmos_b1(), ram_kb=640, poison=True)
-    m.uc.mem_write(0xF0000 + syms['mon_window'], b'\xC3'); m.uc.mem_write(0xF0000 + syms['post_setup_hook'], b'\xC3')
+    if 'mon_window' in syms: m.uc.mem_write(0xF0000 + syms['mon_window'], b'\xC3')
+    m.uc.mem_write(0xF0000 + syms['post_setup_hook'], b'\xC3')
     m.add_card(0x3D4)
     m.ide = AtaIde(master=AtaDev(4096, lba=True, model='M18 FD18 DISK', serial='FD180001'))
     m.extra = [(0xC4000, disk_rom())] if rom else []
@@ -179,7 +180,8 @@ def post6(board, defs, c):
     if k not in _cache: _cache[k] = build(defs, board=board)
     img, syms = _cache[k]
     m = B1M(img, syms, c, ram_kb=640, poison=True)
-    m.uc.mem_write(0xF0000 + syms['mon_window'], b'\xC3'); m.uc.mem_write(0xF0000 + syms['post_setup_hook'], b'\xC3')
+    if 'mon_window' in syms: m.uc.mem_write(0xF0000 + syms['mon_window'], b'\xC3')
+    m.uc.mem_write(0xF0000 + syms['post_setup_hook'], b'\xC3')
     m.add_card(0x3D4)
     m.ide = CountIde(master=AtaDev(4096, lba=True, model='M18 FD06 DISK', serial='FD060001'))
     m.extra = [(XROM, xide_rom())]
@@ -272,7 +274,8 @@ def fd06_reset(board, defs, which):
     c[0x2F if which == 'std' else 0x3F] ^= 1
     img, syms = img6(board, defs)
     m = B1M(img, syms, c, ram_kb=640, poison=True)
-    m.uc.mem_write(0xF0000 + syms['mon_window'], b'\xC3'); m.uc.mem_write(0xF0000 + syms['post_setup_hook'], b'\xC3')
+    if 'mon_window' in syms: m.uc.mem_write(0xF0000 + syms['mon_window'], b'\xC3')
+    m.uc.mem_write(0xF0000 + syms['post_setup_hook'], b'\xC3')
     m.add_card(0x3D4)
     m.ide = CountIde(master=AtaDev(4096, lba=True, model='M18 FD06 DISK', serial='FD060001', content=HDBOOT + bytes(4095 * 512)))
     a19 = 0xF0000 + syms['int19']
@@ -305,7 +308,7 @@ def no_ram_code(m):
 def fd06_setup_reach(board, defs):
     img, syms = img6(board, defs)
     m = B1M(img, syms, cmos6(0x05), ram_kb=640, poison=True)
-    m.uc.mem_write(0xF0000 + syms['mon_window'], b'\xC3')
+    if 'mon_window' in syms: m.uc.mem_write(0xF0000 + syms['mon_window'], b'\xC3')
     m.add_card(0x3D4)
     m.ide = CountIde(master=AtaDev(4096, lba=True, model='M18 FD06 DISK', serial='FD060001'))
     no_ram_code(m)
@@ -340,7 +343,8 @@ def fd06_floppy_boot(board, defs):
     _RF['syms'] = syms                                               # the model finds its loop tops through the module's syms
     c = cmos6(0x05); c[0x10] = 0x40; c[0x39] = 0; fix_sums(c)          # A: 1.44 MB, B: none; boot order C: then A:
     m = _RF['RF'](img, syms, c, ram_kb=640)
-    m.uc.mem_write(0xF0000 + syms['mon_window'], b'\xC3'); m.uc.mem_write(0xF0000 + syms['post_setup_hook'], b'\xC3')
+    if 'mon_window' in syms: m.uc.mem_write(0xF0000 + syms['mon_window'], b'\xC3')
+    m.uc.mem_write(0xF0000 + syms['post_setup_hook'], b'\xC3')
     m.add_card(0x3D4)
     m.ide = CountIde(master=AtaDev(4096, lba=True, model='M18 FD06 DISK', serial='FD060001'))
     no_ram_code(m)
@@ -361,7 +365,9 @@ def fd06_floppy_boot(board, defs):
 
 
 KEEP = ('-DBUG_FD06_KEEPDEF',)
-NOPOP = ('-DBUG_FD06_NOPOP',)
+# 0.96: where an unbalanced RET goes depends on the ROM's layout. The -DATLAS_MONITOR layout is the one this planted fault was shown to break; in the
+# released form it happens to run on to the Setup hook, so there it would show nothing.
+NOPOP = ('-DBUG_FD06_NOPOP', '-DATLAS_MONITOR')
 for board in BOARDS:
     for which in ('std', 'atlas'):
         for defs in ((), NO6):

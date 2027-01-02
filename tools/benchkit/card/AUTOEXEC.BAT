@@ -18,7 +18,7 @@ ECHO  WINS / WDOSX   Windows 3.1: WIN /S, or DOSX KRNL286
 ECHO  EDIT           works; leave with Alt, then arrows (Alt+F is a known bug)
 ECHO  FLOPRD x       read-only floppy test, x = A or B
 ECHO  FLOPPY x       FORMAT + write + compare, scratch disk
-ECHO  ATLTEST [/R]   BIOS tests on their own (18 tests)
+ECHO  ATLTEST [/R]   BIOS tests on their own (18 rows; /R no CPU resets, /K no keyboard)
 ECHO  F1TEST [/K /C]  keyboard tests: auto, /K type keys, /C Ctrl-Alt-Del
 ECHO  FPUID, FDTEST x [/N /I /M /V /W], SHOWCASE [Q], BENCH name, MEM /C
 ECHO.

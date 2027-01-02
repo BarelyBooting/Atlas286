@@ -90,7 +90,7 @@ def decode_beeps(ev):
 def scen(defs=(), faults=(), ram_kb=1280, thorough=False, cmos=None, scan_q=None, a20=None, stop_at_beep=True, kbd_ack=True, max_insn=60_000_000, until_sym='int19', cards=(0x3D4,), p61=None, selftest=None):
     img, syms = build(tuple(defs), board=board)
     m = B1M(img, syms, cmos if cmos is not None else cmos_b1(thorough), ram_kb=ram_kb)
-    m.uc.mem_write(0xF0000 + syms['mon_window'], bytes([0xC3]))
+    if 'mon_window' in syms: m.uc.mem_write(0xF0000 + syms['mon_window'], bytes([0xC3]))
     m.uc.mem_write(0xF0000 + syms['post_setup_hook'], bytes([0xC3]))
     m.snap = None
     m.kbd_ack = kbd_ack

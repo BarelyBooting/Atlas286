@@ -2,14 +2,17 @@
 # Same selection rule as ci-suites.txt, but over about 2.5 minutes on the reference machine. Runs on GitHub since 2026-12-24; every suite passes there except
 # one case of test_m15_c22, which compares a table with a design document that is not in this repository. `cnr:` declares that case (tools/ci_suites.py): it is
 # still reported as COULD-NOT-RUN, and any other failure of the suite turns the job red.
+# test_m15_imgmatrix is listed in three parts (every third board each): all boards in one run take over an hour there. tests/test_ci_suites.py checks the parts.
 
 [shard 1]
 test_abswap
 test_b4
 test_m12_storage2
 test_m15_kbcprobe
+test_m15_imgmatrix --part 2/3
 
 [shard 2]
+test_m15_imgmatrix --part 3/3
 test_f1
 test_f3
 test_m12_storage
@@ -35,7 +38,7 @@ test_m12_ivt
 test_m12_pic
 test_m14_a15
 test_m15_b2
-test_m15_imgmatrix
+test_m15_imgmatrix --part 1/3
 test_m15_kbr
 test_m15_osh
 # D388 follow-up: ibm5170 CMOS faults (injected faults in the CPU model; NASM and Unicorn only; about 7 minutes alone, so it is here, not in ci-suites.txt)

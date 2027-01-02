@@ -13,6 +13,8 @@
 Exit codes: 0 = every check that was run passed and none could not run; 1 = at least one FAIL; 2 = nothing failed but something COULD NOT RUN
 (or the run was REFUSED: zero parsed POST lines is a refusal, never a pass). Needs pyserial for a real port (pip install pyserial); nothing else.
 Nothing is written to memory or I/O unless --allow-write is given. See docs/SERIAL-TEST.md.
+From 0.96 the released ROMs have no monitor: the break-in and the monitor checks need a development build with
+ATLAS_NASM_DEFS=-DATLAS_MONITOR (without one they are COULD-NOT-RUN); on a released ROM use --post-only.
 """
 import argparse, sys, os, re, json, time, datetime, hashlib, pathlib, struct, importlib.util, collections, subprocess
 
@@ -757,8 +759,8 @@ def checks_monitor(ck, results, recs, args, ibm_bda, ibm_cmos, extra):
         s1 = sum(cm[0x10:0x2E]) & 0xFFFF; st = (cm[0x2E] << 8) | cm[0x2F]
         ck.ok('C01', 'CMOS checksum 2Eh/2Fh (big-endian) == sum of 10h-2Dh', s1 == st, '%04X' % st, 'cmos.asm cmos_sums; IBM map', 'sum %04X stored %04X' % (s1, st))
         s2 = sum(cm[0x38:0x3E]) & 0xFFFF; st2 = (cm[0x3E] << 8) | cm[0x3F]
-        ck.ok('C02', 'Atlas range: signature 38h == A2h, checksum 3Eh/3Fh == sum of 38h-3Dh, serial rate index 3Ch <= 5', cm[0x38] == 0xA2 and s2 == st2 and cm[0x3C] <= 5,
-              'sig %02X sum %04X rate idx %d' % (cm[0x38], st2, cm[0x3C]), 'cmos.asm header; M7', 'sig %02X, sum %04X vs stored %04X, rate idx %d' % (cm[0x38], s2, st2, cm[0x3C]))
+        ck.ok('C02', 'Atlas range: signature 38h == A2h (bits 4-3 are settings), checksum 3Eh/3Fh == sum of 38h-3Dh, serial rate index (3Ch bits 2-0) <= 5', cm[0x38] & 0xE7 == 0xA2 and s2 == st2 and cm[0x3C] & 7 <= 5,
+              'sig %02X sum %04X rate idx %d' % (cm[0x38], st2, cm[0x3C] & 7), 'cmos.asm header; M7', 'sig %02X, sum %04X vs stored %04X, rate idx %d' % (cm[0x38], s2, st2, cm[0x3C] & 7))
         ck.ok('C03', 'CMOS diagnostic byte 0Eh == 00 and RTC battery bit (0Dh bit 7) set', cm[0x0E] == 0 and cm[0x0D] & 0x80, '0E=%02X 0D=%02X' % (cm[0x0E], cm[0x0D]), 'IBM map (diag status)', '0E=%02X 0D=%02X' % (cm[0x0E], cm[0x0D]))
         tp = []
         if not bcd_ok(cm[0], 0, 59): tp.append('sec %02X' % cm[0])
@@ -1035,7 +1037,7 @@ def run_suite(args, ep, clk, out_root, quiet=False, announce=True):
     # ---- phase 2: the monitor
     if not args.post_only:
         if not in_monitor:
-            ck.cnr('M01', 'break-in with "ATLAS!" reached the monitor prompt', 'no "Atlas monitor" banner within the window (Setup: Monitor = Off? COM1 absent? handshake sent %s)' % ('after the banner' if banner_seen else 'never: no banner'), 'serial.asm mon_window')
+            ck.cnr('M01', 'break-in with "ATLAS!" reached the monitor prompt', 'no "Atlas monitor" banner within the window (ROM built without -DATLAS_MONITOR? Setup: Monitor = Off? COM1 absent? handshake sent %s)' % ('after the banner' if banner_seen else 'never: no banner'), 'serial.asm mon_window')
         else:
             ck.add('M01', 'break-in with "ATLAS!" reached the monitor prompt', PASS, 'monitor banner seen %.2fs after the POST banner' % (clk.now() - t_banner), 'serial.asm mon_window')
             mon = Monitor(link, mon_log)

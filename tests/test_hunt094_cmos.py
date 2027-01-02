@@ -73,7 +73,7 @@ def post(im, c, until='int19', ram_kb=2048, reads=None, deaf=False):
     m.reads, m.deaf = reads, deaf
     m.add_card(0x3D4)
     if until == 'int19':
-        for h in ('mon_window', 'post_setup_hook'):
+        for h in [h for h in ('mon_window', 'post_setup_hook') if h in syms]:
             m.uc.mem_write(0xF0000 + syms[h], b'\xC3')
     end = m.boot(0xF0000 + syms[until], max_insn=60_000_000, max_resets=6)
     m.there = end == (0xF000, syms[until])

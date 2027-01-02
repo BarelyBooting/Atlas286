@@ -1186,7 +1186,10 @@ int16:
         pop bx
         pop ds
         iret
-.rdx:   call ser_pump           ; 10h: every key, gray keys (AL = E0h) and F11/F12 included
+.rdx:   ; 10h: every key, gray keys (AL = E0h) and F11/F12 included
+%ifdef ATLAS_MONITOR
+        call ser_pump
+%endif
         cli
         mov bx, [0x1A]
         cmp bx, [0x1C]
@@ -1210,7 +1213,10 @@ int16:
         pop bx
         pop ds
         iret
-.rds:   call ser_pump           ; 00h: the keys an 83/84-key program knows: gray keys as their keypad twins, enhanced-only keys skipped
+.rds:   ; 00h: the keys an 83/84-key program knows: gray keys as their keypad twins, enhanced-only keys skipped
+%ifdef ATLAS_MONITOR
+        call ser_pump
+%endif
         cli
         mov bx, [0x1A]
         cmp bx, [0x1C]
@@ -1235,7 +1241,10 @@ int16:
 .gok:   pop bx
         pop ds
         iret
-.pkx:   call ser_pump
+.pkx:
+%ifdef ATLAS_MONITOR
+        call ser_pump
+%endif
         cli
         mov bx, [0x1A]
 %ifndef M18_NO_SV02
@@ -1250,7 +1259,10 @@ int16:
         pop bx
         pop ds
         retf 2
-.pks:   call ser_pump
+.pks:
+%ifdef ATLAS_MONITOR
+        call ser_pump
+%endif
         cli
         mov bx, [0x1A]
         cmp bx, [0x1C]

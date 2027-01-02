@@ -169,7 +169,7 @@ class M(B1M):
         s = B['syms']; self.B = B
         self.add_card(0x3D4)
         self.ide = ide
-        self.uc.mem_write(0xF0000 + s['mon_window'], bytes([0xC3]))
+        if 'mon_window' in s: self.uc.mem_write(0xF0000 + s['mon_window'], bytes([0xC3]))
         self.uc.mem_write(0xF0000 + s['post_setup_hook'], bytes([0xC3]))
         self.rom_c0 = rom_c0
         if rom_c0 is not None: self.fake_vga = lambda: self.uc.mem_write(0xC0000, rom_c0)
@@ -333,7 +333,7 @@ def g1(B, tag):
     Tfast = dict(cpu_mhz=12.0, rom_us=0.0, io_us=0.0, vram_us=0.0, clocks=6, rom_clocks=3000, max_s=120)
     ports = atiemu.NullPorts()
     m = atiemu.make_machine(Machine, B['img'], B['syms'], cmos_default(), ports, RETROM)
-    m.uc.mem_write(0xF0000 + B['syms']['mon_window'], bytes([0xC3]))
+    if 'mon_window' in B['syms']: m.uc.mem_write(0xF0000 + B['syms']['mon_window'], bytes([0xC3]))
     m.uc.mem_write(0xF0000 + B['syms']['post_setup_hook'], bytes([0xC3]))
     m.add_card(0x3D4)
     m.extra = [(0xC8000, HUNG)]

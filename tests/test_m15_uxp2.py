@@ -66,6 +66,16 @@ CHANGES = [
     ('UX-P-06', None, 'str', b'CMOS check failed: defaults restored\r\n\0', b'CMOS check failed: defaults restored. See Setup.\r\n\0'),
     ('UX-P-06', None, 'str', b'RTC lost power - defaults loaded, clock reset\r\n\0', b'RTC lost power - defaults loaded, clock reset. Check Setup.\r\n\0'),
 ]
+# 0.96: CHANGES is the table of a -DATLAS_MONITOR build. The released ROMs have no monitor and no console redirection: UX-S-04 has no row there, UX-S-05 is shorter.
+MON = ('-DATLAS_MONITOR',)
+SHIPPED = {'UX-S-04': None, 'UX-S-05': ('Warm restarts skip the test.', 'Warm starts skip the test.')}
+
+
+def changes(mon):
+    if mon: return CHANGES
+    return [c if c[0] not in SHIPPED else c[:3] + SHIPPED[c[0]] for c in CHANGES if c[0] not in SHIPPED or SHIPPED[c[0]]]
+
+
 P01_NEW = 'CMOS settings valid; Atlas options invalid, defaults loaded. Check Setup.'      # AR-96 (D281); 'CMOS checksum OK; ...' before
 
 
@@ -101,7 +111,7 @@ def x1(board, full_defs, off_defs):
     bf, bo = B(full_defs, board), B(off_defs, board)
     if bf is None or bo is None: return None
     F, O = mkhelp.expand(bf[0]), mkhelp.expand(bo[0])       # the help texts are packed in the image
-    mine = [c for c in CHANGES if c[1] is None or board in c[1]]
+    mine = [c for c in changes('-DATLAS_MONITOR' in full_defs) if c[1] is None or board in c[1]]
     if not mine: return False, 'REFUSED: no change applies to %s (empty population)' % board
     bad = []
     for fid, _, kind, old, new in mine:
@@ -182,8 +192,8 @@ def help_lines(inc):
     return [mkhelp.expand(db_bytes(m.group(1))) for m in re.finditer(r'^(?:h[lms]_\w+:)?\s+db\s+(.*)$', inc or '', re.M) if db_bytes(m.group(1))]
 
 
-def x2(board):
-    bf, bo = B((), board), B(OFF, board)
+def x2(board, mon=()):
+    bf, bo = B(mon, board), B(OFF + mon, board)
     if bf is None or bo is None: return None
     F, O = mkhelp.expand(bf[0]), mkhelp.expand(bo[0])       # the help texts are packed in the image
     pairs = []
@@ -194,12 +204,19 @@ def x2(board):
                 ob, fb = o.get(lab, (0, None))[1], f.get(lab, (0, None))[1]
                 if ob is None and fb is None: continue
                 pairs.append(('%s:%d %s' % (p.relative_to(ROOT).as_posix(), ln, lab), ob, fb))
-    hf, ho = mkhelp_out(board, ()), mkhelp_out(board, OFF)
+    hf, ho = mkhelp_out(board, mon), mkhelp_out(board, OFF + mon)
     if hf is None or ho is None: return False, 'mkhelp refused (FULL %s, OFF %s)' % (hf is not None, ho is not None)
     lf, lo = collections.Counter(help_lines(hf)), collections.Counter(help_lines(ho))
     gone, came = sorted(set(lo) - set(lf)), sorted(set(lf) - set(lo))
-    want_old = {as_bytes('help', c[3]) for c in CHANGES if c[2] == 'help' and (c[1] is None or board in c[1])}
-    want_new = {as_bytes('help', c[4]) for c in CHANGES if c[2] == 'help' and (c[1] is None or board in c[1])}
+    want_old = {as_bytes('help', c[3]) for c in changes(mon) if c[2] == 'help' and (c[1] is None or board in c[1])}
+    want_new = {as_bytes('help', c[4]) for c in changes(mon) if c[2] == 'help' and (c[1] is None or board in c[1])}
+    # The four Setup settings of 0.96 stand on this group (tools/uxpbranch.py SET97_ON), so their help lines go with it. They are read from a build without
+    # only those settings, never typed here, and each one has to be gone with the group off.
+    hs = mkhelp_out(board, ('-DM20_NO_SET97',) + tuple(mon))
+    if hs is None: return False, 'mkhelp refused -DM20_NO_SET97'
+    dependent = set(lf) - set(help_lines(hs))
+    if not dependent: return False, 'REFUSED: no help line goes with M20_NO_SET97 (empty population)'
+    want_new |= dependent
     if not pairs and not gone and not came:
         return False, 'REFUSED: no %s string pair in src and no help text that differs with the switch (empty population)' % SW
     bad = []
@@ -304,12 +321,12 @@ def x4(board):
 
 
 # ---------------------------------------------------------------- X5: mkhelp
-def x5(board, bug=''):
+def x5(board, bug='', mon=()):
     import mkhelp
-    full, off = mkhelp_out(board, ()), mkhelp_out(board, OFF, bug)
+    full, off = mkhelp_out(board, mon), mkhelp_out(board, OFF + mon, bug)
     if full is None or off is None: return False, 'mkhelp refused (FULL %s, OFF %s)' % (full is not None, off is not None)
     lf, lo = help_lines(full), help_lines(off)
-    mine = [c for c in CHANGES if c[2] == 'help' and (c[1] is None or board in c[1])]
+    mine = [c for c in changes(mon) if c[2] == 'help' and (c[1] is None or board in c[1])]
     if not mine: return False, 'REFUSED: no help change for %s (empty population)' % board
     bad = []
     for fid, _, _, old, new in mine:
@@ -340,10 +357,12 @@ def sub(r, k):
 
 for board in boards:
     if 'X1' in rows:
-        line(board + ' FULL', 'X1 the findings: every new text in FULL and not in OFF, every old text in OFF and fewer times in FULL', x1(board, (), OFF))
-        red(board + ' OFF as FULL', 'X1', x1(board, OFF, OFF))
+        for mon, tag in (((), ''), (MON, ' MONITOR')):
+            line(board + ' FULL' + tag, 'X1 the findings: every new text in FULL and not in OFF, every old text in OFF and fewer times in FULL', x1(board, mon, OFF + mon))
+            red(board + ' OFF as FULL' + tag, 'X1', x1(board, OFF + mon, OFF + mon))
     if 'X2' in rows:
-        line(board + ' FULL', 'X2 derived: every M15_NO_UXP2 string pair and every help line mkhelp changes obeys the X1 rule; the help changes are exactly the table', x2(board))
+        for mon, tag in (((), ''), (MON, ' MONITOR')):
+            line(board + ' FULL' + tag, 'X2 derived: every M15_NO_UXP2 string pair and every help line mkhelp changes obeys the X1 rule; the help changes are exactly the table', x2(board, mon))
     if 'X3' in rows:
         f, o, r = x3(board, ()), x3(board, OFF), x3(board, ('-DBUG_M15_UXP2_P01',))
         line(board + ' FULL', 'X3b a valid CMOS: the line is exactly "CMOS settings valid"', sub(f, 'b'))
@@ -359,8 +378,9 @@ for board in boards:
         line(board, 'X4a in every M15_NO_UXP2 block the FULL definition follows the group-off one; a reversed block is reported', sub(r, 'a'))
         line(board + ' FULL', 'X4b docs/POST-CODES.md is regenerated from the FULL source, its texts are in the FULL image; an OFF-branch table is caught', sub(r, 'b'))
     if 'X5' in rows:
-        line(board, 'X5 mkhelp follows M15_NO_UXP2', x5(board))
-        red(board + ' MKHELP_BUG=uxp2', 'X5', x5(board, 'uxp2'))
+        for mon, tag in (((), ''), (MON, ' MONITOR')):
+            line(board + tag, 'X5 mkhelp follows M15_NO_UXP2', x5(board, mon=mon))
+            red(board + ' MKHELP_BUG=uxp2' + tag, 'X5', x5(board, 'uxp2', mon))
     _B.clear()
 print('TALLY', dict(tally))
 build((), board='pb686')                                        # leave the FULL pb686 test image last (vbuild convention)

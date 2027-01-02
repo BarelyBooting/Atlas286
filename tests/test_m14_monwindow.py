@@ -51,7 +51,7 @@ def verdicts(img, syms, patch=None):
 
 
 for board in ('pb686', '86box-neat'):
-    img, syms = build(('-DATLAS_EXT_PROBE',), board=board)
+    img, syms = build(('-DATLAS_EXT_PROBE', '-DATLAS_MONITOR'), board=board)      # 0.96: the window is a build option
     at = gate_site(img, syms)
     v = verdicts(img, syms)
     check('T3a [%s] gate bit 0 clear: the handshake opens the monitor (`sum` answered)' % board, v['on_ok'] and v['seen'][0] == 0, str(v))
@@ -80,7 +80,7 @@ def post_then_window(img, syms, cmos):
 
 for board in ('pb686', '86box-neat'):
     for tag, defs, want_off in (('release fixture', ('-DRELEASE_BUILD',), True), ('development', (), False)):
-        img, syms = build(defs, board=board)
+        img, syms = build(defs + ('-DATLAS_MONITOR',), board=board)
         bad = cmos_default(checksum=False); bad[0x3D] = 0x40           # a bad standard checksum: POST loads the defaults (3Dh included)
         c3d, entered, left = post_then_window(img, syms, bad)
         check('T4a [%s] %s build: POST with a bad CMOS checksum leaves 3Dh bit 0 = %d and the handshake %s the monitor' % (board, tag, int(want_off), 'does not open' if want_off else 'opens'),
@@ -93,7 +93,7 @@ for board in ('pb686', '86box-neat'):
             check('T4b [%s] %s build: POST that initialises only the Atlas range leaves 3Dh bit 0 = %d and the handshake %s the monitor' % (board, tag, int(want_off), 'does not open' if want_off else 'opens'),
                   (c3d & 1) == int(want_off) and entered == (not want_off), '3Dh=%02X entered=%s' % (c3d, entered))
     # the iron state: a CMOS a development build wrote (valid sums, 3Dh = 40h, bit 0 clear = monitor On) under the release defaults
-    img, syms = build(('-DRELEASE_BUILD',), board=board)
+    img, syms = build(('-DRELEASE_BUILD', '-DATLAS_MONITOR'), board=board)
     dev = cmos_default(); dev[0x3D] = 0x40; fix_sums(dev)
     c3d, entered, left = post_then_window(img, syms, dev)
     print('KNOWN [%s] S2 on the desk (model, not iron): release defaults, a valid CMOS last written by a development build (3Dh = 40h): POST keeps 3Dh = %02X and the '

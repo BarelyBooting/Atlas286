@@ -195,7 +195,7 @@ def row_H(bd):
     for kb in (256, 512):
         m = B1M(img, syms, cmos_b1(), ram_kb=2048)
         m.uc.mem_unmap(kb * 1024, LOW - kb * 1024)
-        for n in ('mon_window', 'post_setup_hook'): m.uc.mem_write(0xF0000 + syms[n], b'\xC3')
+        for n in [n for n in ('mon_window', 'post_setup_hook') if n in syms]: m.uc.mem_write(0xF0000 + syms[n], b'\xC3')
         m.add_card(0x3D4)
         cs, ip = m.boot(0xF0000 + syms['int19'], max_insn=80_000_000, max_resets=40)
         up = (cs << 4) + ip == 0xF0000 + syms['int19']

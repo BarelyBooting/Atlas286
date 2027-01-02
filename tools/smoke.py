@@ -766,7 +766,8 @@ def row_atltest(ctx, row, m, mode):
     p, f, s = c
     row.metrics.update(passed=p, failed=f, skipped=s)
     if p + f + s == 0: return row.set(REFUSED, 'ATLTEST ran zero tests')
-    row.set(PASS if f == 0 else FAIL, f'{p} PASS, {f} FAIL, {s} SKIP' + (' (the SKIPs are the HIMEM-hostile tests; a SKIP is never a pass)' if s else ''))
+    if 'END OF RUN' not in log.read_text(errors='replace'): return row.set(FAIL, 'ATLTEST.LOG has no END OF RUN line: the run did not finish')
+    row.set(PASS if f == 0 else FAIL, f'{p} PASS, {f} FAIL, {s} SKIP' + (' (the SKIPs: T6, no math chip in this VM, and under HIMEM the tests it would fight; a SKIP is never a pass)' if s else ''))
 
 def row_f1test(ctx, row, m, mode):
     if not emu_ok(ctx, row, ['tools/benchkit/F1TEST.COM', 'build/m9b/him/rig-himem.img', 'build/m8/def-nofd.nvr']): return

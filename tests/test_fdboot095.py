@@ -397,7 +397,7 @@ if 'P' in SECT:
 
 if 'K' in SECT:
     from test_m12_crc import run_monitor
-    r = [run_monitor(*image('pb686', d), b'help\r?\rcrc32\rboot\r')[1] for d in ((), ('-DM19_NO_V095PACK',))]
+    r = [run_monitor(*image('pb686', d), b'help\r?\rcrc32\rboot\r')[1] for d in (('-DATLAS_MONITOR',), ('-DATLAS_MONITOR', '-DM19_NO_V095PACK'))]      # 0.96: the monitor is a build option
     r = [re.sub(r'(HDLC\) = )[0-9A-F]{8}|v[0-9][^\r]*', r'\1', x) for x in r]
     check('K1 the monitor prints the same help', r[0] == r[1] and r[0].count('leave the monitor') == 2 and r[0].count('HDLC') == 1, f'{len(r[0])} and {len(r[1])} characters')
     import uxpbranch
@@ -410,7 +410,7 @@ if 'K' in SECT:
         elif l[0].startswith('%if'): st.append((False, '?'))
         elif l[0] == '%endif' and st: st.pop()
         elif l[0] == '%define' and l[1] in uxpbranch.V095_NEEDS: need[l[1]] = set(x for neg, x in st if neg).union(*(need[x] for neg, x in st if not neg and x in need))
-    check('N1 rom.asm and V095_NEEDS', need == {k: set(v) for k, v in uxpbranch.V095_NEEDS.items()} and len(need) == 4, need)
+    check('N1 rom.asm and V095_NEEDS', need == {k: set(v) for k, v in uxpbranch.V095_NEEDS.items()} and len(need) == 7, need)
 
 print('%d passed, %d failed, %d RED caught, %d RED missed' % (tally['PASS'], tally['FAIL'], tally['RED-CAUGHT'], tally['RED-MISSED']))
 sys.exit(1 if tally['FAIL'] or tally['RED-MISSED'] or not tally['PASS'] else 0)

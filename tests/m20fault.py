@@ -51,6 +51,7 @@ class FM(B1M):
         else:
             raise ValueError(kind)
         for n in patch:
+            if n == 'mon_window' and n not in syms: continue      # 0.96: the window is only in a -DATLAS_MONITOR image
             uc.mem_write(0xF0000 + syms[n], bytes([0xC3]))
         if 'post_setup_hook' in patch and 'ps_fin' in syms:       # 0.94: the DEL window is still left out, but not the last values of the report it draws first (call ps_fin; ret)
             uc.mem_write(0xF0000 + syms['post_setup_hook'], b'\xE8' + ((syms['ps_fin'] - syms['post_setup_hook'] - 3) & 0xFFFF).to_bytes(2, 'little') + b'\xC3')

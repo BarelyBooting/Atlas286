@@ -112,7 +112,7 @@ class M(Machine):
 
 def mk(cmos=None, **kw):
     m = M(img, syms, cmos if cmos is not None else cmos_default(), **kw)
-    m.uc.mem_write(0xF0000 + syms['mon_window'], bytes([0xC3]))       # the 1 s serial break-in window is M7's (tested there); skipped here: no timer in the model
+    if 'mon_window' in syms: m.uc.mem_write(0xF0000 + syms['mon_window'], bytes([0xC3]))       # the 1 s serial break-in window is M7's (tested there); skipped here: no timer in the model
     m.uc.mem_write(0xF0000 + syms['post_setup_hook'], bytes([0xC3]))   # (Setup-on-Del wait likewise; runs only if until is past it)
     return m
 def post(until=fin, cmos=None, cards=(), **kw):

@@ -70,7 +70,7 @@ def show(r):
 
 
 def red(flag, board, checks):
-    rr, _ = crc_tests(*build((flag,), board=board), board)
+    rr, _ = crc_tests(*build(('-DATLAS_MONITOR', flag), board=board), board)
     show(rr)
     miss = [w for w in checks if not [v for k, v in rr.items() if k.startswith(w + ' ')] or [v for k, v in rr.items() if k.startswith(w + ' ')][0][0]]
     print('PASS RED' if not miss else 'FAIL RED', flag, ('caught ' if not miss else 'NOT CAUGHT ') + ','.join(checks if not miss else miss))
@@ -81,7 +81,7 @@ if __name__ == '__main__':
     failed = False
     for board in ('86box-neat', 'pb686'):
         print('--- good build', board)
-        img, syms = build(('-DATLAS_EXT_PROBE',), board=board)
+        img, syms = build(('-DATLAS_EXT_PROBE', '-DATLAS_MONITOR'), board=board)      # 0.96: `crc32` is a monitor command
         r, n = crc_tests(img, syms, board)
         show(r)
         failed |= not all(ok for ok, _ in r.values())

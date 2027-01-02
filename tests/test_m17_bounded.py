@@ -216,7 +216,7 @@ def run_red(defs, board, must_fail, label):
     saved = (collections.Counter(tally), RESULTS)
     RESULTS = {}
     print('---- RED build %s on %s' % (defs, board))
-    suite(build(defs, board=board), board)
+    suite(build(('-DATLAS_MONITOR',) + tuple(defs), board=board), board)
     res = RESULTS
     tally.clear(); tally.update(saved[0]); RESULTS = saved[1]
     miss = [c for c in must_fail if res.get(c, False)]
@@ -227,7 +227,7 @@ if __name__ == '__main__':
     boards = ('pb686', '86box-neat')
     for b in boards:
         print('---- good build', b)
-        suite(build((), board=b), b)
+        suite(build(('-DATLAS_MONITOR',), board=b), b)      # 0.96: D2-D3 are the monitor's waits, a build option
     good_fails = tally['FAIL']
     missed = []
     for b in boards:

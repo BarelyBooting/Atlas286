@@ -60,7 +60,7 @@ class M7(Machine):
         elif r == 2: u.fcr = val if u.fifo else 0
         elif r in u.r: u.r[r] = val
 
-img, syms = build(tuple(a for a in sys.argv[1:]), board='pb686')
+img, syms = build(('-DATLAS_MONITOR',) + tuple(sys.argv[1:]), board='pb686')      # 0.96: the monitor and console redirection are a build option
 def boot(uarts, cmos=None, rx=b''):
     m = M7(img, syms, cmos or cmos_default(), ram_kb=640, uarts=uarts)
     if uarts and rx:

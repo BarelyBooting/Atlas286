@@ -90,7 +90,7 @@ def mk(board, defs):
     img, syms = b
     c = K13.cmos_b1(False)
     m = PM(img, syms, c, port=0x49, ram_kb=2048)
-    m.uc.mem_write(0xF0000 + syms['mon_window'], bytes([0xC3]))
+    if 'mon_window' in syms: m.uc.mem_write(0xF0000 + syms['mon_window'], bytes([0xC3]))
     m.uc.mem_write(0xF0000 + syms['post_setup_hook'], bytes([0xC3]))
     m.add_card(0x3D4)
     m.syms = syms

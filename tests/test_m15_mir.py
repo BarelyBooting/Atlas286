@@ -91,7 +91,7 @@ def post(board, defs, kind='16550', stall=0, cap=4):
 
 def at_hook(board, defs, stall):
     """POST to the Setup hook (just before the monitor window); then the host sends the handshake, `bda` and `boot`; mon_window runs.  -> (machine, monitor text)"""
-    b = B(defs, board)
+    b = B(('-DATLAS_MONITOR',) + tuple(defs), board)      # 0.96: `bda` is a monitor command
     if b is None: return None
     img, sy = b
     us = [S.Uart(0x3F8, '16550')]

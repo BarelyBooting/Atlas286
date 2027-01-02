@@ -152,7 +152,7 @@ def full(img, syms, board):
 
 
 def red(flag, board, checks):
-    rr = full(*build((flag,), board=board), board)
+    rr = full(*build(('-DATLAS_MONITOR', flag), board=board), board)
     show(rr)
     miss = [w for w in checks if not [v for k, v in rr.items() if k.startswith(w + ' ')] or [v for k, v in rr.items() if k.startswith(w + ' ')][0][0]]
     print('PASS RED' if not miss else 'FAIL RED', flag, ('caught ' if not miss else 'NOT CAUGHT ') + ','.join(checks if not miss else miss))
@@ -163,8 +163,12 @@ if __name__ == '__main__':
     failed = False
     for board in ('86box-neat', 'pb686'):
         print('--- good build', board)
-        img, syms = build(('-DATLAS_EXT_PROBE',), board=board)
+        img, syms = build(('-DATLAS_EXT_PROBE', '-DATLAS_MONITOR'), board=board)      # 0.96: `sum` is a monitor command
         r = full(img, syms, board)
+        show(r)
+        failed |= not all(ok for ok, _ in r.values())
+        print('--- good build', board, '(shipped form, no monitor): the probe rows')
+        r = serial_tests(*build(('-DATLAS_EXT_PROBE',), board=board), board)
         show(r)
         failed |= not all(ok for ok, _ in r.values())
     print('--- RED builds: each broken variant must fail the named guard')

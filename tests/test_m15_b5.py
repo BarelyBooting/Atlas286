@@ -114,7 +114,7 @@ def run_post(defs=(), ram_kb=3072, drop=None, early_at=None, inject_call=None):
     fin = 0xF0000 + syms['int19']
     m = TM(img, syms, cmos_b1(False), ram_kb=ram_kb, drop=drop, early_at=early_at, inject_call=inject_call)
     if 'BUG_NO_P61_CLEAR' in ' '.join(defs): m.p61w = 0        # power-on state of the model: both checks armed (the model's reset value); the RD1 write is what the RED removes
-    m.uc.mem_write(0xF0000 + syms['mon_window'], bytes([0xC3]))
+    if 'mon_window' in syms: m.uc.mem_write(0xF0000 + syms['mon_window'], bytes([0xC3]))
     m.uc.mem_write(0xF0000 + syms['post_setup_hook'], bytes([0xC3]))
     m.add_card(0x3D4)
     cs, ip = m.boot(fin, max_insn=150_000_000, max_resets=40)

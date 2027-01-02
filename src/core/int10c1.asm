@@ -8,6 +8,7 @@
 ; is the path the VGA BIOS chains into at F000:F065, and it is byte-for-byte the proven iron behaviour.  vid_init is not called then, so no 6845 register, no 3B8/3D8/3D9
 ; port, no INT 1Dh/1Fh vector and no BDA video byte is written by C1.  Switches: -DNO_C1_VIDEO (whole file out: the M4 handler alone), -DNO_C1_GFX (modes 4-6, 0Ch/0Dh,
 ; graphics text/scroll and the font out), -DNO_C1_FONT (graphics text draws blanks), -DNO_C1_SNOW (no CGA snow handling), -DNO_C1_BELL (BEL is silent), -DNO_C1_1F (INT 1Fh left alone).
+; -DM20_NO_VIDEO: the 0.95 code (0.96 made text scroll, clear, teletype and write string shorter; tests/test_m20_video.py compares the two).
 ;
 ; CONVENTIONS.  Registers: every register is preserved except a function's documented outputs (the 1984 AT rule); handlers run with DS = 0040h, BP = the frame of the
 ; saved registers (pusha order: DI 0, SI 2, BP 4, SP 6, BX 8, DX 10, CX 12, AX 14, ES 16, DS 18).  AL bit 7 of AH=00h is ignored (masked; the screen is cleared as on a 1984 AT).
@@ -15,6 +16,12 @@
 ; Unsupported (modes 8-0Eh and above, 10h-12h, 1Ah, a mode 7 request on a colour adapter): the call returns with the registers unchanged and nothing written.
 
 %ifndef NO_C1_VIDEO
+
+%ifndef M20_NO_VIDEO
+%ifndef M19_NO_VID1
+%define M20_TTY                 ; (-DM19_NO_VID1 hands the graphics colour to the teletype through [I10_ATT]: it needs the mode look)
+%endif
+%endif
 
 ; ---------------------------------------------------------------------------------------------------------------------------------------------------------------
 ; the 88-byte video parameter table c1_vpt_tab (INT 1Dh points there after vid_init) is at F000:F0A4 since M15 L0: src/core/entries.asm
@@ -226,6 +233,19 @@ c1_setpos:                      ; BH page, DX row/col -> BDA
 
 %ifndef M19_NO_VID2
 c1_pgofs:                       ; AL page -> AX = its first byte (low word); clobbers DX.  VID-2 (issue 11): mode 7 has page 0 only: 40:4C is 4000h there (the table's
+%ifndef M20_NO_VIDEO
+%ifdef BUG_M20V_PAGE
+        xor ax, ax              ; RED fixture: every page is page 0
+%else
+        and ax, 7               ; number), so another page number was an address in the colour card's memory at B800h
+%endif
+        jz .r                   ; page 0, nearly every call: no MUL
+        cmp byte [0x49], 7
+        jne .m
+        xor al, al
+.m:     mul word [0x4C]
+.r:     ret
+%else
         and al, 7               ; number), so another page number was an address in the colour card's memory at B800h
         cmp byte [0x49], 7
         jne .m
@@ -233,6 +253,7 @@ c1_pgofs:                       ; AL page -> AX = its first byte (low word); clo
 .m:     xor ah, ah
         mul word [0x4C]
         ret
+%endif
 %endif
 
 c1_cell:                        ; BH page, DH row, DL col -> DI byte offset of the text cell (preserves AX, DX)
@@ -315,6 +336,35 @@ c1_sync:                        ; CGA text modes: before touching the regen buff
 
 ; M17 (review #11): modes 2/3 only. 25h has bit 0 set (the 80-column character clock); written in 40-column modes 0/1 it doubles the horizontal rate
 ; for the length of the move. 40-column text does not snow, so there is nothing to blank there (docs/research/answers-video-2026-10-06 answer A).
+%ifndef M20_NO_VIDEO
+c1_snow_off:                    ; CGA 80-column text: blank the display (3D8h = 25h) around a bulk move instead of waiting for retrace per word
+        push ax
+        mov al, 0x25
+        jmp short c1_snow
+c1_snow_on:
+        push ax
+        mov al, [0x65]
+c1_snow:                        ; AL -> 3D8h, on a CGA in an 80-column text mode only
+%ifndef NO_C1_SNOW
+        cmp word [0x63], 0x3D4
+        jne .x
+        cmp byte [0x49], 4
+        jae .x
+%ifndef BUG_C1_SNOW40           ; RED fixture (M17 review #11): blank in modes 0/1 as well
+%ifndef M17_NO_SNOW40           ; M16 configuration (tools/m17_changes.json): the M16 code, blank in modes 0-3
+        cmp byte [0x49], 2
+        jb .x
+%endif
+%endif
+        push dx
+        mov dx, 0x3D8
+        out dx, al
+        pop dx
+.x:
+%endif
+        pop ax
+        ret
+%else
 c1_snow_off:                    ; CGA 80-column text: blank the display (3D8h = 25h) around a bulk move instead of waiting for retrace per word
 %ifndef NO_C1_SNOW
         cmp word [0x63], 0x3D4
@@ -360,6 +410,7 @@ c1_snow_on:
 .x:
 %endif
         ret
+%endif
 
 ; ---- AH=01h cursor type, 02h set cursor, 03h get cursor, 04h light pen ---------------------------------------------------------------------------------------
 c1_f01: mov [0x60], cx
@@ -493,6 +544,69 @@ c1_scroll:                      ; AH 06h/07h, AL lines (0 = clear), BH fill attr
         mov bh, bl
         sub bh, [bp - 1]
         mov dl, 0xFF
+%ifndef M20_NO_VIDEO
+.go:    mov cl, [bp - 6]        ; CX = words in one row of the window, DX keeps it
+        sub cl, [bp - 4]
+        inc cl
+        xor ch, ch
+        mov dx, cx
+        mov al, [0x4A]
+        xor ah, ah
+        sub ax, cx
+        add ax, ax              ; bytes from the end of a window row to the start of the row below
+        mov [bp - 12], ax
+        cmp byte [bp - 8], 0
+        je .fill
+        mov al, bh              ; SI and DI are worked out once; after that each row adds the same step
+        call c1_rowp
+        mov si, di
+        mov al, bl
+        call c1_rowp
+        mov ax, [bp - 12]
+        cmp byte [bp - 7], 7
+        jne .up
+%ifndef BUG_M20V_DOWN           ; RED fixture: AH=07h steps downwards like AH=06h
+        shl cx, 2               ; down: the next row is above: -(row) - (width) = -(gap + 4 * words)
+        add ax, cx
+        neg ax
+%endif
+.up:    mov bl, [bp - 8]
+%ifdef BUG_M20V_CLI             ; RED fixture: interrupts off for the whole move
+        cli
+%endif
+        push ds
+        push es
+        pop ds
+.row:   mov cx, dx
+        rep movsw
+        add si, ax
+        add di, ax
+        dec bl
+        jnz .row
+        pop ds
+%ifdef BUG_M20V_CLI
+        sti
+%endif
+.fill:  mov bh, [bp - 5]        ; blank rows: up = last n rows, down = first n rows
+        sub bh, [bp - 1]
+        inc bh
+        cmp byte [bp - 7], 7
+        jne .f2
+        mov bh, [bp - 3]
+.f2:    mov al, bh
+        call c1_rowp
+        mov si, [bp - 12]
+        mov bl, [bp - 1]
+        mov al, 0x20
+        mov ah, [bp - 2]
+.fr:    mov cx, dx
+        rep stosw
+%ifndef BUG_M20V_GAP            ; RED fixture: the fill does not step over the cells left and right of the window
+        add di, si
+%endif
+        dec bl
+        jnz .fr
+%else
 .go:    cmp byte [bp - 8], 0
         je .fill
 .row:   mov al, bh
@@ -532,6 +646,7 @@ c1_scroll:                      ; AH 06h/07h, AL lines (0 = clear), BH fill attr
         inc bh
         dec bl
         jnz .fr
+%endif
         call c1_snow_on
 .done:  mov sp, bp
         pop bp
@@ -874,6 +989,11 @@ c1_f0e:
         PV mov byte [I10_ATT], 0xFF     ; text: keep the attribute under the character
 %endif
 %ifndef NO_C1_GFX
+%ifdef M20_TTY
+%ifndef BUG_M20V_TTYXOR         ; RED fixture: teletype in graphics keeps the XOR bit of BL
+        and bl, 0x7F            ; graphics: BL = foreground colour; text does not use BL here, so no look at the mode
+%endif
+%else
         call c1_isgfx
         jnc .t
         and bl, 0x7F                    ; graphics: BL = foreground colour
@@ -881,6 +1001,7 @@ c1_f0e:
         PV mov [I10_ATT], bl
 %endif
 .t:
+%endif
 %endif
         mov bh, [0x62]
         call c1_tty
@@ -923,24 +1044,41 @@ c1_f13: cmp al, 3
         dec cx
         jmp .l
 .e:     test byte [bp + 14], 1
+%ifndef M20_NO_VIDEO
+        jz .back
+%ifndef BUG_M20V_CUR0           ; RED fixture: the 6845 cursor is written even when no character was
+        cmp word [bp + 12], 0   ; the caller's CX: nothing written, the 6845 cursor stays
+        je c1_ret
+%endif
+        jmp short .cur
+.back:  mov dx, di
+        call c1_setpos
+.cur:
+%else
         jnz c1_ret
         mov dx, di
         call c1_setpos
+%endif
         cmp bh, [0x62]
         jne c1_ret
+%ifndef BUG_M20V_NOCUR          ; RED fixture: the 6845 cursor is not written after the string
         call c1_curhw
+%endif
         jmp c1_ret
 
 c1_tty:                         ; AL char, BH page, BL = attribute (text; AH = 0: not used, keep the one on the screen) or colour (graphics).  Preserves everything.
                                 ; VID-1 and VID-6 (issue 11): FFh is an attribute like any other, and a call from an interrupt cannot change ours: it was the private
                                 ; byte I10_ATT with FFh = keep (-DM19_NO_VID1)
         pusha
+%ifdef ATLAS_MONITOR
         CON_RED_Q        ; M7: console redirection mirrors to COM1
         je .nm
         call ser_tx
         jnc .nm
         PV mov byte [CON_RED], 0
-.nm:    and bh, 7
+.nm:
+%endif
+        and bh, 7
         call c1_getpos
         cmp al, 7
         je .bel
@@ -974,6 +1112,10 @@ c1_tty:                         ; AL char, BH page, BL = attribute (text; AH = 0
 .set:   call c1_setpos
         cmp bh, [0x62]
         jne .x
+%ifndef M20_NO_VIDEO
+        cmp byte [bp + 15], 0x13 ; BP is still the INT 10h frame: AH=13h writes the 6845 cursor once, after its last character
+        je .x
+%endif
         call c1_curhw
 .x:     popa
         ret

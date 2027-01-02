@@ -170,7 +170,7 @@ def neat_post(cls, cmos, defs=(), tag='cand', until='int19', **kw):
     """86box-neat POST from the reset vector to `until` (default INT 19h; rtc1_check.py's set-up); returns (machine, reached it)"""
     im, sy = build(defs, out='build/review-m19/neat-%s.bin' % tag, board='86box-neat')
     m = cls(im, sy, cmos, ram_kb=1024, **kw)
-    m.uc.mem_write(0xF0000 + sy['mon_window'], b'\xc3')
+    if 'mon_window' in sy: m.uc.mem_write(0xF0000 + sy['mon_window'], b'\xc3')
     m.uc.mem_write(0xF0000 + sy['post_setup_hook'], b'\xc3')
     m.add_card(0x3D4)
     cs, ip = m.boot(0xF0000 + sy[until], max_insn=12_000_000, max_resets=6)

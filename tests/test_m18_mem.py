@@ -77,7 +77,8 @@ def size_kb(board, defs, layout):
     else:
         maps = [(MB, ctypes.create_string_buffer(4 * MB))]
     m = Ext(img, syms, cmos_b1(), maps)
-    m.uc.mem_write(0xF0000 + syms['mon_window'], b'\xC3'); m.uc.mem_write(0xF0000 + syms['post_setup_hook'], b'\xC3')
+    if 'mon_window' in syms: m.uc.mem_write(0xF0000 + syms['mon_window'], b'\xC3')
+    m.uc.mem_write(0xF0000 + syms['post_setup_hook'], b'\xC3')
     m.add_card(0x3D4)
     probe = []
     mt = 0xF0000 + syms['memtest_post']
@@ -180,7 +181,7 @@ def ux_run(board, defs, inject, thorough=False, setup=False, rom=False):
     img, syms = _ucache[k]
     KbM.inject = inject
     m = KbM(img, syms, cmos_b1(thorough), ram_kb=RAM)
-    m.uc.mem_write(0xF0000 + syms['mon_window'], b'\xC3')
+    if 'mon_window' in syms: m.uc.mem_write(0xF0000 + syms['mon_window'], b'\xC3')
     if not setup: m.uc.mem_write(0xF0000 + syms['post_setup_hook'], b'\xC3')
     m.add_card(0x3D4)
     m.snap = None

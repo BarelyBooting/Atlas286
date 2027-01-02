@@ -78,7 +78,7 @@ class Suntac(Machine):
         if sysflag:
             self.kbc_status |= 4
         self.add_card(0x3D4)
-        self.uc.mem_write(0xF0000 + syms['mon_window'], b'\xC3')          # no timer in the model
+        if 'mon_window' in syms: self.uc.mem_write(0xF0000 + syms['mon_window'], b'\xC3')          # no timer in the model
         for a, v in ram:
             self.buf[a:a + len(v)] = v
         self.hk = self.uc.hook_add(UC_HOOK_MEM_READ | UC_HOOK_MEM_WRITE, self._touch, None, 0, 0x9FFFF)

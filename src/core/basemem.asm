@@ -194,6 +194,9 @@ top_put:
         in al, 0x71
         mov bh, al
 %endif
+%ifdef SET97_ON
+        and dh, S97_SIG | 1     ; 0.96: bits 4-3 are settings
+%endif
         cmp dh, 0xA2
         je .v
         cmp dh, 0xA3

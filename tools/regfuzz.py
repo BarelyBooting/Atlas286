@@ -246,7 +246,8 @@ class World:
             if v < 0x10000:
                 self.inv.setdefault(v, k)
         m = self.m = Board(self.img, syms, cmos_b1(), ram_kb=1024, poison=False)
-        m.uc.mem_write(0xF0000 + syms['mon_window'], b'\xC3'); m.uc.mem_write(0xF0000 + syms['post_setup_hook'], b'\xC3')
+        if 'mon_window' in syms: m.uc.mem_write(0xF0000 + syms['mon_window'], b'\xC3')
+        m.uc.mem_write(0xF0000 + syms['post_setup_hook'], b'\xC3')
         m.add_card(0x3D4)
         disk = bytearray(4096 * 512); disk[0x1FE:0x200] = b'\x55\xAA'
         m.ide = AtaIde(master=AtaDev(4096, lba=True, model='REGFUZZ DISK', serial='RF0001', content=bytes(disk))); m.extra = []

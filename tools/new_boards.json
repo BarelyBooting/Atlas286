@@ -67,6 +67,12 @@
      "date": "2026-12-31",
      "reason": "version 0.95: the items under 0.95 in CHANGELOG.md, each behind its switch in tools/m19_changes.json; with every switch added since 0.94 defined, this board builds the 0.94 bytes (b6d9394) outside the stamp",
      "by": "asked for by the coordinating session, 2026-12-31, for v0.95"
+    },
+    {
+     "commit": "54cf1f3",
+     "date": "2027-01-02",
+     "reason": "version 0.96: the items under 0.96 in CHANGELOG.md: block transfers on IDE disks with the Setup row \"Fast disk transfers\", four more Setup settings that are off or as before by default, faster text on CGA, MDA and Hercules cards, and no ROM monitor or console redirection on COM1",
+     "by": "asked for by the coordinating session, 2027-01-02, for v0.96"
     }
    ]
   },
@@ -135,6 +141,12 @@
      "date": "2026-12-31",
      "reason": "version 0.95: the items under 0.95 in CHANGELOG.md, each behind its switch in tools/m19_changes.json; with every switch added since 0.94 defined, this board builds the 0.94 bytes (b6d9394) outside the stamp",
      "by": "asked for by the coordinating session, 2026-12-31, for v0.95"
+    },
+    {
+     "commit": "54cf1f3",
+     "date": "2027-01-02",
+     "reason": "version 0.96: the items under 0.96 in CHANGELOG.md: block transfers on IDE disks with the Setup row \"Fast disk transfers\", four more Setup settings that are off or as before by default, faster text on CGA, MDA and Hercules cards, and no ROM monitor or console redirection on COM1",
+     "by": "asked for by the coordinating session, 2027-01-02, for v0.96"
     }
    ]
   },
@@ -179,6 +191,12 @@
      "date": "2026-12-31",
      "reason": "version 0.95: the items under 0.95 in CHANGELOG.md, each behind its switch in tools/m19_changes.json; with every switch added since 0.94 defined, this board builds the 0.94 bytes (b6d9394) outside the stamp",
      "by": "asked for by the coordinating session, 2026-12-31, for v0.95"
+    },
+    {
+     "commit": "54cf1f3",
+     "date": "2027-01-02",
+     "reason": "version 0.96: the items under 0.96 in CHANGELOG.md: block transfers on IDE disks with the Setup row \"Fast disk transfers\", four more Setup settings that are off or as before by default, faster text on CGA, MDA and Hercules cards, and no ROM monitor or console redirection on COM1",
+     "by": "asked for by the coordinating session, 2027-01-02, for v0.96"
     }
    ]
   },
@@ -223,6 +241,12 @@
      "date": "2026-12-31",
      "reason": "version 0.95: the items under 0.95 in CHANGELOG.md, each behind its switch in tools/m19_changes.json; with every switch added since 0.94 defined, this board builds the 0.94 bytes (b6d9394) outside the stamp",
      "by": "asked for by the coordinating session, 2026-12-31, for v0.95"
+    },
+    {
+     "commit": "54cf1f3",
+     "date": "2027-01-02",
+     "reason": "version 0.96: the items under 0.96 in CHANGELOG.md: block transfers on IDE disks with the Setup row \"Fast disk transfers\", four more Setup settings that are off or as before by default, faster text on CGA, MDA and Hercules cards, and no ROM monitor or console redirection on COM1",
+     "by": "asked for by the coordinating session, 2027-01-02, for v0.96"
     }
    ]
   },
@@ -267,6 +291,12 @@
      "date": "2026-12-31",
      "reason": "version 0.95: the items under 0.95 in CHANGELOG.md, each behind its switch in tools/m19_changes.json; with every switch added since 0.94 defined, this board builds the 0.94 bytes (b6d9394) outside the stamp",
      "by": "asked for by the coordinating session, 2026-12-31, for v0.95"
+    },
+    {
+     "commit": "54cf1f3",
+     "date": "2027-01-02",
+     "reason": "version 0.96: the items under 0.96 in CHANGELOG.md: block transfers on IDE disks with the Setup row \"Fast disk transfers\", four more Setup settings that are off or as before by default, faster text on CGA, MDA and Hercules cards, and no ROM monitor or console redirection on COM1",
+     "by": "asked for by the coordinating session, 2027-01-02, for v0.96"
     }
    ]
   },
@@ -311,6 +341,12 @@
      "date": "2026-12-31",
      "reason": "version 0.95: the items under 0.95 in CHANGELOG.md, each behind its switch in tools/m19_changes.json; with every switch added since 0.94 defined, this board builds the 0.94 bytes (b6d9394) outside the stamp",
      "by": "asked for by the coordinating session, 2026-12-31, for v0.95"
+    },
+    {
+     "commit": "54cf1f3",
+     "date": "2027-01-02",
+     "reason": "version 0.96: the items under 0.96 in CHANGELOG.md: block transfers on IDE disks with the Setup row \"Fast disk transfers\", four more Setup settings that are off or as before by default, faster text on CGA, MDA and Hercules cards, and no ROM monitor or console redirection on COM1",
+     "by": "asked for by the coordinating session, 2027-01-02, for v0.96"
     }
    ]
   },
@@ -355,6 +391,12 @@
      "date": "2026-12-31",
      "reason": "version 0.95: the items under 0.95 in CHANGELOG.md, each behind its switch in tools/m19_changes.json; with every switch added since 0.94 defined, this board builds the 0.94 bytes (b6d9394) outside the stamp",
      "by": "asked for by the coordinating session, 2026-12-31, for v0.95"
+    },
+    {
+     "commit": "54cf1f3",
+     "date": "2027-01-02",
+     "reason": "version 0.96: the items under 0.96 in CHANGELOG.md: block transfers on IDE disks with the Setup row \"Fast disk transfers\", four more Setup settings that are off or as before by default, faster text on CGA, MDA and Hercules cards, and no ROM monitor or console redirection on COM1",
+     "by": "asked for by the coordinating session, 2027-01-02, for v0.96"
     }
    ]
   },
@@ -399,6 +441,12 @@
      "date": "2026-12-31",
      "reason": "version 0.95: the items under 0.95 in CHANGELOG.md, each behind its switch in tools/m19_changes.json; with every switch added since 0.94 defined, this board builds the 0.94 bytes (b6d9394) outside the stamp",
      "by": "asked for by the coordinating session, 2026-12-31, for v0.95"
+    },
+    {
+     "commit": "54cf1f3",
+     "date": "2027-01-02",
+     "reason": "version 0.96: the items under 0.96 in CHANGELOG.md: block transfers on IDE disks with the Setup row \"Fast disk transfers\", four more Setup settings that are off or as before by default, faster text on CGA, MDA and Hercules cards, and no ROM monitor or console redirection on COM1",
+     "by": "asked for by the coordinating session, 2027-01-02, for v0.96"
     }
    ]
   },
@@ -443,6 +491,12 @@
      "date": "2026-12-31",
      "reason": "version 0.95: the items under 0.95 in CHANGELOG.md, each behind its switch in tools/m19_changes.json; with every switch added since 0.94 defined, this board builds the 0.94 bytes (b6d9394) outside the stamp",
      "by": "asked for by the coordinating session, 2026-12-31, for v0.95"
+    },
+    {
+     "commit": "54cf1f3",
+     "date": "2027-01-02",
+     "reason": "version 0.96: the items under 0.96 in CHANGELOG.md: block transfers on IDE disks with the Setup row \"Fast disk transfers\", four more Setup settings that are off or as before by default, faster text on CGA, MDA and Hercules cards, and no ROM monitor or console redirection on COM1",
+     "by": "asked for by the coordinating session, 2027-01-02, for v0.96"
     }
    ]
   },
@@ -487,6 +541,12 @@
      "date": "2026-12-31",
      "reason": "version 0.95: the items under 0.95 in CHANGELOG.md, each behind its switch in tools/m19_changes.json; with every switch added since 0.94 defined, this board builds the 0.94 bytes (b6d9394) outside the stamp",
      "by": "asked for by the coordinating session, 2026-12-31, for v0.95"
+    },
+    {
+     "commit": "54cf1f3",
+     "date": "2027-01-02",
+     "reason": "version 0.96: the items under 0.96 in CHANGELOG.md: block transfers on IDE disks with the Setup row \"Fast disk transfers\", four more Setup settings that are off or as before by default, faster text on CGA, MDA and Hercules cards, and no ROM monitor or console redirection on COM1",
+     "by": "asked for by the coordinating session, 2027-01-02, for v0.96"
     }
    ]
   },
@@ -531,6 +591,12 @@
      "date": "2026-12-31",
      "reason": "version 0.95: the items under 0.95 in CHANGELOG.md, each behind its switch in tools/m19_changes.json; with every switch added since 0.94 defined, this board builds the 0.94 bytes (b6d9394) outside the stamp",
      "by": "asked for by the coordinating session, 2026-12-31, for v0.95"
+    },
+    {
+     "commit": "54cf1f3",
+     "date": "2027-01-02",
+     "reason": "version 0.96: the items under 0.96 in CHANGELOG.md: block transfers on IDE disks with the Setup row \"Fast disk transfers\", four more Setup settings that are off or as before by default, faster text on CGA, MDA and Hercules cards, and no ROM monitor or console redirection on COM1",
+     "by": "asked for by the coordinating session, 2027-01-02, for v0.96"
     }
    ]
   },
@@ -575,6 +641,12 @@
      "date": "2026-12-31",
      "reason": "version 0.95: the items under 0.95 in CHANGELOG.md, each behind its switch in tools/m19_changes.json; with every switch added since 0.94 defined, this board builds the 0.94 bytes (b6d9394) outside the stamp",
      "by": "asked for by the coordinating session, 2026-12-31, for v0.95"
+    },
+    {
+     "commit": "54cf1f3",
+     "date": "2027-01-02",
+     "reason": "version 0.96: the items under 0.96 in CHANGELOG.md: block transfers on IDE disks with the Setup row \"Fast disk transfers\", four more Setup settings that are off or as before by default, faster text on CGA, MDA and Hercules cards, and no ROM monitor or console redirection on COM1",
+     "by": "asked for by the coordinating session, 2027-01-02, for v0.96"
     }
    ]
   },
@@ -631,6 +703,12 @@
      "date": "2026-12-31",
      "reason": "version 0.95: the items under 0.95 in CHANGELOG.md, each behind its switch in tools/m19_changes.json; with every switch added since 0.94 defined, this board builds the 0.94 bytes (b6d9394) outside the stamp",
      "by": "asked for by the coordinating session, 2026-12-31, for v0.95"
+    },
+    {
+     "commit": "54cf1f3",
+     "date": "2027-01-02",
+     "reason": "version 0.96: the items under 0.96 in CHANGELOG.md: block transfers on IDE disks with the Setup row \"Fast disk transfers\", four more Setup settings that are off or as before by default, faster text on CGA, MDA and Hercules cards, and no ROM monitor or console redirection on COM1",
+     "by": "asked for by the coordinating session, 2027-01-02, for v0.96"
     }
    ]
   },
@@ -675,6 +753,12 @@
      "date": "2026-12-31",
      "reason": "version 0.95: the items under 0.95 in CHANGELOG.md, each behind its switch in tools/m19_changes.json; with every switch added since 0.94 defined, this board builds the 0.94 bytes (b6d9394) outside the stamp",
      "by": "asked for by the coordinating session, 2026-12-31, for v0.95"
+    },
+    {
+     "commit": "54cf1f3",
+     "date": "2027-01-02",
+     "reason": "version 0.96: the items under 0.96 in CHANGELOG.md: block transfers on IDE disks with the Setup row \"Fast disk transfers\", four more Setup settings that are off or as before by default, faster text on CGA, MDA and Hercules cards, and no ROM monitor or console redirection on COM1",
+     "by": "asked for by the coordinating session, 2027-01-02, for v0.96"
     }
    ]
   },
@@ -719,6 +803,12 @@
      "date": "2026-12-31",
      "reason": "version 0.95: the items under 0.95 in CHANGELOG.md, each behind its switch in tools/m19_changes.json; with every switch added since 0.94 defined, this board builds the 0.94 bytes (b6d9394) outside the stamp",
      "by": "asked for by the coordinating session, 2026-12-31, for v0.95"
+    },
+    {
+     "commit": "54cf1f3",
+     "date": "2027-01-02",
+     "reason": "version 0.96: the items under 0.96 in CHANGELOG.md: block transfers on IDE disks with the Setup row \"Fast disk transfers\", four more Setup settings that are off or as before by default, faster text on CGA, MDA and Hercules cards, and no ROM monitor or console redirection on COM1",
+     "by": "asked for by the coordinating session, 2027-01-02, for v0.96"
     }
    ]
   },
@@ -763,6 +853,12 @@
      "date": "2026-12-31",
      "reason": "version 0.95: the items under 0.95 in CHANGELOG.md, each behind its switch in tools/m19_changes.json; with every switch added since 0.94 defined, this board builds the 0.94 bytes (b6d9394) outside the stamp",
      "by": "asked for by the coordinating session, 2026-12-31, for v0.95"
+    },
+    {
+     "commit": "54cf1f3",
+     "date": "2027-01-02",
+     "reason": "version 0.96: the items under 0.96 in CHANGELOG.md: block transfers on IDE disks with the Setup row \"Fast disk transfers\", four more Setup settings that are off or as before by default, faster text on CGA, MDA and Hercules cards, and no ROM monitor or console redirection on COM1",
+     "by": "asked for by the coordinating session, 2027-01-02, for v0.96"
     }
    ]
   },
@@ -807,6 +903,12 @@
      "date": "2026-12-31",
      "reason": "version 0.95: the items under 0.95 in CHANGELOG.md, each behind its switch in tools/m19_changes.json; with every switch added since 0.94 defined, this board builds the 0.94 bytes (b6d9394) outside the stamp",
      "by": "asked for by the coordinating session, 2026-12-31, for v0.95"
+    },
+    {
+     "commit": "54cf1f3",
+     "date": "2027-01-02",
+     "reason": "version 0.96: the items under 0.96 in CHANGELOG.md: block transfers on IDE disks with the Setup row \"Fast disk transfers\", four more Setup settings that are off or as before by default, faster text on CGA, MDA and Hercules cards, and no ROM monitor or console redirection on COM1",
+     "by": "asked for by the coordinating session, 2027-01-02, for v0.96"
     }
    ]
   }

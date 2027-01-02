@@ -94,7 +94,7 @@ class Board(B1M):
             spans = [(0, 0x3FF)]
         else:
             raise ValueError(kind)
-        uc.mem_write(0xF0000 + syms['mon_window'], bytes([0xC3]))
+        if 'mon_window' in syms: uc.mem_write(0xF0000 + syms['mon_window'], bytes([0xC3]))
         uc.mem_write(0xF0000 + syms['post_setup_hook'], bytes([0xC3]))
         self.add_card(0x3D4)
         self.after08 = False

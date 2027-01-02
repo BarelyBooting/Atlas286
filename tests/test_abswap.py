@@ -136,7 +136,7 @@ def post(im, c, stop='post_setup_hook', drives=None):
     """a cold POST to `stop`"""
     img, syms = im
     m = Two(img, syms, c, ram_kb=640, drives=drives or [drive(t, 0xA1 + i) for i, t in enumerate(types_of(c[0x10]))])
-    m.uc.mem_write(0xF0000 + syms['mon_window'], b'\xC3')
+    if 'mon_window' in syms: m.uc.mem_write(0xF0000 + syms['mon_window'], b'\xC3')
     if stop != 'post_setup_hook': m.uc.mem_write(0xF0000 + syms['post_setup_hook'], b'\xC3')
     again(m, stop)
     return m
@@ -333,11 +333,20 @@ def setup_suite(im, ref):
     return res
 
 
-def help_rows(im, ref):
-    """the help texts are packed, phrases inside phrases: on every row of every page the two help rows must read as help.txt has them"""
+def help_rows(im, defs, rows=None):
+    """the help texts are packed, phrases inside phrases: on every row of every page the two help rows must read as help.txt has them. defs = the options
+    `im` was built with: the rows and their texts are those of that build (0.96: -DM17_NO_S2MARK takes the four new rows out). rows = labels that must be there"""
     n, bad = 0, []
-    st = mkhelp.read_setup(ROOT / 'src/setup/setup.asm', 'pb686')
-    want = mkhelp.resolve((ROOT / 'src/setup/help.txt').read_text(encoding='utf-8'), st, 'pb686', ROOT)['chosen']
+    was = os.environ.get('ATLAS_NASM_DEFS')
+    os.environ['ATLAS_NASM_DEFS'] = ' '.join(defs)
+    try:
+        st = mkhelp.read_setup(ROOT / 'src/setup/setup.asm', 'pb686')
+        want = mkhelp.resolve((ROOT / 'src/setup/help.txt').read_text(encoding='utf-8'), st, 'pb686', ROOT)['chosen']
+    finally:
+        if was is None: del os.environ['ATLAS_NASM_DEFS']
+        else: os.environ['ATLAS_NASM_DEFS'] = was
+    gone = [x for x in rows or () if x not in {lab.strip() for _, _, lab, _ in mkhelp.item_list(st)}]
+    if gone: return {'P7': (False, f'rows that should be in this build are not: {gone}')}
     for p, i, _, _ in mkhelp.item_list(st):
         a, b = [r[4:79].rstrip() for r in setup_run(im, base(), [TAB] * p + [DN] * i)[1][NAV.HELP:NAV.HELP + 2]], want['%d.%d' % (p, i)]['text']
         n += 1
@@ -364,7 +373,9 @@ for board in ('pb686', 'ibm5170'):
 ref = image('pb686', SETUP_DEFS + ('-DM19_NO_ABSWAP',))
 good = image('pb686', SETUP_DEFS)
 for k, v in setup_suite(good, ref).items(): check(k, *v)
-for k, v in help_rows(good, ref).items(): check(k, *v)
+for k, v in help_rows(good, SETUP_DEFS).items(): check(k, *v)
+SET97 = ('Keyboard repeat', 'Pause on the start-up report', 'Drive write cache', 'Boot sector write warning')
+for k, v in help_rows(image('pb686'), (), SET97).items(): check(k + ' [as shipped, with the four rows of 0.96]', *v)
 if REDS:
     red('-DM19_NO_ABSWAP', suite(image('pb686', ('-DM19_NO_ABSWAP',))), ('A1', 'A2', 'A3', 'A6', 'A7', 'A8', 'A10', 'A11'), ('A4', 'A5', 'A9', 'A12'))
     bad = image('pb686', ('-DBUG_M19_MOTOR_SEL',))
@@ -383,6 +394,6 @@ if REDS:
     # hp_tab: the phrases one behind the other, each behind its length; the first is a very common pair of characters
     at = good[1]['hp_tab'] + 1; old = good[0][at:at + 1]
     assert good[0][at - 1] < 0x80 and 0x61 <= old[0] <= 0x7A, good[0][at - 1:at + 4].hex()
-    red('one letter of the first phrase changed', help_rows(patched(good, at, old, b'#'), ref), ('P7',), ())
+    red('one letter of the first phrase changed', help_rows(patched(good, at, old, b'#'), SETUP_DEFS), ('P7',), ())
 print('%d passed, %d failed, %d RED caught, %d RED missed' % (tally['PASS'], tally['FAIL'], tally['RED-CAUGHT'], tally['RED-MISSED']))
 sys.exit(1 if tally['FAIL'] or tally['RED-MISSED'] else 0)

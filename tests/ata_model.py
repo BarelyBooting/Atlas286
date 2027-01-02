@@ -33,7 +33,12 @@ class AtaDev:
 
     def __init__(self, sectors=2048, lba=True, model='ATA DISK MODEL', serial='SER0001', chs=None, content=None, ident_fail=False,
                  stuck_busy=False, not_ready=False, diag_fail=False, reset_busy=3, word0=0x0040, w49=None, ident_silent=False, reset_float=0,
-                 bad=(), unc_drq=False, ident=None, power_hs=None, refuse91=False, strict6=False, strict_drq=False, sparse=False, power_dh=0xE0):
+                 bad=(), unc_drq=False, ident=None, power_hs=None, refuse91=False, strict6=False, strict_drq=False, sparse=False, power_dh=0xE0,
+                 mult=0, refuse_mult=False, wcache=False, refuse_wc=None, w83=0x4000):
+        self.mult_max, self.refuse_mult = mult, refuse_mult    # 0.96: IDENTIFY word 47 (0 = no block mode); C6h is aborted
+        self.wcache, self.refuse_wc, self.w83 = wcache, refuse_wc, w83      # 0.96: IDENTIFY words 82 bit 5 (there is a write cache) and 83; SET FEATURES (EFh) is refused:
+        self.wc, self.feat = wcache, 0       # None no, 'abrt', 'hang' (BSY until a channel reset). wc = the cache as it is: a reset turns it on again
+        self.mult = 0                        # the block size in effect (SET MULTIPLE MODE; a reset and 90h clear it). A test may change it behind the BIOS's back
         self.sectors = sectors
         self.ident = ident                   # M14 A15: a raw 512-byte IDENTIFY (a blanked fixture of a real drive) answered instead of the built one
         self.power_hs = power_hs             # (heads, sectors) the drive translates CHS with after a reset or power-up, until 91h sets another (default: words 3/6)
@@ -78,6 +83,8 @@ class AtaDev:
         self.state = 'idle'
         self.pend = None
         self.busy = 0
+        self.mult, self.blk, self.left = 0, 1, 0
+        self.wc, self.feat = self.wcache, 0
 
     def identify(self):
         if self.ident is not None:
@@ -85,6 +92,9 @@ class AtaDev:
         w = [0] * 256
         w[0] = self.word0
         w[1], w[3], w[6] = self.chs
+        w[47] = 0x8000 | self.mult_max if self.mult_max else 0
+        if self.wcache or self.w83 != 0x4000:
+            w[82], w[83] = 0x20, self.w83
         ser = self.serial.ljust(20)[:20].encode()
         for i in range(10):
             w[10 + i] = ser[2 * i] << 8 | ser[2 * i + 1]
@@ -166,7 +176,11 @@ class AtaIde(Ide):
                 return
             d.out =bytearray(d.media[lba * 512:(lba + 1) * 512]) if (lba + 1) * 512 <= len(d.media) else bytearray(512)
             d.pend = (lba + 1, n - 1)
-            d.status, d.state, d.busy = 0x58, 'dout', self.busy_reads
+            if d.left <= 0:                                         # a new DRQ block: BSY first. Inside a block the next sector is there at once
+                d.left, d.busy = d.blk, self.busy_reads
+                self.log.append(('ata-drq', 0 if d is self.dev[0] else 1, lba, min(d.blk, n)))
+            d.left -= 1
+            d.status, d.state = 0x58, 'dout'
         else:
             d.pend, d.state, d.status = None, 'idle', 0x50
 
@@ -199,6 +213,7 @@ class AtaIde(Ide):
             for dd in self.dev:
                 if isinstance(dd, AtaDev):
                     dd.regs.update({2: 1, 3: 1, 4: 0, 5: 0})
+                    dd.mult = 0
             peer = self.dev[1 - unit]
             code = 0x05 if d.diag_fail else 0x01
             if unit == 0 and isinstance(peer, AtaDev) and peer.diag_fail:
@@ -226,7 +241,22 @@ class AtaIde(Ide):
                 d.status, d.regs[1] = 0x51, d.seek_err
             else:
                 d.status, d.dsc_at = 0x50, self.clock() + d.seek_us
-        elif cmd in (0x20, 0x30, 0x40):
+        elif cmd == 0xEF and d.wcache:                          # 0.96: SET FEATURES; 82h turns the write cache off
+            self.log.append(('ata-cmd', unit, cmd, 0, d.feat))
+            if d.refuse_wc == 'hang':
+                d.stuck_busy = d.hang_till_srst = True
+            elif d.refuse_wc or d.feat != 0x82:
+                d.status, d.regs[1], d.state = 0x51, 0x04, 'idle'
+            else:
+                d.wc, d.status, d.state = False, 0x50, 'idle'
+        elif cmd == 0xC6 and d.mult_max:                        # SET MULTIPLE MODE
+            self.log.append(('ata-cmd', unit, cmd, 0, d.regs[2]))
+            if d.refuse_mult or d.regs[2] not in (1, 2, 4, 8, 16) or d.regs[2] > d.mult_max:
+                d.mult, d.status, d.regs[1], d.state = 0, 0x51, 0x04, 'idle'
+            else:
+                d.mult, d.status, d.state = d.regs[2], 0x50, 'idle'
+        elif cmd in (0x20, 0x30, 0x40) or cmd in (0xC4, 0xC5) and d.mult:
+            d.blk, d.left = (d.mult if cmd >= 0xC4 else 1), 0
             lbamode = bool(d.head & 0x40)
             lba = self._lba(d)
             self.log.append(('ata-cmd', unit, cmd, lba, n))
@@ -240,10 +270,11 @@ class AtaIde(Ide):
             if lba + n > d.sectors or lba < 0:
                 d.status, d.regs[1], d.state = 0x51, 0x10, 'idle'
                 return
-            if cmd == 0x20:
+            if cmd in (0x20, 0xC4):
                 d.pend = (lba, n)
                 self._more(d)
-            elif cmd == 0x30:
+            elif cmd in (0x30, 0xC5):
+                d.left = d.blk
                 d.pend, d.inbuf = (lba, n), bytearray()
                 d.status, d.state = 0x58, 'din'
             else:
@@ -283,6 +314,9 @@ class AtaIde(Ide):
                 d.acked = True
             return d.status if done else 0x40
         if port == 0x1F0:
+            if d.busy and d.blk > 1:
+                self.log.append(('data-while-busy', 0 if d is self.dev[0] else 1))     # read past a block's end without waiting for DRQ
+                return 0xDEAD
             if d.state != 'dout' or not d.out:
                 return 0
             v = d.out[0] | (d.out[1] << 8)
@@ -331,6 +365,8 @@ class AtaIde(Ide):
         if d is None:
             return super().wr(port, val, size)
         ghost = self.dev[self.sel] is None
+        if port == 0x1F1 and not ghost:
+            d.feat = val & 255
         if port == 0x3F6 or port == 0x1F1:
             return
         if 0x1F2 <= port <= 0x1F5:
@@ -339,6 +375,9 @@ class AtaIde(Ide):
             return
         if port == 0x1F7:
             self._cmd(d, val & 255)
+            return
+        if port == 0x1F0 and d.state == 'din' and d.busy and d.blk > 1:
+            self.log.append(('data-while-busy', 0 if d is self.dev[0] else 1))
             return
         if port == 0x1F0 and d.state == 'din':
             d.inbuf += bytes([val & 255, val >> 8 & 255])
@@ -349,6 +388,8 @@ class AtaIde(Ide):
                 self.log.append(('ata-write', 0 if d is self.dev[0] else 1, lba))
                 d.inbuf = bytearray()
                 d.pend = (lba + 1, n - 1)
-                d.busy = self.busy_reads
+                d.left -= 1
+                if d.left <= 0 or n - 1 <= 0:
+                    d.left, d.busy = d.blk, self.busy_reads
                 if n - 1 <= 0:
                     d.pend, d.state, d.status = None, 'idle', 0x50

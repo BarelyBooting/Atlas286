@@ -62,7 +62,8 @@ def patched(img, lo, hi, old, new):
 
 def machine(img, syms, ram_kb=640, ide=None, extra=()):
     m = B1M(img, syms, cmos_b1(), ram_kb=ram_kb, poison=ram_kb <= 4096)
-    m.uc.mem_write(0xF0000 + syms['mon_window'], b'\xC3'); m.uc.mem_write(0xF0000 + syms['post_setup_hook'], b'\xC3')
+    if 'mon_window' in syms: m.uc.mem_write(0xF0000 + syms['mon_window'], b'\xC3')
+    m.uc.mem_write(0xF0000 + syms['post_setup_hook'], b'\xC3')
     m.add_card(0x3D4); m.ide = ide; m.extra = list(extra)
     return m
 
@@ -425,6 +426,7 @@ def main():
             okq, evq = m25_ok(m25(bi, syms, 2), ctl)
             red('M25-R %s Setup does not reload the shadow (call cmos_load -> NOPs): the 2 KB ROM\'s bytes are saved and M25 fails; with the control ROM it passes' % board,
                 not okr and okq, evr + ' | control ROM: ' + evq)
+        img, syms = build(('-DATLAS_MONITOR',), board=board)      # 0.96: M26 is about the monitor, a build option (the rows above ran on the shipped form)
         okc, evc = m26_ok(m26(img, syms, 2))
         r26 = m26(img, syms, 2048)
         ok, ev = m26_ok(r26)
